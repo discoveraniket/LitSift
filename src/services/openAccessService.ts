@@ -264,95 +264,60 @@ export async function resolveBatchIdentifiers(
   return { successful, failed };
 }
 
-/**
- * Convert basic JATS XML to clean Markdown for LLM synthesis and offline reading.
- */
-export function convertJatsXmlToMarkdown(xmlString: string, title = 'Article'): string {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlString, 'text/xml');
-
-    let md = `# ${title}\n\n`;
-
-    // Abstract
-    const abstractEl = doc.querySelector('abstract');
-    if (abstractEl) {
-      md += `## Abstract\n\n${abstractEl.textContent?.trim() || ''}\n\n`;
-    }
-
-    // Body sections
-    const sections = doc.querySelectorAll('body sec');
-    if (sections.length > 0) {
-      sections.forEach((sec) => {
-        const secTitle = sec.querySelector('title')?.textContent?.trim() || 'Section';
-        md += `### ${secTitle}\n\n`;
-
-        const paragraphs = sec.querySelectorAll('p');
-        paragraphs.forEach((p) => {
-          const text = p.textContent?.trim();
-          if (text) {
-            md += `${text}\n\n`;
-          }
-        });
-      });
-    } else {
-      // Fallback: extract all body paragraphs
-      const bodyPs = doc.querySelectorAll('body p');
-      bodyPs.forEach((p) => {
-        const text = p.textContent?.trim();
-        if (text) {
-          md += `${text}\n\n`;
-        }
-      });
-    }
-
-    return md.trim();
-  } catch {
-    return `# ${title}\n\n(Full-text conversion unavailable)`;
-  }
-}
+import { sanitizePaperFilename } from '../utils/filenameSanitizer';
+import { parseJatsToDocument } from './jatsParser';
+import {
+  generateHumanMarkdown,
+  generateBioCJson,
+  generateLlmPromptFormat,
+} from './paperFormatService';
 
 /**
- * Stream & download an Open Access paper (PDF & clean Markdown) into the workspace folder.
+ * Stream & download an Open Access paper into the workspace folder:
+ * - User-facing: papers/{title}.md (and {title}.pdf if available)
+ * - Hidden engine: .litsift/data/{title}.json (BioC JSON) and .litsift/llm/{title}.llm.txt (LLM Prompt Format)
  */
 export async function downloadPaperToWorkspaceFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
   paper: SearchResultPaper
 ): Promise<{ pdfSaved: boolean; mdSaved: boolean; error?: string }> {
-  const sanitize = (str: string) => str.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const safeId = sanitize(paper.pmcid || paper.doi || paper.pmid || paper.id);
+  const fileBase = sanitizePaperFilename(paper.title, paper.pmcid || paper.pmid || paper.id);
 
   try {
-    // 1. Get or create "papers/" subfolder in workspace
+    // 1. Get or create visible "papers/" subfolder in workspace
     const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
+
+    // 2. Get or create hidden ".litsift/" subfolders for machine JSON & LLM context
+    const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift', { create: true });
+    const dataDir = await litsiftDir.getDirectoryHandle('data', { create: true });
+    const llmDir = await litsiftDir.getDirectoryHandle('llm', { create: true });
 
     let pdfSaved = false;
     let mdSaved = false;
 
-    // 2. Fetch and save clean Markdown text / JATS XML if available
-    let markdownContent = `# ${paper.title}\n\n`;
-    markdownContent += `**Authors**: ${paper.authors.join(', ')}\n`;
-    if (paper.journal) markdownContent += `**Journal**: ${paper.journal} (${paper.year || ''})\n`;
-    if (paper.doi) markdownContent += `**DOI**: [${paper.doi}](https://doi.org/${paper.doi})\n`;
-    if (paper.pmcid) markdownContent += `**PMC ID**: ${paper.pmcid}\n`;
-    markdownContent += `\n---\n\n## Abstract\n\n${paper.abstract || 'No abstract available.'}\n\n`;
-
+    // 3. Fetch full-text JATS XML if available
+    let xmlText: string | undefined;
     if (paper.xmlUrl) {
       try {
         const xmlResp = await fetch(paper.xmlUrl);
         if (xmlResp.ok) {
-          const xmlText = await xmlResp.text();
-          const parsedMd = convertJatsXmlToMarkdown(xmlText, paper.title);
-          if (parsedMd.length > 200) {
-            markdownContent = parsedMd;
-          }
+          xmlText = await xmlResp.text();
         }
       } catch (e) {
         console.warn('Could not fetch full-text JATS XML:', e);
       }
     }
 
-    const mdFileHandle = await papersDir.getFileHandle(`${safeId}.md`, { create: true });
+    // 4. Parse document into unified structure
+    const doc = parseJatsToDocument(paper, xmlText);
+
+    // 5. Generate the 3 synchronized representations
+    const markdownContent = generateHumanMarkdown(doc);
+    const bioCJson = generateBioCJson(doc);
+    const llmContent = generateLlmPromptFormat(doc);
+
+    // 6. Write visible human-friendly Markdown: papers/{fileBase}.md
+    const mdFileHandle = await papersDir.getFileHandle(`${fileBase}.md`, { create: true });
     const mdWritable = await (mdFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
@@ -360,21 +325,29 @@ export async function downloadPaperToWorkspaceFolder(
     await mdWritable.close();
     mdSaved = true;
 
-    // 3. Save metadata JSON
-    const metaFileHandle = await papersDir.getFileHandle(`${safeId}.meta.json`, { create: true });
-    const metaWritable = await (metaFileHandle as unknown as {
+    // 7. Write hidden machine-readable BioC JSON: .litsift/data/{fileBase}.json
+    const jsonFileHandle = await dataDir.getFileHandle(`${fileBase}.json`, { create: true });
+    const jsonWritable = await (jsonFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
-    await metaWritable.write(JSON.stringify(paper, null, 2));
-    await metaWritable.close();
+    await jsonWritable.write(bioCJson);
+    await jsonWritable.close();
 
-    // 4. Download PDF if available and not blocked by CORS
+    // 8. Write hidden token-optimized LLM format: .litsift/llm/{fileBase}.llm.txt
+    const llmFileHandle = await llmDir.getFileHandle(`${fileBase}.llm.txt`, { create: true });
+    const llmWritable = await (llmFileHandle as unknown as {
+      createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
+    }).createWritable();
+    await llmWritable.write(llmContent);
+    await llmWritable.close();
+
+    // 9. Download PDF if available: papers/{fileBase}.pdf
     if (paper.pdfUrl) {
       try {
         const pdfResp = await fetch(paper.pdfUrl);
         if (pdfResp.ok) {
           const blob = await pdfResp.blob();
-          const pdfFileHandle = await papersDir.getFileHandle(`${safeId}.pdf`, { create: true });
+          const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
           const pdfWritable = await (pdfFileHandle as unknown as {
             createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
           }).createWritable();
@@ -383,7 +356,7 @@ export async function downloadPaperToWorkspaceFolder(
           pdfSaved = true;
         }
       } catch (pdfErr) {
-        console.warn('Direct PDF download skipped (CORS/Paywall), Markdown saved:', pdfErr);
+        console.warn('Direct PDF download skipped (CORS/Paywall), Markdown and BioC saved:', pdfErr);
       }
     }
 

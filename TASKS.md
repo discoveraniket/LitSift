@@ -73,6 +73,20 @@
 - [x] Task 13.2: Transform "Import All" button to "Import Selected (N)" action with batch execution, disabled zero-selection state, and clean entity decoding for titles.
 - [x] Task 13.3: Verify complete build (`tsc -b && vite build`) and test batch selection and import flow.
 
+## Phase 14: Tri-Format Ingestion Pipeline & Hidden Storage Architecture
+- [x] Task 14.1: Implement filesystem-safe article title generator (`sanitizePaperFilename`) in `src/utils/filenameSanitizer.ts` (strips OS-forbidden chars `< > : " / \ | ? *`, collapses whitespace, truncates safely at ~100 chars, handles empty/duplicate titles).
+- [x] Task 14.2: Implement programmatic JATS XML & bibliographic serializer in `src/services/paperFormatService.ts`:
+  - **Human Markdown (`.md`)**: YAML frontmatter, clean typographic hierarchy, structured abstract, and pipe tables.
+  - **Machine BioC JSON (`.json`)**: BioC standard passages with infons (`type: "title" | "abstract" | "intro" | "methods" | "results"`).
+  - **Token-Optimized LLM Format (`.llm.txt`)**: Semantic XML envelope (`<paper>`, `<abstract>`, `<section name="...">`, `<table>`) stripped of noisy boilerplate (references, funding, affiliations) for single-paper prompt injection.
+- [x] Task 14.3: Update `openAccessService.ts` to write all 3 formats simultaneously on import:
+  - User folder: `papers/{title}.md` (and `papers/{title}.pdf` when available).
+  - Hidden folder: `.litsift/data/{title}.json` and `.litsift/llm/{title}.llm.txt`.
+- [x] Task 14.4: Verify `fileSystemService.ts` and sidebar explorer strictly hide `.litsift/` so only human-friendly `.md` and `.pdf` files are visible in the workspace tree.
+- [x] Task 14.5: Verify complete build (`tsc -b && vite build`) and test tri-format writing, title-based filenames, and directory portability.
+
+
+
 
 
 
