@@ -13,8 +13,19 @@ export interface EditorTab {
   isDirty?: boolean;
 }
 
+export interface WorkspaceFile {
+  name: string;
+  isDir?: boolean;
+  path?: string;
+  size?: number;
+  extension?: string;
+  handle?: FileSystemFileHandle | FileSystemDirectoryHandle;
+}
+
 export interface WorkspaceFolder {
+  id?: string;
   name: string;
   path: string;
-  files: Array<{ name: string; isDir?: boolean }>;
+  handle?: FileSystemDirectoryHandle;
+  files: WorkspaceFile[];
 }

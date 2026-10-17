@@ -48,3 +48,10 @@
 - [x] Task 9.1: Initialize fresh git repository on `main` branch with clean `.gitignore`.
 - [x] Task 9.2: Stage all project files and create the 1st initial commit for LitSift2.
 - [x] Task 9.3: Verify git log and repository status.
+
+## Phase 10: Minimal Welcome Page & Local Folder-Driven Workspace Flow
+- [x] Task 10.1: Refactor `WelcomePage.tsx` into an ultra-minimal landing screen with a single, centered "Open Workspace" action button.
+- [x] Task 10.2: Implement File System Access Service (`src/services/fileSystemService.ts`) to open directory picker, read/write `litsift.json`, and scan local PDFs/CSVs.
+- [x] Task 10.3: Update Dexie schema (`src/services/db.ts`) and wire folder onboarding in `App.tsx` (auto-name project from folder, store directory handle, allow project renaming from UI).
+- [x] Task 10.4: Verify complete build (`tsc -b && vite build`) and test selecting a folder, scanning contents, and project renaming.
+

@@ -1,14 +1,25 @@
-import Dexie from 'dexie';
+import Dexie, { type EntityTable } from 'dexie';
+
+export interface WorkspaceRecord {
+  id: string;                      // Unique ID, e.g. "ws-1738..."
+  name: string;                    // Project display name (e.g. folder name or custom)
+  folderName: string;              // Directory name on disk
+  createdAt: number;
+  updatedAt: number;
+  handle?: FileSystemDirectoryHandle; // Persisted structured-cloneable directory handle
+}
 
 /**
  * LitSift2 Dexie.js v4 Database Container
- * Clean blank slate ready for custom schema definition.
  */
 export class LitSiftDatabase extends Dexie {
+  workspaces!: EntityTable<WorkspaceRecord, 'id'>;
+
   constructor() {
     super('LitSift2Database');
-    // Tables will be registered here when custom schema is specified
-    this.version(1).stores({});
+    this.version(1).stores({
+      workspaces: 'id, name, folderName, createdAt, updatedAt',
+    });
   }
 }
 

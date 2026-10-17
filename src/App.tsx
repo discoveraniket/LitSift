@@ -7,7 +7,17 @@ import { BottomPanel } from './components/layout/BottomPanel';
 import { EditorArea } from './components/layout/EditorArea';
 import { StatusBar } from './components/layout/StatusBar';
 import { FolderModal } from './components/layout/FolderModal';
-import { ActivityBarItem, EditorTab, WorkspaceFolder } from './types/layout';
+import { ActivityBarItem, EditorTab, WorkspaceFolder, WorkspaceFile } from './types/layout';
+import { 
+  pickWorkspaceDirectory, 
+  scanWorkspaceFiles, 
+  readOrCreateWorkspaceManifest, 
+  saveWorkspaceManifest, 
+  readTextFileHandle, 
+  isFileSystemAccessSupported, 
+  verifyHandlePermission 
+} from './services/fileSystemService';
+import { db } from './services/db';
 
 export const App: React.FC = () => {
   // Panel Visibilities
@@ -93,13 +103,183 @@ export const App: React.FC = () => {
     }
   };
 
-  // Folder Actions
-  const handleOpenFolderClick = () => {
-    setFolderModalState({ isOpen: true, mode: 'open' });
+  // Auto-restore previous workspace from Dexie on mount if permission exists
+  useEffect(() => {
+    const restoreLastWorkspace = async () => {
+      try {
+        const lastId = localStorage.getItem('litsift2_active_workspace_id');
+        if (!lastId) return;
+
+        const record = await db.workspaces.get(lastId);
+        if (record && record.handle) {
+          const hasPerm = await verifyHandlePermission(record.handle, false);
+          if (hasPerm) {
+            const scannedItems = await scanWorkspaceFiles(record.handle);
+            const files: WorkspaceFile[] = scannedItems.map((item) => ({
+              name: item.name,
+              isDir: item.kind === 'directory',
+              path: item.relativePath,
+              size: item.size,
+              extension: item.extension,
+              handle: item.handle,
+            }));
+
+            setWorkspaceFolder({
+              id: record.id,
+              name: record.name,
+              path: record.folderName,
+              handle: record.handle,
+              files,
+            });
+            setIsPrimarySidebarOpen(true);
+            setActiveActivityItem('explorer');
+          }
+        }
+      } catch (e) {
+        console.warn('Could not auto-restore last workspace:', e);
+      }
+    };
+
+    restoreLastWorkspace();
+  }, []);
+
+  // Folder Actions: Native File System Access API
+  const handleOpenFolderClick = async () => {
+    try {
+      if (isFileSystemAccessSupported()) {
+        const dirHandle = await pickWorkspaceDirectory();
+        if (!dirHandle) return; // User cancelled
+
+        const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+        const scannedItems = await scanWorkspaceFiles(dirHandle);
+
+        const files: WorkspaceFile[] = scannedItems.map((item) => ({
+          name: item.name,
+          isDir: item.kind === 'directory',
+          path: item.relativePath,
+          size: item.size,
+          extension: item.extension,
+          handle: item.handle,
+        }));
+
+        const newFolder: WorkspaceFolder = {
+          id: manifest.id,
+          name: manifest.name,
+          path: dirHandle.name,
+          handle: dirHandle,
+          files,
+        };
+
+        // Persist to Dexie
+        await db.workspaces.put({
+          id: manifest.id,
+          name: manifest.name,
+          folderName: dirHandle.name,
+          createdAt: manifest.createdAt,
+          updatedAt: Date.now(),
+          handle: dirHandle,
+        });
+
+        localStorage.setItem('litsift2_active_workspace_id', manifest.id);
+
+        setWorkspaceFolder(newFolder);
+        setIsPrimarySidebarOpen(true);
+        setActiveActivityItem('explorer');
+
+        // Open first file if any, or overview tab
+        const firstFile = files.find((f) => !f.isDir);
+        if (firstFile) {
+          handleOpenFile(firstFile);
+        } else {
+          setOpenTabs([{ id: 'workspace-overview', title: manifest.name }]);
+          setActiveTabId('workspace-overview');
+        }
+      } else {
+        // Fallback for non-supporting browsers
+        setFolderModalState({ isOpen: true, mode: 'open' });
+      }
+    } catch (err: unknown) {
+      console.error('Error opening workspace:', err);
+      setFolderModalState({ isOpen: true, mode: 'open' });
+    }
+  };
+
+  const handleRefreshFolder = async () => {
+    if (!workspaceFolder?.handle) return;
+    try {
+      const scannedItems = await scanWorkspaceFiles(workspaceFolder.handle);
+      const files: WorkspaceFile[] = scannedItems.map((item) => ({
+        name: item.name,
+        isDir: item.kind === 'directory',
+        path: item.relativePath,
+        size: item.size,
+        extension: item.extension,
+        handle: item.handle,
+      }));
+
+      setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
+    } catch (err) {
+      console.warn('Failed to refresh folder:', err);
+    }
+  };
+
+  const handleRenameWorkspace = async (newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed || !workspaceFolder) return;
+
+    const updatedFolder: WorkspaceFolder = {
+      ...workspaceFolder,
+      name: trimmed,
+    };
+    setWorkspaceFolder(updatedFolder);
+
+    // Update in Dexie
+    if (workspaceFolder.id) {
+      await db.workspaces.update(workspaceFolder.id, {
+        name: trimmed,
+        updatedAt: Date.now(),
+      });
+    }
+
+    // Update on disk if handle exists
+    if (workspaceFolder.handle) {
+      try {
+        await saveWorkspaceManifest(workspaceFolder.handle, {
+          version: 1,
+          id: workspaceFolder.id || `ws-${Date.now()}`,
+          name: trimmed,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      } catch (err) {
+        console.warn('Could not update manifest on disk:', err);
+      }
+    }
+  };
+
+  const handleOpenFile = async (file: WorkspaceFile) => {
+    if (file.isDir || !file.handle) return;
+
+    if (file.handle.kind === 'file') {
+      const fileHandle = file.handle as FileSystemFileHandle;
+      try {
+        let content = '';
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+          content = await readTextFileHandle(fileHandle);
+        }
+        const tabId = file.path || file.name;
+        if (!openTabs.find((t) => t.id === tabId)) {
+          setOpenTabs((prev) => [...prev.filter((t) => t.id !== 'welcome'), { id: tabId, title: file.name, content }]);
+        }
+        setActiveTabId(tabId);
+      } catch (e) {
+        console.error('Error opening file:', e);
+      }
+    }
   };
 
   const handleNewFolderClick = () => {
-    setFolderModalState({ isOpen: true, mode: 'create' });
+    handleOpenFolderClick();
   };
 
   const handleFolderSubmit = (name: string) => {
@@ -114,6 +294,7 @@ export const App: React.FC = () => {
 
   const handleCloseFolder = () => {
     setWorkspaceFolder(null);
+    localStorage.removeItem('litsift2_active_workspace_id');
     setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
     setActiveTabId('welcome');
   };
@@ -235,6 +416,9 @@ export const App: React.FC = () => {
                   onNewFolderClick={handleNewFolderClick}
                   onCloseFolder={handleCloseFolder}
                   onOpenTab={handleOpenTab}
+                  onRenameWorkspace={handleRenameWorkspace}
+                  onRefreshFolder={handleRefreshFolder}
+                  onOpenFile={handleOpenFile}
                   onResizeStart={(e) => {
                     e.preventDefault();
                     isDraggingPrimary.current = true;

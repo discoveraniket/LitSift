@@ -19,6 +19,8 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 4. **Document Inspection (PDF.js)**: As a researcher, I want to open and inspect paper PDFs directly within the application workbench.
 5. **Scientific Typesetting (KaTeX)**: As a researcher, I want mathematical formulas and equations in abstracts and notes rendered accurately.
 6. **Bleeding-Edge Tech Stack**: As a developer/maintainer, I want the codebase strictly running on React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, and TanStack Table v8.
+7. **Ultra-Minimal Welcome Screen & Unified Folder Workspace**: As a researcher opening LitSift2 without an active workspace, I want an ultra-minimal landing screen with a single action button ("Open Workspace"). Selecting any local folder (new or existing) binds the directory via the File System Access API, initializes the project named after that folder, and allows in-app project renaming.
+8. **Agent-Triggered Workspace Operations**: As a researcher, I want the AI assistant in the right sidebar to autonomously trigger workspace onboarding when requested via natural language (deferred to later phase).
 
 ---
 
