@@ -1,0 +1,53 @@
+# LitSift2 Product Specification
+
+## 1. Product Summary
+LitSift2 is a modern, high-performance research literature screening and synthesis workbench. Forked from the Dialectic workbench architecture, LitSift2 provides researchers with an interactive tabular literature review environment, integrated PDF inspection, local-first IndexedDB persistence, KaTeX math formula rendering, and AI-assisted screening capabilities.
+
+---
+
+## 2. Target User
+- Academic researchers, postdocs, and graduate students conducting systematic literature reviews or meta-analyses.
+- R&D scientists synthesizing large corpora of technical papers.
+- Independent scholars needing an offline-first, high-density literature evaluation tool.
+
+---
+
+## 3. Core MVP User Stories
+1. **Workbench Shell & Branding**: As a researcher, I want an uncluttered, modern research workspace branded as LitSift2 with fast navigation across panels, sidebars, and activity views.
+2. **Workbench Layout & Full-Width Rounded Bottom Panel**: As a researcher, I want the bottom panel to span edge-to-edge across the bottom of the screen underneath the sidebars and editor area, and above the status bar. The panel itself is enclosed in a box with rounded corners (`rounded-lg border border-[#2b2b2b]`), with a centered horizontal triple-dot (`···`) resize sash above it, a unified dark theme (`#181818`) across the bottom panel, left panel, right panel, and status bar, and VS Code-native pill tab styling (title case, no icons, active grey rounded pill).
+3. **Local-First Persistence (Dexie.js v4 Blank Slate)**: Dexie.js v4 initialized as a clean, blank database container ready for custom schema definition.
+4. **Document Inspection (PDF.js)**: As a researcher, I want to open and inspect paper PDFs directly within the application workbench.
+5. **Scientific Typesetting (KaTeX)**: As a researcher, I want mathematical formulas and equations in abstracts and notes rendered accurately.
+6. **Bleeding-Edge Tech Stack**: As a developer/maintainer, I want the codebase strictly running on React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, and TanStack Table v8.
+
+---
+
+## 4. Explicit Out-of-Scope (MVP)
+- Premature database schema enforcement (Dexie database is kept in a clean blank state until custom schema is provided).
+- Multi-user collaboration with cloud backend sync (PostgreSQL/Supabase) — deferred to post-MVP.
+- Paid external bibliographic API integrations (Crossref, Semantic Scholar, OpenAlex).
+
+---
+
+## 5. Tech Stack & Architecture
+- **UI Framework**: React 19 (`react`, `react-dom`)
+- **Language**: TypeScript 5.7+ (`typescript`, strict typing)
+- **Bundler & Dev Server**: Vite 6 (`vite`, `@vitejs/plugin-react`)
+- **Styling**: Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`)
+- **Tabular Data Engine**: TanStack Table v8 (`@tanstack/react-table`)
+- **Document Viewing**: PDF.js (`pdfjs-dist`)
+- **Math Engine**: KaTeX (`katex`, `@types/katex`)
+- **Layout Architecture**: Full-width edge-to-edge bottom panel spanning underneath top tiles (Left Sidebar + Editor Area + Right Sidebar) and above the Status Bar. The bottom panel is housed in a rounded box (`rounded-lg border border-[#2b2b2b]`) with an inter-panel horizontal sash featuring a centered `···` cursor handle. Unified dark theme (`#181818`) across Left Sidebar, Right Sidebar, Bottom Panel, and Status Bar. Authentic VS Code tab aesthetics (title case tabs without icons, rounded pill active indicator, compact right-aligned window actions).
+
+---
+
+## 6. Primary Data Models (Deferred / Blank Slate)
+```typescript
+// Blank Dexie v4 container — custom schema deferred by user request
+export class LitSiftDatabase extends Dexie {
+  constructor() {
+    super('LitSift2Database');
+  }
+}
+```
+
