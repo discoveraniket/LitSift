@@ -2,6 +2,7 @@ import React from 'react';
 import { 
   Menu,
   Files, 
+  FileSearch,
   Search, 
   GitFork, 
   Play,
@@ -22,7 +23,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
 }) => {
   const topNavItems: Array<{ id: ActivityBarItem; label: string; icon: React.ReactNode }> = [
     { id: 'explorer', label: 'Explorer (Ctrl+Shift+E)', icon: <Files className="w-5 h-5" /> },
-    { id: 'search', label: 'Search (Ctrl+Shift+F)', icon: <Search className="w-5 h-5" /> },
+    { id: 'paper-search', label: 'Paper Search (Open Access)', icon: <FileSearch className="w-5 h-5" /> },
+    { id: 'search', label: 'Search in Workspace (Ctrl+Shift+F)', icon: <Search className="w-5 h-5" /> },
     { id: 'source-control', label: 'Source Control (Ctrl+Shift+G)', icon: <GitFork className="w-5 h-5" /> },
     { id: 'run-debug', label: 'Run and Debug (Ctrl+Shift+D)', icon: <Play className="w-5 h-5" /> },
     { id: 'extensions', label: 'Extensions (Ctrl+Shift+X)', icon: <Boxes className="w-5 h-5" /> },
@@ -47,7 +49,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
               key={item.id}
               onClick={() => onSelectItem(item.id)}
               title={item.label}
-              className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors ${
+              className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                 isActive 
                   ? 'bg-[#383838] text-white shadow-sm' 
                   : 'text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50'

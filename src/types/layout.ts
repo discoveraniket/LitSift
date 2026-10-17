@@ -1,5 +1,6 @@
 export type ActivityBarItem = 
   | 'explorer' 
+  | 'paper-search'
   | 'search' 
   | 'source-control' 
   | 'run-debug'

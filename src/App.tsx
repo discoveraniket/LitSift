@@ -58,6 +58,17 @@ export const App: React.FC = () => {
 
   // Activity Bar Navigation Click
   const handleSelectActivityItem = (item: ActivityBarItem) => {
+    if (item === 'paper-search') {
+      if (!openTabs.find((t) => t.id === 'search-import')) {
+        setOpenTabs((prev) => [...prev, { id: 'search-import', title: 'Search & Import' }]);
+      }
+      setActiveTabId('search-import');
+      setActiveActivityItem('paper-search');
+      setIsPrimarySidebarOpen(true);
+      setIsActivityBarVisible(true);
+      return;
+    }
+
     if (activeActivityItem === item && isPrimarySidebarOpen) {
       setIsPrimarySidebarOpen(false);
     } else {
@@ -96,9 +107,14 @@ export const App: React.FC = () => {
       if (remaining.length > 0) {
         setActiveTabId(remaining[remaining.length - 1].id);
       } else {
-        // When all tabs are closed, return to the Welcome landing tab
-        setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
-        setActiveTabId('welcome');
+        // When all tabs are closed: show Search & Import if workspace is open, otherwise Welcome
+        if (workspaceFolder) {
+          setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+          setActiveTabId('search-import');
+        } else {
+          setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
+          setActiveTabId('welcome');
+        }
       }
     }
   };
@@ -133,6 +149,8 @@ export const App: React.FC = () => {
             });
             setIsPrimarySidebarOpen(true);
             setActiveActivityItem('explorer');
+            setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+            setActiveTabId('search-import');
           }
         }
       } catch (e) {
@@ -186,14 +204,9 @@ export const App: React.FC = () => {
         setIsPrimarySidebarOpen(true);
         setActiveActivityItem('explorer');
 
-        // Open first file if any, or overview tab
-        const firstFile = files.find((f) => !f.isDir);
-        if (firstFile) {
-          handleOpenFile(firstFile);
-        } else {
-          setOpenTabs([{ id: 'workspace-overview', title: manifest.name }]);
-          setActiveTabId('workspace-overview');
-        }
+        // Always present the Search & Import canvas immediately so the user can search and ingest papers
+        setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+        setActiveTabId('search-import');
       } else {
         // Fallback for non-supporting browsers
         setFolderModalState({ isOpen: true, mode: 'open' });
@@ -462,6 +475,8 @@ export const App: React.FC = () => {
                 onOpenFolder={handleOpenFolderClick}
                 onNewFolder={handleNewFolderClick}
                 onNewFile={handleNewFile}
+                workspaceDirHandle={workspaceFolder?.handle}
+                onRefreshFolder={handleRefreshFolder}
               />
             </div>
           </div>

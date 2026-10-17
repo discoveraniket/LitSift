@@ -21,11 +21,15 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 6. **Bleeding-Edge Tech Stack**: As a developer/maintainer, I want the codebase strictly running on React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, and TanStack Table v8.
 7. **Ultra-Minimal Welcome Screen & Unified Folder Workspace**: As a researcher opening LitSift2 without an active workspace, I want an ultra-minimal landing screen with a single action button ("Open Workspace"). Selecting any local folder (new or existing) binds the directory via the File System Access API, initializes the project named after that folder, and allows in-app project renaming.
 8. **Agent-Triggered Workspace Operations**: As a researcher, I want the AI assistant in the right sidebar to autonomously trigger workspace onboarding when requested via natural language (deferred to later phase).
+9. **Ultra-Minimal Paper Ingestion & Open Access Downloader**: As a researcher, I want an ultra-minimal search canvas in the editor area with a unified Omnibox supporting OA search and DOI/PMID/PMCID resolution, compact list rows with collapsible details, batch import categorized into Success and Failure groups, local drag-and-drop file support, and remaining on the search page for continuous corpus building.
+10. **Activity Bar Integration & Formatted Paper Cards**: As a researcher, I want a dedicated Paper Search icon (`FileSearch`) in the Activity Bar to quickly jump to the search canvas, an automatic search canvas landing view when opening any folder (never auto-opening internal `litsift.json`), and beautifully formatted paper result cards featuring structured abstract headings (Background, Methods, Results, Conclusion) and interactive clickable badge pills for DOI, PMCID, PMID, and full-text JATS XML.
+11. **Batch Selection Checkboxes & Selective Ingestion**: As a researcher reviewing search or batch import results, I want individual checkboxes per paper and a "Select All" checkbox in the group header with live selection counts, allowing me to selectively import papers via an "Import Selected (N)" action. Also, HTML formatting tags and entities in paper titles are automatically stripped and decoded.
 
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)
 - Premature database schema enforcement (Dexie database is kept in a clean blank state until custom schema is provided).
+- Data Extraction Grid (Matrix for structured variable extraction from articles): Decoupled and deferred to downstream synthesis phase to eliminate confusion during initial paper search, ingestion, and corpus building.
 - Multi-user collaboration with cloud backend sync (PostgreSQL/Supabase) — deferred to post-MVP.
 - Paid external bibliographic API integrations (Crossref, Semantic Scholar, OpenAlex).
 

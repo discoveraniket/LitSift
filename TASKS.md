@@ -55,3 +55,24 @@
 - [x] Task 10.3: Update Dexie schema (`src/services/db.ts`) and wire folder onboarding in `App.tsx` (auto-name project from folder, store directory handle, allow project renaming from UI).
 - [x] Task 10.4: Verify complete build (`tsc -b && vite build`) and test selecting a folder, scanning contents, and project renaming.
 
+## Phase 11: Decouple Extraction Grid & Paper Search Ingestion Canvas
+- [x] Task 11.1: Remove `Filtered Grid` tab from `BottomPanel.tsx` and retire grid placeholder, focusing the bottom panel purely on Output / Telemetry.
+- [x] Task 11.2: Align and finalize Paper Ingestion UI/UX requirements (Omnibox, compact list rows with collapsible details, batch Success/Failure groups, drag-and-drop zone, stay on search page).
+- [x] Task 11.3: Implement Open Access & Bibliographic API Service (`src/services/openAccessService.ts`) to query Europe PMC / OpenAlex for keywords and resolve DOIs, PMIDs, and PMCIDs.
+- [x] Task 11.4: Implement the ultra-minimal `PaperSearchCanvas.tsx` component with Omnibox, collapsible row details, batch Success/Failure grouping, and drag & drop file import.
+- [x] Task 11.5: Wire `PaperSearchCanvas` into `App.tsx` and `EditorArea.tsx` when a workspace is active, test local folder streaming (`papers/`), and verify complete build (`tsc -b && vite build`).
+
+## Phase 12: Search Page Ingestion UX Polish & Activity Bar Integration
+- [x] Task 12.1: Fix empty folder auto-open logic in `App.tsx` and `fileSystemService.ts` to ensure `litsift.json` is never auto-opened and the Search & Import canvas defaults as visible.
+- [x] Task 12.2: Integrate Paper Search as a dedicated top-level Activity Bar item in `App.tsx` and `PrimarySideBar.tsx` with dedicated sidebar view and canvas tab activation.
+- [x] Task 12.3: Restyle and format search results in `PaperSearchCanvas.tsx` with structured abstract sections, interactive metadata badge pills (DOI, PMC, PMID, XML), and refined card typography.
+- [x] Task 12.4: Verify complete build (`tsc -b && vite build`) and confirm UI behavior.
+
+## Phase 13: Batch Selection & Multi-Paper Import Checkboxes
+- [x] Task 13.1: Add selection state management, individual row checkboxes, and "Select All" checkbox in `PaperSearchCanvas.tsx` and `PaperResultCard.tsx`.
+- [x] Task 13.2: Transform "Import All" button to "Import Selected (N)" action with batch execution, disabled zero-selection state, and clean entity decoding for titles.
+- [x] Task 13.3: Verify complete build (`tsc -b && vite build`) and test batch selection and import flow.
+
+
+
+

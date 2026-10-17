@@ -35,6 +35,8 @@ const IGNORED_NAMES = new Set([
   '__MACOSX',
   '.DS_Store',
   'Thumbs.db',
+  'litsift.json',
+  '.litsift',
 ]);
 
 /**
@@ -109,7 +111,14 @@ export async function scanWorkspaceFiles(
   };
 
   for await (const [name, handle] of iterableDir.entries()) {
-    if (IGNORED_NAMES.has(name) || name.startsWith('.')) {
+    const lowerName = name.toLowerCase();
+    if (
+      IGNORED_NAMES.has(lowerName) ||
+      IGNORED_NAMES.has(name) ||
+      name.startsWith('.') ||
+      lowerName.endsWith('.meta.json') ||
+      lowerName === 'litsift.json'
+    ) {
       continue;
     }
 

@@ -1,0 +1,64 @@
+import React from 'react';
+import { Search, Loader2, X } from 'lucide-react';
+import { InputDetectionKind } from '../../services/openAccessService';
+
+interface SearchOmniboxProps {
+  query: string;
+  onChangeQuery: (val: string) => void;
+  onClear: () => void;
+  onSubmit: (e?: React.FormEvent) => void;
+  isLoading: boolean;
+  inputKind: InputDetectionKind;
+}
+
+export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
+  query,
+  onChangeQuery,
+  onClear,
+  onSubmit,
+  isLoading,
+  inputKind,
+}) => {
+  return (
+    <form onSubmit={onSubmit} className="w-full relative">
+      <div className="flex items-center bg-[#252526] border border-[#3c3c3c] focus-within:border-[#007acc] rounded-lg shadow-sm transition-all px-3.5 py-2.5">
+        <Search className="w-4 h-4 text-[#858585] flex-shrink-0 mr-3" />
+        <textarea
+          rows={inputKind === 'batch' ? 3 : 1}
+          value={query}
+          onChange={(e) => onChangeQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && inputKind !== 'batch') {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
+          placeholder="Search Open Access papers, or paste DOI, PMID, PMC ID (one or multiple lines)..."
+          className="w-full bg-transparent text-xs text-white placeholder-[#6e7681] focus:outline-none resize-none leading-5"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="p-1 hover:text-white text-[#858585] transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={!query.trim() || isLoading}
+          className="ml-2 px-3 py-1.5 bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
+        >
+          {isLoading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <span>Search</span>
+          )}
+        </button>
+      </div>
+    </form>
+  );
+};
+
+export default SearchOmnibox;

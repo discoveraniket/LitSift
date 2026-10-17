@@ -5,10 +5,12 @@ import {
   MoreHorizontal, 
   FileCode,
   File,
-  ChevronRight
+  ChevronRight,
+  Search,
 } from 'lucide-react';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
+import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 
 interface EditorAreaProps {
@@ -19,6 +21,8 @@ interface EditorAreaProps {
   onOpenFolder: () => void;
   onNewFolder: () => void;
   onNewFile: () => void;
+  workspaceDirHandle?: FileSystemDirectoryHandle;
+  onRefreshFolder?: () => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -29,18 +33,22 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onOpenFolder,
   onNewFolder,
   onNewFile,
+  workspaceDirHandle,
+  onRefreshFolder,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
+  const isSearchActive = activeTabId === 'search-import';
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
-      {/* Editor Tab Bar: Inactive background #2b2b2b, Active tab #1f1f1f flush with top/left */}
+      {/* Editor Tab Bar */}
       <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
         <div className="flex items-center h-full overflow-x-auto overflow-y-hidden">
           {openTabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isWelcome = tab.id === 'welcome';
+            const isSearch = tab.id === 'search-import';
             const isFirst = index === 0;
 
             return (
@@ -59,6 +67,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               >
                 {isWelcome ? (
                   <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
+                ) : isSearch ? (
+                  <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
                 ) : tab.title.endsWith('.md') ? (
                   <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                 ) : (
@@ -76,7 +86,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Bottom-right concave fillet curve (scoop) */}
+                {/* Bottom-right concave fillet curve */}
                 {isActive && (
                   <svg 
                     style={{
@@ -95,7 +105,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </svg>
                 )}
 
-                {/* Bottom-left concave fillet curve (if not first tab) */}
+                {/* Bottom-left concave fillet curve */}
                 {isActive && !isFirst && (
                   <svg 
                     style={{
@@ -129,8 +139,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         </div>
       </div>
 
-      {/* Breadcrumbs bar (only shown when viewing a file, not welcome page) */}
-      {!isWelcomeActive && activeTab && (
+      {/* Breadcrumbs bar (only shown when viewing a file, not welcome or search) */}
+      {!isWelcomeActive && !isSearchActive && activeTab && (
         <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
           <span className="hover:text-white cursor-pointer">workspace</span>
           <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
@@ -145,6 +155,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onOpenFolder={onOpenFolder}
             onNewFolder={onNewFolder}
             onNewFile={onNewFile}
+          />
+        ) : isSearchActive ? (
+          <PaperSearchCanvas
+            workspaceDirHandle={workspaceDirHandle}
+            onRefreshFolder={onRefreshFolder}
           />
         ) : (
           /* Editor Canvas with line numbers or rendered document */
@@ -167,7 +182,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <div className="text-[#6a9955]">// File: {activeTab?.title}</div>
                   <div>&nbsp;</div>
                   <div><span className="text-[#569cd6]">export default function</span> <span className="text-[#dcdcaa]">WorkspaceModule</span>() &#123;</div>
-                  <div className="pl-4 text-[#ce9178]">"use strict";</div>
+                  <div className="pl-4 text-[#ce9178]">&quot;use strict&quot;;</div>
                   <div className="pl-4"><span className="text-[#c586c0]">return</span> <span className="text-[#4ec9b0]">null</span>;</div>
                   <div>&#125;</div>
                 </div>

@@ -10,7 +10,8 @@ import {
   RefreshCw,
   FileText,
   Table,
-  Check
+  Check,
+  FileSearch,
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 
@@ -70,6 +71,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     switch (activeView) {
       case 'explorer':
         return workspaceFolder ? `Explorer: ${workspaceFolder.name}` : 'Explorer';
+      case 'paper-search':
+        return 'Paper Search';
       case 'search':
         return 'Search';
       case 'source-control':
@@ -296,6 +299,33 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               )}
             </div>
           </>
+        )}
+
+        {/* Paper Search View */}
+        {activeView === 'paper-search' && (
+          <div className="p-3 space-y-3">
+            <div className="text-[11px] text-[#858585] leading-relaxed">
+              Query millions of open access biomedical and scientific papers via Europe PMC & OpenAlex.
+            </div>
+            <button
+              onClick={() => onOpenTab('search-import', 'Search & Import')}
+              className="w-full py-1.5 px-3 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
+            >
+              <FileSearch className="w-3.5 h-3.5" />
+              <span>Open Search Canvas</span>
+            </button>
+            <div className="pt-2 border-t border-[#2b2b2b] space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e7681]">Supported Inputs</div>
+              <ul className="text-[11px] text-[#858585] space-y-1">
+                <li>• Free-text keywords & queries</li>
+                <li>• DOIs (<span className="font-mono text-[#a5d6ff]">10.1016/...</span>)</li>
+                <li>• PubMed IDs (<span className="font-mono text-[#a5d6ff]">38189543</span>)</li>
+                <li>• PMC IDs (<span className="font-mono text-[#a5d6ff]">PMC10772984</span>)</li>
+                <li>• Batch multi-line identifiers</li>
+                <li>• Direct PDF / CSV drag & drop</li>
+              </ul>
+            </div>
+          </div>
         )}
 
         {/* Search View */}
