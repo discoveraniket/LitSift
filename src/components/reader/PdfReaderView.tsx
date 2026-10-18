@@ -198,7 +198,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   // Set up intersection observer for lazy rendering of visible and nearby pages
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || numPages === 0) return;
+    if (!container || numPages === 0 || loading) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -233,7 +233,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       {
         root: container,
         rootMargin: '600px 0px 600px 0px',
-        threshold: [0, 0.1],
+        threshold: [0, 0.05],
       }
     );
 
@@ -243,42 +243,87 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     return () => {
       observer.disconnect();
     };
-  }, [numPages, scale]);
+  }, [numPages, scale, loading]);
 
-  // Track scroll position to update current page indicator
+  // Track scroll position to update current page indicator and dynamically render nearby pages
   const handleScroll = useCallback(() => {
-    if (isUserScrollingRef.current) return;
     const container = containerRef.current;
     if (!container) return;
 
-    const containerTop = container.getBoundingClientRect().top;
+    const containerRect = container.getBoundingClientRect();
+    const containerTop = containerRect.top;
     const pageElements = Array.from(container.querySelectorAll('[data-page-number]'));
 
+    // Dynamic proximity fallback: ensure any page within or approaching viewport is marked visible
+    const buffer = 600;
+    const viewTop = containerRect.top - buffer;
+    const viewBottom = containerRect.bottom + buffer;
+
+    const nearbyPages: number[] = [];
     let activePage = 1;
     let minDistance = Infinity;
 
     pageElements.forEach((el) => {
       const rect = el.getBoundingClientRect();
-      const distance = Math.abs(rect.top - containerTop);
-      if (distance < minDistance) {
-        minDistance = distance;
-        const pageNum = Number(el.getAttribute('data-page-number'));
-        if (pageNum) activePage = pageNum;
+      const pageNum = Number(el.getAttribute('data-page-number'));
+      if (pageNum) {
+        if (rect.bottom >= viewTop && rect.top <= viewBottom) {
+          nearbyPages.push(pageNum);
+        }
+
+        const distance = Math.abs(rect.top - containerTop);
+        if (distance < minDistance) {
+          minDistance = distance;
+          activePage = pageNum;
+        }
       }
     });
 
-    setCurrentPage(activePage);
-    window.dispatchEvent(
-      new CustomEvent('litsift-pdf-page-changed', {
-        detail: { pageNumber: activePage, fileName },
-      })
-    );
-  }, []);
+    if (nearbyPages.length > 0) {
+      setVisiblePages((prev) => {
+        let changed = false;
+        const next = new Set(prev);
+        nearbyPages.forEach((p) => {
+          if (!next.has(p)) {
+            next.add(p);
+            changed = true;
+          }
+          if (p > 1 && !next.has(p - 1)) {
+            next.add(p - 1);
+            changed = true;
+          }
+          if (p < numPages && !next.has(p + 1)) {
+            next.add(p + 1);
+            changed = true;
+          }
+        });
+        return changed ? next : prev;
+      });
+    }
+
+    if (!isUserScrollingRef.current) {
+      setCurrentPage(activePage);
+      window.dispatchEvent(
+        new CustomEvent('litsift-pdf-page-changed', {
+          detail: { pageNumber: activePage, fileName },
+        })
+      );
+    }
+  }, [fileName, numPages]);
 
   // Jump to specific page
   const scrollToPage = useCallback((pageNum: number) => {
     const container = containerRef.current;
     if (!container) return;
+
+    // Immediately mark target page and adjacent pages as visible to eliminate blank flash
+    setVisiblePages((prev) => {
+      const next = new Set(prev);
+      next.add(pageNum);
+      if (pageNum > 1) next.add(pageNum - 1);
+      if (pageNum < numPages) next.add(pageNum + 1);
+      return next;
+    });
 
     const targetEl = container.querySelector(`[data-page-number="${pageNum}"]`);
     if (targetEl) {
@@ -289,9 +334,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       scrollTimeoutRef.current = setTimeout(() => {
         isUserScrollingRef.current = false;
-      }, 700);
+      }, 800);
     }
-  }, []);
+  }, [numPages]);
 
   // Listen to external jump-to-page events (e.g. from TOC / outline clicks)
   useEffect(() => {
@@ -342,7 +387,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   }, [blobUrl]);
 
   return (
-    <div className="relative flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans overflow-hidden select-text">
+    <div className="relative flex flex-col h-full w-full bg-[#1f1f1f] text-[#cccccc] font-sans overflow-hidden select-text">
       {/* Main Continuous PDF Scroll Area - starting right at the top */}
       <div
         ref={containerRef}

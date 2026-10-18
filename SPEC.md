@@ -80,7 +80,7 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 - **Tabular Data Engine**: TanStack Table v8 (`@tanstack/react-table`)
 - **Document Viewing**: PDF.js (`pdfjs-dist`)
 - **Math Engine**: KaTeX (`katex`, `@types/katex`)
-- **Layout Architecture**: Full-width edge-to-edge bottom panel spanning underneath top tiles (Left Sidebar + Editor Area + Right Sidebar) and above the Status Bar. The bottom panel is housed in a rounded box (`rounded-lg border border-[#2b2b2b]`) with an inter-panel horizontal sash featuring a centered `···` cursor handle. Unified dark theme (`#181818`) across Left Sidebar, Right Sidebar, Bottom Panel, and Status Bar. Authentic VS Code tab aesthetics (title case tabs without icons, rounded pill active indicator, compact right-aligned window actions).
+- **Layout Architecture**: Full-width edge-to-edge bottom panel spanning underneath top tiles (Left Sidebar + Editor Area + Right Sidebar) and above the Status Bar. The bottom panel is housed in a rounded box (`rounded-lg border border-[#2b2b2b]`) with an inter-panel horizontal sash featuring a centered `···` cursor handle. Unified dark theme (`#181818`) across Left Sidebar, Right Sidebar, Bottom Panel, and Status Bar; consistent central reading canvas background (`#1f1f1f`) across both Markdown and continuous PDF viewer. Authentic VS Code tab aesthetics (title case tabs without icons, rounded pill active indicator, compact right-aligned window actions). Continuous PDF rendering uses an IntersectionObserver lifecycle tied to document load completion with scroll fallbacks for responsive, jitter-free multi-page rendering.
 
 ---
 

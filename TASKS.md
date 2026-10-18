@@ -192,6 +192,13 @@
 - [x] Task 30.4: Update TOC section navigation in `PrimarySideBar.tsx` to smoothly jump to page in PDF view or scroll to heading anchor in Markdown view based on active format.
 - [x] Task 30.5: Verify complete build (`tsc -b && vite build`) and confirm bidirectional TOC synchronization when toggling between Markdown and PDF views.
 
+## Phase 31: PDF Reader Visual Consistency & Lazy-Load Lifecycle Fix
+- [x] Task 31.1: Align `PdfReaderView.tsx` container background color to `#1f1f1f`, ensuring uniform background aesthetics with `MarkdownReaderView.tsx` and the editor tab area.
+- [x] Task 31.2: Fix lazy-rendering `IntersectionObserver` in `PdfReaderView.tsx` by adding `loading` to its dependency array so page elements are properly observed immediately once document loading completes.
+- [x] Task 31.3: Add viewport-proximity fallback in `handleScroll` to ensure scrolling dynamically activates and renders newly visible pages even before observer batch ticks.
+- [x] Task 31.4: Verify complete build (`tsc -b && vite build`) and confirm identical dark backgrounds and smooth multi-page continuous PDF scrolling.
+
+
 
 
 
