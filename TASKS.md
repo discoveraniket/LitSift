@@ -171,6 +171,13 @@
 - [x] Task 27.3: If no PDF files are found (empty folder or no literature files), maintain the default onboarding sequence by opening the `Search & Import` canvas.
 - [x] Task 27.4: Verify complete build (`tsc -b && vite build`) and test both empty folders and folders containing PDFs.
 
+## Phase 28: Root PDF Organization & Markdown Subfolder Migration
+- [x] Task 28.1: Update `litsift.json` manifest schema and helper utilities in `src/services/fileSystemService.ts` to include the `papers` registry map (mapping `paperId`, `pdfPath`, `mdPath`, `doi`, `title`).
+- [x] Task 28.2: Update paper ingestion, auto-download, and local attachment pipeline in `src/services/openAccessService.ts` to save PDFs to the workspace root (`/{name}.pdf`) and Markdown files to `markdown/{name}.md`, with persistent IDs in `.litsift/`.
+- [x] Task 28.3: Update reader format detection and companion rehydration in `src/utils/paperReaderUtils.ts` and `src/components/reader/PaperReaderContainer.tsx` to resolve companion files across root (`/{fileBase}.pdf`), `markdown/{fileBase}.md`, and legacy `papers/` fallback.
+- [x] Task 28.4: Implement in-app PDF rename action and cascading synchronization (renaming root PDF automatically renames `markdown/{name}.md`, updates `litsift.json`, and refreshes open tabs).
+- [x] Task 28.5: Verify complete build (`tsc -b && vite build`) and test root PDF placement, `markdown/` storage, and rename cascade behavior.
+
 
 
 

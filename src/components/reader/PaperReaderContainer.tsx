@@ -96,20 +96,28 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
           const file = await fileHandle.getFile();
           text = await file.text();
         } else if (workspaceDirHandle) {
-          // Look for {fileBase}.md in papers/
+          // Look for {fileBase}.md in markdown/
           try {
-            const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
-            const fh = await papersDir.getFileHandle(`${fileBase}.md`);
+            const mdDir = await workspaceDirHandle.getDirectoryHandle('markdown');
+            const fh = await mdDir.getFileHandle(`${fileBase}.md`);
             const file = await fh.getFile();
             text = await file.text();
           } catch {
-            // Look for {fileBase}.md in root workspace
+            // Look for {fileBase}.md in papers/ (legacy)
             try {
-              const fh = await workspaceDirHandle.getFileHandle(`${fileBase}.md`);
+              const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+              const fh = await papersDir.getFileHandle(`${fileBase}.md`);
               const file = await fh.getFile();
               text = await file.text();
             } catch {
-              // Companion markdown not found on disk
+              // Look for {fileBase}.md in root workspace
+              try {
+                const fh = await workspaceDirHandle.getFileHandle(`${fileBase}.md`);
+                const file = await fh.getFile();
+                text = await file.text();
+              } catch {
+                // Companion markdown not found on disk
+              }
             }
           }
         }
@@ -267,39 +275,39 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
               rawFileName.endsWith('.pdf') ? rawFileName : `${rawFileName}.pdf`,
             ];
 
-            // Search inside papers/
-            try {
-              const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
-              for (const cand of candidates) {
-                if (found) break;
-                try {
-                  const pdfHandle = await papersDir.getFileHandle(cand);
-                  const file = await pdfHandle.getFile();
-                  if (!isCancelled) {
-                    setPdfBlob(file);
-                    setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
-                    found = true;
-                    break;
-                  }
-                } catch {}
-              }
-            } catch {}
+            // Search root workspace directory first
+            for (const cand of candidates) {
+              if (found) break;
+              try {
+                const pdfHandle = await workspaceDirHandle.getFileHandle(cand);
+                const file = await pdfHandle.getFile();
+                if (!isCancelled) {
+                  setPdfBlob(file);
+                  setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+                  found = true;
+                  break;
+                }
+              } catch {}
+            }
 
-            // Search root workspace directory
+            // Search inside papers/ (legacy fallback)
             if (!found) {
-              for (const cand of candidates) {
-                if (found) break;
-                try {
-                  const pdfHandle = await workspaceDirHandle.getFileHandle(cand);
-                  const file = await pdfHandle.getFile();
-                  if (!isCancelled) {
-                    setPdfBlob(file);
-                    setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
-                    found = true;
-                    break;
-                  }
-                } catch {}
-              }
+              try {
+                const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+                for (const cand of candidates) {
+                  if (found) break;
+                  try {
+                    const pdfHandle = await papersDir.getFileHandle(cand);
+                    const file = await pdfHandle.getFile();
+                    if (!isCancelled) {
+                      setPdfBlob(file);
+                      setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+                      found = true;
+                      break;
+                    }
+                  } catch {}
+                }
+              } catch {}
             }
           }
         } catch (e) {

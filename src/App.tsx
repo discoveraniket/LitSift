@@ -15,7 +15,8 @@ import {
   saveWorkspaceManifest, 
   readTextFileHandle, 
   isFileSystemAccessSupported, 
-  verifyHandlePermission 
+  verifyHandlePermission,
+  renamePaperWithCascade 
 } from './services/fileSystemService';
 import { db } from './services/db';
 import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
@@ -484,6 +485,44 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
     }
   };
 
+  const handleRenameFile = async (file: WorkspaceFile, newName: string) => {
+    if (!workspaceFolder?.handle) return;
+    const res = await renamePaperWithCascade(workspaceFolder.handle, file.name, newName);
+    if (res.success) {
+      const oldBase = getPaperFileBase(file.path || file.name);
+      const newBase = getPaperFileBase(res.newPdfName);
+
+      // Update tabs matching oldBase
+      setOpenTabs((prev) =>
+        prev.map((tab) => {
+          if (getPaperFileBase(tab.path || tab.title) === oldBase) {
+            const isPdf = tab.title.toLowerCase().endsWith('.pdf');
+            const updatedTitle = isPdf ? `${newBase}.pdf` : `${newBase}.md`;
+            const updatedPath = isPdf ? `${newBase}.pdf` : `markdown/${newBase}.md`;
+            return {
+              ...tab,
+              id: updatedPath,
+              title: updatedTitle,
+              path: updatedPath,
+            };
+          }
+          return tab;
+        })
+      );
+
+      // Update activeTabId if needed
+      setActiveTabId((prev) => {
+        if (getPaperFileBase(prev) === oldBase) {
+          const isPdf = prev.toLowerCase().endsWith('.pdf');
+          return isPdf ? `${newBase}.pdf` : `markdown/${newBase}.md`;
+        }
+        return prev;
+      });
+
+      await handleRefreshFolder();
+    }
+  };
+
   const handleOpenFile = async (file: WorkspaceFile) => {
     if (file.isDir || !file.handle) return;
 
@@ -715,6 +754,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
                   onRenameWorkspace={handleRenameWorkspace}
                   onRefreshFolder={handleRefreshFolder}
                   onOpenFile={handleOpenFile}
+                  onRenameFile={handleRenameFile}
                   onResizeStart={(e) => {
                     e.preventDefault();
                     isDraggingPrimary.current = true;

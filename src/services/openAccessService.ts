@@ -284,6 +284,7 @@ import {
   generateBioCJson,
   generateLlmPromptFormat,
 } from './paperFormatService';
+import { registerPaperInManifest } from './fileSystemService';
 
 /**
  * Stream & download an Open Access paper into the workspace folder:
@@ -295,10 +296,11 @@ export async function downloadPaperToWorkspaceFolder(
   paper: SearchResultPaper
 ): Promise<{ pdfSaved: boolean; mdSaved: boolean; error?: string }> {
   const fileBase = sanitizePaperFilename(paper.title, paper.pmcid || paper.pmid || paper.id);
+  const paperId = paper.pmcid || paper.pmid || (paper.doi ? 'doi_' + paper.doi.replace(/[^a-zA-Z0-9]/g, '_') : 'p_' + Date.now());
 
   try {
-    // 1. Get or create visible "papers/" subfolder in workspace
-    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
+    // 1. Get or create visible "markdown/" subfolder in workspace
+    const markdownDir = await workspaceDirHandle.getDirectoryHandle('markdown', { create: true });
 
     // 2. Get or create hidden ".litsift/" subfolders for machine JSON & LLM context
     const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift', { create: true });
@@ -329,8 +331,8 @@ export async function downloadPaperToWorkspaceFolder(
     const bioCJson = generateBioCJson(doc);
     const llmContent = generateLlmPromptFormat(doc);
 
-    // 6. Write visible human-friendly Markdown: papers/{fileBase}.md
-    const mdFileHandle = await papersDir.getFileHandle(`${fileBase}.md`, { create: true });
+    // 6. Write visible human-friendly Markdown: markdown/{fileBase}.md
+    const mdFileHandle = await markdownDir.getFileHandle(`${fileBase}.md`, { create: true });
     const mdWritable = await (mdFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
@@ -338,29 +340,29 @@ export async function downloadPaperToWorkspaceFolder(
     await mdWritable.close();
     mdSaved = true;
 
-    // 7. Write hidden machine-readable BioC JSON: .litsift/data/{fileBase}.json
-    const jsonFileHandle = await dataDir.getFileHandle(`${fileBase}.json`, { create: true });
+    // 7. Write hidden machine-readable BioC JSON: .litsift/data/{paperId}.json
+    const jsonFileHandle = await dataDir.getFileHandle(`${paperId}.json`, { create: true });
     const jsonWritable = await (jsonFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
     await jsonWritable.write(bioCJson);
     await jsonWritable.close();
 
-    // 8. Write hidden token-optimized LLM format: .litsift/llm/{fileBase}.llm.txt
-    const llmFileHandle = await llmDir.getFileHandle(`${fileBase}.llm.txt`, { create: true });
+    // 8. Write hidden token-optimized LLM format: .litsift/llm/{paperId}.llm.txt
+    const llmFileHandle = await llmDir.getFileHandle(`${paperId}.llm.txt`, { create: true });
     const llmWritable = await (llmFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
     await llmWritable.write(llmContent);
     await llmWritable.close();
 
-    // 9. Download PDF if available: papers/{fileBase}.pdf
+    // 9. Download PDF if available: /{fileBase}.pdf (directly in project root)
     if (paper.pdfUrl) {
       try {
         const pdfResp = await fetch(paper.pdfUrl);
         if (pdfResp.ok) {
           const blob = await pdfResp.blob();
-          const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
+          const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
           const pdfWritable = await (pdfFileHandle as unknown as {
             createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
           }).createWritable();
@@ -371,6 +373,25 @@ export async function downloadPaperToWorkspaceFolder(
       } catch (pdfErr) {
         console.warn('Direct PDF download skipped (CORS/Paywall), Markdown and BioC saved:', pdfErr);
       }
+    }
+
+    // 10. Register paper in litsift.json manifest
+    try {
+      await registerPaperInManifest(workspaceDirHandle, {
+        id: paperId,
+        pdfPath: `${fileBase}.pdf`,
+        mdPath: `markdown/${fileBase}.md`,
+        dataPath: `.litsift/data/${paperId}.json`,
+        llmPath: `.litsift/llm/${paperId}.llm.txt`,
+        title: paper.title,
+        doi: paper.doi,
+        pmcid: paper.pmcid,
+        pmid: paper.pmid,
+        authors: paper.authors,
+        year: paper.year,
+      });
+    } catch (manifestErr) {
+      console.warn('Could not register paper in manifest:', manifestErr);
     }
 
     return { pdfSaved, mdSaved };
@@ -398,7 +419,6 @@ export async function downloadPaperPdfToWorkspace(
   agentLogger.info('PDF', `Initiating background PDF auto-download for "${paperTitle}"...`);
 
   try {
-    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
     const candidateUrls: string[] = [];
 
     // 1. Direct Europe PMC PDF endpoint if PMCID exists
@@ -454,15 +474,15 @@ export async function downloadPaperPdfToWorkspace(
           continue;
         }
 
-        // Save PDF to papers/{fileBase}.pdf
-        const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
+        // Save PDF to workspace root: /{fileBase}.pdf
+        const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
         const pdfWritable = await (pdfFileHandle as unknown as {
           createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
         }).createWritable();
         await pdfWritable.write(blob);
         await pdfWritable.close();
 
-        agentLogger.info('PDF', `PDF downloaded successfully (${Math.round(blob.size / 1024)} KB) and saved to papers/${fileBase}.pdf`);
+        agentLogger.info('PDF', `PDF downloaded successfully (${Math.round(blob.size / 1024)} KB) and saved to /${fileBase}.pdf`);
         return { success: true, blob };
       } catch (streamErr) {
         agentLogger.warn('PDF', `Stream fetch error for ${url}: ${streamErr}`);
@@ -487,7 +507,7 @@ export async function downloadPaperPdfToWorkspace(
 }
 
 /**
- * Saves a user-attached local PDF file or dropped blob into papers/{fileBase}.pdf.
+ * Saves a user-attached local PDF file or dropped blob into /{fileBase}.pdf (workspace root).
  */
 export async function saveLocalPdfToWorkspace(
   workspaceDirHandle: FileSystemDirectoryHandle,
@@ -496,15 +516,14 @@ export async function saveLocalPdfToWorkspace(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     agentLogger.info('PDF', `Attaching local PDF to workspace for "${fileBase}" (${Math.round(pdfBlobOrFile.size / 1024)} KB)...`);
-    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
-    const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
+    const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
     const pdfWritable = await (pdfFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
     }).createWritable();
     await pdfWritable.write(pdfBlobOrFile);
     await pdfWritable.close();
 
-    agentLogger.info('PDF', `Local PDF successfully attached to papers/${fileBase}.pdf`);
+    agentLogger.info('PDF', `Local PDF successfully attached to /${fileBase}.pdf`);
     return { success: true };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);

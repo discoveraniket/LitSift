@@ -147,22 +147,56 @@ export async function detectAvailableFormats(
   let hasJson = false;
 
   try {
-    // Check papers/ directory
-    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+    // 1. Check markdown/ directory for markdown notes
     try {
-      await papersDir.getFileHandle(`${fileBase}.md`);
+      const mdDir = await workspaceDirHandle.getDirectoryHandle('markdown');
+      await mdDir.getFileHandle(`${fileBase}.md`);
       hasMarkdown = true;
     } catch {
-      // not found
+      // not in markdown/
     }
+
+    // 2. Fallback check papers/ directory (legacy)
+    if (!hasMarkdown) {
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await papersDir.getFileHandle(`${fileBase}.md`);
+        hasMarkdown = true;
+      } catch {
+        // not in papers/
+      }
+    }
+
+    // 3. Fallback check workspace root for markdown
+    if (!hasMarkdown) {
+      try {
+        await workspaceDirHandle.getFileHandle(`${fileBase}.md`);
+        hasMarkdown = true;
+      } catch {
+        // not in root
+      }
+    }
+
+    // 4. Check workspace root for PDF
     try {
-      await papersDir.getFileHandle(`${fileBase}.pdf`);
+      await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`);
       hasPdf = true;
     } catch {
-      // not found
+      // not in root
+    }
+
+    // 5. Fallback check papers/ directory for PDF
+    if (!hasPdf) {
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await papersDir.getFileHandle(`${fileBase}.pdf`);
+        hasPdf = true;
+      } catch {
+        // not in papers/
+      }
     }
   } catch {
-    // papers dir doesn't exist
+    // filesystem read error
   }
 
   try {

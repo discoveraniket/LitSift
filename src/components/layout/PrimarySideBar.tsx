@@ -30,6 +30,7 @@ interface PrimarySideBarProps {
   onRenameWorkspace?: (newName: string) => void;
   onRefreshFolder?: () => void;
   onOpenFile?: (file: WorkspaceFile) => void;
+  onRenameFile?: (file: WorkspaceFile, newName: string) => Promise<void>;
 }
 
 export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
@@ -44,6 +45,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onRenameWorkspace,
   onRefreshFolder,
   onOpenFile,
+  onRenameFile,
 }) => {
   const [isNoFolderOpen, setIsNoFolderOpen] = useState(true);
   const [isWorkspaceFolderOpen, setIsWorkspaceFolderOpen] = useState(true);
@@ -114,6 +116,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   // Inline rename state
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
+  const [editingFileKey, setEditingFileKey] = useState<string | null>(null);
+  const [fileRenameDraft, setFileRenameDraft] = useState('');
 
   const loadTocForFile = async (file: WorkspaceFile, fileKey: string) => {
     if (tocMap[fileKey] || !file.handle || file.handle.kind !== 'file') return;
@@ -395,15 +399,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                         const tocItems = tocMap[fileKey] || [];
                         const isLoadingThisToc = loadingTocFile === fileKey;
 
+                        const isEditingThisFile = editingFileKey === fileKey;
+
                         return (
                           <div key={fileKey} className="flex flex-col">
                             <div 
-                              onClick={() => handleFileClick(file)}
+                              onClick={() => !isEditingThisFile && handleFileClick(file)}
                               className={`flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group transition-colors ${
                                 isExpanded ? 'bg-[#252526]/80 text-white' : ''
                               }`}
                             >
-                              {isDocument && (
+                              {isDocument && !isEditingThisFile && (
                                 <span
                                   onClick={(e) => handleToggleExpandChevron(e, file)}
                                   className="w-3.5 h-3.5 flex items-center justify-center mr-0.5 text-[#858585] hover:text-white rounded transition-colors"
@@ -417,9 +423,65 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                 </span>
                               )}
                               {renderFileIcon(file.name)}
-                              <span className={`truncate text-xs ${isExpanded ? 'font-medium text-white' : 'group-hover:text-white'}`}>
-                                {file.name}
-                              </span>
+                              
+                              {isEditingThisFile ? (
+                                <div className="flex items-center space-x-1 flex-1 min-w-0 ml-1" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="text"
+                                    value={fileRenameDraft}
+                                    autoFocus
+                                    onChange={(e) => setFileRenameDraft(e.target.value)}
+                                    onKeyDown={async (e) => {
+                                      if (e.key === 'Enter') {
+                                        if (fileRenameDraft.trim() && onRenameFile) {
+                                          await onRenameFile(file, fileRenameDraft.trim());
+                                        }
+                                        setEditingFileKey(null);
+                                      }
+                                      if (e.key === 'Escape') setEditingFileKey(null);
+                                    }}
+                                    onBlur={async () => {
+                                      if (fileRenameDraft.trim() && fileRenameDraft.trim() !== file.name && onRenameFile) {
+                                        await onRenameFile(file, fileRenameDraft.trim());
+                                      }
+                                      setEditingFileKey(null);
+                                    }}
+                                    className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
+                                  />
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation();
+                                      if (fileRenameDraft.trim() && onRenameFile) {
+                                        await onRenameFile(file, fileRenameDraft.trim());
+                                      }
+                                      setEditingFileKey(null);
+                                    }}
+                                    className="text-[#38bdf8] hover:text-white p-0.5"
+                                    title="Save name"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <span className={`truncate text-xs flex-1 ${isExpanded ? 'font-medium text-white' : 'group-hover:text-white'}`}>
+                                    {file.name}
+                                  </span>
+                                  {onRenameFile && isDocument && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingFileKey(fileKey);
+                                        setFileRenameDraft(file.name);
+                                      }}
+                                      title="Rename document"
+                                      className="opacity-0 group-hover:opacity-100 hover:text-white p-0.5 rounded text-[#858585] transition-opacity ml-1"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </>
+                              )}
                             </div>
 
                             {/* Inline Collapsible Table of Contents */}

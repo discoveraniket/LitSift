@@ -3,6 +3,8 @@
  * Native W3C File System Access API integration for local-first research workspace folders.
  */
 
+import { getPaperFileBase } from '../utils/paperReaderUtils';
+
 export interface ScannedFileItem {
   name: string;
   relativePath: string;
@@ -13,6 +15,22 @@ export interface ScannedFileItem {
   handle: FileSystemFileHandle | FileSystemDirectoryHandle;
 }
 
+export interface ManifestPaperEntry {
+  id: string; // Persistent canonical ID (e.g. "p_..." or DOI hash)
+  pdfPath: string; // e.g. "Attention_Is_All_You_Need.pdf"
+  mdPath?: string; // e.g. "markdown/Attention_Is_All_You_Need.md"
+  dataPath?: string; // e.g. ".litsift/data/{id}.json"
+  llmPath?: string; // e.g. ".litsift/llm/{id}.llm.txt"
+  title?: string;
+  doi?: string;
+  pmcid?: string;
+  pmid?: string;
+  authors?: string[];
+  year?: number;
+  addedAt: number;
+  updatedAt: number;
+}
+
 export interface WorkspaceManifest {
   version: number;
   id: string;
@@ -20,6 +38,7 @@ export interface WorkspaceManifest {
   createdAt: number;
   updatedAt: number;
   description?: string;
+  papers?: Record<string, ManifestPaperEntry>;
 }
 
 const MANIFEST_FILE_NAME = 'litsift.json';
@@ -237,4 +256,191 @@ export async function readTextFileHandle(fileHandle: FileSystemFileHandle): Prom
  */
 export async function readBlobFileHandle(fileHandle: FileSystemFileHandle): Promise<File> {
   return fileHandle.getFile();
+}
+
+/**
+ * Locate a registered paper entry in manifest by its PDF filename or path.
+ */
+export function findPaperInManifestByPdf(
+  manifest: WorkspaceManifest,
+  pdfPathOrName: string
+): ManifestPaperEntry | undefined {
+  if (!manifest.papers) return undefined;
+  const target = pdfPathOrName.split(/[/\\]/).pop()?.toLowerCase();
+  if (!target) return undefined;
+
+  for (const entry of Object.values(manifest.papers)) {
+    const entryPdf = entry.pdfPath.split(/[/\\]/).pop()?.toLowerCase();
+    if (entryPdf === target) {
+      return entry;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Register or update a paper entry in the workspace manifest.
+ */
+export async function registerPaperInManifest(
+  dirHandle: FileSystemDirectoryHandle,
+  entry: Omit<ManifestPaperEntry, 'addedAt' | 'updatedAt'> & { addedAt?: number }
+): Promise<ManifestPaperEntry> {
+  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+  if (!manifest.papers) {
+    manifest.papers = {};
+  }
+
+  const now = Date.now();
+  const existing = manifest.papers[entry.id];
+  const fullEntry: ManifestPaperEntry = {
+    ...entry,
+    addedAt: existing?.addedAt || entry.addedAt || now,
+    updatedAt: now,
+  };
+
+  manifest.papers[entry.id] = fullEntry;
+  await saveWorkspaceManifest(dirHandle, manifest);
+  return fullEntry;
+}
+
+/**
+ * Update a paper entry's dynamic paths (e.g. after rename).
+ */
+export async function updatePaperInManifest(
+  dirHandle: FileSystemDirectoryHandle,
+  paperId: string,
+  updates: Partial<ManifestPaperEntry>
+): Promise<ManifestPaperEntry | undefined> {
+  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+  if (!manifest.papers || !manifest.papers[paperId]) {
+    return undefined;
+  }
+
+  const updatedEntry: ManifestPaperEntry = {
+    ...manifest.papers[paperId],
+    ...updates,
+    updatedAt: Date.now(),
+  };
+
+  manifest.papers[paperId] = updatedEntry;
+  await saveWorkspaceManifest(dirHandle, manifest);
+  return updatedEntry;
+}
+
+/**
+ * Renames a file within a directory handle, with fallback for browsers without handle.move().
+ */
+export async function renameFileHandle(
+  parentDirHandle: FileSystemDirectoryHandle,
+  oldName: string,
+  newName: string
+): Promise<FileSystemFileHandle> {
+  const oldHandle = await parentDirHandle.getFileHandle(oldName);
+
+  // 1. Try native .move() if supported
+  if (typeof (oldHandle as unknown as { move?: (name: string) => Promise<void> }).move === 'function') {
+    try {
+      await (oldHandle as unknown as { move: (name: string) => Promise<void> }).move(newName);
+      return await parentDirHandle.getFileHandle(newName);
+    } catch {
+      // Fallback below
+    }
+  }
+
+  // 2. Fallback: Copy content to new file and remove old entry
+  const file = await oldHandle.getFile();
+  const newHandle = await parentDirHandle.getFileHandle(newName, { create: true });
+  const writable = await (newHandle as unknown as {
+    createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+  }).createWritable();
+  await writable.write(file);
+  await writable.close();
+
+  // Remove old entry
+  await (parentDirHandle as unknown as { removeEntry: (name: string) => Promise<void> }).removeEntry(oldName);
+  return newHandle;
+}
+
+/**
+ * Renames a paper PDF with automatic cascade synchronization to companion Markdown and manifest.
+ */
+export async function renamePaperWithCascade(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  oldFileName: string,
+  newFileName: string
+): Promise<{ success: boolean; newPdfName: string; newMdName?: string; error?: string }> {
+  try {
+    const cleanNewName = newFileName.trim();
+    if (!cleanNewName || cleanNewName === oldFileName) {
+      return { success: false, newPdfName: oldFileName };
+    }
+
+    const oldBase = getPaperFileBase(oldFileName);
+    const newBase = getPaperFileBase(cleanNewName);
+
+    const oldPdfName = `${oldBase}.pdf`;
+    const newPdfName = `${newBase}.pdf`;
+    const oldMdName = `${oldBase}.md`;
+    const newMdName = `${newBase}.md`;
+
+    // 1. Rename PDF in root if it exists
+    let pdfRenamed = false;
+    try {
+      await renameFileHandle(workspaceDirHandle, oldPdfName, newPdfName);
+      pdfRenamed = true;
+    } catch {
+      // Check legacy papers/ subfolder
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await renameFileHandle(papersDir, oldPdfName, newPdfName);
+        pdfRenamed = true;
+      } catch {}
+    }
+
+    // 2. Cascade rename companion Markdown in markdown/
+    let mdRenamed = false;
+    try {
+      const mdDir = await workspaceDirHandle.getDirectoryHandle('markdown');
+      await renameFileHandle(mdDir, oldMdName, newMdName);
+      mdRenamed = true;
+    } catch {
+      // Check legacy papers/
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await renameFileHandle(papersDir, oldMdName, newMdName);
+        mdRenamed = true;
+      } catch {}
+    }
+
+    // 3. Update manifest litsift.json
+    try {
+      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      if (manifest.papers) {
+        for (const [id, entry] of Object.entries(manifest.papers)) {
+          const entryPdfBase = getPaperFileBase(entry.pdfPath);
+          if (entryPdfBase === oldBase) {
+            await updatePaperInManifest(workspaceDirHandle, id, {
+              pdfPath: newPdfName,
+              mdPath: mdRenamed ? `markdown/${newMdName}` : entry.mdPath,
+            });
+            break;
+          }
+        }
+      }
+    } catch (manifestErr) {
+      console.warn('Could not update manifest during rename cascade:', manifestErr);
+    }
+
+    return {
+      success: pdfRenamed || mdRenamed,
+      newPdfName,
+      newMdName: mdRenamed ? newMdName : undefined,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      newPdfName: oldFileName,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
