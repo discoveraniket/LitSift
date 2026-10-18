@@ -1,0 +1,218 @@
+import React, { useState, useEffect } from 'react';
+import { BookOpen, Mail, Check, RefreshCw } from 'lucide-react';
+import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
+import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
+import { 
+  getStoredReaderPreferences, 
+  SETTINGS_CHANGE_EVENT, 
+  ReaderPreferences 
+} from '../settings/SettingsPage';
+
+interface MarkdownReaderViewProps {
+  parsed: ParsedMarkdownFile;
+  onRefetch?: () => Promise<boolean>;
+}
+
+export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, onRefetch }) => {
+  const { metadata, bodyMarkdown } = parsed;
+  const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
+  const [isRefetching, setIsRefetching] = useState<boolean>(false);
+  const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
+
+  // Read preferences from localStorage and listen to live changes from SettingsPage
+  const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
+
+  useEffect(() => {
+    const handleSettingsChange = (e: Event) => {
+      const customEvent = e as CustomEvent<ReaderPreferences>;
+      if (customEvent.detail) {
+        setPrefs(customEvent.detail);
+      } else {
+        setPrefs(getStoredReaderPreferences());
+      }
+    };
+
+    window.addEventListener(SETTINGS_CHANGE_EVENT, handleSettingsChange);
+    return () => {
+      window.removeEventListener(SETTINGS_CHANGE_EVENT, handleSettingsChange);
+    };
+  }, []);
+
+  const isCorresponding = (authorName: string): boolean => {
+    if (!metadata.correspondingAuthors || metadata.correspondingAuthors.length === 0) return false;
+    const lowerA = authorName.toLowerCase();
+    return metadata.correspondingAuthors.some((ca) => {
+      const lowerCa = ca.toLowerCase();
+      const surname = authorName.split(/\s+/)[0].toLowerCase();
+      const caSurname = ca.split(/\s+/)[0].toLowerCase();
+      return (
+        lowerA === lowerCa ||
+        lowerA.includes(lowerCa) ||
+        lowerCa.includes(lowerA) ||
+        (surname.length > 2 && (lowerCa.includes(surname) || lowerA.includes(caSurname)))
+      );
+    });
+  };
+
+  const getAuthorEmail = (authorName: string): string | undefined => {
+    if (!metadata.correspondingAuthorEmails) return undefined;
+    for (const [name, email] of Object.entries(metadata.correspondingAuthorEmails)) {
+      const lowerN = name.toLowerCase();
+      const lowerA = authorName.toLowerCase();
+      if (lowerN === lowerA || lowerN.includes(lowerA) || lowerA.includes(lowerN)) {
+        return email;
+      }
+    }
+    const emails = Object.values(metadata.correspondingAuthorEmails);
+    return emails.length === 1 ? emails[0] : undefined;
+  };
+
+  const handleEmailAction = (e: React.MouseEvent, author: string, email?: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!email) return;
+
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(email).catch(() => {});
+    }
+
+    setCopiedAuthor(author);
+    setTimeout(() => {
+      setCopiedAuthor((prev) => (prev === author ? null : prev));
+    }, 2500);
+
+    window.location.href = `mailto:${email}`;
+  };
+
+  const handleRefetchClick = async () => {
+    if (!onRefetch || isRefetching) return;
+    setIsRefetching(true);
+    setRefetchResult(null);
+
+    const success = await onRefetch();
+    setIsRefetching(false);
+    setRefetchResult(success ? 'success' : 'failed');
+
+    setTimeout(() => {
+      setRefetchResult(null);
+    }, 3000);
+  };
+
+  const textSizeClass =
+    prefs.fontSize === 'small' ? 'text-[14px]' : prefs.fontSize === 'large' ? 'text-[17.5px]' : 'text-[15.5px]';
+
+  return (
+    <article
+      className={`h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] ${
+        prefs.fontFamily === 'serif' ? 'font-serif' : 'font-sans'
+      }`}
+    >
+      <div
+        className={`${
+          prefs.columnWidth === 'wide' ? 'max-w-5xl' : 'max-w-3xl'
+        } mx-auto px-8 py-5 space-y-5 transition-all duration-150`}
+      >
+        {/* Streamlined Restrained Academic Header */}
+        <header className="space-y-2 pb-4 border-b border-[#2d2d2d]">
+          {metadata.title && (
+            <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight leading-snug">
+              {metadata.title}
+            </h1>
+          )}
+
+          {metadata.authors && metadata.authors.length > 0 && (
+            <div className="flex flex-wrap items-center gap-y-1 text-xs text-[#8b949e] leading-relaxed">
+              {metadata.authors.map((author, idx) => {
+                const corresp = isCorresponding(author);
+                const email = corresp ? getAuthorEmail(author) : undefined;
+                const isCopied = copiedAuthor === author;
+
+                return (
+                  <React.Fragment key={idx}>
+                    {idx > 0 && <span className="mx-1.5 text-[#444444] select-none">•</span>}
+                    {corresp ? (
+                      <span className="text-[#58a6ff] font-medium inline-flex items-center">
+                        <span>{author}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleEmailAction(e, author, email)}
+                          className={`inline-flex items-center ml-1 px-1 py-0.5 rounded transition-all cursor-pointer ${
+                            isCopied
+                              ? 'text-emerald-400 bg-emerald-500/15'
+                              : 'text-[#58a6ff] hover:text-[#79c0ff] hover:bg-[#58a6ff]/10'
+                          }`}
+                          title={
+                            isCopied
+                              ? `Copied "${email}" to clipboard!`
+                              : email
+                                ? `Click to email ${email} (copies to clipboard)`
+                                : 'Corresponding author'
+                          }
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="w-2.5 h-2.5 mr-1" />
+                              <span className="text-[10px] font-medium leading-none">Copied!</span>
+                            </>
+                          ) : (
+                            <Mail className="w-2.5 h-2.5 text-[#58a6ff]" />
+                          )}
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-[#a0a0a0] hover:text-[#cccccc] transition-colors">{author}</span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Minimal Badges Row: Journal/Year + OA + Re-fetch Article */}
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+            {metadata.journal && (
+              <span className="font-medium text-[#c9d1d9] italic mr-1">
+                {metadata.journal} {metadata.year ? `(${metadata.year})` : ''}
+              </span>
+            )}
+
+            {metadata.isOpenAccess && (
+              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40 text-[9px] font-semibold tracking-wider font-mono">
+                <BookOpen className="w-2.5 h-2.5" />
+                <span>OPEN ACCESS</span>
+              </span>
+            )}
+
+            {onRefetch && (
+              <button
+                type="button"
+                onClick={handleRefetchClick}
+                disabled={isRefetching}
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#252526] hover:bg-[#2e2e30] border border-[#3c3c3c] text-[#8b949e] hover:text-[#cccccc] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
+                title="Re-fetch and synchronize article from Open Access repositories"
+              >
+                <RefreshCw className={`w-2.5 h-2.5 ${isRefetching ? 'animate-spin text-[#58a6ff]' : ''}`} />
+                <span>
+                  {isRefetching
+                    ? 'Re-fetching...'
+                    : refetchResult === 'success'
+                    ? 'Updated!'
+                    : refetchResult === 'failed'
+                    ? 'Failed'
+                    : 'Re-fetch Article'}
+                </span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Pure Distraction-Free Reading Canvas */}
+        <div className={`leading-[1.75] text-[#d4d4d8] ${textSizeClass}`}>
+          <MarkdownAndLatexRenderer content={bodyMarkdown} className={textSizeClass} />
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export default MarkdownReaderView;

@@ -52,22 +52,13 @@ export function generateHumanMarkdown(doc: ParsedPaperDocument): string {
   if (doc.pmid) lines.push(`pmid: "${doc.pmid}"`);
   if (doc.pmcid) lines.push(`pmcid: "${doc.pmcid}"`);
   lines.push(`isOpenAccess: ${doc.isOpenAccess}`);
+  if (doc.correspondingAuthors && doc.correspondingAuthors.length > 0) {
+    lines.push(`correspondingAuthors: ${JSON.stringify(doc.correspondingAuthors)}`);
+  }
+  if (doc.correspondingAuthorEmails && Object.keys(doc.correspondingAuthorEmails).length > 0) {
+    lines.push(`correspondingAuthorEmails: ${JSON.stringify(doc.correspondingAuthorEmails)}`);
+  }
   lines.push('---\n');
-
-  // Title & Header Blockquote
-  lines.push(`# ${doc.title}\n`);
-  const metaParts: string[] = [];
-  if (doc.journal) metaParts.push(`**${doc.journal}**`);
-  if (doc.year) metaParts.push(`(${doc.year})`);
-  if (doc.authors.length > 0) metaParts.push(`• *${doc.authors[0]}${doc.authors.length > 1 ? ' et al.' : ''}*`);
-
-  const linkParts: string[] = [];
-  if (doc.doi) linkParts.push(`[DOI: ${doc.doi}](https://doi.org/${doc.doi})`);
-  if (doc.pmid) linkParts.push(`[PMID: ${doc.pmid}](https://pubmed.ncbi.nlm.nih.gov/${doc.pmid})`);
-  if (doc.pmcid) linkParts.push(`[PMC: ${doc.pmcid}](https://europepmc.org/article/PMC/${doc.pmcid.replace(/^PMC/i, '')})`);
-
-  if (metaParts.length > 0) lines.push(`> ${metaParts.join(' ')}`);
-  if (linkParts.length > 0) lines.push(`> ${linkParts.join(' | ')}\n`);
 
   // Abstract Section
   if (doc.abstractSections && doc.abstractSections.length > 0) {
@@ -165,6 +156,8 @@ export function generateBioCJson(doc: ParsedPaperDocument): string {
         infons: {
           title: doc.title,
           authors: doc.authors.join(', '),
+          correspondingAuthors: doc.correspondingAuthors?.join(', ') || '',
+          correspondingAuthorEmails: JSON.stringify(doc.correspondingAuthorEmails || {}),
           journal: doc.journal || '',
           year: doc.year ? String(doc.year) : '',
           doi: doc.doi || '',
@@ -199,6 +192,12 @@ export function generateLlmPromptFormat(doc: ParsedPaperDocument): string {
   lines.push(`<title>${escapeXml(doc.title)}</title>`);
   if (doc.authors.length > 0) {
     lines.push(`<authors>${escapeXml(doc.authors.join(', '))}</authors>`);
+  }
+  if (doc.correspondingAuthors && doc.correspondingAuthors.length > 0) {
+    for (const ca of doc.correspondingAuthors) {
+      const email = doc.correspondingAuthorEmails?.[ca];
+      lines.push(`  <corresponding_author${email ? ` email="${escapeAttr(email)}"` : ''}>${escapeXml(ca)}</corresponding_author>`);
+    }
   }
 
   // Abstract

@@ -85,6 +85,39 @@
 - [x] Task 14.4: Verify `fileSystemService.ts` and sidebar explorer strictly hide `.litsift/` so only human-friendly `.md` and `.pdf` files are visible in the workspace tree.
 - [x] Task 14.5: Verify complete build (`tsc -b && vite build`) and test tri-format writing, title-based filenames, and directory portability.
 
+## Phase 15: Minimalist Academic Paper Reader & Multi-Representation Switcher
+- [x] Task 15.1: Create frontmatter parser and format detection utility (`src/utils/paperReaderUtils.ts`) to extract YAML metadata, detect available formats (`.md`, `.pdf`, `.json`, `.llm.txt`), and prepare clean sections.
+- [x] Task 15.2: Implement distraction-free academic Markdown reader canvas (`src/components/reader/MarkdownReaderView.tsx`) with restrained metadata header, KaTeX formula rendering, styled abstract callouts, and pipe tables.
+- [x] Task 15.3: Implement the multi-format view container (`src/components/reader/PaperReaderContainer.tsx`) with a minimalist segmented format switcher pill (`[ Reading | PDF | LLM Context | JSON | Source ]`).
+- [x] Task 15.4: Implement integrated PDF viewing (`src/components/reader/PdfReaderView.tsx`) using `pdfjs-dist` and raw/LLM/JSON code view (`src/components/reader/CodeTextView.tsx`).
+- [x] Task 15.5: Wire `PaperReaderContainer` into `EditorArea.tsx` when a `.md` or `.pdf` file is opened, preserving clean separation between reading and future interaction.
+- [x] Task 15.6: Verify complete build (`tsc -b && vite build`) and confirm distraction-free reading and format switching.
+
+## Phase 16: Central Paper Reader UI/UX Polish & Semantic Typography
+- [x] Task 16.1: Deduplicate reader title & metadata at the source generation level in `paperFormatService.ts` (keeping parser clean).
+- [x] Task 16.2: Fix `abstractParser.ts` false positive section matches on ordinary prose verbs (e.g. "results in", "method for").
+- [x] Task 16.3: Extract corresponding author metadata from JATS XML (`jatsParser.ts`), update formats, and highlight corresponding authors in `MarkdownReaderView.tsx`.
+- [x] Task 16.4: Implement unicolor section headings (`## `, `### `) matching app theme in `markdownRenderer.tsx` with refined typography, left-accent border, and balanced vertical spacing.
+- [x] Task 16.5: Enhance reading typography, contrast, spacing, italic & markdown link parsing, and add reading preferences bar (font size scaling, serif/sans toggle, column width) in `MarkdownReaderView.tsx`.
+- [x] Task 16.6: Verify complete build (`tsc -b && vite build`), test with live Open Access papers, and verify UI rendering.
+
+## Phase 17: Workspace Session State & Tab Persistence
+- [x] Task 17.1: Create session state manager utility (`src/utils/sessionManager.ts`) defining `WorkspaceSessionState` interface, localStorage keys, and save/load/clear helper functions.
+- [x] Task 17.2: Wire automatic debounced session synchronization in `App.tsx` saving `openTabs`, `activeTabId`, `activeActivityItem`, and sidebar/panel dimensions on changes.
+- [x] Task 17.3: Implement intelligent session rehydration in `restoreLastWorkspace()` in `App.tsx`, matching open tabs to scanned files, restoring file handles and content, and preserving `activeTabId`.
+- [x] Task 17.4: Persist reader format preference (`Reading`, `PDF`, `LLM Context`, `JSON`, `Source`) in `PaperReaderContainer.tsx` so user preference is remembered across reload.
+- [x] Task 17.5: Verify complete build (`tsc -b && vite build`) and confirm page reload immediately restores open paper tabs, active reading view, and layout dimensions.
+
+## Phase 18: Ultra-Compact Central Reader Layout & Unified Settings Integration
+- [x] Task 18.1: Create dedicated central Settings editor page (`src/components/settings/SettingsPage.tsx`) containing Reader Typography & Display controls (Font Size: Small/Medium/Large, Font Family: Sans/Serif, Reading Column Width: Normal/Wide). Wire with `localStorage` and dispatch synchronization event when changed.
+- [x] Task 18.2: Connect Settings activation to the `Settings` gear button in `ActivityBar.tsx` and wire `Settings` tab management (`{ id: 'settings', title: 'Settings' }`) in `App.tsx` and `EditorArea.tsx`.
+- [x] Task 18.3: Integrate `[Txt | PDF]` view toggle and `...` (More Actions) dropdown menu directly into the Editor Tab Bar in `EditorArea.tsx` when a paper document is active.
+- [x] Task 18.4: Populate `...` dropdown menu with secondary representations (`LLM Context`, `BioC JSON`, `Source`), external bibliographic links (`DOI`, `Europe PMC`, `PubMed`), and a shortcut to open the `Settings` tab. Eliminate the duplicate title bar / sub-header (Row 3) in `PaperReaderContainer.tsx`.
+- [x] Task 18.5: Streamline `MarkdownReaderView.tsx`: remove the reading preferences bar (Row 4) and external link pills from the header card; retain only the subtle `[OPEN ACCESS]` badge and add interactive `[🔄 Re-fetch Article]` action badge; subscribe to settings updates for dynamic typography.
+- [x] Task 18.6: Verify complete build (`tsc -b && vite build`), test vertical space gains, verify seamless switching between `Txt` and `PDF`, test secondary format access and external links in `...`, verify Settings tab controls, and test article re-fetch.
+
+
+
 
 
 

@@ -15,6 +15,7 @@ const SECTION_KEYWORDS = [
   'OBJECTIVES',
   'METHODS',
   'METHOD',
+  'METHODOLOGY',
   'RESULTS',
   'FINDINGS',
   'CONCLUSIONS',
@@ -22,41 +23,65 @@ const SECTION_KEYWORDS = [
   'DISCUSSION',
   'SIGNIFICANCE',
   'RATIONALE',
+  'IMPORTANCE',
+  'CONTEXT',
+  'AIM',
+  'AIMS',
 ];
 
-const CHECK_PATTERN = new RegExp(
-  `(?:^|\\s+)(${SECTION_KEYWORDS.join('|')}):?\\s+`,
-  'i'
-);
+const KW_GROUP = SECTION_KEYWORDS.join('|');
 
 export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
   if (!rawAbstract) return [];
   const text = rawAbstract.trim();
   if (!text) return [];
 
-  if (!CHECK_PATTERN.test(text)) {
-    const paragraphs = text.split(/[\r\n]{2,}/).map((p) => p.trim()).filter(Boolean);
-    return paragraphs.length > 0
-      ? paragraphs.map((p) => ({ body: p }))
-      : [{ body: text }];
+  // Match keyword followed by a colon (case-insensitive) e.g. "Background:", "Results:"
+  const colonRegex = new RegExp(
+    `(?:^|[\\r\\n]+|(?<=[.!?]\\s+))(?:\\*\\*)?(${KW_GROUP})(?:\\*\\*)?:\\s*`,
+    'gi'
+  );
+  // Match exact ALL-CAPS keyword at start of line/sentence without colon
+  const capsRegex = new RegExp(
+    `(?:^|[\\r\\n]+|(?<=[.!?]\\s+))(?:\\*\\*)?(${KW_GROUP})(?:\\*\\*)?(?=[\\s\\r\\n.-])`,
+    'g'
+  );
+
+  const matches: Array<{ title: string; matchStart: number; matchEnd: number }> = [];
+  let m: RegExpExecArray | null;
+
+  while ((m = colonRegex.exec(text)) !== null) {
+    matches.push({ title: m[1], matchStart: m.index, matchEnd: colonRegex.lastIndex });
+  }
+  while ((m = capsRegex.exec(text)) !== null) {
+    // Avoid duplicate if colon regex already matched at this location
+    if (!matches.some((existing) => Math.abs(existing.matchStart - m!.index) < 4)) {
+      matches.push({ title: m[1], matchStart: m.index, matchEnd: capsRegex.lastIndex });
+    }
   }
 
-  const regex = new RegExp(`(?:^|\\s+)(${SECTION_KEYWORDS.join('|')}):?\\s+`, 'gi');
+  // If no structured section headings detected, split by double newlines or return single body
+  if (matches.length === 0) {
+    const paragraphs = text.split(/[\r\n]{2,}/).map((p) => p.trim()).filter(Boolean);
+    return paragraphs.length > 0 ? paragraphs.map((p) => ({ body: p })) : [{ body: text }];
+  }
+
+  // Sort matches chronologically
+  matches.sort((a, b) => a.matchStart - b.matchStart);
+
   const sections: AbstractSection[] = [];
   let lastIndex = 0;
   let lastTitle: string | undefined = undefined;
-  let match: RegExpExecArray | null;
 
-  while ((match = regex.exec(text)) !== null) {
-    const matchStart = match.index;
-    if (matchStart > lastIndex) {
-      const content = text.slice(lastIndex, matchStart).trim();
+  for (const match of matches) {
+    if (match.matchStart > lastIndex) {
+      const content = text.slice(lastIndex, match.matchStart).trim();
       if (content) {
         sections.push({ title: lastTitle, body: content });
       }
     }
-    lastTitle = match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
-    lastIndex = regex.lastIndex;
+    lastTitle = match.title.charAt(0).toUpperCase() + match.title.slice(1).toLowerCase();
+    lastIndex = match.matchEnd;
   }
 
   if (lastIndex < text.length) {
@@ -81,8 +106,13 @@ export function cleanPaperText(raw?: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
     .replace(/&apos;/gi, "'")
+    .replace(/<\/(p|div|h[1-6]|sec)>/gi, '\n\n')
+    .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '') // remove formatting tags
-    .replace(/\s+/g, ' ')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 

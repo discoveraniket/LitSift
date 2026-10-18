@@ -4,16 +4,17 @@ import { CodeBlockView } from '../components/chat/CodeBlockView';
 
 interface FormattedContentProps {
   content: string;
+  className?: string;
 }
 
-export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ content }) => {
+export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ content, className = '' }) => {
   if (!content) return null;
 
   // Split content into code fences
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return (
-    <div className="space-y-2 text-xs leading-relaxed text-[#cccccc] font-sans selection:bg-[#264f78]">
+    <div className={`space-y-3 leading-[1.75] text-[#d4d4d8] selection:bg-[#264f78] ${className}`}>
       {parts.map((part, partIdx) => {
         if (part.startsWith('```') && part.endsWith('```')) {
           const lines = part.slice(3, -3).trim().split('\n');
@@ -99,8 +100,12 @@ function renderTextAndMath(text: string) {
       // Section Headers (#, ##, ###)
       if (trimmed.startsWith('### ')) {
         elements.push(
-          <h4 key={`h4-${i}`} className="font-semibold text-white text-[13px] tracking-tight mt-3 mb-1">
-            {renderInlineFormatting(trimmed.slice(4))}
+          <h4
+            key={`h4-${i}`}
+            className="font-semibold text-[#8dc5fe] text-[14px] tracking-tight mt-6 mb-2 flex items-center"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]/70 mr-2 shrink-0 select-none" />
+            <span>{renderInlineFormatting(trimmed.slice(4))}</span>
           </h4>
         );
         i++;
@@ -108,7 +113,10 @@ function renderTextAndMath(text: string) {
       }
       if (trimmed.startsWith('## ')) {
         elements.push(
-          <h3 key={`h3-${i}`} className="font-semibold text-white text-sm tracking-tight mt-3 mb-1 text-[#38bdf8]">
+          <h3
+            key={`h3-${i}`}
+            className="text-[17px] font-bold text-white tracking-tight mt-8 mb-3.5 pl-3 py-1 border-l-[3px] border-[#58a6ff] bg-gradient-to-r from-[#58a6ff]/10 via-[#58a6ff]/[0.02] to-transparent rounded-r"
+          >
             {renderInlineFormatting(trimmed.slice(3))}
           </h3>
         );
@@ -117,11 +125,36 @@ function renderTextAndMath(text: string) {
       }
       if (trimmed.startsWith('# ')) {
         elements.push(
-          <h2 key={`h2-${i}`} className="font-bold text-white text-base tracking-tight mt-3.5 mb-1.5">
+          <h2
+            key={`h2-${i}`}
+            className="font-bold text-white text-xl tracking-tight mt-8 mb-4 border-b border-[#2d2d2d] pb-2"
+          >
             {renderInlineFormatting(trimmed.slice(2))}
           </h2>
         );
         i++;
+        continue;
+      }
+
+      // Blockquotes (> ...)
+      if (trimmed.startsWith('>')) {
+        const quoteLines: string[] = [];
+        while (i < lines.length && lines[i].trim().startsWith('>')) {
+          quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+          i++;
+        }
+        elements.push(
+          <blockquote
+            key={`quote-${i}`}
+            className="my-4 pl-3.5 py-2 border-l-2 border-[#58a6ff]/60 bg-[#161b22]/50 rounded-r text-[#8b949e] italic text-xs leading-relaxed"
+          >
+            {quoteLines.map((ql, qIdx) => (
+              <p key={qIdx} className={qIdx > 0 ? 'mt-1.5' : ''}>
+                {renderInlineFormatting(ql)}
+              </p>
+            ))}
+          </blockquote>
+        );
         continue;
       }
 
@@ -154,7 +187,7 @@ function renderTextAndMath(text: string) {
 
       // Regular paragraph
       elements.push(
-        <p key={`p-${i}`} className="my-1">
+        <p key={`p-${i}`} className="my-3.5 leading-[1.75] text-[#d4d4d8]">
           {renderInlineFormatting(line)}
         </p>
       );
@@ -185,12 +218,12 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
   const rows = bodyLines.map((row) => parseTableRow(row));
 
   return (
-    <div key={key} className="my-3 overflow-x-auto rounded-lg border border-[#2b2b2b] bg-[#171717] shadow-sm">
-      <table className="w-full text-left text-[11px] border-collapse font-sans">
+    <div key={key} className="my-4 overflow-x-auto rounded-lg border border-[#2b2b2b] bg-[#171717] shadow-sm">
+      <table className="w-full text-left text-[12px] border-collapse font-sans">
         <thead className="bg-[#202020] border-b border-[#2b2b2b] text-[#cccccc] font-semibold">
           <tr>
             {headers.map((h, hIdx) => (
-              <th key={hIdx} className="px-3 py-2 border-r last:border-r-0 border-[#2b2b2b] font-medium tracking-tight">
+              <th key={hIdx} className="px-3.5 py-2.5 border-r last:border-r-0 border-[#2b2b2b] font-medium tracking-tight">
                 {renderInlineFormatting(h)}
               </th>
             ))}
@@ -207,7 +240,7 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
               {row.map((cell, cIdx) => (
                 <td
                   key={cIdx}
-                  className="px-3 py-2 border-r last:border-r-0 border-[#2b2b2b] align-top leading-relaxed text-[#d4d4d4]"
+                  className="px-3.5 py-2.5 border-r last:border-r-0 border-[#2b2b2b] align-top leading-relaxed text-[#d4d4d4]"
                 >
                   {renderInlineFormatting(cell)}
                 </td>
@@ -221,10 +254,12 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
 }
 
 function renderInlineFormatting(line: string) {
-  // Split on inline math $...$
-  const inlineMathParts = line.split(/(\$[^\$]+?\$)/g);
+  // Tokenize inline markdown: math, links, bold, italic, code
+  const inlineRegex = /(\$[^\$]+?\$|\[[^\]]+\]\([^)]+\)|\*\*[^\*]+?\*\*|\*[^\*]+?\*|`[^`]+?`)/g;
+  const parts = line.split(inlineRegex);
 
-  return inlineMathParts.map((sub, idx) => {
+  return parts.map((sub, idx) => {
+    // 1. Math
     if (sub.startsWith('$') && sub.endsWith('$') && sub.length > 2) {
       const expr = sub.slice(1, -1);
       try {
@@ -232,50 +267,65 @@ function renderInlineFormatting(line: string) {
         return (
           <span
             key={idx}
-            className="inline-math mx-0.5 text-sky-200"
+            className="inline-math mx-0.5 text-[#79c0ff]"
             dangerouslySetInnerHTML={{ __html: mathHtml }}
           />
         );
       } catch {
-        return <code key={idx} className="font-mono text-sky-300">{expr}</code>;
+        return <code key={idx} className="font-mono text-[#79c0ff]">{expr}</code>;
       }
     }
 
-    // Bold formatting: **text**
-    const boldParts = sub.split(/(\*\*[^\*]+?\*\*)/g);
-    return (
-      <React.Fragment key={idx}>
-        {boldParts.map((bSub, bIdx) => {
-          if (bSub.startsWith('**') && bSub.endsWith('**') && bSub.length > 4) {
-            return (
-              <strong key={bIdx} className="font-semibold text-white">
-                {bSub.slice(2, -2)}
-              </strong>
-            );
-          }
+    // 2. Links: [label](url)
+    if (sub.startsWith('[') && sub.includes('](') && sub.endsWith(')')) {
+      const match = sub.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (match) {
+        const [, label, url] = match;
+        return (
+          <a
+            key={idx}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#58a6ff] hover:text-[#79c0ff] underline underline-offset-2 decoration-[#58a6ff]/40 hover:decoration-[#79c0ff] transition-colors"
+          >
+            {label}
+          </a>
+        );
+      }
+    }
 
-          // Inline code pill badges: `code`
-          const codeParts = bSub.split(/(`[^`]+?`)/g);
-          return (
-            <React.Fragment key={bIdx}>
-              {codeParts.map((cSub, cIdx) => {
-                if (cSub.startsWith('`') && cSub.endsWith('`') && cSub.length > 2) {
-                  return (
-                    <code
-                      key={cIdx}
-                      className="px-1.5 py-0.5 bg-[#252525] border border-[#383838] rounded text-[#e0e0e0] font-mono text-[11px] font-normal mx-0.5 inline-block align-baseline"
-                    >
-                      {cSub.slice(1, -1)}
-                    </code>
-                  );
-                }
-                return cSub;
-              })}
-            </React.Fragment>
-          );
-        })}
-      </React.Fragment>
-    );
+    // 3. Bold: **text**
+    if (sub.startsWith('**') && sub.endsWith('**') && sub.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {sub.slice(2, -2)}
+        </strong>
+      );
+    }
+
+    // 4. Italic: *text*
+    if (sub.startsWith('*') && sub.endsWith('*') && sub.length > 2) {
+      return (
+        <em key={idx} className="italic text-[#e6edf3]">
+          {sub.slice(1, -1)}
+        </em>
+      );
+    }
+
+    // 5. Code: `text`
+    if (sub.startsWith('`') && sub.endsWith('`') && sub.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 bg-[#252525] border border-[#383838] rounded text-[#e0e0e0] font-mono text-[0.875em] font-normal mx-0.5 inline-block align-baseline"
+        >
+          {sub.slice(1, -1)}
+        </code>
+      );
+    }
+
+    return <React.Fragment key={idx}>{sub}</React.Fragment>;
   });
 }
 

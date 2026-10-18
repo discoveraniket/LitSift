@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   X, 
   Split, 
@@ -7,11 +7,29 @@ import {
   File,
   ChevronRight,
   Search,
+  Settings,
+  FileText,
+  Cpu,
+  Database,
+  Code,
+  ExternalLink,
+  Check,
 } from 'lucide-react';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
 import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
+import { SettingsPage } from '../settings/SettingsPage';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
+import { PaperReaderContainer } from '../reader/PaperReaderContainer';
+import { 
+  ReaderViewFormat, 
+  AvailableFormats, 
+  PaperMetadata 
+} from '../../utils/paperReaderUtils';
+import { 
+  loadPreferredReaderFormat, 
+  savePreferredReaderFormat 
+} from '../../utils/sessionManager';
 
 interface EditorAreaProps {
   openTabs: EditorTab[];
@@ -23,6 +41,7 @@ interface EditorAreaProps {
   onNewFile: () => void;
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onRefreshFolder?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -35,10 +54,61 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onNewFile,
   workspaceDirHandle,
   onRefreshFolder,
+  onOpenSettings,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
   const isSearchActive = activeTabId === 'search-import';
+  const isSettingsActive = activeTabId === 'settings';
+  const isPaperDoc = Boolean(
+    activeTab &&
+    (activeTab.title.toLowerCase().endsWith('.md') ||
+     activeTab.title.toLowerCase().endsWith('.pdf') ||
+     (activeTab.path && (activeTab.path.toLowerCase().endsWith('.md') || activeTab.path.toLowerCase().endsWith('.pdf'))))
+  );
+
+  const [paperFormatMap, setPaperFormatMap] = useState<Record<string, ReaderViewFormat>>({});
+  const [paperInfoMap, setPaperInfoMap] = useState<Record<string, { availableFormats: AvailableFormats; metadata: PaperMetadata }>>({});
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown menu on click outside
+  useEffect(() => {
+    if (!isMoreMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setIsMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isMoreMenuOpen]);
+
+  const currentFormat: ReaderViewFormat = activeTab ? (
+    paperFormatMap[activeTab.id] || (
+      activeTab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading')
+    )
+  ) : 'reading';
+
+  const currentInfo = activeTab ? paperInfoMap[activeTab.id] : undefined;
+  const availableFormats = currentInfo?.availableFormats;
+  const metadata = currentInfo?.metadata;
+
+  const handleSetFormat = (fmt: ReaderViewFormat) => {
+    if (!activeTab) return;
+    setPaperFormatMap((prev) => ({ ...prev, [activeTab.id]: fmt }));
+    if (!activeTab.title.toLowerCase().endsWith('.pdf')) {
+      savePreferredReaderFormat(fmt);
+    }
+    setIsMoreMenuOpen(false);
+  };
+
+  const handlePaperInfoLoaded = useCallback((tabId: string, info: { availableFormats: AvailableFormats; metadata: PaperMetadata }) => {
+    setPaperInfoMap((prev) => ({
+      ...prev,
+      [tabId]: info,
+    }));
+  }, []);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
@@ -49,6 +119,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             const isActive = tab.id === activeTabId;
             const isWelcome = tab.id === 'welcome';
             const isSearch = tab.id === 'search-import';
+            const isSettings = tab.id === 'settings';
             const isFirst = index === 0;
 
             return (
@@ -69,6 +140,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
                 ) : isSearch ? (
                   <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
+                ) : isSettings ? (
+                  <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
                 ) : tab.title.endsWith('.md') ? (
                   <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                 ) : (
@@ -129,18 +202,175 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         </div>
 
         {/* Tab actions on right */}
-        <div className="flex items-center space-x-1 px-2 text-[#858585]">
+        <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative" ref={moreMenuRef}>
+          {isPaperDoc && activeTab && (
+            <div className="flex items-center p-0.5 rounded-md bg-[#252526] border border-[#333333] space-x-0.5 mr-1">
+              <button
+                type="button"
+                onClick={() => handleSetFormat('reading')}
+                className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer ${
+                  currentFormat === 'reading' || currentFormat === 'source'
+                    ? 'bg-[#383838] text-white font-medium shadow-xs'
+                    : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#2d2d2d]'
+                }`}
+                title="Switch to Formatted Text (Reading)"
+              >
+                <FileText className="w-3 h-3 text-[#58a6ff]" />
+                <span>Txt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (availableFormats?.hasPdf !== false) {
+                    handleSetFormat('pdf');
+                  }
+                }}
+                className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer ${
+                  currentFormat === 'pdf'
+                    ? 'bg-[#383838] text-white font-medium shadow-xs'
+                    : availableFormats?.hasPdf === false
+                    ? 'text-[#555555] opacity-50 cursor-not-allowed'
+                    : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#2d2d2d]'
+                }`}
+                title={availableFormats?.hasPdf === false ? 'PDF not available for this article' : 'Switch to Original PDF'}
+              >
+                <File className="w-3 h-3 text-[#d29922]" />
+                <span>PDF</span>
+              </button>
+            </div>
+          )}
+
           <button title="Split Editor Right" className="p-1 hover:text-white hover:bg-[#333333] rounded transition-colors">
             <Split className="w-3.5 h-3.5" />
           </button>
-          <button title="More Editor Actions" className="p-1 hover:text-white hover:bg-[#333333] rounded transition-colors">
+          
+          <button 
+            onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+            title="More Actions & Formats" 
+            className={`p-1 rounded transition-colors cursor-pointer ${
+              isMoreMenuOpen ? 'text-white bg-[#383838]' : 'hover:text-white hover:bg-[#333333]'
+            }`}
+          >
             <MoreHorizontal className="w-3.5 h-3.5" />
           </button>
+
+          {/* Dropdown Menu for More Actions */}
+          {isMoreMenuOpen && (
+            <div className="absolute right-2 top-8 w-60 bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
+              {isPaperDoc && activeTab && (
+                <>
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Companion Formats
+                  </div>
+
+                  <button
+                    onClick={() => handleSetFormat('llm')}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                      currentFormat === 'llm' ? 'text-[#58a6ff] font-medium' : ''
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <Cpu className="w-3.5 h-3.5 text-[#58a6ff]" />
+                      <span>LLM Context (.llm.txt)</span>
+                    </div>
+                    {currentFormat === 'llm' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+
+                  <button
+                    onClick={() => handleSetFormat('json')}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                      currentFormat === 'json' ? 'text-[#58a6ff] font-medium' : ''
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <Database className="w-3.5 h-3.5 text-[#3fb950]" />
+                      <span>BioC JSON (.json)</span>
+                    </div>
+                    {currentFormat === 'json' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+
+                  <button
+                    onClick={() => handleSetFormat('source')}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                      currentFormat === 'source' ? 'text-[#58a6ff] font-medium' : ''
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <Code className="w-3.5 h-3.5 text-[#d29922]" />
+                      <span>Raw Markdown (.md)</span>
+                    </div>
+                    {currentFormat === 'source' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+
+                  {(metadata?.doi || metadata?.pmcid || metadata?.pmid) && (
+                    <>
+                      <div className="h-[1px] bg-[#333333] my-1.5" />
+                      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                        External Links
+                      </div>
+
+                      {metadata?.doi && (
+                        <a
+                          href={`https://doi.org/${metadata.doi}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#58a6ff]"
+                        >
+                          <span className="truncate mr-2">DOI Article</span>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+
+                      {metadata?.pmcid && (
+                        <a
+                          href={`https://europepmc.org/article/PMC/${metadata.pmcid.replace(/^PMC/i, '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#3fb950]"
+                        >
+                          <span className="truncate mr-2">Europe PMC ({metadata.pmcid})</span>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+
+                      {metadata?.pmid && (
+                        <a
+                          href={`https://pubmed.ncbi.nlm.nih.gov/${metadata.pmid}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#d29922]"
+                        >
+                          <span className="truncate mr-2">PubMed (PMID: {metadata.pmid})</span>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+                    </>
+                  )}
+
+                  <div className="h-[1px] bg-[#333333] my-1.5" />
+                </>
+              )}
+
+              <button
+                onClick={() => {
+                  setIsMoreMenuOpen(false);
+                  onOpenSettings?.();
+                }}
+                className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#858585]" />
+                <span>Reader Settings...</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Breadcrumbs bar (only shown when viewing a file, not welcome or search) */}
-      {!isWelcomeActive && !isSearchActive && activeTab && (
+      {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings) */}
+      {!isWelcomeActive && !isSearchActive && !isSettingsActive && activeTab && !isPaperDoc && (
         <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
           <span className="hover:text-white cursor-pointer">workspace</span>
           <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
@@ -160,6 +390,19 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           <PaperSearchCanvas
             workspaceDirHandle={workspaceDirHandle}
             onRefreshFolder={onRefreshFolder}
+          />
+        ) : isSettingsActive ? (
+          <SettingsPage />
+        ) : isPaperDoc && activeTab ? (
+          <PaperReaderContainer
+            key={activeTab.id}
+            filePath={activeTab.path || activeTab.title}
+            initialContent={activeTab.content || ''}
+            workspaceDirHandle={workspaceDirHandle}
+            fileHandle={activeTab.handle}
+            activeFormat={currentFormat}
+            onFormatChange={handleSetFormat}
+            onPaperInfoLoaded={(info) => handlePaperInfoLoaded(activeTab.id, info)}
           />
         ) : (
           /* Editor Canvas with line numbers or rendered document */

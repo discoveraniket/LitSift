@@ -15,11 +15,13 @@ import { ActivityBarItem } from '../../types/layout';
 interface ActivityBarProps {
   activeItem: ActivityBarItem;
   onSelectItem: (item: ActivityBarItem) => void;
+  onOpenSettings?: () => void;
 }
 
 export const ActivityBar: React.FC<ActivityBarProps> = ({
   activeItem,
   onSelectItem,
+  onOpenSettings,
 }) => {
   const topNavItems: Array<{ id: ActivityBarItem; label: string; icon: React.ReactNode }> = [
     { id: 'explorer', label: 'Explorer (Ctrl+Shift+E)', icon: <Files className="w-5 h-5" /> },
@@ -70,8 +72,9 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           <User className="w-5 h-5" />
         </button>
         <button
-          title="Manage"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50 transition-colors"
+          onClick={onOpenSettings}
+          title="Settings (Workbench Preferences)"
+          className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50 transition-colors cursor-pointer"
         >
           <Settings className="w-5 h-5" />
         </button>

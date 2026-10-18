@@ -18,6 +18,7 @@ import {
   verifyHandlePermission 
 } from './services/fileSystemService';
 import { db } from './services/db';
+import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
 
 export const App: React.FC = () => {
   // Panel Visibilities
@@ -98,6 +99,14 @@ export const App: React.FC = () => {
     setActiveTabId(tabId);
   };
 
+  // Open Settings Tab Handler
+  const handleOpenSettings = () => {
+    if (!openTabs.find((t) => t.id === 'settings')) {
+      setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
+    }
+    setActiveTabId('settings');
+  };
+
   // Close Tab Handler
   const handleCloseTab = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -117,6 +126,130 @@ export const App: React.FC = () => {
         }
       }
     }
+  };
+
+  // Tracks whether session rehydration on initial mount has completed
+  const isRestoredRef = useRef(false);
+
+  // Debounced auto-save session whenever tabs, activeTab, or panels change
+  useEffect(() => {
+    if (!workspaceFolder?.id || !isRestoredRef.current) return;
+
+    const timer = setTimeout(() => {
+      const tabsToSave = openTabs
+        .filter((t) => t.id !== 'welcome')
+        .map((t) => ({
+          id: t.id,
+          title: t.title,
+          path: t.path,
+        }));
+
+      saveWorkspaceSession({
+        workspaceId: workspaceFolder.id!,
+        openTabs: tabsToSave,
+        activeTabId,
+        activeActivityItem,
+        isPrimarySidebarOpen,
+        primaryWidth,
+        isSecondarySidebarOpen,
+        secondaryWidth,
+        isBottomPanelOpen,
+        panelHeight,
+        updatedAt: Date.now(),
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    workspaceFolder?.id,
+    openTabs,
+    activeTabId,
+    activeActivityItem,
+    isPrimarySidebarOpen,
+    primaryWidth,
+    isSecondarySidebarOpen,
+    secondaryWidth,
+    isBottomPanelOpen,
+    panelHeight,
+  ]);
+
+  // Restores saved tabs and layout for a workspace from localStorage
+  const applyWorkspaceSession = async (
+    workspaceId: string,
+    files: WorkspaceFile[]
+  ) => {
+    const savedSession = loadWorkspaceSession(workspaceId);
+    if (savedSession && Array.isArray(savedSession.openTabs) && savedSession.openTabs.length > 0) {
+      const restoredTabs: EditorTab[] = [];
+
+      for (const savedTab of savedSession.openTabs) {
+        if (savedTab.id === 'search-import') {
+          restoredTabs.push({ id: 'search-import', title: 'Search & Import' });
+          continue;
+        }
+
+        const matchingFile = files.find(
+          (f) => f.path === savedTab.path || f.name === savedTab.title || f.path === savedTab.id
+        );
+
+        if (matchingFile && matchingFile.handle && matchingFile.handle.kind === 'file') {
+          const fileHandle = matchingFile.handle as FileSystemFileHandle;
+          let content = '';
+          if (!matchingFile.name.toLowerCase().endsWith('.pdf')) {
+            try {
+              content = await readTextFileHandle(fileHandle);
+            } catch (readErr) {
+              console.warn('Could not read restored file content:', readErr);
+            }
+          }
+          restoredTabs.push({
+            id: savedTab.id,
+            title: savedTab.title,
+            path: matchingFile.path || matchingFile.name,
+            handle: fileHandle,
+            content,
+          });
+        }
+      }
+
+      if (restoredTabs.length > 0) {
+        setOpenTabs(restoredTabs);
+        const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
+        setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
+      } else {
+        setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+        setActiveTabId('search-import');
+      }
+
+      if (savedSession.activeActivityItem) {
+        setActiveActivityItem(savedSession.activeActivityItem);
+      }
+      if (typeof savedSession.isPrimarySidebarOpen === 'boolean') {
+        setIsPrimarySidebarOpen(savedSession.isPrimarySidebarOpen);
+      }
+      if (savedSession.primaryWidth) {
+        setPrimaryWidth(savedSession.primaryWidth);
+      }
+      if (typeof savedSession.isSecondarySidebarOpen === 'boolean') {
+        setIsSecondarySidebarOpen(savedSession.isSecondarySidebarOpen);
+      }
+      if (savedSession.secondaryWidth) {
+        setSecondaryWidth(savedSession.secondaryWidth);
+      }
+      if (typeof savedSession.isBottomPanelOpen === 'boolean') {
+        setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
+      }
+      if (savedSession.panelHeight) {
+        setPanelHeight(savedSession.panelHeight);
+      }
+    } else {
+      setIsPrimarySidebarOpen(true);
+      setActiveActivityItem('explorer');
+      setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+      setActiveTabId('search-import');
+    }
+
+    isRestoredRef.current = true;
   };
 
   // Auto-restore previous workspace from Dexie on mount if permission exists
@@ -147,10 +280,8 @@ export const App: React.FC = () => {
               handle: record.handle,
               files,
             });
-            setIsPrimarySidebarOpen(true);
-            setActiveActivityItem('explorer');
-            setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
-            setActiveTabId('search-import');
+
+            await applyWorkspaceSession(record.id, files);
           }
         }
       } catch (e) {
@@ -201,12 +332,7 @@ export const App: React.FC = () => {
         localStorage.setItem('litsift2_active_workspace_id', manifest.id);
 
         setWorkspaceFolder(newFolder);
-        setIsPrimarySidebarOpen(true);
-        setActiveActivityItem('explorer');
-
-        // Always present the Search & Import canvas immediately so the user can search and ingest papers
-        setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
-        setActiveTabId('search-import');
+        await applyWorkspaceSession(manifest.id, files);
       } else {
         // Fallback for non-supporting browsers
         setFolderModalState({ isOpen: true, mode: 'open' });
@@ -282,7 +408,16 @@ export const App: React.FC = () => {
         }
         const tabId = file.path || file.name;
         if (!openTabs.find((t) => t.id === tabId)) {
-          setOpenTabs((prev) => [...prev.filter((t) => t.id !== 'welcome'), { id: tabId, title: file.name, content }]);
+          setOpenTabs((prev) => [
+            ...prev.filter((t) => t.id !== 'welcome'),
+            {
+              id: tabId,
+              title: file.name,
+              content,
+              path: file.path || file.name,
+              handle: fileHandle,
+            },
+          ]);
         }
         setActiveTabId(tabId);
       } catch (e) {
@@ -418,6 +553,7 @@ export const App: React.FC = () => {
             <ActivityBar
               activeItem={activeActivityItem}
               onSelectItem={handleSelectActivityItem}
+              onOpenSettings={handleOpenSettings}
             />
             {isPrimarySidebarOpen && (
               <div className="flex-1 h-full min-w-0 flex flex-col relative overflow-hidden">
@@ -477,6 +613,7 @@ export const App: React.FC = () => {
                 onNewFile={handleNewFile}
                 workspaceDirHandle={workspaceFolder?.handle}
                 onRefreshFolder={handleRefreshFolder}
+                onOpenSettings={handleOpenSettings}
               />
             </div>
           </div>

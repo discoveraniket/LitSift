@@ -12,6 +12,8 @@ export interface EditorTab {
   title: string;
   content?: string;
   isDirty?: boolean;
+  path?: string;
+  handle?: FileSystemFileHandle;
 }
 
 export interface WorkspaceFile {

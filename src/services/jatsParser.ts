@@ -23,6 +23,8 @@ export interface ParsedPaperDocument {
   id: string;
   title: string;
   authors: string[];
+  correspondingAuthors?: string[];
+  correspondingAuthorEmails?: Record<string, string>;
   journal?: string;
   year?: number;
   doi?: string;
@@ -85,6 +87,97 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     const xmlTitle = doc.querySelector('article-title')?.textContent;
     if (xmlTitle && xmlTitle.trim().length > 5) {
       fallbackDoc.title = cleanPaperText(xmlTitle);
+    }
+
+    // Extract Corresponding Authors and Email from JATS XML
+    const correspMap = new Map<string, string>();
+    const authorNotes = doc.querySelector('author-notes');
+    if (authorNotes) {
+      const noteEls = Array.from(authorNotes.querySelectorAll('corresp, fn'));
+      for (const el of noteEls) {
+        const id = el.getAttribute('id') || '';
+        const email = el.querySelector('email')?.textContent?.trim() || '';
+        const text = el.textContent || '';
+        if (email || text.toLowerCase().includes('corresp')) {
+          correspMap.set(id, email || text.trim());
+        }
+      }
+    }
+
+    const contribs = Array.from(doc.querySelectorAll('contrib'));
+    const correspondingAuthors: string[] = [];
+    const correspondingEmails: Record<string, string> = {};
+
+    for (const contrib of contribs) {
+      const contribType = contrib.getAttribute('contrib-type') || '';
+      const parentContentType = contrib.parentElement?.getAttribute('content-type') || '';
+      if (contribType === 'editor' || parentContentType === 'editor') {
+        continue;
+      }
+
+      const surname = contrib.querySelector('surname')?.textContent?.trim() || '';
+      const given = contrib.querySelector('given-names')?.textContent?.trim() || '';
+      const initials = contrib.querySelector('given-names')?.getAttribute('initials') || '';
+      const stringName = contrib.querySelector('string-name')?.textContent?.trim() || '';
+
+      const authorName = surname && initials
+        ? `${surname} ${initials}`
+        : surname && given
+          ? `${given} ${surname}`
+          : surname || stringName;
+
+      const isCorrespAttr = contrib.getAttribute('corresp') === 'yes';
+      const xrefs = Array.from(contrib.querySelectorAll('xref'));
+      let correspEmail = contrib.querySelector('email')?.textContent?.trim() || '';
+      let isCorrespXref = false;
+
+      for (const xref of xrefs) {
+        const refType = xref.getAttribute('ref-type') || '';
+        const rid = xref.getAttribute('rid') || '';
+        if (refType === 'corresp' || (refType === 'author-notes' && correspMap.has(rid))) {
+          isCorrespXref = true;
+          if (!correspEmail && correspMap.get(rid)) {
+            const noteVal = correspMap.get(rid)!;
+            const emailMatch = noteVal.match(/[\w.-]+@[\w.-]+\.\w+/);
+            correspEmail = emailMatch ? emailMatch[0] : noteVal;
+          }
+        }
+      }
+
+      if (isCorrespAttr || isCorrespXref) {
+        const matched = fallbackDoc.authors.find((a) => {
+          const lowerA = a.toLowerCase();
+          const lowerSur = surname.toLowerCase();
+          return lowerSur && (lowerA.includes(lowerSur) || (authorName && lowerA.includes(authorName.toLowerCase())));
+        }) || authorName;
+
+        if (matched && !correspondingAuthors.includes(matched)) {
+          correspondingAuthors.push(matched);
+          if (correspEmail) {
+            correspondingEmails[matched] = correspEmail;
+          }
+        }
+      }
+    }
+
+    // Fallback: Check if authorNotes mentions any author name
+    if (correspondingAuthors.length === 0 && authorNotes) {
+      const notesText = authorNotes.textContent || '';
+      const email = authorNotes.querySelector('email')?.textContent?.trim() || '';
+      for (const author of fallbackDoc.authors) {
+        const parts = author.split(/\s+/);
+        const surname = parts[0] || author;
+        if (surname.length > 2 && notesText.toLowerCase().includes(surname.toLowerCase())) {
+          correspondingAuthors.push(author);
+          if (email) correspondingEmails[author] = email;
+          break;
+        }
+      }
+    }
+
+    if (correspondingAuthors.length > 0) {
+      fallbackDoc.correspondingAuthors = correspondingAuthors;
+      fallbackDoc.correspondingAuthorEmails = correspondingEmails;
     }
 
     // Extract Abstract

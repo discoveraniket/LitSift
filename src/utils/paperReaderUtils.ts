@@ -1,0 +1,207 @@
+/**
+ * Paper Reader Utilities
+ * Frontmatter extraction, format detection, and helper routines.
+ */
+
+export interface PaperMetadata {
+  id?: string;
+  title?: string;
+  authors?: string[];
+  correspondingAuthors?: string[];
+  correspondingAuthorEmails?: Record<string, string>;
+  journal?: string;
+  year?: number;
+  doi?: string;
+  pmid?: string;
+  pmcid?: string;
+  isOpenAccess?: boolean;
+}
+
+export interface ParsedMarkdownFile {
+  metadata: PaperMetadata;
+  bodyMarkdown: string;
+}
+
+export type ReaderViewFormat = 'reading' | 'pdf' | 'llm' | 'json' | 'source';
+
+/**
+ * Extracts YAML frontmatter and body markdown from raw markdown text.
+ */
+export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
+  const metadata: PaperMetadata = {};
+  if (!rawContent) {
+    return { metadata, bodyMarkdown: '' };
+  }
+
+  const trimmed = rawContent.trim();
+  let frontmatterText = '';
+  let rawBody = trimmed;
+
+  if (trimmed.startsWith('---')) {
+    const secondMarker = trimmed.indexOf('\n---', 3);
+    if (secondMarker !== -1) {
+      frontmatterText = trimmed.slice(3, secondMarker).trim();
+      rawBody = trimmed.slice(secondMarker + 4).trim();
+    }
+  }
+
+  // Simple, resilient line-by-line YAML parser
+  if (frontmatterText) {
+    const lines = frontmatterText.split('\n');
+    for (const line of lines) {
+      const colonIdx = line.indexOf(':');
+      if (colonIdx === -1) continue;
+
+      const key = line.slice(0, colonIdx).trim();
+      let val = line.slice(colonIdx + 1).trim();
+
+      // Strip wrapping quotes
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+
+      if (key === 'title') metadata.title = val;
+      else if (key === 'id') metadata.id = val;
+      else if (key === 'journal') metadata.journal = val;
+      else if (key === 'doi') metadata.doi = val;
+      else if (key === 'pmid') metadata.pmid = val;
+      else if (key === 'pmcid') metadata.pmcid = val;
+      else if (key === 'year') {
+        const parsedYear = parseInt(val, 10);
+        if (!isNaN(parsedYear)) metadata.year = parsedYear;
+      } else if (key === 'isOpenAccess') {
+        metadata.isOpenAccess = val === 'true';
+      } else if (key === 'authors') {
+        // Handles JSON array ["Author 1", "Author 2"] or bracket syntax
+        if (val.startsWith('[') && val.endsWith(']')) {
+          try {
+            metadata.authors = JSON.parse(val);
+          } catch {
+            metadata.authors = val.slice(1, -1).split(',').map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
+          }
+        }
+      } else if (key === 'correspondingAuthors') {
+        if (val.startsWith('[') && val.endsWith(']')) {
+          try {
+            metadata.correspondingAuthors = JSON.parse(val);
+          } catch {
+            metadata.correspondingAuthors = val.slice(1, -1).split(',').map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
+          }
+        }
+      } else if (key === 'correspondingAuthorEmails') {
+        if (val.startsWith('{') && val.endsWith('}')) {
+          try {
+            metadata.correspondingAuthorEmails = JSON.parse(val);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+  }
+
+  // If title was not in frontmatter, infer it from the leading H1 if present
+  if (!metadata.title) {
+    const firstH1Match = rawBody.match(/^#\s+(.+)$/m);
+    if (firstH1Match) {
+      metadata.title = firstH1Match[1].trim();
+    }
+  }
+
+  const bodyMarkdown = rawBody.trim();
+
+  return { metadata, bodyMarkdown };
+}
+
+/**
+ * Gets base filename without extension or directory prefix.
+ * e.g. "papers/Attention is all you need.md" -> "Attention is all you need"
+ */
+export function getPaperFileBase(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, '/');
+  const filename = normalized.split('/').pop() || normalized;
+  return filename.replace(/\.(md|pdf|json|txt)$/i, '');
+}
+
+export interface AvailableFormats {
+  hasMarkdown: boolean;
+  hasPdf: boolean;
+  hasLlm: boolean;
+  hasJson: boolean;
+}
+
+/**
+ * Checks which paper representation files exist in the workspace directory.
+ */
+export async function detectAvailableFormats(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  fileBase: string
+): Promise<AvailableFormats> {
+  let hasMarkdown = false;
+  let hasPdf = false;
+  let hasLlm = false;
+  let hasJson = false;
+
+  try {
+    // Check papers/ directory
+    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+    try {
+      await papersDir.getFileHandle(`${fileBase}.md`);
+      hasMarkdown = true;
+    } catch {
+      // not found
+    }
+    try {
+      await papersDir.getFileHandle(`${fileBase}.pdf`);
+      hasPdf = true;
+    } catch {
+      // not found
+    }
+  } catch {
+    // papers dir doesn't exist
+  }
+
+  try {
+    // Check .litsift/ hidden directory
+    const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift');
+    try {
+      const llmDir = await litsiftDir.getDirectoryHandle('llm');
+      await llmDir.getFileHandle(`${fileBase}.llm.txt`);
+      hasLlm = true;
+    } catch {
+      // not found
+    }
+    try {
+      const dataDir = await litsiftDir.getDirectoryHandle('data');
+      await dataDir.getFileHandle(`${fileBase}.json`);
+      hasJson = true;
+    } catch {
+      // not found
+    }
+  } catch {
+    // .litsift dir doesn't exist
+  }
+
+  return { hasMarkdown, hasPdf, hasLlm, hasJson };
+}
+
+/**
+ * Reads a text file from a specific subfolder in the workspace.
+ */
+export async function readWorkspaceTextFile(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  subPath: string
+): Promise<string | null> {
+  try {
+    const parts = subPath.split('/');
+    let currentDir = workspaceDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      currentDir = await currentDir.getDirectoryHandle(parts[i]);
+    }
+    const fileHandle = await currentDir.getFileHandle(parts[parts.length - 1]);
+    const file = await fileHandle.getFile();
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
