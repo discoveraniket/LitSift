@@ -21,6 +21,7 @@ import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
 import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
 import { SettingsPage } from '../settings/SettingsPage';
+import { DataGridWorkspace } from '../grid/DataGridWorkspace';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 import { PaperReaderContainer } from '../reader/PaperReaderContainer';
 import { 
@@ -65,6 +66,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
   const isSearchActive = activeTabId === 'search-import';
   const isSettingsActive = activeTabId === 'settings';
+  const isDataGridActive = activeTabId === 'data-grid';
   const isPaperDoc = Boolean(
     activeTab &&
     (activeTab.title.toLowerCase().endsWith('.md') ||
@@ -570,8 +572,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         </div>
       </div>
 
-      {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings) */}
-      {!isWelcomeActive && !isSearchActive && !isSettingsActive && activeTab && !isPaperDoc && (
+      {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
+      {!isWelcomeActive && !isSearchActive && !isSettingsActive && !isDataGridActive && activeTab && !isPaperDoc && (
         <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
           <span className="hover:text-white cursor-pointer">workspace</span>
           <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
@@ -594,6 +596,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           />
         ) : isSettingsActive ? (
           <SettingsPage />
+        ) : isDataGridActive ? (
+          <DataGridWorkspace
+            workspaceDirHandle={workspaceDirHandle}
+            onRefreshWorkspace={onRefreshFolder}
+          />
         ) : isPaperDoc && activeTab ? (
           <PaperReaderContainer
             key={activeTab.id}

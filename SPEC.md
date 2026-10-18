@@ -70,11 +70,21 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Offline Converted Badge**: If the user proceeds with offline extraction, the generated Markdown includes `isOfflineConverted: true` in frontmatter and displays an `Offline Converted` pill badge in the Markdown reader header to clearly indicate approximate layout/formatting.
     - **Output Telemetry Logging**: Streams acquisition stages, extracted identifiers, API calls, and conversion choices to the Output log in the bottom panel.
 
+25. **Minimal Data Grid Workspace & Experimental Matrix UI**: As a researcher conducting extraction and data structuring (e.g. phage isolation data, biological measurements, or literature synthesis):
+    - **First-Class Editor Tab & Activity Bar Navigation**: A dedicated Data Grid button (`Table2`) in the Activity Bar opens or focuses the Data Grid tab in the central editor canvas.
+    - **Minimal & Non-Verbose Header Controls**: A clean 36px header bar with editable grid title, row/column stats, and direct actions (`Import CSV`, `Import Schema`, `Export Schema`, `+ Column`, `Corpus Fields`).
+    - **Empty Launchpad State**: When no data or schema is loaded, a distraction-free launchpad presents quick access buttons to import CSV, import schema only, build schema from scratch, or extract fields from the active PMC/manifest environment.
+    - **Domain-Specific & Multi-Row Observation Model**: Supports multiple observation rows per paper (e.g., multiple isolates, host challenges, or assays sharing an `Article DOI`), decoupling tabular data from strict 1:1 paper rows.
+    - **General-Purpose Columns & Core Grid Operations**: Columns remain general-purpose text/values without rigid typing, supporting inline renaming, multi-mode column sorting (ascending/descending), interactive column text filtering, and drag-and-drop column reordering.
+    - **DOI Auto-Fill & Workspace Linking**: Entering or selecting an Article DOI resolves metadata against cached workspace files (`.litsift/data/{id}.json`) and Europe PMC, auto-populating companion columns (`Corresponding Author`, `Author Email`, `Author Institution`, `Author ORCID`, `Paper Title`, etc.). A granular Corpus Fields dropdown allows selecting individual PMC fields to append non-destructively to an existing matrix, with automatic row backfilling.
+    - **Multi-Grid & Reusable Schema Templates**: Supports opening and switching between multiple `.csv` grid files in the workspace alongside reusable `.schema.json` templates, with a dedicated Delete / Clear Grid action to reset to the Launchpad.
+    - **Grid State Auto-Persistence**: Automatically saves active grid state (title, columns, rows) to persistent workspace storage and restores open Data Grid tabs upon browser refresh.
+    - **Stable Cell Focus & Keyboard Navigation**: Isolated cell input architecture preventing DOM remounts and focus loss during rapid keystroke entry.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)
 - Premature database schema enforcement (Dexie database is kept in a clean blank state until custom schema is provided).
-- Data Extraction Grid (Matrix for structured variable extraction from articles): Decoupled and deferred to downstream synthesis phase to eliminate confusion during initial paper search, ingestion, and corpus building.
 - Multi-user collaboration with cloud backend sync (PostgreSQL/Supabase) — deferred to post-MVP.
 - Paid external bibliographic API integrations (Crossref, Semantic Scholar, OpenAlex).
 

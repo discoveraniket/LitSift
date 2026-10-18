@@ -205,6 +205,37 @@
 - [x] Task 32.4: Update `MarkdownReaderView.tsx` to display the `Offline Converted` pill badge, and update `EditorArea.tsx` / `PaperReaderContainer.tsx` to render `+MD` and trigger the modal.
 - [x] Task 32.5: Verify complete build (`tsc -b && vite build`) and test full flow (auto-registration, online resolution, confirmation prompt, offline fallback, badge display, and Output panel logging).
 
+## Phase 33: Data Grid Initial UI & Shell Integration
+- [x] Task 33.1: Add Data Grid entry point to `ActivityBar.tsx` (`Table2` icon) and wire tab registration in `App.tsx` and `types/layout.ts`.
+- [x] Task 33.2: Create the minimal Data Grid view container (`src/components/grid/DataGridWorkspace.tsx`) with a compact 36px utility header bar (editable grid title, row/column counts, and minimal action buttons: `Import CSV`, `Import Schema`, `Export Schema`, `+ Column`, `Corpus Fields`).
+- [x] Task 33.3: Build the focused, minimal Empty State Launchpad for the Data Grid (clean card with quick actions to import CSV, import schema only, start blank schema, or pick from PMC environment).
+- [x] Task 33.4: Build the initial high-density tabular canvas scaffold (using TanStack Table / CSS grid styled in `#181818` / `#1f1f1f` with `#2b2b2b` borders) rendering columns and mock/starter observation rows.
+- [x] Task 33.5: Verify complete build (`tsc -b && vite build`) and confirm navigation, responsive layout, and minimal aesthetic.
+
+## Phase 34: Basic Grid Operations & DOI Auto-Fill
+- [x] Task 34.1: Implement column rename, sorting (asc/desc/clear), and reordering (`Move Left` / `Move Right`) in `DataGridTable.tsx` and `DataGridWorkspace.tsx`.
+- [x] Task 34.2: Implement DOI metadata resolution helper (`resolveDoiMetadata`) in `src/services/doiMetadataService.ts` checking workspace papers and Europe PMC.
+- [x] Task 34.3: Wire DOI auto-fill in `DataGridWorkspace.tsx`: entering or pasting a DOI resolves metadata and auto-populates corresponding columns (`Corresponding Author`, `Author Email`, `Author Institution`, `Author ORCID`, `Paper Title`, etc.).
+- [x] Task 34.4: Add quick DOI autocomplete suggestions popup from workspace papers when focusing the DOI input cell.
+- [x] Task 34.5: Verify complete build (`tsc -b && vite build`) and test rename, sort, reorder, and DOI auto-fill.
+
+## Phase 35: Cell Editing Focus Fix, Column Filtering, Drag Reorder, Grid Deletion & Auto-Persistence
+- [x] Task 35.1: Fix cell editing focus loss by creating an isolated `GridCell` component with local editing buffer and debounced synchronization.
+- [x] Task 35.2: Implement column filtering in `DataGridTable.tsx` (quick search filter per column in header menu with active filter badge indicator).
+- [x] Task 35.3: Implement native drag-and-drop column reordering (`draggable` headers with drop indicator) in `DataGridTable.tsx`.
+- [x] Task 35.4: Add "Delete Grid" / "Clear Grid" action to `DataGridWorkspace.tsx` header with confirmation to reset to the Launchpad.
+- [x] Task 35.5: Implement grid auto-persistence in `DataGridWorkspace.tsx` and `App.tsx` (saving active grid title, columns, and rows to local workspace storage and restoring on reload).
+- [x] Task 35.6: Verify complete build (`tsc -b && vite build`) and confirm cell focus stability, filtering, drag reorder, grid deletion, and persistence.
+
+## Phase 36: Granular Corpus Field Picker & Row Backfill
+- [x] Task 36.1: Build dropdown popover for "Corpus Fields" in `DataGridWorkspace.tsx` listing all available PMC metadata fields with added/not-added badges.
+- [x] Task 36.2: Implement non-destructive column appending and auto-backfilling of existing rows based on present DOI values.
+- [x] Task 36.3: Verify complete build (`tsc -b && vite build`) and test adding corpus fields to an existing table.
+
+
+
+
+
 
 
 

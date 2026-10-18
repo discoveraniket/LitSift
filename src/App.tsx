@@ -73,6 +73,17 @@ export const App: React.FC = () => {
       return;
     }
 
+    if (item === 'data-grid') {
+      if (!openTabs.find((t) => t.id === 'data-grid')) {
+        setOpenTabs((prev) => [...prev, { id: 'data-grid', title: 'Data Grid' }]);
+      }
+      setActiveTabId('data-grid');
+      setActiveActivityItem('data-grid');
+      setIsPrimarySidebarOpen(true);
+      setIsActivityBarVisible(true);
+      return;
+    }
+
     if (activeActivityItem === item && isPrimarySidebarOpen) {
       setIsPrimarySidebarOpen(false);
     } else {
@@ -274,6 +285,16 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
       for (const savedTab of savedSession.openTabs) {
         if (savedTab.id === 'search-import') {
           restoredTabs.push({ id: 'search-import', title: 'Search & Import' });
+          continue;
+        }
+
+        if (savedTab.id === 'data-grid') {
+          restoredTabs.push({ id: 'data-grid', title: savedTab.title || 'Data Grid' });
+          continue;
+        }
+
+        if (savedTab.id === 'settings') {
+          restoredTabs.push({ id: 'settings', title: 'Settings' });
           continue;
         }
 
