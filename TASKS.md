@@ -116,6 +116,10 @@
 - [x] Task 18.5: Streamline `MarkdownReaderView.tsx`: remove the reading preferences bar (Row 4) and external link pills from the header card; retain only the subtle `[OPEN ACCESS]` badge and add interactive `[🔄 Re-fetch Article]` action badge; subscribe to settings updates for dynamic typography.
 - [x] Task 18.6: Verify complete build (`tsc -b && vite build`), test vertical space gains, verify seamless switching between `Txt` and `PDF`, test secondary format access and external links in `...`, verify Settings tab controls, and test article re-fetch.
 
+## Phase 19: Ultra-Minimal Single-Action Alternate Format Toggle
+- [x] Task 19.1: Streamline Editor Tab Bar view toggle in `EditorArea.tsx` into a borderless, icon-less, non-color-coded single text button (`PDF` when viewing MD, `MD` when viewing PDF) styled consistently with the `...` button.
+- [x] Task 19.2: Verify complete build (`tsc -b && vite build`) and test single-click switching between Markdown and PDF views.
+
 
 
 

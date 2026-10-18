@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Search,
   Settings,
-  FileText,
   Cpu,
   Database,
   Code,
@@ -204,40 +203,21 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         {/* Tab actions on right */}
         <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative" ref={moreMenuRef}>
           {isPaperDoc && activeTab && (
-            <div className="flex items-center p-0.5 rounded-md bg-[#252526] border border-[#333333] space-x-0.5 mr-1">
-              <button
-                type="button"
-                onClick={() => handleSetFormat('reading')}
-                className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer ${
-                  currentFormat === 'reading' || currentFormat === 'source'
-                    ? 'bg-[#383838] text-white font-medium shadow-xs'
-                    : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#2d2d2d]'
-                }`}
-                title="Switch to Formatted Text (Reading)"
-              >
-                <FileText className="w-3 h-3 text-[#58a6ff]" />
-                <span>Txt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (availableFormats?.hasPdf !== false) {
-                    handleSetFormat('pdf');
-                  }
-                }}
-                className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer ${
-                  currentFormat === 'pdf'
-                    ? 'bg-[#383838] text-white font-medium shadow-xs'
-                    : availableFormats?.hasPdf === false
-                    ? 'text-[#555555] opacity-50 cursor-not-allowed'
-                    : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#2d2d2d]'
-                }`}
-                title={availableFormats?.hasPdf === false ? 'PDF not available for this article' : 'Switch to Original PDF'}
-              >
-                <File className="w-3 h-3 text-[#d29922]" />
-                <span>PDF</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleSetFormat(currentFormat === 'pdf' ? 'reading' : 'pdf')}
+              disabled={currentFormat !== 'pdf' && availableFormats?.hasPdf === false}
+              title={
+                currentFormat === 'pdf'
+                  ? 'Switch to Markdown reading view'
+                  : availableFormats?.hasPdf === false
+                  ? 'PDF not available for this article'
+                  : 'Switch to PDF view'
+              }
+              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:text-white hover:bg-[#333333]"
+            >
+              {currentFormat === 'pdf' ? 'MD' : 'PDF'}
+            </button>
           )}
 
           <button title="Split Editor Right" className="p-1 hover:text-white hover:bg-[#333333] rounded transition-colors">
