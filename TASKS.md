@@ -154,11 +154,16 @@
 - [x] Task 24.6: Verify complete build (`tsc -b && vite build`) and confirm smooth multi-page scrolling, crisp text selection/copying, responsive zoom, floating toolbar interaction, and PDF outline navigation.
 
 ## Phase 25: Reader UX Refinements & Companion Rehydration
-- [ ] Task 25.1: Prevent PDF Acquisition Modal from auto-opening on PDF tab click in `PaperReaderContainer.tsx`, and make PDF disk file resolution resilient across `papers/` and workspace root folders.
-- [ ] Task 25.2: Merge "Fit to Width" and "Fit to Page" into a single smart toggle button with dynamic icon and tooltip in `PdfFloatingControls.tsx`.
-- [ ] Task 25.3: Move native browser PDF viewer toggle and external new-window actions from the floating reader bar into the Editor Tab Bar `...` (More Actions) menu in `EditorArea.tsx`.
-- [ ] Task 25.4: Implement companion Markdown rehydration when opening `.pdf` files directly so the tab bar `MD` button seamlessly toggles to the Markdown reading view.
-- [ ] Task 25.5: Verify complete build (`tsc -b && vite build`) and confirm non-intrusive PDF viewing, single-button fit toggling, `...` menu native viewing, and bidirectional `MD <-> PDF` switching.
+- [x] Task 25.1: Prevent PDF Acquisition Modal from auto-opening on PDF tab click in `PaperReaderContainer.tsx`, and make PDF disk file resolution resilient across `papers/` and workspace root folders.
+- [x] Task 25.2: Merge "Fit to Width" and "Fit to Page" into a single smart toggle button with dynamic icon and tooltip in `PdfFloatingControls.tsx`.
+- [x] Task 25.3: Move native browser PDF viewer toggle and external new-window actions from the floating reader bar into the Editor Tab Bar `...` (More Actions) menu in `EditorArea.tsx`.
+- [x] Task 25.4: Implement companion Markdown rehydration when opening `.pdf` files directly so the tab bar `MD` button seamlessly toggles to the Markdown reading view.
+- [x] Task 25.5: Verify complete build (`tsc -b && vite build`) and confirm non-intrusive PDF viewing, single-button fit toggling, `...` menu native viewing, and bidirectional `MD <-> PDF` switching.
+
+## Phase 26: Unified Paper Tab Deduplication & Format-Aware Focusing
+- [ ] Task 26.1: Implement paper deduplication in `handleOpenFile` in `src/App.tsx` and `handleFileClick` in `src/components/layout/PrimarySideBar.tsx`, matching open tabs by `fileBase` and switching format rather than spawning duplicates.
+- [ ] Task 26.2: Synchronize dynamic tab titles and format states across `EditorArea.tsx` and `PaperReaderContainer.tsx` so tab labels match the active format (`.md` or `.pdf`).
+- [ ] Task 26.3: Verify complete build (`tsc -b && vite build`) and confirm that clicking companion `.pdf` when `.md` is open focuses the existing tab and switches to PDF view without opening duplicate tabs.
 
 
 

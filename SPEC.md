@@ -42,6 +42,10 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Ultra-Minimal Floating Reading Controls**: Elimination of static toolbars in favor of a sleek, bottom-center floating control pill (page navigator with click-to-edit jump, zoom controls, and single fit toggle). Secondary viewer actions (Native Browser Viewer, Open in New Window) are cleanly placed into the Editor Tab Bar `...` (More Actions) menu.
     - **Bidirectional Format Rehydration**: Directly opening a `.pdf` file automatically searches and rehydrates its companion `{fileBase}.md` from the workspace, ensuring the Editor Tab Bar `MD` button immediately and reliably switches to Markdown reading view.
     - **Document Outline & Table of Contents Integration**: Native PDF bookmarks (`doc.getOutline()`) extracted and seamlessly surfaced in the Left Panel Table of Contents / Outline accordion when a PDF is active, enabling one-click navigation to chapters and sections.
+20. **Unified Document Identity & Format-Aware Tab Deduplication**: As a researcher navigating between `.md` and `.pdf` representations in the Explorer and Tab Bar, I want clicking either representation of an already open paper to focus the existing tab and automatically switch to the requested format rather than spawning duplicate tabs for the same paper:
+    - **Paper Identity Deduplication**: When a file (`{fileBase}.md` or `{fileBase}.pdf`) is clicked in the left Explorer, LitSift checks whether a tab with matching `fileBase` is already open.
+    - **Format-Aware Focus**: If a tab for `{fileBase}` exists, it is activated and its viewing format is switched to match the clicked file (`pdf` if `.pdf` was clicked, `reading` if `.md` was clicked).
+    - **Synchronized Tab Title**: The tab title dynamically updates to reflect the active format (`{fileBase}.md` or `{fileBase}.pdf`), eliminating confusion and tab clutter.
 
 ---
 
