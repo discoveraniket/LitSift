@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -14,6 +14,7 @@ import {
   FileSearch,
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
+import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -47,9 +48,105 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [isOutlineOpen, setIsOutlineOpen] = useState(false);
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
 
+  // Inline Table of Contents state
+  const [expandedFile, setExpandedFile] = useState<string | null>(null);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
+  const [loadingTocFile, setLoadingTocFile] = useState<string | null>(null);
+
+  // Listen to active section from reader scroll spy
+  useEffect(() => {
+    const handleActiveSection = (e: Event) => {
+      const customEvent = e as CustomEvent<{ sectionId: string }>;
+      if (customEvent.detail?.sectionId) {
+        setActiveSectionId(customEvent.detail.sectionId);
+      }
+    };
+
+    window.addEventListener('litsift-active-section', handleActiveSection);
+    return () => window.removeEventListener('litsift-active-section', handleActiveSection);
+  }, []);
+
   // Inline rename state
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
+
+  const handleFileClick = async (file: WorkspaceFile) => {
+    const fileKey = file.path || file.name;
+    const isMd = file.name.toLowerCase().endsWith('.md');
+
+    if (onOpenFile) {
+      onOpenFile(file);
+    } else {
+      onOpenTab(file.path || file.name, file.name);
+    }
+
+    if (!isMd) {
+      setExpandedFile(null);
+      return;
+    }
+
+    if (expandedFile === fileKey) {
+      setExpandedFile(null);
+      return;
+    }
+
+    setExpandedFile(fileKey);
+
+    if (!tocMap[fileKey] && file.handle && file.handle.kind === 'file') {
+      try {
+        setLoadingTocFile(fileKey);
+        const fh = file.handle as FileSystemFileHandle;
+        const fileObj = await fh.getFile();
+        const text = await fileObj.text();
+        const items = extractTocFromMarkdown(text);
+        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
+      } catch (err) {
+        console.warn('Could not read markdown for TOC:', err);
+      } finally {
+        setLoadingTocFile(null);
+      }
+    }
+  };
+
+  const handleToggleExpandChevron = async (e: React.MouseEvent, file: WorkspaceFile) => {
+    e.stopPropagation();
+    const fileKey = file.path || file.name;
+    if (expandedFile === fileKey) {
+      setExpandedFile(null);
+    } else {
+      setExpandedFile(fileKey);
+      if (!tocMap[fileKey] && file.handle && file.handle.kind === 'file') {
+        try {
+          setLoadingTocFile(fileKey);
+          const fh = file.handle as FileSystemFileHandle;
+          const fileObj = await fh.getFile();
+          const text = await fileObj.text();
+          const items = extractTocFromMarkdown(text);
+          setTocMap((prev) => ({ ...prev, [fileKey]: items }));
+        } catch (err) {
+          console.warn('Could not read markdown for TOC:', err);
+        } finally {
+          setLoadingTocFile(null);
+        }
+      }
+    }
+  };
+
+  const handleSectionClick = (e: React.MouseEvent, item: TocItem, file: WorkspaceFile) => {
+    e.stopPropagation();
+    if (onOpenFile) {
+      onOpenFile(file);
+    } else {
+      onOpenTab(file.path || file.name, file.name);
+    }
+    setActiveSectionId(item.id);
+    window.dispatchEvent(
+      new CustomEvent('litsift-scroll-to-section', {
+        detail: { sectionId: item.id },
+      })
+    );
+  };
 
   const handleStartRename = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -237,67 +334,82 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                         Folder is empty
                       </div>
                     ) : (
-                      workspaceFolder.files.map((file) => (
-                        <div 
-                          key={file.path || file.name}
-                          onClick={() => {
-                            if (onOpenFile) {
-                              onOpenFile(file);
-                            } else {
-                              onOpenTab(file.path || file.name, file.name);
-                            }
-                          }}
-                          className="flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group"
-                        >
-                          {renderFileIcon(file.name)}
-                          <span className="truncate group-hover:text-white">{file.name}</span>
-                        </div>
-                      ))
+                      workspaceFolder.files.map((file) => {
+                        const fileKey = file.path || file.name;
+                        const isMd = file.name.toLowerCase().endsWith('.md');
+                        const isExpanded = expandedFile === fileKey;
+                        const tocItems = tocMap[fileKey] || [];
+                        const isLoadingThisToc = loadingTocFile === fileKey;
+
+                        return (
+                          <div key={fileKey} className="flex flex-col">
+                            <div 
+                              onClick={() => handleFileClick(file)}
+                              className={`flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group transition-colors ${
+                                isExpanded ? 'bg-[#252526]/80 text-white' : ''
+                              }`}
+                            >
+                              {isMd && (
+                                <span
+                                  onClick={(e) => handleToggleExpandChevron(e, file)}
+                                  className="w-3.5 h-3.5 flex items-center justify-center mr-0.5 text-[#858585] hover:text-white rounded transition-colors"
+                                  title={isExpanded ? 'Collapse sections' : 'Expand sections'}
+                                >
+                                  {isExpanded ? (
+                                    <ChevronDown className="w-3 h-3 text-[#58a6ff]" />
+                                  ) : (
+                                    <ChevronRight className="w-3 h-3 opacity-60 group-hover:opacity-100" />
+                                  )}
+                                </span>
+                              )}
+                              {renderFileIcon(file.name)}
+                              <span className={`truncate text-xs ${isExpanded ? 'font-medium text-white' : 'group-hover:text-white'}`}>
+                                {file.name}
+                              </span>
+                            </div>
+
+                            {/* Inline Collapsible Table of Contents */}
+                            {isExpanded && (
+                              <div className="ml-5 mr-1 my-1 pl-2.5 border-l border-[#30363d] space-y-0.5 select-none animate-in fade-in duration-100">
+                                {isLoadingThisToc ? (
+                                  <div className="text-[10px] text-[#7d8590] py-1 italic">
+                                    Loading sections...
+                                  </div>
+                                ) : tocItems.length === 0 ? (
+                                  <div className="text-[10px] text-[#7d8590] py-1 italic">
+                                    No section headings
+                                  </div>
+                                ) : (
+                                  tocItems.map((item) => {
+                                    const isActive = activeSectionId === item.id;
+                                    return (
+                                      <div
+                                        key={item.id}
+                                        onClick={(e) => handleSectionClick(e, item, file)}
+                                        className={`flex items-center text-[11px] py-1 px-1.5 rounded cursor-pointer transition-all ${
+                                          item.level === 3 ? 'pl-3.5 text-[10.5px]' : ''
+                                        } ${
+                                          isActive
+                                            ? 'text-[#e6edf3] font-medium bg-[#58a6ff]/15 border-l-2 border-[#58a6ff]'
+                                            : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#252526]'
+                                        }`}
+                                        title={item.title}
+                                      >
+                                        <span className="truncate">{item.title}</span>
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 )}
               </div>
             )}
-
-            {/* Outline Accordion */}
-            <div className="mt-2 border-t border-[#2b2b2b]">
-              <div 
-                onClick={() => setIsOutlineOpen(!isOutlineOpen)}
-                className="flex items-center px-3 py-1 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
-              >
-                {isOutlineOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                )}
-                <span>Outline</span>
-              </div>
-              {isOutlineOpen && (
-                <div className="pl-6 pr-2 py-2 text-[11px] text-[#858585]">
-                  No symbols found.
-                </div>
-              )}
-            </div>
-
-            {/* Timeline Accordion */}
-            <div className="mt-1 border-t border-[#2b2b2b]">
-              <div 
-                onClick={() => setIsTimelineOpen(!isTimelineOpen)}
-                className="flex items-center px-3 py-1 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
-              >
-                {isTimelineOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                )}
-                <span>Timeline</span>
-              </div>
-              {isTimelineOpen && (
-                <div className="pl-6 pr-2 py-2 text-[11px] text-[#858585]">
-                  No timeline history.
-                </div>
-              )}
-            </div>
           </>
         )}
 
@@ -366,6 +478,77 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           </div>
         )}
       </div>
+
+      {/* Anchored Bottom Accordions (Outline & Timeline) */}
+      {activeView === 'explorer' && (
+        <div className="flex-shrink-0 border-t border-[#2b2b2b] bg-[#181818] select-none">
+          {/* Outline Accordion */}
+          <div>
+            <div 
+              onClick={() => setIsOutlineOpen(!isOutlineOpen)}
+              className="flex items-center px-3 py-1.5 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
+            >
+              {isOutlineOpen ? (
+                <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
+              )}
+              <span>Outline</span>
+            </div>
+            {isOutlineOpen && (
+              <div className="pl-6 pr-2 py-2 text-[11px] text-[#8b949e] max-h-36 overflow-y-auto space-y-0.5">
+                {expandedFile && tocMap[expandedFile]?.length ? (
+                  tocMap[expandedFile].map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setActiveSectionId(item.id);
+                        window.dispatchEvent(
+                          new CustomEvent('litsift-scroll-to-section', {
+                            detail: { sectionId: item.id },
+                          })
+                        );
+                      }}
+                      className={`py-0.5 px-1 rounded cursor-pointer truncate ${
+                        item.level === 3 ? 'pl-3 text-[10px]' : ''
+                      } ${
+                        activeSectionId === item.id
+                          ? 'text-[#58a6ff] font-medium'
+                          : 'hover:text-[#cccccc]'
+                      }`}
+                      title={item.title}
+                    >
+                      {item.title}
+                    </div>
+                  ))
+                ) : (
+                  <span className="italic text-[#6e7681]">No symbols found.</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Timeline Accordion */}
+          <div className="border-t border-[#242424]">
+            <div 
+              onClick={() => setIsTimelineOpen(!isTimelineOpen)}
+              className="flex items-center px-3 py-1.5 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
+            >
+              {isTimelineOpen ? (
+                <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
+              )}
+              <span>Timeline</span>
+            </div>
+            {isTimelineOpen && (
+              <div className="pl-6 pr-2 py-2 text-[11px] text-[#858585] max-h-36 overflow-y-auto">
+                No timeline history.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

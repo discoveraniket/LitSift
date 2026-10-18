@@ -1,6 +1,7 @@
 import React from 'react';
 import katex from 'katex';
 import { CodeBlockView } from '../components/chat/CodeBlockView';
+import { slugifyHeading } from './tocParser';
 
 interface FormattedContentProps {
   content: string;
@@ -99,25 +100,33 @@ function renderTextAndMath(text: string) {
 
       // Section Headers (#, ##, ###)
       if (trimmed.startsWith('### ')) {
+        const rawTitle = trimmed.slice(4).trim().replace(/\s*#+$/, '').trim();
+        const headingId = slugifyHeading(rawTitle);
         elements.push(
           <h4
+            id={headingId}
+            data-section-slug={headingId}
             key={`h4-${i}`}
-            className="font-semibold text-[#8dc5fe] text-[14px] tracking-tight mt-6 mb-2 flex items-center"
+            className="font-semibold text-[#8dc5fe] text-[14px] tracking-tight mt-6 mb-2 flex items-center scroll-mt-6"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]/70 mr-2 shrink-0 select-none" />
-            <span>{renderInlineFormatting(trimmed.slice(4))}</span>
+            <span>{renderInlineFormatting(rawTitle)}</span>
           </h4>
         );
         i++;
         continue;
       }
       if (trimmed.startsWith('## ')) {
+        const rawTitle = trimmed.slice(3).trim().replace(/\s*#+$/, '').trim();
+        const headingId = slugifyHeading(rawTitle);
         elements.push(
           <h3
+            id={headingId}
+            data-section-slug={headingId}
             key={`h3-${i}`}
-            className="text-[17px] font-bold text-white tracking-tight mt-8 mb-3.5 pl-3 py-1 border-l-[3px] border-[#58a6ff] bg-gradient-to-r from-[#58a6ff]/10 via-[#58a6ff]/[0.02] to-transparent rounded-r"
+            className="text-[17px] font-bold text-white tracking-tight mt-8 mb-3.5 pl-3 py-1 border-l-[3px] border-[#58a6ff] bg-gradient-to-r from-[#58a6ff]/10 via-[#58a6ff]/[0.02] to-transparent rounded-r scroll-mt-6"
           >
-            {renderInlineFormatting(trimmed.slice(3))}
+            {renderInlineFormatting(rawTitle)}
           </h3>
         );
         i++;

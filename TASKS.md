@@ -138,6 +138,14 @@
 - [x] Task 22.3: Keep the background reading canvas visible underneath the modal, and automatically dismiss the modal upon successful PDF acquisition while switching to the PDF viewer.
 - [x] Task 22.4: Verify complete build (`tsc -b && vite build`) and test modal open, auto-download, paywall fallback, local attachment, and dismiss behaviors.
 
+## Phase 23: Inline Collapsible Table of Contents & Bottom-Anchored Sidebar Panels
+- [x] Task 23.1: Implement Markdown heading extractor utility (`src/utils/tocParser.ts`) that parses `H2` and `H3` headings into structured TOC items with hierarchical levels, sanitized labels, and anchor slugs.
+- [x] Task 23.2: Re-architect `PrimarySideBar.tsx` layout to anchor Outline and Timeline accordion sections to the bottom (`flex-shrink-0 border-t border-[#2b2b2b]`), giving the Workspace File Explorer the full scrollable flex vertical area.
+- [x] Task 23.3: Implement the inline collapsible Table of Contents in `PrimarySideBar.tsx` beneath active `.md` files with single-file auto-collapse accordion logic, tree guideline styling, and click-to-scroll dispatch.
+- [x] Task 23.4: Add anchor ID tagging and scroll spy tracking in `MarkdownReaderView.tsx` (using `IntersectionObserver`) to broadcast the active section and smoothly scroll to target sections upon TOC clicks.
+- [x] Task 23.5: Verify complete build (`tsc -b && vite build`) and test full flow (clicking `.md` expands inline TOC, clicking another file auto-collapses, clicking sections scrolls reader smoothly, reading scrolls updates TOC section highlight, and Outline/Timeline stay anchored to bottom).
+
+
 
 
 

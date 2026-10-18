@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BookOpen, Mail, Check, RefreshCw } from 'lucide-react';
 import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
@@ -18,6 +18,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
   const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
   const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
 
   // Read preferences from localStorage and listen to live changes from SettingsPage
   const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
@@ -36,6 +37,67 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
     return () => {
       window.removeEventListener(SETTINGS_CHANGE_EVENT, handleSettingsChange);
     };
+  }, []);
+
+  // Scroll spy: observe headings and broadcast currently visible section
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+
+    let observer: IntersectionObserver | null = null;
+    const timer = setTimeout(() => {
+      const headingElements = article.querySelectorAll('[data-section-slug]');
+      if (headingElements.length === 0) return;
+
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length > 0) {
+            visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+            const activeSlug = visible[0].target.getAttribute('data-section-slug');
+            if (activeSlug) {
+              window.dispatchEvent(
+                new CustomEvent('litsift-active-section', {
+                  detail: { sectionId: activeSlug },
+                })
+              );
+            }
+          }
+        },
+        {
+          root: article,
+          rootMargin: '0px 0px -65% 0px',
+          threshold: [0, 0.5, 1.0],
+        }
+      );
+
+      headingElements.forEach((el) => observer?.observe(el));
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [bodyMarkdown]);
+
+  // Listen to navigation requests from Table of Contents
+  useEffect(() => {
+    const handleScrollTo = (e: Event) => {
+      const customEvent = e as CustomEvent<{ sectionId: string }>;
+      const sectionId = customEvent.detail?.sectionId;
+      if (!sectionId) return;
+
+      const article = articleRef.current;
+      if (!article) return;
+
+      const target = article.querySelector(`[data-section-slug="${sectionId}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    window.addEventListener('litsift-scroll-to-section', handleScrollTo);
+    return () => window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
   }, []);
 
   const isCorresponding = (authorName: string): boolean => {
@@ -103,6 +165,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
 
   return (
     <article
+      ref={articleRef}
       className={`h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] ${
         prefs.fontFamily === 'serif' ? 'font-serif' : 'font-sans'
       }`}
