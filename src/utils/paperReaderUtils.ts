@@ -3,6 +3,8 @@
  * Frontmatter extraction, format detection, and helper routines.
  */
 
+import { WorkspaceFile } from '../types/layout';
+
 export interface PaperMetadata {
   id?: string;
   title?: string;
@@ -242,4 +244,96 @@ export async function readWorkspaceTextFile(
   } catch {
     return null;
   }
+}
+
+export interface UnifiedPaperItem {
+  id: string; // unique identifier, e.g. "paper-Attention Is All You Need"
+  fileBase: string; // sanitized paper base name
+  title: string; // display title
+  hasPdf: boolean;
+  hasMd: boolean;
+  pdfFile?: WorkspaceFile;
+  mdFile?: WorkspaceFile;
+  isOther?: boolean;
+  rawFile?: WorkspaceFile;
+}
+
+/**
+ * Groups workspace files into unified paper entities, de-duplicating matching
+ * root PDFs and markdown/ notes, while keeping other non-paper files accessible.
+ */
+export function groupWorkspaceFilesIntoPapers(files: WorkspaceFile[]): UnifiedPaperItem[] {
+  const paperMap = new Map<string, UnifiedPaperItem>();
+  const otherItems: UnifiedPaperItem[] = [];
+
+  for (const file of files) {
+    const isDir = Boolean(file.isDir);
+    const lowerName = file.name.toLowerCase();
+
+    // Internal directories for paper companion files are abstracted by the unified view
+    if (isDir && (lowerName === 'markdown' || lowerName === 'papers' || lowerName === '.litsift')) {
+      continue;
+    }
+
+    // Skip internal workspace manifest and system files
+    if (lowerName === 'litsift.json' || lowerName === '.ds_store' || lowerName === 'thumbs.db') {
+      continue;
+    }
+
+    if (isDir) {
+      otherItems.push({
+        id: `dir-${file.path || file.name}`,
+        fileBase: file.name,
+        title: file.name,
+        hasPdf: false,
+        hasMd: false,
+        isOther: true,
+        rawFile: file,
+      });
+      continue;
+    }
+
+    const isPdf = lowerName.endsWith('.pdf');
+    const isMd = lowerName.endsWith('.md');
+
+    if (isPdf || isMd) {
+      const base = getPaperFileBase(file.path || file.name);
+      let existing = paperMap.get(base);
+      if (!existing) {
+        existing = {
+          id: `paper-${base}`,
+          fileBase: base,
+          title: base,
+          hasPdf: false,
+          hasMd: false,
+        };
+        paperMap.set(base, existing);
+      }
+
+      if (isPdf) {
+        existing.hasPdf = true;
+        existing.pdfFile = file;
+      }
+      if (isMd) {
+        existing.hasMd = true;
+        existing.mdFile = file;
+      }
+    } else {
+      otherItems.push({
+        id: `file-${file.path || file.name}`,
+        fileBase: file.name,
+        title: file.name,
+        hasPdf: false,
+        hasMd: false,
+        isOther: true,
+        rawFile: file,
+      });
+    }
+  }
+
+  const papers = Array.from(paperMap.values()).sort((a, b) =>
+    a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
+  );
+
+  return [...papers, ...otherItems];
 }

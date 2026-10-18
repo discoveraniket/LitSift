@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -17,6 +17,7 @@ import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/lay
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
 import * as pdfjsLib from 'pdfjs-dist';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
+import { groupWorkspaceFilesIntoPapers, UnifiedPaperItem, getPaperFileBase } from '../../utils/paperReaderUtils';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -58,6 +59,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
   const [loadingTocFile, setLoadingTocFile] = useState<string | null>(null);
 
+  // Memoize unified paper items to eliminate duplicate file rows
+  const unifiedItems = useMemo(() => {
+    if (!workspaceFolder?.files) return [];
+    return groupWorkspaceFilesIntoPapers(workspaceFolder.files);
+  }, [workspaceFolder?.files]);
+
   // Listen to active section from reader scroll spy
   useEffect(() => {
     const handleActiveSection = (e: Event) => {
@@ -77,9 +84,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       const customEvent = e as CustomEvent<{ fileName: string; items: TocItem[] }>;
       if (customEvent.detail && customEvent.detail.items?.length) {
         const key = customEvent.detail.fileName;
+        const fileBase = getPaperFileBase(key);
         setTocMap((prev) => ({
           ...prev,
           [key]: customEvent.detail.items,
+          [fileBase]: customEvent.detail.items,
         }));
       }
     };
@@ -88,8 +97,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       const customEvent = e as CustomEvent<{ pageNumber: number; fileName?: string }>;
       if (customEvent.detail && customEvent.detail.pageNumber) {
         const fileKey = expandedFile;
-        if (fileKey && tocMap[fileKey]) {
-          const items = tocMap[fileKey];
+        const items = fileKey
+          ? tocMap[fileKey] || (customEvent.detail.fileName ? tocMap[getPaperFileBase(customEvent.detail.fileName)] : [])
+          : [];
+        if (items && items.length > 0) {
           let currentItem = items[0];
           for (const it of items) {
             if (it.pageNumber !== undefined && it.pageNumber <= customEvent.detail.pageNumber) {
@@ -119,89 +130,128 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [editingFileKey, setEditingFileKey] = useState<string | null>(null);
   const [fileRenameDraft, setFileRenameDraft] = useState('');
 
-  const loadTocForFile = async (file: WorkspaceFile, fileKey: string) => {
-    if (tocMap[fileKey] || !file.handle || file.handle.kind !== 'file') return;
-    try {
-      setLoadingTocFile(fileKey);
-      const fh = file.handle as FileSystemFileHandle;
-      const fileObj = await fh.getFile();
-      if (file.name.toLowerCase().endsWith('.md')) {
+  const loadTocForPaper = async (item: UnifiedPaperItem) => {
+    const key = item.fileBase;
+    if (tocMap[key]) return;
+
+    // 1. Prefer reading Markdown file for headings if available
+    if (item.hasMd && item.mdFile?.handle && item.mdFile.handle.kind === 'file') {
+      try {
+        setLoadingTocFile(key);
+        const fh = item.mdFile.handle as FileSystemFileHandle;
+        const fileObj = await fh.getFile();
         const text = await fileObj.text();
         const items = extractTocFromMarkdown(text);
-        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
-      } else if (file.name.toLowerCase().endsWith('.pdf')) {
+        setTocMap((prev) => ({ ...prev, [key]: items }));
+        return;
+      } catch (err) {
+        console.warn('Could not read Markdown TOC for paper:', err);
+      } finally {
+        setLoadingTocFile(null);
+      }
+    }
+
+    // 2. Fall back to PDF bookmarks if only PDF exists
+    if (item.hasPdf && item.pdfFile?.handle && item.pdfFile.handle.kind === 'file') {
+      try {
+        setLoadingTocFile(key);
+        const fh = item.pdfFile.handle as FileSystemFileHandle;
+        const fileObj = await fh.getFile();
         const buffer = await fileObj.arrayBuffer();
         const loadingTask = pdfjsLib.getDocument({ data: buffer });
         const doc = await loadingTask.promise;
         const items = await extractOutlineFromPdf(doc, true);
-        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
+        setTocMap((prev) => ({ ...prev, [key]: items }));
+      } catch (err) {
+        console.warn('Could not read PDF outline for paper:', err);
+      } finally {
+        setLoadingTocFile(null);
       }
-    } catch (err) {
-      console.warn('Could not read TOC for file:', err);
-    } finally {
-      setLoadingTocFile(null);
     }
   };
 
-  const handleFileClick = async (file: WorkspaceFile) => {
-    const fileKey = file.path || file.name;
-    const isMd = file.name.toLowerCase().endsWith('.md');
-    const isPdf = file.name.toLowerCase().endsWith('.pdf');
-    const isDocument = isMd || isPdf;
-
-    if (onOpenFile) {
-      onOpenFile(file);
-    } else {
-      onOpenTab(file.path || file.name, file.name);
-    }
-
-    if (!isDocument) {
+  const handleItemClick = async (item: UnifiedPaperItem) => {
+    if (item.isOther) {
+      if (item.rawFile) {
+        if (onOpenFile) {
+          onOpenFile(item.rawFile);
+        } else {
+          onOpenTab(item.rawFile.path || item.rawFile.name, item.rawFile.name);
+        }
+      }
       setExpandedFile(null);
       return;
     }
 
-    if (expandedFile === fileKey) {
+    // Default to Markdown if available, otherwise PDF
+    const targetFile = (item.hasMd && item.mdFile) ? item.mdFile : item.pdfFile;
+    if (targetFile) {
+      if (onOpenFile) {
+        onOpenFile(targetFile);
+      } else {
+        onOpenTab(targetFile.path || targetFile.name, targetFile.name);
+      }
+    }
+
+    if (expandedFile === item.fileBase) {
       setExpandedFile(null);
       return;
     }
 
-    setExpandedFile(fileKey);
-    await loadTocForFile(file, fileKey);
+    setExpandedFile(item.fileBase);
+    await loadTocForPaper(item);
   };
 
-  const handleToggleExpandChevron = async (e: React.MouseEvent, file: WorkspaceFile) => {
+  const handleToggleExpandChevron = async (e: React.MouseEvent, item: UnifiedPaperItem) => {
     e.stopPropagation();
-    const fileKey = file.path || file.name;
-    if (expandedFile === fileKey) {
+    if (expandedFile === item.fileBase) {
       setExpandedFile(null);
     } else {
-      setExpandedFile(fileKey);
-      await loadTocForFile(file, fileKey);
+      setExpandedFile(item.fileBase);
+      await loadTocForPaper(item);
     }
   };
 
-  const handleSectionClick = (e: React.MouseEvent, item: TocItem, file: WorkspaceFile) => {
+  const handleSectionClick = (e: React.MouseEvent, tocItem: TocItem, item: UnifiedPaperItem) => {
     e.stopPropagation();
-    if (onOpenFile) {
-      onOpenFile(file);
-    } else {
-      onOpenTab(file.path || file.name, file.name);
-    }
-    setActiveSectionId(item.id);
+    // If outline item is a PDF page jump, prefer PDF file; otherwise prefer Markdown
+    const targetFile = (tocItem.pageNumber !== undefined && item.pdfFile)
+      ? item.pdfFile
+      : (item.mdFile || item.pdfFile || item.rawFile);
 
-    if (item.pageNumber !== undefined) {
+    if (targetFile) {
+      if (onOpenFile) {
+        onOpenFile(targetFile);
+      } else {
+        onOpenTab(targetFile.path || targetFile.name, targetFile.name);
+      }
+    }
+    setActiveSectionId(tocItem.id);
+
+    if (tocItem.pageNumber !== undefined) {
       window.dispatchEvent(
         new CustomEvent('litsift-pdf-jump-page', {
-          detail: { pageNumber: item.pageNumber },
+          detail: { pageNumber: tocItem.pageNumber },
         })
       );
     } else {
       window.dispatchEvent(
         new CustomEvent('litsift-scroll-to-section', {
-          detail: { sectionId: item.id },
+          detail: { sectionId: tocItem.id },
         })
       );
     }
+  };
+
+  const handleSaveItemRename = async (item: UnifiedPaperItem) => {
+    const trimmed = fileRenameDraft.trim();
+    if (trimmed && trimmed !== item.title && onRenameFile) {
+      const targetFile = item.pdfFile || item.mdFile || item.rawFile;
+      if (targetFile) {
+        await onRenameFile(targetFile, trimmed);
+      }
+    }
+    setEditingFileKey(null);
   };
 
   const handleStartRename = (e: React.MouseEvent) => {
@@ -257,6 +307,16 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
     }
     return <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />;
+  };
+
+  const renderItemIcon = (item: UnifiedPaperItem) => {
+    if (item.isOther && item.rawFile) {
+      return renderFileIcon(item.rawFile.name);
+    }
+    if (item.hasPdf) {
+      return <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />;
+    }
+    return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
   };
 
   return (
@@ -385,33 +445,29 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
                 {isWorkspaceFolderOpen && (
                   <div className="pl-3 pr-2 space-y-0.5">
-                    {workspaceFolder.files.length === 0 ? (
+                    {unifiedItems.length === 0 ? (
                       <div className="pl-4 py-2 text-[11px] text-[#858585] italic">
                         Folder is empty
                       </div>
                     ) : (
-                      workspaceFolder.files.map((file) => {
-                        const fileKey = file.path || file.name;
-                        const isMd = file.name.toLowerCase().endsWith('.md');
-                        const isPdf = file.name.toLowerCase().endsWith('.pdf');
-                        const isDocument = isMd || isPdf;
-                        const isExpanded = expandedFile === fileKey;
-                        const tocItems = tocMap[fileKey] || [];
-                        const isLoadingThisToc = loadingTocFile === fileKey;
-
-                        const isEditingThisFile = editingFileKey === fileKey;
+                      unifiedItems.map((item) => {
+                        const isExpanded = expandedFile === item.fileBase;
+                        const tocItems = tocMap[item.fileBase] || [];
+                        const isLoadingThisToc = loadingTocFile === item.fileBase;
+                        const isEditingThisItem = editingFileKey === item.fileBase;
+                        const isPaper = !item.isOther;
 
                         return (
-                          <div key={fileKey} className="flex flex-col">
+                          <div key={item.id} className="flex flex-col">
                             <div 
-                              onClick={() => !isEditingThisFile && handleFileClick(file)}
+                              onClick={() => !isEditingThisItem && handleItemClick(item)}
                               className={`flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group transition-colors ${
                                 isExpanded ? 'bg-[#252526]/80 text-white' : ''
                               }`}
                             >
-                              {isDocument && !isEditingThisFile && (
+                              {isPaper && !isEditingThisItem && (
                                 <span
-                                  onClick={(e) => handleToggleExpandChevron(e, file)}
+                                  onClick={(e) => handleToggleExpandChevron(e, item)}
                                   className="w-3.5 h-3.5 flex items-center justify-center mr-0.5 text-[#858585] hover:text-white rounded transition-colors"
                                   title={isExpanded ? 'Collapse sections' : 'Expand sections'}
                                 >
@@ -422,9 +478,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                   )}
                                 </span>
                               )}
-                              {renderFileIcon(file.name)}
+                              {renderItemIcon(item)}
                               
-                              {isEditingThisFile ? (
+                              {isEditingThisItem ? (
                                 <div className="flex items-center space-x-1 flex-1 min-w-0 ml-1" onClick={(e) => e.stopPropagation()}>
                                   <input
                                     type="text"
@@ -433,28 +489,19 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                     onChange={(e) => setFileRenameDraft(e.target.value)}
                                     onKeyDown={async (e) => {
                                       if (e.key === 'Enter') {
-                                        if (fileRenameDraft.trim() && onRenameFile) {
-                                          await onRenameFile(file, fileRenameDraft.trim());
-                                        }
-                                        setEditingFileKey(null);
+                                        await handleSaveItemRename(item);
                                       }
                                       if (e.key === 'Escape') setEditingFileKey(null);
                                     }}
                                     onBlur={async () => {
-                                      if (fileRenameDraft.trim() && fileRenameDraft.trim() !== file.name && onRenameFile) {
-                                        await onRenameFile(file, fileRenameDraft.trim());
-                                      }
-                                      setEditingFileKey(null);
+                                      await handleSaveItemRename(item);
                                     }}
                                     className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
                                   />
                                   <button
                                     onClick={async (e) => {
                                       e.stopPropagation();
-                                      if (fileRenameDraft.trim() && onRenameFile) {
-                                        await onRenameFile(file, fileRenameDraft.trim());
-                                      }
-                                      setEditingFileKey(null);
+                                      await handleSaveItemRename(item);
                                     }}
                                     className="text-[#38bdf8] hover:text-white p-0.5"
                                     title="Save name"
@@ -465,16 +512,16 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                               ) : (
                                 <>
                                   <span className={`truncate text-xs flex-1 ${isExpanded ? 'font-medium text-white' : 'group-hover:text-white'}`}>
-                                    {file.name}
+                                    {item.title}
                                   </span>
-                                  {onRenameFile && isDocument && (
+                                  {onRenameFile && (
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        setEditingFileKey(fileKey);
-                                        setFileRenameDraft(file.name);
+                                        setEditingFileKey(item.fileBase);
+                                        setFileRenameDraft(item.title);
                                       }}
-                                      title="Rename document"
+                                      title={isPaper ? 'Rename paper' : 'Rename file'}
                                       className="opacity-0 group-hover:opacity-100 hover:text-white p-0.5 rounded text-[#858585] transition-opacity ml-1"
                                     >
                                       <Pencil className="w-3 h-3" />
@@ -485,7 +532,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                             </div>
 
                             {/* Inline Collapsible Table of Contents */}
-                            {isExpanded && (
+                            {isExpanded && isPaper && (
                               <div className="ml-5 mr-1 my-1 pl-2.5 border-l border-[#30363d] space-y-0.5 select-none animate-in fade-in duration-100">
                                 {isLoadingThisToc ? (
                                   <div className="text-[10px] text-[#7d8590] py-1 italic">
@@ -493,30 +540,30 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                   </div>
                                 ) : tocItems.length === 0 ? (
                                   <div className="text-[10px] text-[#7d8590] py-1 italic">
-                                    {isPdf ? 'No document bookmarks' : 'No section headings'}
+                                    {item.hasPdf && !item.hasMd ? 'No document bookmarks' : 'No section headings'}
                                   </div>
                                 ) : (
-                                  tocItems.map((item) => {
-                                    const isActive = activeSectionId === item.id;
+                                  tocItems.map((tocItem) => {
+                                    const isActive = activeSectionId === tocItem.id;
                                     return (
                                       <div
-                                        key={item.id}
-                                        onClick={(e) => handleSectionClick(e, item, file)}
+                                        key={tocItem.id}
+                                        onClick={(e) => handleSectionClick(e, tocItem, item)}
                                         className={`flex items-center text-[11px] py-1 px-1.5 rounded cursor-pointer transition-all ${
-                                          item.level === 3 ? 'pl-3.5 text-[10.5px]' : ''
+                                          tocItem.level === 3 ? 'pl-3.5 text-[10.5px]' : ''
                                         } ${
                                           isActive
                                             ? 'text-[#e6edf3] font-medium bg-[#58a6ff]/15 border-l-2 border-[#58a6ff]'
                                             : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#252526]'
                                         }`}
-                                        title={item.title}
+                                        title={tocItem.title}
                                       >
-                                        {item.pageNumber !== undefined && (
+                                        {tocItem.pageNumber !== undefined && (
                                           <span className="text-[9.5px] font-mono text-[#6e7681] mr-1.5 shrink-0">
-                                            p.{item.pageNumber}
+                                            p.{tocItem.pageNumber}
                                           </span>
                                         )}
-                                        <span className="truncate">{item.title}</span>
+                                        <span className="truncate">{tocItem.title}</span>
                                       </div>
                                     );
                                   })

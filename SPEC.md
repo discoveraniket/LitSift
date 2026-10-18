@@ -56,6 +56,12 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Preserved Internal Associations**: Machine-readable BioC JSON and token-optimized LLM context remain stable under their persistent `paperId`, ensuring notes, data matrices, annotations, and AI screening history never break or orphan upon file renaming.
     - **External Rename Reconciliation**: When a PDF is renamed externally in the OS file manager, the system uses manifest bibliographic metadata (DOI, title, hash) to reconcile the PDF with its existing notes and companion files.
 
+23. **Unified Paper Entity Explorer (De-duplicated Literature View)**: As a researcher browsing my workspace library in the left Explorer, I want papers that exist in multiple formats (e.g. PDF in root and Markdown in `markdown/`) to be consolidated into a single unified paper row:
+    - **Clean Title Display**: Displays only the clean paper title without format badge pills or visual noise.
+    - **Markdown-Default Opening**: When a paper has both formats available, clicking the row opens the Markdown reader (`reading` format) by default for optimal academic typography, KaTeX formula rendering, and TOC navigation, with the Editor Tab Bar `PDF` button available for immediate 1-click inspection of the original PDF.
+    - **Seamless Single-Paper TOC**: Expanding the paper in the Explorer reveals its table of contents (extracted from Markdown headings or PDF bookmarks), scroll-synced to the reader.
+    - **Zero Clutter**: Eliminates duplicate file rows in the Explorer while preserving full disk-level file access.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

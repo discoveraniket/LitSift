@@ -178,6 +178,13 @@
 - [x] Task 28.4: Implement in-app PDF rename action and cascading synchronization (renaming root PDF automatically renames `markdown/{name}.md`, updates `litsift.json`, and refreshes open tabs).
 - [x] Task 28.5: Verify complete build (`tsc -b && vite build`) and test root PDF placement, `markdown/` storage, and rename cascade behavior.
 
+## Phase 29: Unified Paper Entity Explorer & Markdown-Default Opening
+- [x] Task 29.1: Implement paper grouping utility (`groupWorkspaceFilesIntoPapers`) in `src/utils/paperReaderUtils.ts` to merge matching `.pdf` and `.md` files into unified `UnifiedPaperItem` objects with format flags (`hasPdf`, `hasMd`).
+- [x] Task 29.2: Refactor Explorer file tree in `src/components/layout/PrimarySideBar.tsx` to render unified paper rows with clean title-only display (no badges) instead of duplicate raw disk files.
+- [x] Task 29.3: Update file click handler in `PrimarySideBar.tsx` and `App.tsx` so clicking a paper with both formats opens the Markdown view (`reading`) by default, while switching cleanly to `pdf` if only PDF is available.
+- [x] Task 29.4: Update TOC extraction, hover rename, and tab synchronization to operate seamlessly on the unified paper item.
+- [x] Task 29.5: Verify complete build (`tsc -b && vite build`) and confirm de-duplicated clean Explorer view and Markdown-default opening.
+
 
 
 
