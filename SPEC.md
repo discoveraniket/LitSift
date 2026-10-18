@@ -81,6 +81,22 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Grid State Auto-Persistence**: Automatically saves active grid state (title, columns, rows) to persistent workspace storage and restores open Data Grid tabs upon browser refresh.
     - **Stable Cell Focus & Keyboard Navigation**: Isolated cell input architecture preventing DOM remounts and focus loss during rapid keystroke entry.
 
+26. **Bottom Panel Contextual Filtered Data Grid**: As a researcher reviewing and extracting data while reading a paper:
+    - **Conditional Tab Visibility**: The bottom panel renders a contextual `Data Grid` tab alongside `Output` strictly when an academic paper tab (Markdown or PDF) is actively being viewed in the editor. When non-paper tabs (Welcome, Search & Import, Settings, or full Data Grid canvas) are active, the tab is hidden and the bottom panel defaults cleanly to `Output`.
+    - **Dynamic Row Filtering by Paper**: The bottom panel grid displays the shared active workspace data matrix filtered to only show rows relevant to the currently open paper (matching by Article DOI or paper title).
+    - **Ultra-Minimal MS Access Style Layout**:
+        - Elimination of the sub-header bar (no redundant grid title, "N rows for this paper" badge, DOI tag, or open-main-grid button).
+        - No intrusive sorting, filtering menus, or corpus fields popovers in the bottom panel.
+        - **Left-Side Row Index & Delete Action**: The row delete button is housed inside the left `#` index column (visible on row hover), matching the main grid design and eliminating redundant right-side columns.
+        - **Drag-and-Drop Column Reordering**: Native HTML5 draggable headers with drop indicators allow effortless horizontal reordering of columns in the bottom panel.
+        - **Reliable Column Operations**: Inline renaming and immediate column deletion without blocking alerts or bubbling conflicts.
+        - **Right-Side "+ Column" Button**: An inline `+` column header at the far right of the table header to instantly add new custom columns.
+        - **Bottom "+ Row" Insertion Row**: An MS Access-style row at the bottom of the table (`*` / `+ New Row`) allowing one-click addition of observation rows pre-filled with the active paper's DOI and metadata.
+        - **Interactive Column Width Resizing**: Right-edge draggable resize sashes on each column header allow clicking and dragging to adjust individual column widths interactively.
+        - **True Horizontal Scrolling & Compact Row Height**: Uses `min-w-max` table layout with adjustable column widths so columns never compress, providing smooth horizontal scrolling alongside compact academic row height (`~28px`).
+    - **Bidirectional Shared State**: Edits made to observation cells, new rows, or new columns in the bottom panel immediately persist to the workspace grid state and synchronize with the main `DataGridWorkspace`.
+    - **Native Bottom Panel Aesthetics**: Conforms strictly to VS Code pill tab styling, `#181818` dark theme, `#2b2b2b` borders, and maximum vertical data density.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

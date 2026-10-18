@@ -22,6 +22,7 @@ import {
 import { db } from './services/db';
 import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
 import { getPaperFileBase, ReaderViewFormat } from './utils/paperReaderUtils';
+import { type ActivePaperContext } from './components/layout/BottomPanelDataGrid';
 
 export const App: React.FC = () => {
   // Panel Visibilities
@@ -31,8 +32,9 @@ export const App: React.FC = () => {
   const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(false);
   const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(false);
 
-  // Active Navigation
+  // Active Navigation & Paper Context
   const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>('explorer');
+  const [activePaperContext, setActivePaperContext] = useState<ActivePaperContext | null>(null);
 
   // Resizable Dimensions
   const [primaryWidth, setPrimaryWidth] = useState(260);
@@ -826,6 +828,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
                 workspaceDirHandle={workspaceFolder?.handle}
                 onRefreshFolder={handleRefreshFolder}
                 onOpenSettings={handleOpenSettings}
+                onActivePaperChange={setActivePaperContext}
               />
             </div>
           </div>
@@ -906,6 +909,9 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
           isMaximized={isBottomPanelMaximized}
           onToggleMaximize={() => setIsBottomPanelMaximized(!isBottomPanelMaximized)}
           onClose={() => setIsBottomPanelOpen(false)}
+          activePaperContext={activePaperContext}
+          workspaceDirHandle={workspaceFolder?.handle}
+          onOpenFullGrid={() => handleSelectActivityItem('data-grid')}
           onResizeStart={(e) => {
             e.preventDefault();
             isDraggingPanel.current = true;

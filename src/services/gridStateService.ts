@@ -1,0 +1,79 @@
+export interface GridColumn {
+  id: string;
+  name: string;
+  type: 'text' | 'number' | 'select' | 'doi' | 'date';
+  isMetadata?: boolean;
+}
+
+export interface GridRow {
+  id: string;
+  [columnId: string]: any;
+}
+
+export interface ActiveGridState {
+  title: string;
+  columns: GridColumn[];
+  rows: GridRow[];
+}
+
+const STORAGE_KEY = 'litsift_active_grid';
+const EVENT_NAME = 'litsift-grid-state-changed';
+
+export function loadActiveGridState(): ActiveGridState {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return {
+        title: parsed.title || 'Untitled Grid.csv',
+        columns: Array.isArray(parsed.columns) ? parsed.columns : [],
+        rows: Array.isArray(parsed.rows) ? parsed.rows : [],
+      };
+    }
+  } catch (err) {
+    console.warn('Failed to load active grid state:', err);
+  }
+  return {
+    title: 'Untitled Grid.csv',
+    columns: [],
+    rows: [],
+  };
+}
+
+export function saveActiveGridState(state: ActiveGridState): void {
+  try {
+    if (state.columns.length > 0) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: state }));
+  } catch (err) {
+    console.warn('Failed to save active grid state:', err);
+  }
+}
+
+export function subscribeToGridState(callback: (state: ActiveGridState) => void): () => void {
+  const handler = (event: Event) => {
+    const customEvent = event as CustomEvent<ActiveGridState>;
+    if (customEvent.detail) {
+      callback(customEvent.detail);
+    } else {
+      callback(loadActiveGridState());
+    }
+  };
+
+  const storageHandler = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) {
+      callback(loadActiveGridState());
+    }
+  };
+
+  window.addEventListener(EVENT_NAME, handler);
+  window.addEventListener('storage', storageHandler);
+
+  return () => {
+    window.removeEventListener(EVENT_NAME, handler);
+    window.removeEventListener('storage', storageHandler);
+  };
+}

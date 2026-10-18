@@ -37,6 +37,8 @@ import {
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import { agentLogger } from '../../agent/telemetry/logger';
 
+import { type ActivePaperContext } from './BottomPanelDataGrid';
+
 interface EditorAreaProps {
   openTabs: EditorTab[];
   activeTabId: string;
@@ -48,6 +50,7 @@ interface EditorAreaProps {
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onRefreshFolder?: () => void;
   onOpenSettings?: () => void;
+  onActivePaperChange?: (context: ActivePaperContext | null) => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -61,6 +64,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   workspaceDirHandle,
   onRefreshFolder,
   onOpenSettings,
+  onActivePaperChange,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
@@ -154,6 +158,20 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const currentInfo = activeTab ? paperInfoMap[activeTab.id] : undefined;
   const availableFormats = currentInfo?.availableFormats;
   const metadata = currentInfo?.metadata;
+
+  // Broadcast active paper context to bottom panel
+  useEffect(() => {
+    if (isPaperDoc && activeTab) {
+      const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+      onActivePaperChange?.({
+        doi: metadata?.doi,
+        title: metadata?.title || fileBase,
+        fileBase,
+      });
+    } else {
+      onActivePaperChange?.(null);
+    }
+  }, [isPaperDoc, activeTab, metadata?.doi, metadata?.title, onActivePaperChange]);
 
   const handleSetFormat = (fmt: ReaderViewFormat) => {
     if (!activeTab) return;

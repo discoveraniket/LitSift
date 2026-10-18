@@ -15,18 +15,15 @@ import { DataGridLaunchpad } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
 import { parseCsvText } from '../../utils/csvGridParser';
 import { resolveDoiMetadata, getWorkspacePaperSuggestions } from '../../services/doiMetadataService';
+import { 
+  GridColumn, 
+  GridRow, 
+  loadActiveGridState, 
+  saveActiveGridState, 
+  subscribeToGridState 
+} from '../../services/gridStateService';
 
-export interface GridColumn {
-  id: string;
-  name: string;
-  type: 'text' | 'number' | 'select' | 'doi' | 'date';
-  isMetadata?: boolean;
-}
-
-export interface GridRow {
-  id: string;
-  [columnId: string]: any;
-}
+export type { GridColumn, GridRow };
 
 interface CorpusFieldOption {
   key: string;
@@ -58,59 +55,38 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   workspaceDirHandle,
   onRefreshWorkspace: _onRefreshWorkspace,
 }) => {
-  const [gridTitle, setGridTitle] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem('litsift_active_grid');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.title) return parsed.title;
-      }
-    } catch {}
-    return 'Untitled Grid.csv';
-  });
+  const [gridTitle, setGridTitle] = useState<string>(() => loadActiveGridState().title);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(gridTitle);
 
-  const [columns, setColumns] = useState<GridColumn[]>(() => {
-    try {
-      const saved = localStorage.getItem('litsift_active_grid');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.columns)) return parsed.columns;
-      }
-    } catch {}
-    return [];
-  });
-
-  const [rows, setRows] = useState<GridRow[]>(() => {
-    try {
-      const saved = localStorage.getItem('litsift_active_grid');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.rows)) return parsed.rows;
-      }
-    } catch {}
-    return [];
-  });
+  const [columns, setColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
+  const [rows, setRows] = useState<GridRow[]>(() => loadActiveGridState().rows);
 
   const [paperSuggestions, setPaperSuggestions] = useState<Array<{ doi: string; title: string; authors?: string[] }>>([]);
   const [isCorpusMenuOpen, setIsCorpusMenuOpen] = useState(false);
   const corpusMenuRef = useRef<HTMLDivElement>(null);
 
-  // Auto-persist active grid state to localStorage
+  const isInternalUpdate = useRef(false);
+
+  // Subscribe to external grid updates (e.g. from bottom panel)
   useEffect(() => {
-    try {
-      if (columns.length > 0) {
-        localStorage.setItem(
-          'litsift_active_grid',
-          JSON.stringify({ title: gridTitle, columns, rows })
-        );
-      } else {
-        localStorage.removeItem('litsift_active_grid');
-      }
-    } catch (e) {
-      console.warn('Failed to persist active grid:', e);
-    }
+    const unsubscribe = subscribeToGridState((state) => {
+      if (isInternalUpdate.current) return;
+      setGridTitle(state.title);
+      setColumns(state.columns);
+      setRows(state.rows);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Auto-persist active grid state via gridStateService
+  useEffect(() => {
+    isInternalUpdate.current = true;
+    saveActiveGridState({ title: gridTitle, columns, rows });
+    const timer = setTimeout(() => {
+      isInternalUpdate.current = false;
+    }, 50);
+    return () => clearTimeout(timer);
   }, [gridTitle, columns, rows]);
 
   // Click outside to dismiss corpus fields dropdown

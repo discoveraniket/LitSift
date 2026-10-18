@@ -232,6 +232,28 @@
 - [x] Task 36.2: Implement non-destructive column appending and auto-backfilling of existing rows based on present DOI values.
 - [x] Task 36.3: Verify complete build (`tsc -b && vite build`) and test adding corpus fields to an existing table.
 
+## Phase 37: Bottom Panel Contextual Filtered Data Grid
+- [x] Task 37.1: Create shared active grid state synchronization helper / event listener (`src/services/gridStateService.ts`) to keep grid columns, rows, and updates unified between `DataGridWorkspace` and `BottomPanel`.
+- [x] Task 37.2: Build the `BottomPanelDataGrid.tsx` component with compact table rendering, column headers, inline editable cells, contextual "+ Row" button pre-populating current paper DOI/title, and clean empty state.
+- [x] Task 37.3: Update `BottomPanel.tsx` to accept `activePaperContext` (DOI, title, fileBase), conditionally render the `Data Grid` tab pill strictly when a paper is active, and manage tab switching between `Output` and `Data Grid`.
+- [x] Task 37.4: Wire active paper metadata in `App.tsx` and pass it down to `BottomPanel.tsx`.
+- [x] Task 37.5: Verify complete build (`tsc -b && vite build`), test opening a paper to reveal the filtered grid tab, verify rows match the current paper, test cell editing sync, and verify tab hides when viewing non-paper tabs.
+
+## Phase 38: MS Access Style Bottom Panel Grid & Minimalist Table Layout
+- [x] Task 38.1: Strip the sub-header bar (remove grid title, row count, DOI label, and external link button) from `BottomPanelDataGrid.tsx` so the table fills the panel directly.
+- [x] Task 38.2: Implement the right-side `+` column header button at the far right of the table header row with instant column addition and inline column renaming/deleting.
+- [x] Task 38.3: Implement the bottom MS Access-style `*` / `+ Add Row` placeholder row beneath observation rows to append new rows pre-filled with the active paper's DOI and metadata.
+- [x] Task 38.4: Verify complete build (`tsc -b && vite build`) and test in browser (clean MS Access style layout, bottom row insertion, right column addition, and cell editing).
+
+## Phase 39: Bottom Panel Grid Refinements (Row Delete Left, Column Delete Fix, Drag Reorder, Width Resize & Horizontal Scroll)
+- [x] Task 39.1: Fix column deletion in `BottomPanelDataGrid.tsx` with non-blocking execution and event isolation (`e.stopPropagation()`).
+- [x] Task 39.2: Move row delete button to the left `#` index column in `BottomPanelDataGrid.tsx` on hover (matching `DataGridTable.tsx`), and remove the right-side actions column.
+- [x] Task 39.3: Implement native HTML5 drag-and-drop column reordering (`draggable`, `onDragStart`, `onDragOver`, `onDrop`) with visual drop indicator in `BottomPanelDataGrid.tsx`.
+- [x] Task 39.4: Implement interactive column width resizing (right-edge draggable sashes on column headers) in `BottomPanelDataGrid.tsx`.
+- [x] Task 39.5: Enable true horizontal scrolling with `min-w-max w-full` and enforce compact row height (`h-[28px]`).
+- [x] Task 39.6: Verify complete build (`tsc -b && vite build`) and test in browser (column deletion, left row delete button on hover, drag-and-drop column reordering, column width resizing, horizontal scrolling, and compact row height).
+- [x] Task 39.7: Lock row index `#` and `+` column widths strictly to compact fixed sizes (36px) via `<colgroup>` and trailing space-absorber filler column to prevent auto-expanding.
+
 
 
 
