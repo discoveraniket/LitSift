@@ -146,12 +146,12 @@
 - [x] Task 23.5: Verify complete build (`tsc -b && vite build`) and test full flow (clicking `.md` expands inline TOC, clicking another file auto-collapses, clicking sections scrolls reader smoothly, reading scrolls updates TOC section highlight, and Outline/Timeline stay anchored to bottom).
 
 ## Phase 24: Continuous Academic PDF Inspection & Selectable Text Layer
-- [ ] Task 24.1: Architect continuous multi-page PDF rendering engine in `src/components/reader/PdfReaderView.tsx` with lazy rendering/intersection observer for visible pages.
-- [ ] Task 24.2: Integrate selectable and copyable text layer overlay (`pdfjsLib.TextLayer` & `page.getTextContent()`) matching page canvas coordinates for academic citation copying.
-- [ ] Task 24.3: Implement responsive sizing and zoom controls ("Fit to Width", "Fit to Page", and stepped zoom) with smooth scaling.
-- [ ] Task 24.4: Streamline PDF reader interface by replacing the static 37px top toolbar with an ultra-minimal floating reader control bar (page indicator, jump to page, zoom, fit width/page, open in external tab).
-- [ ] Task 24.5: Extract native PDF document outline bookmarks (`pdfDoc.getOutline()`) and connect them to the Left Panel Table of Contents / Outline accordion for structured section navigation.
-- [ ] Task 24.6: Verify complete build (`tsc -b && vite build`) and confirm smooth multi-page scrolling, crisp text selection/copying, responsive zoom, floating toolbar interaction, and PDF outline navigation.
+- [x] Task 24.1: Architect continuous multi-page PDF rendering engine in `src/components/reader/PdfReaderView.tsx` with lazy rendering/intersection observer for visible pages.
+- [x] Task 24.2: Integrate selectable and copyable text layer overlay (`pdfjsLib.TextLayer` & `page.getTextContent()`) matching page canvas coordinates for academic citation copying.
+- [x] Task 24.3: Implement responsive sizing and zoom controls ("Fit to Width", "Fit to Page", and stepped zoom) with smooth scaling.
+- [x] Task 24.4: Streamline PDF reader interface by replacing the static 37px top toolbar with an ultra-minimal floating reader control bar (page indicator, jump to page, zoom, fit width/page, open in external tab).
+- [x] Task 24.5: Extract native PDF document outline bookmarks (`pdfDoc.getOutline()`) and connect them to the Left Panel Table of Contents / Outline accordion for structured section navigation.
+- [x] Task 24.6: Verify complete build (`tsc -b && vite build`) and confirm smooth multi-page scrolling, crisp text selection/copying, responsive zoom, floating toolbar interaction, and PDF outline navigation.
 
 
 

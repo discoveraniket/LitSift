@@ -8,6 +8,7 @@ export interface TocItem {
   title: string;
   level: 2 | 3;
   index: number;
+  pageNumber?: number;
 }
 
 /**

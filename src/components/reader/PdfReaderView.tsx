@@ -1,7 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ExternalLink, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { PdfPageItem } from './pdf/PdfPageItem';
+import { PdfFloatingControls } from './pdf/PdfFloatingControls';
+import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
+import { TocItem } from '../../utils/tocParser';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -9,24 +13,33 @@ interface PdfReaderViewProps {
   pdfBlob?: Blob | null;
   pdfArrayBuffer?: ArrayBuffer | null;
   fileName?: string;
+  onOutlineLoaded?: (outline: TocItem[]) => void;
 }
 
 export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   pdfBlob,
   pdfArrayBuffer,
   fileName = 'document.pdf',
+  onOutlineLoaded,
 }) => {
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [scale, setScale] = useState<number>(1.2);
+  const [scale, setScale] = useState<number>(1.15);
+  const [fitMode, setFitMode] = useState<'width' | 'page' | 'custom'>('custom');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [useNativeViewer, setUseNativeViewer] = useState<boolean>(false);
+  const [visiblePages, setVisiblePages] = useState<Set<number>>(new Set([1]));
+  const [unscaledDimensions, setUnscaledDimensions] = useState<{ width: number; height: number }>({
+    width: 612,
+    height: 792,
+  });
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
-  const renderTaskRef = useRef<any>(null);
+  const isUserScrollingRef = useRef<boolean>(false);
+  const scrollTimeoutRef = useRef<any>(null);
 
   // Generate object URL for native fallback / external open
   useEffect(() => {
@@ -47,7 +60,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [pdfBlob, pdfArrayBuffer]);
 
-  // Load PDF Document via pdfjs-dist
+  // Load PDF Document via pdfjs-dist once
   useEffect(() => {
     let isCancelled = false;
 
@@ -74,10 +87,37 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         pdfDocRef.current = doc;
         setNumPages(doc.numPages);
         setCurrentPage(1);
+
+        // Fetch page 1 unscaled dimensions for auto-fitting calculations
+        try {
+          const firstPage = await doc.getPage(1);
+          const vp = firstPage.getViewport({ scale: 1.0 });
+          if (!isCancelled) {
+            setUnscaledDimensions({ width: vp.width, height: vp.height });
+          }
+        } catch {
+          // Keep defaults
+        }
+
+        // Fetch document outline bookmarks if available
+        try {
+          const outlineItems = await extractOutlineFromPdf(doc, false);
+          if (!isCancelled && outlineItems && outlineItems.length > 0) {
+            onOutlineLoaded?.(outlineItems);
+            window.dispatchEvent(
+              new CustomEvent('litsift-pdf-outline-loaded', {
+                detail: { fileName, items: outlineItems },
+              })
+            );
+          }
+        } catch {
+          // Outline not present
+        }
+
         setLoading(false);
       } catch (err: any) {
         if (isCancelled) return;
-        console.warn('PDF.js canvas load failed, switching to native viewer:', err);
+        console.warn('PDF.js document load failed, switching to native viewer:', err);
         setError('Canvas rendering encountered an issue. You can use the native viewer.');
         setUseNativeViewer(true);
         setLoading(false);
@@ -97,143 +137,197 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         pdfDocRef.current = null;
       }
     };
-  }, [pdfBlob, pdfArrayBuffer]);
+  }, [pdfBlob, pdfArrayBuffer, onOutlineLoaded]);
 
-  // Render current page onto canvas
+  // Fit to Width calculation
+  const applyFitWidth = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || !unscaledDimensions.width) return;
+    const availableWidth = container.clientWidth - 64;
+    if (availableWidth <= 0) return;
+    const newScale = Math.max(0.5, Math.min(2.8, Number((availableWidth / unscaledDimensions.width).toFixed(2))));
+    setScale(newScale);
+    setFitMode('width');
+  }, [unscaledDimensions.width]);
+
+  // Fit to Page calculation
+  const applyFitPage = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || !unscaledDimensions.height) return;
+    const availableHeight = container.clientHeight - 64;
+    if (availableHeight <= 0) return;
+    const newScale = Math.max(0.5, Math.min(2.8, Number((availableHeight / unscaledDimensions.height).toFixed(2))));
+    setScale(newScale);
+    setFitMode('page');
+  }, [unscaledDimensions.height]);
+
+  const handleZoomIn = useCallback(() => {
+    setFitMode('custom');
+    setScale((s) => Math.min(3.0, Number((s + 0.15).toFixed(2))));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setFitMode('custom');
+    setScale((s) => Math.max(0.5, Number((s - 0.15).toFixed(2))));
+  }, []);
+
+  const handleResetZoom = useCallback(() => {
+    setFitMode('custom');
+    setScale(1.0);
+  }, []);
+
+  // ResizeObserver to automatically re-fit on container dimension changes
   useEffect(() => {
-    if (!pdfDocRef.current || useNativeViewer) return;
+    const container = containerRef.current;
+    if (!container) return;
 
-    let isCancelled = false;
-
-    const renderPage = async () => {
-      try {
-        const page = await pdfDocRef.current!.getPage(currentPage);
-        if (isCancelled) return;
-
-        const viewport = page.getViewport({ scale });
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        const context = canvas.getContext('2d');
-        if (!context) return;
-
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-
-        if (renderTaskRef.current) {
-          renderTaskRef.current.cancel();
-        }
-
-        const renderContext = {
-          canvasContext: context,
-          viewport,
-        };
-
-        const task = page.render(renderContext as any);
-        renderTaskRef.current = task;
-        await task.promise;
-      } catch (err: any) {
-        if (err?.name !== 'RenderingCancelledException') {
-          console.error('Error rendering PDF page:', err);
-        }
+    const resizeObserver = new ResizeObserver(() => {
+      if (fitMode === 'width') {
+        applyFitWidth();
+      } else if (fitMode === 'page') {
+        applyFitPage();
       }
-    };
+    });
 
-    renderPage();
+    resizeObserver.observe(container);
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [fitMode, applyFitWidth, applyFitPage]);
+
+  // Set up intersection observer for lazy rendering of visible and nearby pages
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || numPages === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisiblePages((prev) => {
+          let updated = false;
+          const next = new Set(prev);
+
+          entries.forEach((entry) => {
+            const pageNum = Number(entry.target.getAttribute('data-page-number'));
+            if (!pageNum) return;
+
+            if (entry.isIntersecting) {
+              if (!next.has(pageNum)) {
+                next.add(pageNum);
+                updated = true;
+              }
+              // Preload adjacent pages
+              if (pageNum > 1 && !next.has(pageNum - 1)) {
+                next.add(pageNum - 1);
+                updated = true;
+              }
+              if (pageNum < numPages && !next.has(pageNum + 1)) {
+                next.add(pageNum + 1);
+                updated = true;
+              }
+            }
+          });
+
+          return updated ? next : prev;
+        });
+      },
+      {
+        root: container,
+        rootMargin: '600px 0px 600px 0px',
+        threshold: [0, 0.1],
+      }
+    );
+
+    const pageElements = container.querySelectorAll('[data-page-number]');
+    pageElements.forEach((el) => observer.observe(el));
 
     return () => {
-      isCancelled = true;
-      if (renderTaskRef.current) {
-        renderTaskRef.current.cancel();
+      observer.disconnect();
+    };
+  }, [numPages, scale]);
+
+  // Track scroll position to update current page indicator
+  const handleScroll = useCallback(() => {
+    if (isUserScrollingRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    const containerTop = container.getBoundingClientRect().top;
+    const pageElements = Array.from(container.querySelectorAll('[data-page-number]'));
+
+    let activePage = 1;
+    let minDistance = Infinity;
+
+    pageElements.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      const distance = Math.abs(rect.top - containerTop);
+      if (distance < minDistance) {
+        minDistance = distance;
+        const pageNum = Number(el.getAttribute('data-page-number'));
+        if (pageNum) activePage = pageNum;
+      }
+    });
+
+    setCurrentPage(activePage);
+    window.dispatchEvent(
+      new CustomEvent('litsift-pdf-page-changed', {
+        detail: { pageNumber: activePage, fileName },
+      })
+    );
+  }, []);
+
+  // Jump to specific page
+  const scrollToPage = useCallback((pageNum: number) => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const targetEl = container.querySelector(`[data-page-number="${pageNum}"]`);
+    if (targetEl) {
+      isUserScrollingRef.current = true;
+      setCurrentPage(pageNum);
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      scrollTimeoutRef.current = setTimeout(() => {
+        isUserScrollingRef.current = false;
+      }, 700);
+    }
+  }, []);
+
+  // Listen to external jump-to-page events (e.g. from TOC / outline clicks)
+  useEffect(() => {
+    const handleJumpToPage = (e: Event) => {
+      const customEvent = e as CustomEvent<{ pageNumber: number }>;
+      if (customEvent.detail && customEvent.detail.pageNumber) {
+        scrollToPage(customEvent.detail.pageNumber);
       }
     };
-  }, [currentPage, scale, useNativeViewer]);
+
+    window.addEventListener('litsift-pdf-jump-page', handleJumpToPage);
+    return () => {
+      window.removeEventListener('litsift-pdf-jump-page', handleJumpToPage);
+    };
+  }, [scrollToPage]);
+
+  const defaultDimensions = {
+    width: Math.round(unscaledDimensions.width * scale),
+    height: Math.round(unscaledDimensions.height * scale),
+  };
 
   return (
-    <div className="flex flex-col h-full bg-[#1e1e1e] text-[#cccccc] font-sans">
-      {/* Minimalist PDF Toolbar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-[#252526] border-b border-[#2d2d2d] shrink-0 text-xs">
-        <div className="flex items-center space-x-2">
-          <span className="font-medium text-[#c9d1d9] truncate max-w-xs">{fileName}</span>
-          {!useNativeViewer && numPages > 0 && (
-            <div className="flex items-center space-x-1 pl-3 text-[#8b949e]">
-              <button
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded hover:bg-[#333333] disabled:opacity-40 disabled:hover:bg-transparent"
-                title="Previous page"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-1 text-[11px] font-mono">
-                {currentPage} / {numPages}
-              </span>
-              <button
-                disabled={currentPage >= numPages}
-                onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
-                className="p-1 rounded hover:bg-[#333333] disabled:opacity-40 disabled:hover:bg-transparent"
-                title="Next page"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center space-x-2">
-          {!useNativeViewer && (
-            <div className="flex items-center space-x-1 pr-2 border-r border-[#3c3c3c]">
-              <button
-                onClick={() => setScale((s) => Math.max(0.6, s - 0.2))}
-                className="p-1 rounded hover:bg-[#333333] text-[#8b949e] hover:text-white"
-                title="Zoom out"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[11px] font-mono text-[#8b949e] w-10 text-center">
-                {Math.round(scale * 100)}%
-              </span>
-              <button
-                onClick={() => setScale((s) => Math.min(2.5, s + 0.2))}
-                className="p-1 rounded hover:bg-[#333333] text-[#8b949e] hover:text-white"
-                title="Zoom in"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <button
-            onClick={() => setUseNativeViewer(!useNativeViewer)}
-            className="px-2 py-1 rounded bg-[#2d2d2d] hover:bg-[#383838] text-[11px] text-[#c9d1d9] transition-colors"
-          >
-            {useNativeViewer ? 'Switch to Canvas View' : 'Use Native PDF Engine'}
-          </button>
-
-          {blobUrl && (
-            <a
-              href={blobUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2d2d2d] hover:bg-[#383838] text-[11px] text-[#58a6ff] hover:text-[#79c0ff] transition-colors"
-              title="Open in new window"
-            >
-              <span>New Window</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
-        </div>
-      </div>
-
-      {/* Main PDF View Area */}
-      <div className="flex-1 overflow-auto bg-[#181818] flex items-center justify-center p-4">
+    <div className="relative flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans overflow-hidden select-text">
+      {/* Main Continuous PDF Scroll Area - starting right at the top */}
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto overflow-x-auto p-6 flex flex-col items-center"
+      >
         {loading ? (
-          <div className="flex items-center space-x-2 text-sm text-[#8b949e]">
-            <Loader2 className="w-4 h-4 animate-spin text-[#58a6ff]" />
-            <span>Loading PDF...</span>
+          <div className="flex items-center space-x-2 text-sm text-[#8b949e] my-auto select-none">
+            <Loader2 className="w-5 h-5 animate-spin text-[#58a6ff]" />
+            <span>Loading PDF document...</span>
           </div>
         ) : error && !useNativeViewer ? (
-          <div className="text-center p-6 space-y-3">
+          <div className="text-center p-6 space-y-3 my-auto select-none">
             <p className="text-sm text-[#f85149]">{error}</p>
             <button
               onClick={() => setUseNativeViewer(true)}
@@ -248,12 +342,40 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             title={fileName}
             className="w-full h-full rounded border border-[#2d2d2d]"
           />
-        ) : (
-          <div className="shadow-2xl rounded overflow-hidden bg-white">
-            <canvas ref={canvasRef} className="block" />
+        ) : pdfDocRef.current && numPages > 0 ? (
+          <div className="flex flex-col items-center w-full pb-16">
+            {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => (
+              <PdfPageItem
+                key={pageNum}
+                pageNumber={pageNum}
+                pdfDoc={pdfDocRef.current!}
+                scale={scale}
+                isVisible={visiblePages.has(pageNum)}
+                defaultDimensions={defaultDimensions}
+              />
+            ))}
           </div>
-        )}
+        ) : null}
       </div>
+
+      {/* Floating Reader Control Bar */}
+      {!loading && !error && (
+        <PdfFloatingControls
+          currentPage={currentPage}
+          numPages={numPages}
+          scale={scale}
+          fitMode={fitMode}
+          blobUrl={blobUrl}
+          useNativeViewer={useNativeViewer}
+          onPageChange={scrollToPage}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onResetZoom={handleResetZoom}
+          onFitWidth={applyFitWidth}
+          onFitPage={applyFitPage}
+          onToggleNativeViewer={() => setUseNativeViewer(!useNativeViewer)}
+        />
+      )}
     </div>
   );
 };

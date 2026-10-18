@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
+import * as pdfjsLib from 'pdfjs-dist';
+import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -67,13 +69,81 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     return () => window.removeEventListener('litsift-active-section', handleActiveSection);
   }, []);
 
+  // Listen to PDF outline broadcasts and active page changes
+  useEffect(() => {
+    const handlePdfOutline = (e: Event) => {
+      const customEvent = e as CustomEvent<{ fileName: string; items: TocItem[] }>;
+      if (customEvent.detail && customEvent.detail.items?.length) {
+        const key = customEvent.detail.fileName;
+        setTocMap((prev) => ({
+          ...prev,
+          [key]: customEvent.detail.items,
+        }));
+      }
+    };
+
+    const handlePdfPage = (e: Event) => {
+      const customEvent = e as CustomEvent<{ pageNumber: number; fileName?: string }>;
+      if (customEvent.detail && customEvent.detail.pageNumber) {
+        const fileKey = expandedFile;
+        if (fileKey && tocMap[fileKey]) {
+          const items = tocMap[fileKey];
+          let currentItem = items[0];
+          for (const it of items) {
+            if (it.pageNumber !== undefined && it.pageNumber <= customEvent.detail.pageNumber) {
+              currentItem = it;
+            } else if (it.pageNumber !== undefined && it.pageNumber > customEvent.detail.pageNumber) {
+              break;
+            }
+          }
+          if (currentItem) {
+            setActiveSectionId(currentItem.id);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('litsift-pdf-outline-loaded', handlePdfOutline);
+    window.addEventListener('litsift-pdf-page-changed', handlePdfPage);
+    return () => {
+      window.removeEventListener('litsift-pdf-outline-loaded', handlePdfOutline);
+      window.removeEventListener('litsift-pdf-page-changed', handlePdfPage);
+    };
+  }, [expandedFile, tocMap]);
+
   // Inline rename state
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
 
+  const loadTocForFile = async (file: WorkspaceFile, fileKey: string) => {
+    if (tocMap[fileKey] || !file.handle || file.handle.kind !== 'file') return;
+    try {
+      setLoadingTocFile(fileKey);
+      const fh = file.handle as FileSystemFileHandle;
+      const fileObj = await fh.getFile();
+      if (file.name.toLowerCase().endsWith('.md')) {
+        const text = await fileObj.text();
+        const items = extractTocFromMarkdown(text);
+        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
+      } else if (file.name.toLowerCase().endsWith('.pdf')) {
+        const buffer = await fileObj.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: buffer });
+        const doc = await loadingTask.promise;
+        const items = await extractOutlineFromPdf(doc, true);
+        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
+      }
+    } catch (err) {
+      console.warn('Could not read TOC for file:', err);
+    } finally {
+      setLoadingTocFile(null);
+    }
+  };
+
   const handleFileClick = async (file: WorkspaceFile) => {
     const fileKey = file.path || file.name;
     const isMd = file.name.toLowerCase().endsWith('.md');
+    const isPdf = file.name.toLowerCase().endsWith('.pdf');
+    const isDocument = isMd || isPdf;
 
     if (onOpenFile) {
       onOpenFile(file);
@@ -81,7 +151,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       onOpenTab(file.path || file.name, file.name);
     }
 
-    if (!isMd) {
+    if (!isDocument) {
       setExpandedFile(null);
       return;
     }
@@ -92,21 +162,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
 
     setExpandedFile(fileKey);
-
-    if (!tocMap[fileKey] && file.handle && file.handle.kind === 'file') {
-      try {
-        setLoadingTocFile(fileKey);
-        const fh = file.handle as FileSystemFileHandle;
-        const fileObj = await fh.getFile();
-        const text = await fileObj.text();
-        const items = extractTocFromMarkdown(text);
-        setTocMap((prev) => ({ ...prev, [fileKey]: items }));
-      } catch (err) {
-        console.warn('Could not read markdown for TOC:', err);
-      } finally {
-        setLoadingTocFile(null);
-      }
-    }
+    await loadTocForFile(file, fileKey);
   };
 
   const handleToggleExpandChevron = async (e: React.MouseEvent, file: WorkspaceFile) => {
@@ -116,20 +172,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       setExpandedFile(null);
     } else {
       setExpandedFile(fileKey);
-      if (!tocMap[fileKey] && file.handle && file.handle.kind === 'file') {
-        try {
-          setLoadingTocFile(fileKey);
-          const fh = file.handle as FileSystemFileHandle;
-          const fileObj = await fh.getFile();
-          const text = await fileObj.text();
-          const items = extractTocFromMarkdown(text);
-          setTocMap((prev) => ({ ...prev, [fileKey]: items }));
-        } catch (err) {
-          console.warn('Could not read markdown for TOC:', err);
-        } finally {
-          setLoadingTocFile(null);
-        }
-      }
+      await loadTocForFile(file, fileKey);
     }
   };
 
@@ -141,11 +184,20 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       onOpenTab(file.path || file.name, file.name);
     }
     setActiveSectionId(item.id);
-    window.dispatchEvent(
-      new CustomEvent('litsift-scroll-to-section', {
-        detail: { sectionId: item.id },
-      })
-    );
+
+    if (item.pageNumber !== undefined) {
+      window.dispatchEvent(
+        new CustomEvent('litsift-pdf-jump-page', {
+          detail: { pageNumber: item.pageNumber },
+        })
+      );
+    } else {
+      window.dispatchEvent(
+        new CustomEvent('litsift-scroll-to-section', {
+          detail: { sectionId: item.id },
+        })
+      );
+    }
   };
 
   const handleStartRename = (e: React.MouseEvent) => {
@@ -337,6 +389,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       workspaceFolder.files.map((file) => {
                         const fileKey = file.path || file.name;
                         const isMd = file.name.toLowerCase().endsWith('.md');
+                        const isPdf = file.name.toLowerCase().endsWith('.pdf');
+                        const isDocument = isMd || isPdf;
                         const isExpanded = expandedFile === fileKey;
                         const tocItems = tocMap[fileKey] || [];
                         const isLoadingThisToc = loadingTocFile === fileKey;
@@ -349,7 +403,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                 isExpanded ? 'bg-[#252526]/80 text-white' : ''
                               }`}
                             >
-                              {isMd && (
+                              {isDocument && (
                                 <span
                                   onClick={(e) => handleToggleExpandChevron(e, file)}
                                   className="w-3.5 h-3.5 flex items-center justify-center mr-0.5 text-[#858585] hover:text-white rounded transition-colors"
@@ -377,7 +431,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                   </div>
                                 ) : tocItems.length === 0 ? (
                                   <div className="text-[10px] text-[#7d8590] py-1 italic">
-                                    No section headings
+                                    {isPdf ? 'No document bookmarks' : 'No section headings'}
                                   </div>
                                 ) : (
                                   tocItems.map((item) => {
@@ -395,6 +449,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                         }`}
                                         title={item.title}
                                       >
+                                        {item.pageNumber !== undefined && (
+                                          <span className="text-[9.5px] font-mono text-[#6e7681] mr-1.5 shrink-0">
+                                            p.{item.pageNumber}
+                                          </span>
+                                        )}
                                         <span className="truncate">{item.title}</span>
                                       </div>
                                     );
@@ -503,11 +562,19 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       key={item.id}
                       onClick={() => {
                         setActiveSectionId(item.id);
-                        window.dispatchEvent(
-                          new CustomEvent('litsift-scroll-to-section', {
-                            detail: { sectionId: item.id },
-                          })
-                        );
+                        if (item.pageNumber !== undefined) {
+                          window.dispatchEvent(
+                            new CustomEvent('litsift-pdf-jump-page', {
+                              detail: { pageNumber: item.pageNumber },
+                            })
+                          );
+                        } else {
+                          window.dispatchEvent(
+                            new CustomEvent('litsift-scroll-to-section', {
+                              detail: { sectionId: item.id },
+                            })
+                          );
+                        }
                       }}
                       className={`py-0.5 px-1 rounded cursor-pointer truncate ${
                         item.level === 3 ? 'pl-3 text-[10px]' : ''
@@ -518,6 +585,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       }`}
                       title={item.title}
                     >
+                      {item.pageNumber !== undefined && (
+                        <span className="text-[9.5px] font-mono text-[#6e7681] mr-1.5 shrink-0">
+                          p.{item.pageNumber}
+                        </span>
+                      )}
                       {item.title}
                     </div>
                   ))
