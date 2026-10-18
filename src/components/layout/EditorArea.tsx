@@ -159,8 +159,43 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     if (!activeTab.title.toLowerCase().endsWith('.pdf')) {
       savePreferredReaderFormat(fmt);
     }
+    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+    window.dispatchEvent(
+      new CustomEvent('litsift-set-paper-format', {
+        detail: {
+          tabId: activeTab.id,
+          fileBase,
+          format: fmt,
+        },
+      })
+    );
     setIsMoreMenuOpen(false);
   };
+
+  // Sync format to sidebar when active tab changes
+  useEffect(() => {
+    if (activeTab) {
+      const isPaper =
+        activeTab.title.toLowerCase().endsWith('.md') ||
+        activeTab.title.toLowerCase().endsWith('.pdf') ||
+        (activeTab.path && (activeTab.path.toLowerCase().endsWith('.md') || activeTab.path.toLowerCase().endsWith('.pdf')));
+      if (isPaper) {
+        const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+        const fmt =
+          paperFormatMap[activeTab.id] ||
+          (activeTab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading'));
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: {
+              tabId: activeTab.id,
+              fileBase,
+              format: fmt,
+            },
+          })
+        );
+      }
+    }
+  }, [activeTab?.id]);
 
   const handlePaperInfoLoaded = useCallback((tabId: string, info: { availableFormats: AvailableFormats; metadata: PaperMetadata }) => {
     setPaperInfoMap((prev) => ({

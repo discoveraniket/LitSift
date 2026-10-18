@@ -185,6 +185,14 @@
 - [x] Task 29.4: Update TOC extraction, hover rename, and tab synchronization to operate seamlessly on the unified paper item.
 - [x] Task 29.5: Verify complete build (`tsc -b && vite build`) and confirm de-duplicated clean Explorer view and Markdown-default opening.
 
+## Phase 30: Format-Synchronized Explorer Table of Contents
+- [x] Task 30.1: Update `handleSetFormat` in `src/components/layout/EditorArea.tsx` to dispatch `litsift-set-paper-format` event when the user clicks format toggles (`MD`, `PDF`).
+- [x] Task 30.2: Update `PrimarySideBar.tsx` TOC state management to track the active reader format for open papers and store TOCs by format key (`${fileBase}:md` and `${fileBase}:pdf`).
+- [x] Task 30.3: Implement automatic TOC format synchronization in `PrimarySideBar.tsx` on `litsift-set-paper-format` events so expanded papers seamlessly switch between Markdown headings and PDF bookmarks.
+- [x] Task 30.4: Update TOC section navigation in `PrimarySideBar.tsx` to smoothly jump to page in PDF view or scroll to heading anchor in Markdown view based on active format.
+- [x] Task 30.5: Verify complete build (`tsc -b && vite build`) and confirm bidirectional TOC synchronization when toggling between Markdown and PDF views.
+
+
 
 
 

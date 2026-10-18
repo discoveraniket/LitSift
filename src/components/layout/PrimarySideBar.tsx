@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -17,7 +17,12 @@ import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/lay
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
 import * as pdfjsLib from 'pdfjs-dist';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
-import { groupWorkspaceFilesIntoPapers, UnifiedPaperItem, getPaperFileBase } from '../../utils/paperReaderUtils';
+import { 
+  groupWorkspaceFilesIntoPapers, 
+  UnifiedPaperItem, 
+  getPaperFileBase,
+  ReaderViewFormat,
+} from '../../utils/paperReaderUtils';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -58,12 +63,20 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
   const [loadingTocFile, setLoadingTocFile] = useState<string | null>(null);
+  const [paperActiveFormats, setPaperActiveFormats] = useState<Record<string, ReaderViewFormat>>({});
 
   // Memoize unified paper items to eliminate duplicate file rows
   const unifiedItems = useMemo(() => {
     if (!workspaceFolder?.files) return [];
     return groupWorkspaceFilesIntoPapers(workspaceFolder.files);
   }, [workspaceFolder?.files]);
+
+  const getActiveFormatForPaper = useCallback((item: UnifiedPaperItem): ReaderViewFormat => {
+    if (paperActiveFormats[item.fileBase]) {
+      return paperActiveFormats[item.fileBase];
+    }
+    return item.hasMd ? 'reading' : 'pdf';
+  }, [paperActiveFormats]);
 
   // Listen to active section from reader scroll spy
   useEffect(() => {
@@ -89,6 +102,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           ...prev,
           [key]: customEvent.detail.items,
           [fileBase]: customEvent.detail.items,
+          [`${fileBase}:pdf`]: customEvent.detail.items,
         }));
       }
     };
@@ -98,7 +112,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       if (customEvent.detail && customEvent.detail.pageNumber) {
         const fileKey = expandedFile;
         const items = fileKey
-          ? tocMap[fileKey] || (customEvent.detail.fileName ? tocMap[getPaperFileBase(customEvent.detail.fileName)] : [])
+          ? tocMap[`${fileKey}:pdf`] || tocMap[fileKey] || (customEvent.detail.fileName ? tocMap[getPaperFileBase(customEvent.detail.fileName)] : [])
           : [];
         if (items && items.length > 0) {
           let currentItem = items[0];
@@ -130,45 +144,80 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [editingFileKey, setEditingFileKey] = useState<string | null>(null);
   const [fileRenameDraft, setFileRenameDraft] = useState('');
 
-  const loadTocForPaper = async (item: UnifiedPaperItem) => {
-    const key = item.fileBase;
-    if (tocMap[key]) return;
+  const loadTocForPaper = useCallback(async (item: UnifiedPaperItem, targetFormat?: ReaderViewFormat) => {
+    const format = targetFormat || (paperActiveFormats[item.fileBase] || (item.hasMd ? 'reading' : 'pdf'));
+    const isPdf = format === 'pdf';
+    const formatKey = `${item.fileBase}:${isPdf ? 'pdf' : 'md'}`;
 
-    // 1. Prefer reading Markdown file for headings if available
-    if (item.hasMd && item.mdFile?.handle && item.mdFile.handle.kind === 'file') {
-      try {
-        setLoadingTocFile(key);
-        const fh = item.mdFile.handle as FileSystemFileHandle;
-        const fileObj = await fh.getFile();
-        const text = await fileObj.text();
-        const items = extractTocFromMarkdown(text);
-        setTocMap((prev) => ({ ...prev, [key]: items }));
-        return;
-      } catch (err) {
-        console.warn('Could not read Markdown TOC for paper:', err);
-      } finally {
-        setLoadingTocFile(null);
+    if (tocMap[formatKey]) return;
+
+    if (isPdf) {
+      if (item.hasPdf && item.pdfFile?.handle && item.pdfFile.handle.kind === 'file') {
+        try {
+          setLoadingTocFile(formatKey);
+          const fh = item.pdfFile.handle as FileSystemFileHandle;
+          const fileObj = await fh.getFile();
+          const buffer = await fileObj.arrayBuffer();
+          const loadingTask = pdfjsLib.getDocument({ data: buffer });
+          const doc = await loadingTask.promise;
+          const items = await extractOutlineFromPdf(doc, true);
+          setTocMap((prev) => ({
+            ...prev,
+            [formatKey]: items,
+            [`${item.fileBase}:pdf`]: items,
+            [item.fileBase]: items,
+          }));
+        } catch (err) {
+          console.warn('Could not read PDF outline for paper:', err);
+        } finally {
+          setLoadingTocFile(null);
+        }
+      }
+    } else {
+      if (item.hasMd && item.mdFile?.handle && item.mdFile.handle.kind === 'file') {
+        try {
+          setLoadingTocFile(formatKey);
+          const fh = item.mdFile.handle as FileSystemFileHandle;
+          const fileObj = await fh.getFile();
+          const text = await fileObj.text();
+          const items = extractTocFromMarkdown(text);
+          setTocMap((prev) => ({
+            ...prev,
+            [formatKey]: items,
+            [`${item.fileBase}:md`]: items,
+            [item.fileBase]: items,
+          }));
+        } catch (err) {
+          console.warn('Could not read Markdown TOC for paper:', err);
+        } finally {
+          setLoadingTocFile(null);
+        }
       }
     }
+  }, [paperActiveFormats, tocMap]);
 
-    // 2. Fall back to PDF bookmarks if only PDF exists
-    if (item.hasPdf && item.pdfFile?.handle && item.pdfFile.handle.kind === 'file') {
-      try {
-        setLoadingTocFile(key);
-        const fh = item.pdfFile.handle as FileSystemFileHandle;
-        const fileObj = await fh.getFile();
-        const buffer = await fileObj.arrayBuffer();
-        const loadingTask = pdfjsLib.getDocument({ data: buffer });
-        const doc = await loadingTask.promise;
-        const items = await extractOutlineFromPdf(doc, true);
-        setTocMap((prev) => ({ ...prev, [key]: items }));
-      } catch (err) {
-        console.warn('Could not read PDF outline for paper:', err);
-      } finally {
-        setLoadingTocFile(null);
+  // Synchronize format and automatically refresh TOC when format changes in reader
+  useEffect(() => {
+    const handlePaperFormatChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<{ tabId?: string; fileBase: string; format: ReaderViewFormat }>;
+      if (customEvent.detail && customEvent.detail.fileBase) {
+        const { fileBase, format } = customEvent.detail;
+        setPaperActiveFormats((prev) => ({
+          ...prev,
+          [fileBase]: format,
+        }));
+
+        // If this paper is currently expanded in the Explorer, load the TOC for the new format immediately
+        const matchingItem = unifiedItems.find((p) => p.fileBase === fileBase);
+        if (matchingItem && expandedFile === fileBase) {
+          loadTocForPaper(matchingItem, format);
+        }
       }
-    }
-  };
+    };
+
+    window.addEventListener('litsift-set-paper-format', handlePaperFormatChanged);
+    return () => window.removeEventListener('litsift-set-paper-format', handlePaperFormatChanged);
+  }, [unifiedItems, expandedFile, loadTocForPaper]);
 
   const handleItemClick = async (item: UnifiedPaperItem) => {
     if (item.isOther) {
@@ -193,13 +242,19 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       }
     }
 
+    const defaultFmt: ReaderViewFormat = (item.hasMd && item.mdFile) ? 'reading' : 'pdf';
+    setPaperActiveFormats((prev) => ({
+      ...prev,
+      [item.fileBase]: defaultFmt,
+    }));
+
     if (expandedFile === item.fileBase) {
       setExpandedFile(null);
       return;
     }
 
     setExpandedFile(item.fileBase);
-    await loadTocForPaper(item);
+    await loadTocForPaper(item, defaultFmt);
   };
 
   const handleToggleExpandChevron = async (e: React.MouseEvent, item: UnifiedPaperItem) => {
@@ -214,11 +269,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
   const handleSectionClick = (e: React.MouseEvent, tocItem: TocItem, item: UnifiedPaperItem) => {
     e.stopPropagation();
-    // If outline item is a PDF page jump, prefer PDF file; otherwise prefer Markdown
-    const targetFile = (tocItem.pageNumber !== undefined && item.pdfFile)
-      ? item.pdfFile
-      : (item.mdFile || item.pdfFile || item.rawFile);
+    const currentFmt = getActiveFormatForPaper(item);
+    const isPdfItem = tocItem.pageNumber !== undefined || currentFmt === 'pdf';
 
+    const targetFile = isPdfItem ? (item.pdfFile || item.mdFile) : (item.mdFile || item.pdfFile);
     if (targetFile) {
       if (onOpenFile) {
         onOpenFile(targetFile);
@@ -452,8 +506,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     ) : (
                       unifiedItems.map((item) => {
                         const isExpanded = expandedFile === item.fileBase;
-                        const tocItems = tocMap[item.fileBase] || [];
-                        const isLoadingThisToc = loadingTocFile === item.fileBase;
+                        const currentFormat = getActiveFormatForPaper(item);
+                        const isPdfMode = currentFormat === 'pdf';
+                        const formatKey = `${item.fileBase}:${isPdfMode ? 'pdf' : 'md'}`;
+                        const tocItems =
+                          tocMap[formatKey] ||
+                          (isPdfMode
+                            ? tocMap[`${item.fileBase}:pdf`] || []
+                            : tocMap[`${item.fileBase}:md`] || tocMap[item.fileBase] || []);
+                        const isLoadingThisToc = loadingTocFile === formatKey;
                         const isEditingThisItem = editingFileKey === item.fileBase;
                         const isPaper = !item.isOther;
 
@@ -540,7 +601,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                                   </div>
                                 ) : tocItems.length === 0 ? (
                                   <div className="text-[10px] text-[#7d8590] py-1 italic">
-                                    {item.hasPdf && !item.hasMd ? 'No document bookmarks' : 'No section headings'}
+                                    {isPdfMode ? 'No document bookmarks' : 'No section headings'}
                                   </div>
                                 ) : (
                                   tocItems.map((tocItem) => {
@@ -665,8 +726,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             </div>
             {isOutlineOpen && (
               <div className="pl-6 pr-2 py-2 text-[11px] text-[#8b949e] max-h-36 overflow-y-auto space-y-0.5">
-                {expandedFile && tocMap[expandedFile]?.length ? (
-                  tocMap[expandedFile].map((item) => (
+                {expandedFile &&
+                ((tocMap[`${expandedFile}:${paperActiveFormats[expandedFile] === 'pdf' ? 'pdf' : 'md'}`] ||
+                  tocMap[expandedFile])?.length) ? (
+                  (tocMap[`${expandedFile}:${paperActiveFormats[expandedFile] === 'pdf' ? 'pdf' : 'md'}`] ||
+                   tocMap[expandedFile])!.map((item) => (
                     <div
                       key={item.id}
                       onClick={() => {

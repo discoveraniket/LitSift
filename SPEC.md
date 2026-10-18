@@ -59,7 +59,7 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 23. **Unified Paper Entity Explorer (De-duplicated Literature View)**: As a researcher browsing my workspace library in the left Explorer, I want papers that exist in multiple formats (e.g. PDF in root and Markdown in `markdown/`) to be consolidated into a single unified paper row:
     - **Clean Title Display**: Displays only the clean paper title without format badge pills or visual noise.
     - **Markdown-Default Opening**: When a paper has both formats available, clicking the row opens the Markdown reader (`reading` format) by default for optimal academic typography, KaTeX formula rendering, and TOC navigation, with the Editor Tab Bar `PDF` button available for immediate 1-click inspection of the original PDF.
-    - **Seamless Single-Paper TOC**: Expanding the paper in the Explorer reveals its table of contents (extracted from Markdown headings or PDF bookmarks), scroll-synced to the reader.
+    - **Format-Synchronized Explorer TOC**: When switching between Markdown and PDF views (via Editor Tab Bar or shortcut), the Explorer's expanded TOC automatically synchronizes to display the active format's navigation hierarchy—showing Markdown H2/H3 headings in Markdown view, and PDF document bookmarks with page numbers in PDF view.
     - **Zero Clutter**: Eliminates duplicate file rows in the Explorer while preserving full disk-level file access.
 
 ---
