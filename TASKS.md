@@ -165,6 +165,12 @@
 - [x] Task 26.2: Synchronize dynamic tab titles and format states across `EditorArea.tsx` and `PaperReaderContainer.tsx` so tab labels match the active format (`.md` or `.pdf`).
 - [x] Task 26.3: Verify complete build (`tsc -b && vite build`) and confirm that clicking companion `.pdf` when `.md` is open focuses the existing tab and switches to PDF view without opening duplicate tabs.
 
+## Phase 27: Context-Aware Workspace Onboarding (PDF Auto-Open vs Search & Import)
+- [x] Task 27.1: Update workspace onboarding logic in `src/App.tsx` (`applyWorkspaceSession` and `handleOpenFolderClick`) to scan for existing `.pdf` files when initializing or opening a folder.
+- [x] Task 27.2: If one or more PDF files are found in the folder (root or `papers/`), automatically open the first PDF in the central editor canvas as the active tab in PDF view mode.
+- [x] Task 27.3: If no PDF files are found (empty folder or no literature files), maintain the default onboarding sequence by opening the `Search & Import` canvas.
+- [x] Task 27.4: Verify complete build (`tsc -b && vite build`) and test both empty folders and folders containing PDFs.
+
 
 
 

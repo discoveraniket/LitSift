@@ -202,10 +202,68 @@ export const App: React.FC = () => {
     panelHeight,
   ]);
 
+// Helper to locate the first available PDF in a workspace (prioritizing papers/ subfolder)
+const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undefined => {
+  const inPapers = fileList.find(
+    (f) =>
+      !f.isDir &&
+      (f.path?.startsWith('papers/') || f.path?.startsWith('papers\\')) &&
+      (f.extension === 'pdf' || f.name.toLowerCase().endsWith('.pdf')) &&
+      f.handle &&
+      f.handle.kind === 'file'
+  );
+  if (inPapers) return inPapers;
+
+  return fileList.find(
+    (f) =>
+      !f.isDir &&
+      (f.extension === 'pdf' || f.name.toLowerCase().endsWith('.pdf')) &&
+      f.handle &&
+      f.handle.kind === 'file'
+  );
+};
+
+  // Helper to open default content when no prior user tabs are open:
+  // If workspace contains a PDF, open it in central reader; otherwise open Search & Import.
+  const openDefaultWorkspaceContent = (files: WorkspaceFile[]) => {
+    const firstPdf = findFirstWorkspacePdf(files);
+    if (firstPdf && firstPdf.handle && firstPdf.handle.kind === 'file') {
+      const tabId = firstPdf.path || firstPdf.name;
+      const targetBase = getPaperFileBase(firstPdf.path || firstPdf.name);
+      setOpenTabs([
+        {
+          id: tabId,
+          title: firstPdf.name,
+          path: firstPdf.path || firstPdf.name,
+          handle: firstPdf.handle as FileSystemFileHandle,
+          content: '',
+        },
+      ]);
+      setActiveTabId(tabId);
+      setIsPrimarySidebarOpen(true);
+      setActiveActivityItem('explorer');
+
+      // Dispatch event to activate PDF viewer mode for this paper tab
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: { tabId, fileBase: targetBase, format: 'pdf' as ReaderViewFormat },
+          })
+        );
+      }, 50);
+    } else {
+      setIsPrimarySidebarOpen(true);
+      setActiveActivityItem('explorer');
+      setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+      setActiveTabId('search-import');
+    }
+  };
+
   // Restores saved tabs and layout for a workspace from localStorage
   const applyWorkspaceSession = async (
     workspaceId: string,
-    files: WorkspaceFile[]
+    files: WorkspaceFile[],
+    isFreshOpen = false
   ) => {
     const savedSession = loadWorkspaceSession(workspaceId);
     if (savedSession && Array.isArray(savedSession.openTabs) && savedSession.openTabs.length > 0) {
@@ -241,13 +299,17 @@ export const App: React.FC = () => {
         }
       }
 
-      if (restoredTabs.length > 0) {
+      const onlySearchImport = restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
+      const firstPdf = findFirstWorkspacePdf(files);
+
+      if ((restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) && firstPdf) {
+        openDefaultWorkspaceContent(files);
+      } else if (restoredTabs.length > 0) {
         setOpenTabs(restoredTabs);
         const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
         setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
       } else {
-        setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
-        setActiveTabId('search-import');
+        openDefaultWorkspaceContent(files);
       }
 
       if (savedSession.activeActivityItem) {
@@ -272,10 +334,7 @@ export const App: React.FC = () => {
         setPanelHeight(savedSession.panelHeight);
       }
     } else {
-      setIsPrimarySidebarOpen(true);
-      setActiveActivityItem('explorer');
-      setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
-      setActiveTabId('search-import');
+      openDefaultWorkspaceContent(files);
     }
 
     isRestoredRef.current = true;
@@ -361,7 +420,7 @@ export const App: React.FC = () => {
         localStorage.setItem('litsift2_active_workspace_id', manifest.id);
 
         setWorkspaceFolder(newFolder);
-        await applyWorkspaceSession(manifest.id, files);
+        await applyWorkspaceSession(manifest.id, files, true);
       } else {
         // Fallback for non-supporting browsers
         setFolderModalState({ isOpen: true, mode: 'open' });
@@ -525,8 +584,7 @@ export const App: React.FC = () => {
       path: `/${name}`,
       files: [],
     });
-    setIsPrimarySidebarOpen(true);
-    setActiveActivityItem('explorer');
+    openDefaultWorkspaceContent([]);
   };
 
   const handleCloseFolder = () => {
