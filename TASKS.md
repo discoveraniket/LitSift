@@ -125,6 +125,19 @@
 - [x] Task 20.2: Add "Publisher Webpage" action link alongside DOI, PMID, and PMC in the Editor Tab Bar `...` menu in `EditorArea.tsx`.
 - [x] Task 20.3: Verify complete build (`tsc -b && vite build`) and test publisher link opening.
 
+## Phase 21: Frictionless PDF Acquisition, Auto-Download & Attachment Workflow
+- [x] Task 21.1: Implement `downloadPaperPdfToWorkspace(workspaceDirHandle, paperOrMetadata)` utility in `openAccessService.ts` to fetch OA PDF (via Europe PMC, Unpaywall, etc.) and save to `papers/{title}.pdf`. Log all step telemetry to `agentLogger` (Output panel).
+- [x] Task 21.2: Create `PdfAcquisitionCanvas.tsx` (rendered in PDF view when no PDF is attached or during auto-download) with auto-download progress, paywall alert with publisher webpage redirect, and drag-and-drop / file picker attachment zone.
+- [x] Task 21.3: Update Editor Tab Bar in `EditorArea.tsx` to render `+PDF` when no PDF is attached (and `MD` when in PDF, or `PDF` when attached). When `+PDF` is clicked, switch to PDF view and trigger immediate background auto-download.
+- [x] Task 21.4: Add "Attach Local PDF..." action to the `...` (More Actions) menu in `EditorArea.tsx` allowing direct file upload from anywhere.
+- [x] Task 21.5: Verify complete build (`tsc -b && vite build`) and test full flow (auto-download OA PDF, telemetry logging in bottom panel Output, paywalled publisher fallback, and local PDF drag-and-drop attachment).
+
+## Phase 22: Minimal PDF Acquisition Modal
+- [x] Task 22.1: Convert `PdfAcquisitionCanvas.tsx` into a minimal modal dialog component (`src/components/reader/PdfAcquisitionModal.tsx`) with a compact dialog card, backdrop overlay, dismiss button, auto-download progress, paywall alert with publisher webpage redirect, and drag-and-drop / file picker zone.
+- [x] Task 22.2: Integrate `PdfAcquisitionModal` into `PaperReaderContainer.tsx` and `EditorArea.tsx` as an overlay modal that opens when `+PDF` is clicked, when PDF auto-download is restricted, or when local attachment is requested.
+- [x] Task 22.3: Keep the background reading canvas visible underneath the modal, and automatically dismiss the modal upon successful PDF acquisition while switching to the PDF viewer.
+- [x] Task 22.4: Verify complete build (`tsc -b && vite build`) and test modal open, auto-download, paywall fallback, local attachment, and dismiss behaviors.
+
 
 
 

@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Check,
   Globe,
+  Paperclip,
 } from 'lucide-react';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -24,12 +25,15 @@ import { PaperReaderContainer } from '../reader/PaperReaderContainer';
 import { 
   ReaderViewFormat, 
   AvailableFormats, 
-  PaperMetadata 
+  PaperMetadata,
+  getPaperFileBase,
 } from '../../utils/paperReaderUtils';
 import { 
   loadPreferredReaderFormat, 
   savePreferredReaderFormat 
 } from '../../utils/sessionManager';
+import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
+import { agentLogger } from '../../agent/telemetry/logger';
 
 interface EditorAreaProps {
   openTabs: EditorTab[];
@@ -71,6 +75,31 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const [paperInfoMap, setPaperInfoMap] = useState<Record<string, { availableFormats: AvailableFormats; metadata: PaperMetadata }>>({});
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  const pdfFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePdfFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0 || !activeTab) return;
+    const file = e.target.files[0];
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      agentLogger.warn('PDF', 'Selected file is not a valid PDF.');
+      return;
+    }
+
+    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+    if (workspaceDirHandle) {
+      const res = await saveLocalPdfToWorkspace(workspaceDirHandle, fileBase, file);
+      if (res.success) {
+        window.dispatchEvent(
+          new CustomEvent('litsift-pdf-attached', {
+            detail: { fileBase, blob: file },
+          })
+        );
+        handleSetFormat('pdf');
+        onRefreshFolder?.();
+      }
+    }
+    e.target.value = '';
+  };
 
   // Close dropdown menu on click outside
   useEffect(() => {
@@ -206,18 +235,28 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {isPaperDoc && activeTab && (
             <button
               type="button"
-              onClick={() => handleSetFormat(currentFormat === 'pdf' ? 'reading' : 'pdf')}
-              disabled={currentFormat !== 'pdf' && availableFormats?.hasPdf === false}
+              onClick={() => {
+                if (currentFormat !== 'pdf' && availableFormats?.hasPdf === false) {
+                  // User clicked +PDF: open minimal acquisition modal directly over reading canvas
+                  window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+                } else {
+                  handleSetFormat(currentFormat === 'pdf' ? 'reading' : 'pdf');
+                }
+              }}
               title={
                 currentFormat === 'pdf'
                   ? 'Switch to Markdown reading view'
                   : availableFormats?.hasPdf === false
-                  ? 'PDF not available for this article'
+                  ? 'Attach or auto-download PDF'
                   : 'Switch to PDF view'
               }
-              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:text-white hover:bg-[#333333]"
+              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
             >
-              {currentFormat === 'pdf' ? 'MD' : 'PDF'}
+              {currentFormat === 'pdf'
+                ? 'MD'
+                : availableFormats?.hasPdf === false
+                ? '+PDF'
+                : 'PDF'}
             </button>
           )}
 
@@ -366,6 +405,23 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   })()}
 
                   <div className="h-[1px] bg-[#333333] my-1.5" />
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Actions
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+                    }}
+                    className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                    title="Attach or download PDF"
+                  >
+                    <Paperclip className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                    <span>Attach or Download PDF...</span>
+                  </button>
+
+                  <div className="h-[1px] bg-[#333333] my-1.5" />
                 </>
               )}
 
@@ -381,6 +437,15 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               </button>
             </div>
           )}
+
+          {/* Hidden file input for attaching local PDF */}
+          <input
+            ref={pdfFileInputRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={handlePdfFileSelected}
+          />
         </div>
       </div>
 
@@ -418,6 +483,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             activeFormat={currentFormat}
             onFormatChange={handleSetFormat}
             onPaperInfoLoaded={(info) => handlePaperInfoLoaded(activeTab.id, info)}
+            onRefreshWorkspace={onRefreshFolder}
           />
         ) : (
           /* Editor Canvas with line numbers or rendered document */

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   ReaderViewFormat, 
   ParsedMarkdownFile, 
@@ -11,10 +11,15 @@ import {
 } from '../../utils/paperReaderUtils';
 import { MarkdownReaderView } from './MarkdownReaderView';
 import { PdfReaderView } from './PdfReaderView';
+import { PdfAcquisitionModal } from './PdfAcquisitionModal';
 import { CodeTextView } from './CodeTextView';
-import { Loader2 } from 'lucide-react';
+import { Loader2, FileText, RefreshCw } from 'lucide-react';
 import { loadPreferredReaderFormat, savePreferredReaderFormat } from '../../utils/sessionManager';
-import { resolveSingleIdentifier, downloadPaperToWorkspaceFolder } from '../../services/openAccessService';
+import { 
+  resolveSingleIdentifier, 
+  downloadPaperToWorkspaceFolder,
+  downloadPaperPdfToWorkspace,
+} from '../../services/openAccessService';
 
 interface PaperReaderContainerProps {
   filePath: string;
@@ -24,6 +29,7 @@ interface PaperReaderContainerProps {
   activeFormat?: ReaderViewFormat;
   onFormatChange?: (format: ReaderViewFormat) => void;
   onPaperInfoLoaded?: (info: { availableFormats: AvailableFormats; metadata: PaperMetadata; title: string }) => void;
+  onRefreshWorkspace?: () => void;
 }
 
 export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
@@ -34,6 +40,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   activeFormat: propActiveFormat,
   onFormatChange,
   onPaperInfoLoaded,
+  onRefreshWorkspace,
 }) => {
   const isPdf = filePath.toLowerCase().endsWith('.pdf');
   const fileBase = getPaperFileBase(filePath);
@@ -69,6 +76,10 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [loadingPdf, setLoadingPdf] = useState<boolean>(false);
   const [loadingText, setLoadingText] = useState<boolean>(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [isAcquisitionModalOpen, setIsAcquisitionModalOpen] = useState<boolean>(false);
+  const autoDownloadAttemptedRef = useRef<boolean>(false);
 
   // Sync markdown content or fetch from disk if initialContent is empty
   useEffect(() => {
@@ -108,6 +119,74 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     };
   }, [initialContent, fileHandle, workspaceDirHandle, fileBase, isPdf]);
 
+  // Handle auto-downloading open access PDF
+  const handleAutoDownload = useCallback(async () => {
+    if (!workspaceDirHandle) return;
+    setIsDownloadingPdf(true);
+    setDownloadError(null);
+
+    try {
+      const res = await downloadPaperPdfToWorkspace(workspaceDirHandle, fileBase, {
+        doi: parsedMd.metadata.doi,
+        pmcid: parsedMd.metadata.pmcid,
+        pmid: parsedMd.metadata.pmid,
+        title: parsedMd.metadata.title,
+        publisherUrl: parsedMd.metadata.publisherUrl,
+        oaUrl: parsedMd.metadata.oaUrl,
+      });
+
+      if (res.success && res.blob) {
+        setPdfBlob(res.blob);
+        setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+        setIsAcquisitionModalOpen(false);
+        setActiveFormat('pdf');
+        onRefreshWorkspace?.();
+      } else {
+        setDownloadError(res.error || 'Direct PDF download restricted by repository or publisher.');
+        setIsAcquisitionModalOpen(true);
+      }
+    } catch (e) {
+      setDownloadError(e instanceof Error ? e.message : String(e));
+      setIsAcquisitionModalOpen(true);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  }, [workspaceDirHandle, fileBase, parsedMd.metadata, onRefreshWorkspace]);
+
+  // Handle local PDF attachment
+  const handlePdfAttached = useCallback((blob: Blob) => {
+    setPdfBlob(blob);
+    setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+    setDownloadError(null);
+    setIsAcquisitionModalOpen(false);
+    setActiveFormat('pdf');
+    onRefreshWorkspace?.();
+  }, [onRefreshWorkspace]);
+
+  // Listen to window event if PDF attached from external menu or tab bar
+  useEffect(() => {
+    const handleCustomAttached = (e: Event) => {
+      const customEvent = e as CustomEvent<{ fileBase: string; blob: Blob }>;
+      if (customEvent.detail && customEvent.detail.fileBase === fileBase) {
+        handlePdfAttached(customEvent.detail.blob);
+      }
+    };
+
+    const handleOpenModal = () => {
+      setIsAcquisitionModalOpen(true);
+      if (!pdfBlob && !isDownloadingPdf) {
+        handleAutoDownload();
+      }
+    };
+
+    window.addEventListener('litsift-pdf-attached', handleCustomAttached);
+    window.addEventListener('litsift-open-pdf-modal', handleOpenModal);
+    return () => {
+      window.removeEventListener('litsift-pdf-attached', handleCustomAttached);
+      window.removeEventListener('litsift-open-pdf-modal', handleOpenModal);
+    };
+  }, [fileBase, pdfBlob, isDownloadingPdf, handlePdfAttached, handleAutoDownload]);
+
   // Detect which companion representations exist (.pdf, .llm.txt, .json)
   useEffect(() => {
     let isCancelled = false;
@@ -121,7 +200,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
           hasPdf: detected.hasPdf || isPdf,
         };
         setAvailableFormats(updated);
-        if ((activeFormat === 'pdf' && !updated.hasPdf) || (activeFormat === 'llm' && !updated.hasLlm) || (activeFormat === 'json' && !updated.hasJson)) {
+        if ((activeFormat === 'llm' && !updated.hasLlm) || (activeFormat === 'json' && !updated.hasJson)) {
           setActiveFormat('reading');
         }
       }
@@ -153,20 +232,36 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
         }
       } else if (activeFormat === 'pdf' && pdfBlob === null) {
         setLoadingPdf(true);
+        let found = false;
         try {
           if (fileHandle && isPdf) {
             const file = await fileHandle.getFile();
-            if (!isCancelled) setPdfBlob(file);
+            if (!isCancelled) {
+              setPdfBlob(file);
+              setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+              found = true;
+            }
           } else if (workspaceDirHandle) {
             const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
             const pdfHandle = await papersDir.getFileHandle(`${fileBase}.pdf`);
             const file = await pdfHandle.getFile();
-            if (!isCancelled) setPdfBlob(file);
+            if (!isCancelled) {
+              setPdfBlob(file);
+              setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+              found = true;
+            }
           }
-        } catch (err) {
-          console.warn('Could not load companion PDF file:', err);
+        } catch {
+          // PDF file not present on disk
         } finally {
           if (!isCancelled) setLoadingPdf(false);
+        }
+
+        // If PDF not on disk and auto-download has not been attempted yet, automatically attempt it
+        if (!found && !autoDownloadAttemptedRef.current && workspaceDirHandle) {
+          autoDownloadAttemptedRef.current = true;
+          setIsAcquisitionModalOpen(true);
+          handleAutoDownload();
         }
       }
     };
@@ -175,7 +270,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [activeFormat, workspaceDirHandle, fileBase, fileHandle, isPdf, llmContent, jsonContent, pdfBlob]);
+  }, [activeFormat, workspaceDirHandle, fileBase, fileHandle, isPdf, llmContent, jsonContent, pdfBlob, handleAutoDownload]);
 
   // Notify parent of available formats and paper metadata
   useEffect(() => {
@@ -211,15 +306,53 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text">
+    <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">
       {/* Representation Canvas - directly mounted below Tab Bar */}
       <div className="flex-1 overflow-hidden relative">
         {activeFormat === 'reading' && <MarkdownReaderView parsed={parsedMd} onRefetch={handleRefetch} />}
-        {activeFormat === 'pdf' && (loadingPdf ? <LoadingIndicator message="Loading PDF file..." /> : <PdfReaderView pdfBlob={pdfBlob} fileName={`${fileBase}.pdf`} />)}
+        {activeFormat === 'pdf' && (
+          loadingPdf ? (
+            <LoadingIndicator message="Checking PDF..." />
+          ) : pdfBlob ? (
+            <PdfReaderView pdfBlob={pdfBlob} fileName={`${fileBase}.pdf`} />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">
+              <FileText className="w-8 h-8 text-[#555555]" />
+              <div className="text-sm font-medium text-[#cccccc]">No PDF Attached</div>
+              <p className="text-xs text-[#7d8590] max-w-sm text-center">
+                This paper does not have an attached PDF yet. You can auto-download open access copies or attach your local file.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAcquisitionModalOpen(true);
+                  if (!isDownloadingPdf) handleAutoDownload();
+                }}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Attach or Download PDF</span>
+              </button>
+            </div>
+          )
+        )}
         {activeFormat === 'llm' && (loadingText ? <LoadingIndicator message="Loading LLM context..." /> : <CodeTextView content={llmContent || ''} language="xml" label={`${fileBase}.llm.txt`} />)}
         {activeFormat === 'json' && (loadingText ? <LoadingIndicator message="Loading BioC JSON..." /> : <CodeTextView content={jsonContent || ''} language="json" label={`${fileBase}.json`} />)}
         {activeFormat === 'source' && <CodeTextView content={rawMarkdown} language="markdown" label={`${fileBase}.md`} />}
       </div>
+
+      {/* Minimal PDF Acquisition Modal */}
+      <PdfAcquisitionModal
+        isOpen={isAcquisitionModalOpen}
+        onClose={() => setIsAcquisitionModalOpen(false)}
+        fileBase={fileBase}
+        metadata={parsedMd.metadata}
+        workspaceDirHandle={workspaceDirHandle}
+        isDownloading={isDownloadingPdf}
+        downloadError={downloadError}
+        onRetryDownload={handleAutoDownload}
+        onPdfAttached={handlePdfAttached}
+      />
     </div>
   );
 };

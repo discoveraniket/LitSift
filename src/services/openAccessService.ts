@@ -278,6 +278,7 @@ export async function resolveBatchIdentifiers(
 
 import { sanitizePaperFilename } from '../utils/filenameSanitizer';
 import { parseJatsToDocument } from './jatsParser';
+import { agentLogger } from '../agent/telemetry/logger';
 import {
   generateHumanMarkdown,
   generateBioCJson,
@@ -379,5 +380,135 @@ export async function downloadPaperToWorkspaceFolder(
       mdSaved: false,
       error: err instanceof Error ? err.message : String(err),
     };
+  }
+}
+
+/**
+ * Auto-download an Open Access PDF directly to papers/{fileBase}.pdf.
+ * Logs progress and errors to agentLogger for bottom panel Output visibility.
+ */
+export async function downloadPaperPdfToWorkspace(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  fileBase: string,
+  metadata: { doi?: string; pmcid?: string; pmid?: string; title?: string; publisherUrl?: string; oaUrl?: string }
+): Promise<{ success: boolean; error?: string; publisherUrl?: string; blob?: Blob }> {
+  const paperTitle = metadata.title || fileBase;
+  const canonicalPublisherUrl = metadata.publisherUrl || (metadata.doi ? `https://doi.org/${metadata.doi}` : metadata.oaUrl);
+
+  agentLogger.info('PDF', `Initiating background PDF auto-download for "${paperTitle}"...`);
+
+  try {
+    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
+    const candidateUrls: string[] = [];
+
+    // 1. Direct Europe PMC PDF endpoint if PMCID exists
+    if (metadata.pmcid) {
+      candidateUrls.push(`https://europepmc.org/backend/ptpmcrender.fcgi?accid=${metadata.pmcid}&blobtype=pdf`);
+    }
+
+    // 2. Query Europe PMC API to resolve direct open access fullTextUrl
+    const queryId = metadata.pmcid || metadata.doi || metadata.pmid;
+    if (queryId) {
+      try {
+        agentLogger.info('PDF', `Resolving Open Access endpoints for identifier: ${queryId}`);
+        const resolvedPaper = await resolveSingleIdentifier(queryId);
+        if (resolvedPaper?.pdfUrl && !candidateUrls.includes(resolvedPaper.pdfUrl)) {
+          candidateUrls.push(resolvedPaper.pdfUrl);
+        }
+      } catch (e) {
+        agentLogger.warn('PDF', `Identifier resolution warning: ${e}`);
+      }
+    }
+
+    if (candidateUrls.length === 0) {
+      agentLogger.warn('PDF', `No open access PDF repository link discovered for "${paperTitle}". Publisher webpage recommended.`);
+      return {
+        success: false,
+        error: 'No public Open Access PDF repository link found.',
+        publisherUrl: canonicalPublisherUrl,
+      };
+    }
+
+    // 3. Attempt download from candidate URLs
+    for (const url of candidateUrls) {
+      try {
+        agentLogger.info('PDF', `Attempting stream fetch from: ${url}`);
+        const resp = await fetch(url);
+
+        if (!resp.ok) {
+          agentLogger.warn('PDF', `HTTP ${resp.status} received from ${url}`);
+          continue;
+        }
+
+        const contentType = resp.headers.get('content-type') || '';
+        // Guard against HTML landing pages served with 200 OK by paywalled portals
+        if (contentType.includes('text/html')) {
+          agentLogger.warn('PDF', `Received HTML response instead of PDF stream from ${url}`);
+          continue;
+        }
+
+        const blob = await resp.blob();
+        if (blob.size < 1000) {
+          // Suspiciously small (<1KB)
+          agentLogger.warn('PDF', `Downloaded blob size too small (${blob.size} bytes), skipping.`);
+          continue;
+        }
+
+        // Save PDF to papers/{fileBase}.pdf
+        const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
+        const pdfWritable = await (pdfFileHandle as unknown as {
+          createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+        }).createWritable();
+        await pdfWritable.write(blob);
+        await pdfWritable.close();
+
+        agentLogger.info('PDF', `PDF downloaded successfully (${Math.round(blob.size / 1024)} KB) and saved to papers/${fileBase}.pdf`);
+        return { success: true, blob };
+      } catch (streamErr) {
+        agentLogger.warn('PDF', `Stream fetch error for ${url}: ${streamErr}`);
+      }
+    }
+
+    agentLogger.warn('PDF', `Auto-download restricted (CORS or Publisher Paywall). Directing to publisher page.`);
+    return {
+      success: false,
+      error: 'Direct PDF download restricted by repository or publisher.',
+      publisherUrl: canonicalPublisherUrl,
+    };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    agentLogger.error('PDF', `Auto-download failed: ${errorMsg}`);
+    return {
+      success: false,
+      error: errorMsg,
+      publisherUrl: canonicalPublisherUrl,
+    };
+  }
+}
+
+/**
+ * Saves a user-attached local PDF file or dropped blob into papers/{fileBase}.pdf.
+ */
+export async function saveLocalPdfToWorkspace(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  fileBase: string,
+  pdfBlobOrFile: Blob | File
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    agentLogger.info('PDF', `Attaching local PDF to workspace for "${fileBase}" (${Math.round(pdfBlobOrFile.size / 1024)} KB)...`);
+    const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
+    const pdfFileHandle = await papersDir.getFileHandle(`${fileBase}.pdf`, { create: true });
+    const pdfWritable = await (pdfFileHandle as unknown as {
+      createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+    }).createWritable();
+    await pdfWritable.write(pdfBlobOrFile);
+    await pdfWritable.close();
+
+    agentLogger.info('PDF', `Local PDF successfully attached to papers/${fileBase}.pdf`);
+    return { success: true };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    agentLogger.error('PDF', `Failed to attach local PDF: ${errorMsg}`);
+    return { success: false, error: errorMsg };
   }
 }

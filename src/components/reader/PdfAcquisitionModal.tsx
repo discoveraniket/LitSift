@@ -1,0 +1,259 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { 
+  X, 
+  FileUp, 
+  ExternalLink, 
+  RefreshCw, 
+  Loader2, 
+  AlertCircle, 
+  Globe 
+} from 'lucide-react';
+import { PaperMetadata } from '../../utils/paperReaderUtils';
+import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
+import { agentLogger } from '../../agent/telemetry/logger';
+
+export interface PdfAcquisitionModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  fileBase: string;
+  metadata?: PaperMetadata;
+  workspaceDirHandle?: FileSystemDirectoryHandle;
+  isDownloading: boolean;
+  downloadError?: string | null;
+  onRetryDownload: () => void;
+  onPdfAttached: (blob: Blob) => void;
+}
+
+export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
+  isOpen,
+  onClose,
+  fileBase,
+  metadata,
+  workspaceDirHandle,
+  isDownloading,
+  downloadError,
+  onRetryDownload,
+  onPdfAttached,
+}) => {
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isSavingLocal, setIsSavingLocal] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const publisherUrl = metadata?.publisherUrl || (metadata?.doi ? `https://doi.org/${metadata.doi}` : metadata?.oaUrl);
+  const title = metadata?.title || fileBase;
+
+  const handleProcessFile = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      setLocalError('Please select a valid .pdf file.');
+      agentLogger.warn('PDF', `Invalid file dropped: ${file.name} is not a PDF`);
+      return;
+    }
+
+    setLocalError(null);
+    setIsSavingLocal(true);
+
+    try {
+      if (workspaceDirHandle) {
+        const res = await saveLocalPdfToWorkspace(workspaceDirHandle, fileBase, file);
+        if (!res.success) {
+          setLocalError(res.error || 'Failed to save PDF to workspace');
+          return;
+        }
+      }
+      onPdfAttached(file);
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLocalError(msg);
+    } finally {
+      setIsSavingLocal(false);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      await handleProcessFile(file);
+    }
+  };
+
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      await handleProcessFile(file);
+    }
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-[#252526] border border-[#3c3c3c] rounded-xl shadow-2xl w-full max-w-md overflow-hidden relative flex flex-col text-xs text-[#cccccc]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#333333] bg-[#2a2a2b]">
+          <div className="flex flex-col min-w-0 pr-2">
+            <span className="font-semibold text-sm text-[#e6edf3]">
+              {isDownloading ? 'Downloading PDF...' : 'Attach or Download PDF'}
+            </span>
+            <span className="text-[11px] text-[#8b949e] truncate mt-0.5" title={title}>
+              {title}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded text-[#858585] hover:text-white hover:bg-[#383838] transition-colors flex-shrink-0"
+            title="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-4 flex flex-col space-y-3.5">
+          {/* State 1: In-flight auto-downloading */}
+          {isDownloading ? (
+            <div className="bg-[#1e1e1e] border border-[#333333] rounded-lg p-5 flex flex-col items-center text-center space-y-2.5">
+              <Loader2 className="w-6 h-6 animate-spin text-[#58a6ff]" />
+              <div className="text-xs font-medium text-[#e6edf3]">
+                Searching Open Access Repositories...
+              </div>
+              <p className="text-[11px] text-[#7d8590] max-w-xs leading-relaxed">
+                Checking Europe PMC and open access resolvers. Stream telemetry is streaming in the <strong>Output</strong> panel below.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Paywall / Download Restricted Banner */}
+              {downloadError && (
+                <div className="bg-[#2d1b1f] border border-[#f85149]/35 rounded-lg p-3 flex items-start space-x-2.5 text-xs text-[#ff7b72]">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#f85149]" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-[#f85149]">Direct download restricted</div>
+                    <div className="text-[11px] text-[#e6edf3]/80 mt-0.5 line-clamp-2">
+                      {downloadError}
+                    </div>
+                    {publisherUrl && (
+                      <div className="mt-2">
+                        <a
+                          href={publisherUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-[#3c1e24] hover:bg-[#4d262e] border border-[#f85149]/50 rounded text-xs text-white transition-colors"
+                        >
+                          <Globe className="w-3.5 h-3.5 text-[#58a6ff]" />
+                          <span>Open Publisher Webpage</span>
+                          <ExternalLink className="w-3 h-3 opacity-70" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Local Error */}
+              {localError && (
+                <div className="bg-[#2d1b1f] border border-[#f85149]/40 rounded-lg p-2.5 text-xs text-[#f85149]">
+                  {localError}
+                </div>
+              )}
+
+              {/* Drag & Drop PDF Dropzone */}
+              <div
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all ${
+                  isDragOver
+                    ? 'border-[#58a6ff] bg-[#1f2937]/50'
+                    : 'border-[#3a3a3c] bg-[#1e1e1e] hover:border-[#58a6ff]/60 hover:bg-[#1e1e1e]/80'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={handleFileInputChange}
+                />
+                <div className="w-8 h-8 rounded-full bg-[#2a2a2b] flex items-center justify-center text-[#58a6ff] mb-2">
+                  {isSavingLocal ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FileUp className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="text-xs font-medium text-[#e6edf3] mb-0.5">
+                  {isSavingLocal ? 'Attaching PDF...' : 'Drop local PDF here or click to browse'}
+                </div>
+                <div className="text-[11px] text-[#7d8590]">
+                  Saves to <span className="font-mono text-[#8b949e]">papers/{fileBase}.pdf</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-[#333333] bg-[#222223]">
+          <div>
+            {!isDownloading && (
+              <button
+                type="button"
+                onClick={onRetryDownload}
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-medium bg-[#2d2d2e] hover:bg-[#383838] text-[#cccccc] hover:text-white border border-[#3c3c3c] transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3 text-[#58a6ff]" />
+                <span>Auto-Download OA</span>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-1 rounded text-xs font-medium bg-transparent hover:bg-[#333333] text-[#8b949e] hover:text-white transition-colors cursor-pointer"
+          >
+            {isDownloading ? 'Dismiss' : 'Cancel'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
