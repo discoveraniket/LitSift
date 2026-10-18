@@ -4,6 +4,8 @@
  */
 
 import { getPaperFileBase } from '../utils/paperReaderUtils';
+import { WorkspaceFile } from '../types/layout';
+import { agentLogger } from '../agent/telemetry/logger';
 
 export interface ScannedFileItem {
   name: string;
@@ -27,6 +29,7 @@ export interface ManifestPaperEntry {
   pmid?: string;
   authors?: string[];
   year?: number;
+  isOfflineConverted?: boolean;
   addedAt: number;
   updatedAt: number;
 }
@@ -443,4 +446,58 @@ export async function renamePaperWithCascade(
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+/**
+ * Scans workspace files and auto-registers any unindexed root or papers/ PDFs into litsift.json.
+ */
+export async function syncWorkspacePdfRegistry(
+  dirHandle: FileSystemDirectoryHandle,
+  files: WorkspaceFile[]
+): Promise<{ addedCount: number; manifest: WorkspaceManifest }> {
+  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+  if (!manifest.papers) {
+    manifest.papers = {};
+  }
+
+  let addedCount = 0;
+  const now = Date.now();
+
+  for (const file of files) {
+    if (file.isDir) continue;
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.pdf')) continue;
+
+    // Check if already registered in manifest
+    const existing = findPaperInManifestByPdf(manifest, file.path || file.name);
+    if (!existing) {
+      const fileBase = getPaperFileBase(file.path || file.name);
+      const paperId = `paper-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+
+      // Check if companion markdown file exists in files list
+      const companionMd = files.find(
+        (f) =>
+          !f.isDir &&
+          f.name.toLowerCase().endsWith('.md') &&
+          getPaperFileBase(f.path || f.name) === fileBase
+      );
+
+      manifest.papers[paperId] = {
+        id: paperId,
+        title: fileBase,
+        pdfPath: file.path || file.name,
+        mdPath: companionMd ? (companionMd.path || companionMd.name) : undefined,
+        addedAt: now,
+        updatedAt: now,
+      };
+      addedCount++;
+    }
+  }
+
+  if (addedCount > 0) {
+    await saveWorkspaceManifest(dirHandle, manifest);
+    agentLogger.info('Workspace', `Auto-registered ${addedCount} unindexed PDF(s) into workspace manifest`);
+  }
+
+  return { addedCount, manifest };
 }

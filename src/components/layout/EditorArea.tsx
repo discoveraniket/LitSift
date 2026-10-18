@@ -325,13 +325,18 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 if (currentFormat !== 'pdf' && availableFormats?.hasPdf === false) {
                   // User clicked +PDF: open minimal acquisition modal directly over reading canvas
                   window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+                } else if (currentFormat === 'pdf' && availableFormats?.hasMarkdown === false) {
+                  // User clicked +MD: open Markdown acquisition modal
+                  window.dispatchEvent(new CustomEvent('litsift-open-md-modal'));
                 } else {
                   handleSetFormat(currentFormat === 'pdf' ? 'reading' : 'pdf');
                 }
               }}
               title={
                 currentFormat === 'pdf'
-                  ? 'Switch to Markdown reading view'
+                  ? availableFormats?.hasMarkdown === false
+                    ? 'Acquire or convert Markdown view'
+                    : 'Switch to Markdown reading view'
                   : availableFormats?.hasPdf === false
                   ? 'Attach or auto-download PDF'
                   : 'Switch to PDF view'
@@ -339,7 +344,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
             >
               {currentFormat === 'pdf'
-                ? 'MD'
+                ? availableFormats?.hasMarkdown === false
+                  ? '+MD'
+                  : 'MD'
                 : availableFormats?.hasPdf === false
                 ? '+PDF'
                 : 'PDF'}

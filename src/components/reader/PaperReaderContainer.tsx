@@ -12,6 +12,7 @@ import {
 import { MarkdownReaderView } from './MarkdownReaderView';
 import { PdfReaderView } from './PdfReaderView';
 import { PdfAcquisitionModal } from './PdfAcquisitionModal';
+import { MarkdownAcquisitionModal } from './MarkdownAcquisitionModal';
 import { CodeTextView } from './CodeTextView';
 import { Loader2, FileText, RefreshCw } from 'lucide-react';
 import { loadPreferredReaderFormat, savePreferredReaderFormat } from '../../utils/sessionManager';
@@ -79,6 +80,23 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isAcquisitionModalOpen, setIsAcquisitionModalOpen] = useState<boolean>(false);
+  const [isMdAcquisitionModalOpen, setIsMdAcquisitionModalOpen] = useState<boolean>(false);
+  const [pdfArrayBuffer, setPdfArrayBuffer] = useState<ArrayBuffer | null>(null);
+
+  // Maintain preloaded ArrayBuffer when pdfBlob is available
+  useEffect(() => {
+    let isCancelled = false;
+    if (pdfBlob) {
+      pdfBlob.arrayBuffer().then((buf) => {
+        if (!isCancelled) setPdfArrayBuffer(buf);
+      }).catch(() => {});
+    } else {
+      setPdfArrayBuffer(null);
+    }
+    return () => {
+      isCancelled = true;
+    };
+  }, [pdfBlob]);
 
   // Sync markdown content or fetch from disk if initialContent is empty (even when opened as PDF)
   useEffect(() => {
@@ -182,7 +200,23 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     onRefreshWorkspace?.();
   }, [onRefreshWorkspace]);
 
-  // Listen to window event if PDF attached from external menu or tab bar
+  // Handle acquired markdown (from online Open Access retrieval or offline PDF extraction)
+  const handleMarkdownAcquired = useCallback((content: string, _isOffline: boolean) => {
+    setRawMarkdown(content);
+    const parsed = parsePaperMarkdown(content);
+    setParsedMd(parsed);
+    setAvailableFormats((prev) => ({ ...prev, hasMarkdown: true }));
+    setIsMdAcquisitionModalOpen(false);
+    setActiveFormat('reading');
+    window.dispatchEvent(
+      new CustomEvent('litsift-set-paper-format', {
+        detail: { fileBase, format: 'reading' },
+      })
+    );
+    onRefreshWorkspace?.();
+  }, [fileBase, onRefreshWorkspace]);
+
+  // Listen to window event if PDF attached from external menu or tab bar, or MD modal requested
   useEffect(() => {
     const handleCustomAttached = (e: Event) => {
       const customEvent = e as CustomEvent<{ fileBase: string; blob: Blob }>;
@@ -198,11 +232,17 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       }
     };
 
+    const handleOpenMdModal = () => {
+      setIsMdAcquisitionModalOpen(true);
+    };
+
     window.addEventListener('litsift-pdf-attached', handleCustomAttached);
     window.addEventListener('litsift-open-pdf-modal', handleOpenModal);
+    window.addEventListener('litsift-open-md-modal', handleOpenMdModal);
     return () => {
       window.removeEventListener('litsift-pdf-attached', handleCustomAttached);
       window.removeEventListener('litsift-open-pdf-modal', handleOpenModal);
+      window.removeEventListener('litsift-open-md-modal', handleOpenMdModal);
     };
   }, [fileBase, pdfBlob, isDownloadingPdf, handlePdfAttached, handleAutoDownload]);
 
@@ -249,7 +289,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
           setJsonContent(text || '{\n  "error": "BioC JSON format not found"\n}');
           setLoadingText(false);
         }
-      } else if (activeFormat === 'pdf' && pdfBlob === null) {
+      } else if ((activeFormat === 'pdf' || isPdf || isMdAcquisitionModalOpen) && pdfBlob === null) {
         setLoadingPdf(true);
         let found = false;
         try {
@@ -322,7 +362,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [activeFormat, workspaceDirHandle, fileBase, fileHandle, isPdf, llmContent, jsonContent, pdfBlob, handleAutoDownload]);
+  }, [activeFormat, workspaceDirHandle, fileBase, fileHandle, isPdf, isMdAcquisitionModalOpen, llmContent, jsonContent, pdfBlob, handleAutoDownload]);
 
   // Notify parent of available formats and paper metadata
   useEffect(() => {
@@ -371,13 +411,22 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
               <p className="text-xs text-[#7d8590] max-w-sm text-center">
                 This PDF does not have an accompanying Markdown file in the workspace.
               </p>
-              <button
-                type="button"
-                onClick={() => setActiveFormat('pdf')}
-                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
-              >
-                Back to PDF View
-              </button>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setIsMdAcquisitionModalOpen(true)}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#1f6feb] hover:bg-[#388bfd] text-white transition-colors cursor-pointer"
+                >
+                  Acquire or Convert Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveFormat('pdf')}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
+                >
+                  Back to PDF View
+                </button>
+              </div>
             </div>
           )
         )}
@@ -423,6 +472,16 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
         downloadError={downloadError}
         onRetryDownload={handleAutoDownload}
         onPdfAttached={handlePdfAttached}
+      />
+
+      {/* Minimal Markdown Acquisition Modal */}
+      <MarkdownAcquisitionModal
+        isOpen={isMdAcquisitionModalOpen}
+        onClose={() => setIsMdAcquisitionModalOpen(false)}
+        fileBase={fileBase}
+        pdfArrayBuffer={pdfArrayBuffer}
+        workspaceDirHandle={workspaceDirHandle}
+        onMarkdownAcquired={handleMarkdownAcquired}
       />
     </div>
   );

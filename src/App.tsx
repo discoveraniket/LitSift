@@ -16,7 +16,8 @@ import {
   readTextFileHandle, 
   isFileSystemAccessSupported, 
   verifyHandlePermission,
-  renamePaperWithCascade 
+  renamePaperWithCascade,
+  syncWorkspacePdfRegistry 
 } from './services/fileSystemService';
 import { db } from './services/db';
 import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
@@ -370,6 +371,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
               files,
             });
 
+            await syncWorkspacePdfRegistry(record.handle, files);
             await applyWorkspaceSession(record.id, files);
           }
         }
@@ -421,6 +423,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
         localStorage.setItem('litsift2_active_workspace_id', manifest.id);
 
         setWorkspaceFolder(newFolder);
+        await syncWorkspacePdfRegistry(dirHandle, files);
         await applyWorkspaceSession(manifest.id, files, true);
       } else {
         // Fallback for non-supporting browsers
@@ -446,6 +449,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
       }));
 
       setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
+      await syncWorkspacePdfRegistry(workspaceFolder.handle, files);
     } catch (err) {
       console.warn('Failed to refresh folder:', err);
     }

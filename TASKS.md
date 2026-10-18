@@ -198,6 +198,14 @@
 - [x] Task 31.3: Add viewport-proximity fallback in `handleScroll` to ensure scrolling dynamically activates and renders newly visible pages even before observer batch ticks.
 - [x] Task 31.4: Verify complete build (`tsc -b && vite build`) and confirm identical dark backgrounds and smooth multi-page continuous PDF scrolling.
 
+## Phase 32: Automatic PDF Registration & Dual-Strategy Markdown Acquisition
+- [x] Task 32.1: Implement automatic PDF manifest registration (`syncWorkspacePdfRegistry`) in `src/services/fileSystemService.ts` and integrate into workspace initialization and folder refresh flows in `src/App.tsx`.
+- [x] Task 32.2: Implement DOI detection (`extractDoiFromPdf`) and offline PDF-to-Markdown converter (`extractMarkdownFromPdf`) in `src/utils/pdfMarkdownExtractor.ts` with frontmatter tagging (`isOfflineConverted: true`).
+- [x] Task 32.3: Build `MarkdownAcquisitionModal.tsx` in `src/components/reader/MarkdownAcquisitionModal.tsx` managing the acquisition pipeline: scanning DOI -> querying Europe PMC / OpenAlex -> if unavailable, prompting user to confirm ("Convert from PDF" vs "Keep PDF Only"), and streaming telemetry to `agentLogger`.
+- [x] Task 32.4: Update `MarkdownReaderView.tsx` to display the `Offline Converted` pill badge, and update `EditorArea.tsx` / `PaperReaderContainer.tsx` to render `+MD` and trigger the modal.
+- [x] Task 32.5: Verify complete build (`tsc -b && vite build`) and test full flow (auto-registration, online resolution, confirmation prompt, offline fallback, badge display, and Output panel logging).
+
+
 
 
 

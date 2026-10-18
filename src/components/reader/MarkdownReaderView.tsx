@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BookOpen, Mail, Check, RefreshCw } from 'lucide-react';
+import { BookOpen, Mail, Check, RefreshCw, Cpu } from 'lucide-react';
 import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import { 
@@ -243,6 +243,16 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
               <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40 text-[9px] font-semibold tracking-wider font-mono">
                 <BookOpen className="w-2.5 h-2.5" />
                 <span>OPEN ACCESS</span>
+              </span>
+            )}
+
+            {metadata.isOfflineConverted && (
+              <span
+                className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#d29922]/15 text-[#e3b341] border border-[#d29922]/30 text-[9px] font-semibold tracking-wider font-mono"
+                title="Converted client-side directly from PDF text layer"
+              >
+                <Cpu className="w-2.5 h-2.5" />
+                <span>OFFLINE CONVERTED</span>
               </span>
             )}
 

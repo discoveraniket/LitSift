@@ -19,6 +19,8 @@ export interface PaperMetadata {
   isOpenAccess?: boolean;
   publisherUrl?: string;
   oaUrl?: string;
+  isOfflineConverted?: boolean;
+  conversionSource?: string;
 }
 
 export interface ParsedMarkdownFile {
@@ -77,6 +79,10 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
         if (!isNaN(parsedYear)) metadata.year = parsedYear;
       } else if (key === 'isOpenAccess') {
         metadata.isOpenAccess = val === 'true';
+      } else if (key === 'isOfflineConverted') {
+        metadata.isOfflineConverted = val === 'true';
+      } else if (key === 'conversionSource') {
+        metadata.conversionSource = val;
       } else if (key === 'authors') {
         // Handles JSON array ["Author 1", "Author 2"] or bracket syntax
         if (val.startsWith('[') && val.endsWith(']')) {

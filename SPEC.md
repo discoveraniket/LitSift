@@ -62,6 +62,14 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Format-Synchronized Explorer TOC**: When switching between Markdown and PDF views (via Editor Tab Bar or shortcut), the Explorer's expanded TOC automatically synchronizes to display the active format's navigation hierarchy—showing Markdown H2/H3 headings in Markdown view, and PDF document bookmarks with page numbers in PDF view.
     - **Zero Clutter**: Eliminates duplicate file rows in the Explorer while preserving full disk-level file access.
 
+24. **Automatic PDF Manifest Registration & Structured Markdown Acquisition**: As a researcher opening a folder containing pre-existing or user-provided PDFs without structured companion files:
+    - **Automatic Manifest Registration**: On folder open or refresh, unindexed PDFs in the root (or `papers/`) are automatically registered into `litsift.json` without altering their filenames or directory locations.
+    - **Markdown Acquisition Modal**: When in PDF view and no companion Markdown exists, the Editor Tab Bar provides a `+MD` action (and clicking Markdown view triggers conversion) opening a dedicated modal dialog.
+    - **Online DOI Resolution Strategy**: Scans the PDF text layer and metadata for a DOI, querying Open Access sources (Europe PMC & OpenAlex) to retrieve publisher-grade JATS Markdown, KaTeX formulas, and bibliographic metadata.
+    - **User Confirmation Gate for Offline Conversion**: If online resolution is unavailable, paywalled, or fails, the modal notifies the user and explicitly asks for confirmation before initiating offline conversion. If the user declines ("Keep PDF Only"), the modal closes and the paper remains PDF-only.
+    - **Offline Converted Badge**: If the user proceeds with offline extraction, the generated Markdown includes `isOfflineConverted: true` in frontmatter and displays an `Offline Converted` pill badge in the Markdown reader header to clearly indicate approximate layout/formatting.
+    - **Output Telemetry Logging**: Streams acquisition stages, extracted identifiers, API calls, and conversion choices to the Output log in the bottom panel.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)
