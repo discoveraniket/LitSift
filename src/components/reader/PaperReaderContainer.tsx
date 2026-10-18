@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   ReaderViewFormat, 
   ParsedMarkdownFile, 
@@ -79,9 +79,8 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isAcquisitionModalOpen, setIsAcquisitionModalOpen] = useState<boolean>(false);
-  const autoDownloadAttemptedRef = useRef<boolean>(false);
 
-  // Sync markdown content or fetch from disk if initialContent is empty
+  // Sync markdown content or fetch from disk if initialContent is empty (even when opened as PDF)
   useEffect(() => {
     if (initialContent) {
       setRawMarkdown(initialContent);
@@ -89,27 +88,39 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       return;
     }
 
-    if (isPdf) return;
-
     let isCancelled = false;
     const fetchMarkdown = async () => {
       try {
         let text = '';
-        if (fileHandle) {
+        if (fileHandle && !isPdf) {
           const file = await fileHandle.getFile();
           text = await file.text();
         } else if (workspaceDirHandle) {
-          const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
-          const fh = await papersDir.getFileHandle(`${fileBase}.md`);
-          const file = await fh.getFile();
-          text = await file.text();
+          // Look for {fileBase}.md in papers/
+          try {
+            const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+            const fh = await papersDir.getFileHandle(`${fileBase}.md`);
+            const file = await fh.getFile();
+            text = await file.text();
+          } catch {
+            // Look for {fileBase}.md in root workspace
+            try {
+              const fh = await workspaceDirHandle.getFileHandle(`${fileBase}.md`);
+              const file = await fh.getFile();
+              text = await file.text();
+            } catch {
+              // Companion markdown not found on disk
+            }
+          }
         }
+
         if (!isCancelled && text) {
           setRawMarkdown(text);
           setParsedMd(parsePaperMarkdown(text));
+          setAvailableFormats((prev) => ({ ...prev, hasMarkdown: true }));
         }
       } catch (err) {
-        console.warn('Could not auto-load markdown in reader:', err);
+        console.warn('Could not auto-load companion markdown in reader:', err);
       }
     };
 
@@ -234,34 +245,67 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
         setLoadingPdf(true);
         let found = false;
         try {
-          if (fileHandle && isPdf) {
-            const file = await fileHandle.getFile();
-            if (!isCancelled) {
-              setPdfBlob(file);
-              setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
-              found = true;
-            }
-          } else if (workspaceDirHandle) {
-            const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
-            const pdfHandle = await papersDir.getFileHandle(`${fileBase}.pdf`);
-            const file = await pdfHandle.getFile();
-            if (!isCancelled) {
-              setPdfBlob(file);
-              setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
-              found = true;
+          // 1. Try fileHandle if available
+          if (fileHandle) {
+            try {
+              const file = await fileHandle.getFile();
+              if (file.name.toLowerCase().endsWith('.pdf') || isPdf) {
+                if (!isCancelled) {
+                  setPdfBlob(file);
+                  setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+                  found = true;
+                }
+              }
+            } catch {}
+          }
+
+          // 2. Try workspaceDirHandle lookup across papers/ and root
+          if (!found && workspaceDirHandle) {
+            const rawFileName = filePath.split(/[/\\]/).pop() || '';
+            const candidates = [
+              `${fileBase}.pdf`,
+              rawFileName.endsWith('.pdf') ? rawFileName : `${rawFileName}.pdf`,
+            ];
+
+            // Search inside papers/
+            try {
+              const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+              for (const cand of candidates) {
+                if (found) break;
+                try {
+                  const pdfHandle = await papersDir.getFileHandle(cand);
+                  const file = await pdfHandle.getFile();
+                  if (!isCancelled) {
+                    setPdfBlob(file);
+                    setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+                    found = true;
+                    break;
+                  }
+                } catch {}
+              }
+            } catch {}
+
+            // Search root workspace directory
+            if (!found) {
+              for (const cand of candidates) {
+                if (found) break;
+                try {
+                  const pdfHandle = await workspaceDirHandle.getFileHandle(cand);
+                  const file = await pdfHandle.getFile();
+                  if (!isCancelled) {
+                    setPdfBlob(file);
+                    setAvailableFormats((prev) => ({ ...prev, hasPdf: true }));
+                    found = true;
+                    break;
+                  }
+                } catch {}
+              }
             }
           }
-        } catch {
-          // PDF file not present on disk
+        } catch (e) {
+          console.warn('PDF resolution error:', e);
         } finally {
           if (!isCancelled) setLoadingPdf(false);
-        }
-
-        // If PDF not on disk and auto-download has not been attempted yet, automatically attempt it
-        if (!found && !autoDownloadAttemptedRef.current && workspaceDirHandle) {
-          autoDownloadAttemptedRef.current = true;
-          setIsAcquisitionModalOpen(true);
-          handleAutoDownload();
         }
       }
     };
@@ -309,7 +353,26 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">
       {/* Representation Canvas - directly mounted below Tab Bar */}
       <div className="flex-1 overflow-hidden relative">
-        {activeFormat === 'reading' && <MarkdownReaderView parsed={parsedMd} onRefetch={handleRefetch} />}
+        {activeFormat === 'reading' && (
+          rawMarkdown || parsedMd.bodyMarkdown || parsedMd.metadata.title ? (
+            <MarkdownReaderView parsed={parsedMd} onRefetch={handleRefetch} />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">
+              <FileText className="w-8 h-8 text-[#555555]" />
+              <div className="text-sm font-medium text-[#cccccc]">No Markdown Text Available</div>
+              <p className="text-xs text-[#7d8590] max-w-sm text-center">
+                This PDF does not have an accompanying Markdown file in the workspace.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveFormat('pdf')}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
+              >
+                Back to PDF View
+              </button>
+            </div>
+          )
+        )}
         {activeFormat === 'pdf' && (
           loadingPdf ? (
             <LoadingIndicator message="Checking PDF..." />

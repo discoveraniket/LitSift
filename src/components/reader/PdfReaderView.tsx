@@ -313,6 +313,34 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     height: Math.round(unscaledDimensions.height * scale),
   };
 
+  const handleToggleFit = useCallback(() => {
+    if (fitMode === 'width') {
+      applyFitPage();
+    } else {
+      applyFitWidth();
+    }
+  }, [fitMode, applyFitPage, applyFitWidth]);
+
+  // Listen to external native viewer and window actions from tab bar ... menu
+  useEffect(() => {
+    const handleToggleNative = () => {
+      setUseNativeViewer((prev) => !prev);
+    };
+
+    const handleOpenWindow = () => {
+      if (blobUrl) {
+        window.open(blobUrl, '_blank');
+      }
+    };
+
+    window.addEventListener('litsift-toggle-native-pdf', handleToggleNative);
+    window.addEventListener('litsift-open-pdf-window', handleOpenWindow);
+    return () => {
+      window.removeEventListener('litsift-toggle-native-pdf', handleToggleNative);
+      window.removeEventListener('litsift-open-pdf-window', handleOpenWindow);
+    };
+  }, [blobUrl]);
+
   return (
     <div className="relative flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans overflow-hidden select-text">
       {/* Main Continuous PDF Scroll Area - starting right at the top */}
@@ -359,21 +387,17 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       </div>
 
       {/* Floating Reader Control Bar */}
-      {!loading && !error && (
+      {!loading && !error && !useNativeViewer && (
         <PdfFloatingControls
           currentPage={currentPage}
           numPages={numPages}
           scale={scale}
           fitMode={fitMode}
-          blobUrl={blobUrl}
-          useNativeViewer={useNativeViewer}
           onPageChange={scrollToPage}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           onResetZoom={handleResetZoom}
-          onFitWidth={applyFitWidth}
-          onFitPage={applyFitPage}
-          onToggleNativeViewer={() => setUseNativeViewer(!useNativeViewer)}
+          onToggleFit={handleToggleFit}
         />
       )}
     </div>

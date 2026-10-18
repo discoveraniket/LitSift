@@ -5,6 +5,7 @@ import {
   MoreHorizontal, 
   FileCode,
   File,
+  FileText,
   ChevronRight,
   Search,
   Settings,
@@ -113,6 +114,35 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isMoreMenuOpen]);
 
+  // Synchronize paper format changes triggered externally (e.g. Explorer file clicks)
+  useEffect(() => {
+    const handleSetFormatEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ tabId?: string; fileBase?: string; format: ReaderViewFormat }>;
+      if (!customEvent.detail) return;
+      const { tabId, fileBase, format } = customEvent.detail;
+      setPaperFormatMap((prev) => {
+        const next = { ...prev };
+        if (tabId) {
+          next[tabId] = format;
+        }
+        if (fileBase) {
+          for (const tab of openTabs) {
+            if (getPaperFileBase(tab.path || tab.title) === fileBase) {
+              next[tab.id] = format;
+            }
+          }
+        }
+        return next;
+      });
+      if (format !== 'pdf') {
+        savePreferredReaderFormat(format);
+      }
+    };
+
+    window.addEventListener('litsift-set-paper-format', handleSetFormatEvent);
+    return () => window.removeEventListener('litsift-set-paper-format', handleSetFormatEvent);
+  }, [openTabs]);
+
   const currentFormat: ReaderViewFormat = activeTab ? (
     paperFormatMap[activeTab.id] || (
       activeTab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading')
@@ -151,35 +181,56 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             const isSettings = tab.id === 'settings';
             const isFirst = index === 0;
 
-            return (
-              <div
-                key={tab.id}
-                onClick={() => onSelectTab(tab.id)}
-                style={{
-                  marginRight: isActive ? 8 : 0,
-                  marginLeft: isActive && !isFirst ? 8 : 0,
-                }}
-                className={`h-full flex items-center px-3.5 cursor-pointer group text-xs transition-colors relative flex-shrink-0 ${
-                  isActive
-                    ? `bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-[8px]' : 'rounded-tl-[10px]'}`
-                    : 'bg-transparent text-[#969696] hover:text-[#cccccc] hover:bg-[#323233]'
-                }`}
-              >
-                {isWelcome ? (
-                  <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
-                ) : isSearch ? (
-                  <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
-                ) : isSettings ? (
-                  <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
-                ) : tab.title.endsWith('.md') ? (
-                  <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
-                ) : (
-                  <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
-                )}
+                const isTabPaper = Boolean(
+                  tab.title.toLowerCase().endsWith('.md') ||
+                  tab.title.toLowerCase().endsWith('.pdf') ||
+                  (tab.path && (tab.path.toLowerCase().endsWith('.md') || tab.path.toLowerCase().endsWith('.pdf')))
+                );
 
-                <span className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''}`}>
-                  {tab.title}
-                </span>
+                const tabFormat: ReaderViewFormat = isTabPaper
+                  ? (paperFormatMap[tab.id] || (tab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading')))
+                  : 'reading';
+
+                const tabFileBase = isTabPaper ? getPaperFileBase(tab.path || tab.title) : '';
+                const tabDisplayTitle = isTabPaper
+                  ? (tabFormat === 'pdf' ? `${tabFileBase}.pdf` : `${tabFileBase}.md`)
+                  : tab.title;
+
+                return (
+                  <div
+                    key={tab.id}
+                    onClick={() => onSelectTab(tab.id)}
+                    style={{
+                      marginRight: isActive ? 8 : 0,
+                      marginLeft: isActive && !isFirst ? 8 : 0,
+                    }}
+                    className={`h-full flex items-center px-3.5 cursor-pointer group text-xs transition-colors relative flex-shrink-0 ${
+                      isActive
+                        ? `bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-[8px]' : 'rounded-tl-[10px]'}`
+                        : 'bg-transparent text-[#969696] hover:text-[#cccccc] hover:bg-[#323233]'
+                    }`}
+                  >
+                    {isWelcome ? (
+                      <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
+                    ) : isSearch ? (
+                      <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
+                    ) : isSettings ? (
+                      <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
+                    ) : isTabPaper ? (
+                      tabFormat === 'pdf' ? (
+                        <FileText className="w-3.5 h-3.5 mr-2 text-[#f87171] flex-shrink-0" />
+                      ) : (
+                        <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                      )
+                    ) : tab.title.endsWith('.md') ? (
+                      <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                    ) : (
+                      <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
+                    )}
+
+                    <span className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''}`}>
+                      {tabDisplayTitle}
+                    </span>
 
                 <button
                   onClick={(e) => onCloseTab(tab.id, e)}
@@ -408,6 +459,34 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
                     Actions
                   </div>
+
+                  {currentFormat === 'pdf' && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          window.dispatchEvent(new CustomEvent('litsift-toggle-native-pdf'));
+                        }}
+                        className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                        title="Toggle between Canvas view and Native browser PDF viewer"
+                      >
+                        <FileCode className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                        <span>Toggle Native PDF Viewer</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          window.dispatchEvent(new CustomEvent('litsift-open-pdf-window'));
+                        }}
+                        className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#58a6ff]"
+                        title="Open PDF in external browser tab"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                        <span>Open PDF in New Window</span>
+                      </button>
+                    </>
+                  )}
 
                   <button
                     onClick={() => {

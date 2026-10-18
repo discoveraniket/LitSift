@@ -19,6 +19,7 @@ import {
 } from './services/fileSystemService';
 import { db } from './services/db';
 import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
+import { getPaperFileBase, ReaderViewFormat } from './utils/paperReaderUtils';
 
 export const App: React.FC = () => {
   // Panel Visibilities
@@ -93,6 +94,34 @@ export const App: React.FC = () => {
 
   // Open Tab Handler
   const handleOpenTab = (tabId: string, title: string) => {
+    const isPdf = title.toLowerCase().endsWith('.pdf') || tabId.toLowerCase().endsWith('.pdf');
+    const isMd = title.toLowerCase().endsWith('.md') || tabId.toLowerCase().endsWith('.md');
+    const isPaper = isPdf || isMd;
+
+    if (isPaper) {
+      const targetBase = getPaperFileBase(tabId || title);
+      const existingTab = openTabs.find((t) => {
+        if (t.id === 'welcome' || t.id === 'search-import' || t.id === 'settings') return false;
+        const tIsPaper =
+          t.title.toLowerCase().endsWith('.md') ||
+          t.title.toLowerCase().endsWith('.pdf') ||
+          (t.path && (t.path.toLowerCase().endsWith('.md') || t.path.toLowerCase().endsWith('.pdf')));
+        if (!tIsPaper) return false;
+        return getPaperFileBase(t.path || t.title) === targetBase;
+      });
+
+      if (existingTab) {
+        setActiveTabId(existingTab.id);
+        const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
+          })
+        );
+        return;
+      }
+    }
+
     if (!openTabs.find((t) => t.id === tabId)) {
       setOpenTabs((prev) => [...prev, { id: tabId, title }]);
     }
@@ -402,6 +431,56 @@ export const App: React.FC = () => {
     if (file.handle.kind === 'file') {
       const fileHandle = file.handle as FileSystemFileHandle;
       try {
+        const isPdf = file.name.toLowerCase().endsWith('.pdf');
+        const isMd = file.name.toLowerCase().endsWith('.md');
+        const isPaperDoc = isPdf || isMd;
+
+        if (isPaperDoc) {
+          const targetBase = getPaperFileBase(file.path || file.name);
+          const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+
+          const existingTabIndex = openTabs.findIndex((t) => {
+            if (t.id === 'welcome' || t.id === 'search-import' || t.id === 'settings') return false;
+            const tIsPaper =
+              t.title.toLowerCase().endsWith('.md') ||
+              t.title.toLowerCase().endsWith('.pdf') ||
+              (t.path && (t.path.toLowerCase().endsWith('.md') || t.path.toLowerCase().endsWith('.pdf')));
+            if (!tIsPaper) return false;
+            return getPaperFileBase(t.path || t.title) === targetBase;
+          });
+
+          if (existingTabIndex !== -1) {
+            const existingTab = openTabs[existingTabIndex];
+            let contentToUse = existingTab.content;
+            if (isMd && !contentToUse) {
+              try {
+                contentToUse = await readTextFileHandle(fileHandle);
+              } catch (readErr) {
+                console.warn('Could not read markdown content for existing tab:', readErr);
+              }
+            }
+
+            setOpenTabs((prev) => {
+              const updated = [...prev];
+              updated[existingTabIndex] = {
+                ...existingTab,
+                handle: fileHandle || existingTab.handle,
+                content: contentToUse || existingTab.content,
+              };
+              return updated;
+            });
+
+            setActiveTabId(existingTab.id);
+
+            window.dispatchEvent(
+              new CustomEvent('litsift-set-paper-format', {
+                detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
+              })
+            );
+            return;
+          }
+        }
+
         let content = '';
         if (!file.name.toLowerCase().endsWith('.pdf')) {
           content = await readTextFileHandle(fileHandle);
@@ -420,6 +499,16 @@ export const App: React.FC = () => {
           ]);
         }
         setActiveTabId(tabId);
+
+        if (isPaperDoc) {
+          const targetBase = getPaperFileBase(file.path || file.name);
+          const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+          window.dispatchEvent(
+            new CustomEvent('litsift-set-paper-format', {
+              detail: { tabId, fileBase: targetBase, format: targetFormat },
+            })
+          );
+        }
       } catch (e) {
         console.error('Error opening file:', e);
       }

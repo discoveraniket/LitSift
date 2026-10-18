@@ -161,9 +161,9 @@
 - [x] Task 25.5: Verify complete build (`tsc -b && vite build`) and confirm non-intrusive PDF viewing, single-button fit toggling, `...` menu native viewing, and bidirectional `MD <-> PDF` switching.
 
 ## Phase 26: Unified Paper Tab Deduplication & Format-Aware Focusing
-- [ ] Task 26.1: Implement paper deduplication in `handleOpenFile` in `src/App.tsx` and `handleFileClick` in `src/components/layout/PrimarySideBar.tsx`, matching open tabs by `fileBase` and switching format rather than spawning duplicates.
-- [ ] Task 26.2: Synchronize dynamic tab titles and format states across `EditorArea.tsx` and `PaperReaderContainer.tsx` so tab labels match the active format (`.md` or `.pdf`).
-- [ ] Task 26.3: Verify complete build (`tsc -b && vite build`) and confirm that clicking companion `.pdf` when `.md` is open focuses the existing tab and switches to PDF view without opening duplicate tabs.
+- [x] Task 26.1: Implement paper deduplication in `handleOpenFile` in `src/App.tsx` and `handleFileClick` in `src/components/layout/PrimarySideBar.tsx`, matching open tabs by `fileBase` and switching format rather than spawning duplicates.
+- [x] Task 26.2: Synchronize dynamic tab titles and format states across `EditorArea.tsx` and `PaperReaderContainer.tsx` so tab labels match the active format (`.md` or `.pdf`).
+- [x] Task 26.3: Verify complete build (`tsc -b && vite build`) and confirm that clicking companion `.pdf` when `.md` is open focuses the existing tab and switches to PDF view without opening duplicate tabs.
 
 
 
