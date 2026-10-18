@@ -15,6 +15,7 @@ export interface SearchResultPaper {
   abstract?: string;
   isOpenAccess: boolean;
   oaUrl?: string;
+  publisherUrl?: string;
   pdfUrl?: string;
   hasFullTextXml?: boolean;
   xmlUrl?: string;
@@ -125,16 +126,21 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
 
   let pdfUrl: string | undefined;
   let oaUrl: string | undefined;
+  let publisherUrl: string | undefined;
 
   const urlList = (item.fullTextUrlList as { fullTextUrl?: Array<Record<string, unknown>> })?.fullTextUrl || [];
   for (const u of urlList) {
     const docStyle = String(u.documentStyle || '').toLowerCase();
+    const site = String(u.site || '').toLowerCase();
     const url = String(u.url || '');
     if (docStyle === 'pdf' && !pdfUrl) {
       pdfUrl = url;
     }
     if (!oaUrl && url) {
       oaUrl = url;
+    }
+    if (!publisherUrl && url && !site.includes('europe') && !site.includes('pubmedcentral')) {
+      publisherUrl = url;
     }
   }
 
@@ -146,18 +152,24 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
     }
   }
 
+  const doi = (item.doi as string) || undefined;
+  if (!publisherUrl && doi) {
+    publisherUrl = `https://doi.org/${doi}`;
+  }
+
   return {
     id,
     title,
     authors,
     journal: (item.journalTitle as string) || undefined,
     year: pubYear,
-    doi: (item.doi as string) || undefined,
+    doi,
     pmid: (item.pmid as string) || undefined,
     pmcid,
     abstract: (item.abstractText as string)?.replace(/<[^>]+>/g, '') || undefined,
     isOpenAccess,
     oaUrl,
+    publisherUrl,
     pdfUrl,
     hasFullTextXml: Boolean(pmcid),
     xmlUrl: pmcid ? `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML` : undefined,

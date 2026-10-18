@@ -120,6 +120,11 @@
 - [x] Task 19.1: Streamline Editor Tab Bar view toggle in `EditorArea.tsx` into a borderless, icon-less, non-color-coded single text button (`PDF` when viewing MD, `MD` when viewing PDF) styled consistently with the `...` button.
 - [x] Task 19.2: Verify complete build (`tsc -b && vite build`) and test single-click switching between Markdown and PDF views.
 
+## Phase 20: Original Publisher Webpage Link Integration in Reader Menu
+- [x] Task 20.1: Add `publisherUrl` support to `openAccessService.ts`, `jatsParser.ts`, `paperFormatService.ts`, and `paperReaderUtils.ts`.
+- [x] Task 20.2: Add "Publisher Webpage" action link alongside DOI, PMID, and PMC in the Editor Tab Bar `...` menu in `EditorArea.tsx`.
+- [x] Task 20.3: Verify complete build (`tsc -b && vite build`) and test publisher link opening.
+
 
 
 

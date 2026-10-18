@@ -13,6 +13,7 @@ import {
   Code,
   ExternalLink,
   Check,
+  Globe,
 } from 'lucide-react';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -282,53 +283,87 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     {currentFormat === 'source' && <Check className="w-3.5 h-3.5" />}
                   </button>
 
-                  {(metadata?.doi || metadata?.pmcid || metadata?.pmid) && (
-                    <>
-                      <div className="h-[1px] bg-[#333333] my-1.5" />
-                      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                        External Links
-                      </div>
+                  {(() => {
+                    const publisherUrl = metadata?.publisherUrl || (metadata?.doi ? `https://doi.org/${metadata.doi}` : metadata?.oaUrl);
+                    if (!publisherUrl && !metadata?.doi && !metadata?.pmcid && !metadata?.pmid) return null;
 
-                      {metadata?.doi && (
-                        <a
-                          href={`https://doi.org/${metadata.doi}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsMoreMenuOpen(false)}
-                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#58a6ff]"
-                        >
-                          <span className="truncate mr-2">DOI Article</span>
-                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                        </a>
-                      )}
+                    return (
+                      <>
+                        <div className="h-[1px] bg-[#333333] my-1.5" />
+                        <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                          Publication Links
+                        </div>
 
-                      {metadata?.pmcid && (
-                        <a
-                          href={`https://europepmc.org/article/PMC/${metadata.pmcid.replace(/^PMC/i, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsMoreMenuOpen(false)}
-                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#3fb950]"
-                        >
-                          <span className="truncate mr-2">Europe PMC ({metadata.pmcid})</span>
-                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                        </a>
-                      )}
+                        {publisherUrl && (
+                          <a
+                            href={publisherUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#58a6ff]"
+                            title="Open original publisher webpage"
+                          >
+                            <div className="flex items-center space-x-2 truncate mr-2">
+                              <Globe className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                              <span className="truncate font-medium">Publisher Webpage</span>
+                            </div>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                          </a>
+                        )}
 
-                      {metadata?.pmid && (
-                        <a
-                          href={`https://pubmed.ncbi.nlm.nih.gov/${metadata.pmid}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsMoreMenuOpen(false)}
-                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#d29922]"
-                        >
-                          <span className="truncate mr-2">PubMed (PMID: {metadata.pmid})</span>
-                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                        </a>
-                      )}
-                    </>
-                  )}
+                        {metadata?.doi && (
+                          <a
+                            href={`https://doi.org/${metadata.doi}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#cccccc]"
+                            title={`Open DOI: ${metadata.doi}`}
+                          >
+                            <div className="flex items-center space-x-2 truncate mr-2">
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">DOI</span>
+                              <span className="truncate font-mono text-[11px]">{metadata.doi}</span>
+                            </div>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                          </a>
+                        )}
+
+                        {metadata?.pmid && (
+                          <a
+                            href={`https://pubmed.ncbi.nlm.nih.gov/${metadata.pmid}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#d29922]"
+                            title={`View on PubMed: ${metadata.pmid}`}
+                          >
+                            <div className="flex items-center space-x-2 truncate mr-2">
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">PMID</span>
+                              <span className="truncate font-mono text-[11px]">{metadata.pmid}</span>
+                            </div>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                          </a>
+                        )}
+
+                        {metadata?.pmcid && (
+                          <a
+                            href={`https://europepmc.org/article/PMC/${metadata.pmcid.replace(/^PMC/i, '')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#3fb950]"
+                            title={`View on Europe PMC: ${metadata.pmcid}`}
+                          >
+                            <div className="flex items-center space-x-2 truncate mr-2">
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">PMC</span>
+                              <span className="truncate font-mono text-[11px]">{metadata.pmcid}</span>
+                            </div>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                          </a>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   <div className="h-[1px] bg-[#333333] my-1.5" />
                 </>

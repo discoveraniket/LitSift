@@ -51,6 +51,7 @@ export function generateHumanMarkdown(doc: ParsedPaperDocument): string {
   if (doc.doi) lines.push(`doi: "${doc.doi}"`);
   if (doc.pmid) lines.push(`pmid: "${doc.pmid}"`);
   if (doc.pmcid) lines.push(`pmcid: "${doc.pmcid}"`);
+  if (doc.publisherUrl) lines.push(`publisherUrl: ${JSON.stringify(doc.publisherUrl)}`);
   lines.push(`isOpenAccess: ${doc.isOpenAccess}`);
   if (doc.correspondingAuthors && doc.correspondingAuthors.length > 0) {
     lines.push(`correspondingAuthors: ${JSON.stringify(doc.correspondingAuthors)}`);

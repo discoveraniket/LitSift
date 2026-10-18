@@ -15,6 +15,8 @@ export interface PaperMetadata {
   pmid?: string;
   pmcid?: string;
   isOpenAccess?: boolean;
+  publisherUrl?: string;
+  oaUrl?: string;
 }
 
 export interface ParsedMarkdownFile {
@@ -66,6 +68,8 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
       else if (key === 'doi') metadata.doi = val;
       else if (key === 'pmid') metadata.pmid = val;
       else if (key === 'pmcid') metadata.pmcid = val;
+      else if (key === 'publisherUrl') metadata.publisherUrl = val;
+      else if (key === 'oaUrl') metadata.oaUrl = val;
       else if (key === 'year') {
         const parsedYear = parseInt(val, 10);
         if (!isNaN(parsedYear)) metadata.year = parsedYear;

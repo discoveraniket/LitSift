@@ -30,6 +30,7 @@ export interface ParsedPaperDocument {
   doi?: string;
   pmid?: string;
   pmcid?: string;
+  publisherUrl?: string;
   license?: string;
   isOpenAccess: boolean;
   abstract: string;
@@ -63,6 +64,7 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     doi: paper.doi,
     pmid: paper.pmid,
     pmcid: paper.pmcid,
+    publisherUrl: paper.publisherUrl || (paper.doi ? `https://doi.org/${paper.doi}` : undefined),
     license: paper.license,
     isOpenAccess: paper.isOpenAccess,
     abstract: cleanPaperText(paper.abstract || ''),
