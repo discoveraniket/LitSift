@@ -930,6 +930,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
               onClose={() => setIsSecondarySidebarOpen(false)}
               workspaceDirHandle={workspaceFolder?.handle}
               activePaperContext={activePaperContext}
+              onRefreshFolder={handleRefreshFolder}
               onResizeStart={(e) => {
                 e.preventDefault();
                 isDraggingSecondary.current = true;

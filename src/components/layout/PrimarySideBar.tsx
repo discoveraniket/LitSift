@@ -378,9 +378,20 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       {/* Side Bar Header (Borderless) */}
       <div className="h-[35px] px-4 flex items-center justify-between text-[11px] font-semibold text-[#cccccc]">
         <span className="truncate">{getHeaderTitle()}</span>
-        <button className="text-[#858585] hover:text-white p-1 rounded">
-          <MoreHorizontal className="w-4 h-4" />
-        </button>
+        <div className="flex items-center space-x-0.5">
+          {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
+            <button
+              onClick={() => onRefreshFolder()}
+              title="Refresh Explorer"
+              className="text-[#858585] hover:text-white p-1 rounded transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button className="text-[#858585] hover:text-white p-1 rounded">
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Side Bar Body */}

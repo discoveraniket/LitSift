@@ -48,7 +48,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       )}
 
       {/* 3. Structured Content Canvas (Markdown, LaTeX, Code Blocks) */}
-      <div className="text-[#cccccc]">
+      <div className="text-[#cccccc] select-text">
         <MarkdownAndLatexRenderer content={turn.content} />
         {turn.status === 'streaming' && (
           <span className="inline-block w-1.5 h-3.5 ml-1 bg-[#38bdf8] animate-pulse align-middle" />

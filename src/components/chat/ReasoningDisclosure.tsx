@@ -36,12 +36,12 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
     : undefined;
 
   return (
-    <div className="mb-2 text-xs select-none">
+    <div className="mb-2 text-xs">
       {/* Header Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors py-0.5 cursor-pointer group"
+        className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors py-0.5 cursor-pointer group select-none"
       >
         {isStreaming ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
@@ -66,7 +66,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
 
       {/* Expandable Thinking Drawer */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[#8e8e93] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78]">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[#8e8e93] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78] select-text">
           <MarkdownAndLatexRenderer
             content={thinking || 'Formulating epistemic problem decomposition...'}
             className="text-[#8e8e93] text-[11.5px] space-y-1.5 [&_p]:leading-relaxed [&_strong]:text-[#cccccc] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5"

@@ -312,9 +312,10 @@
 ## Phase 47: Workspace Perception & Paper Reading Agent Tools (Phase 1 Rollout)
 - [x] Task 47.1: Enhance `ToolExecutionContext` and inject active workspace handle and active paper context from `App.tsx` / `useAgent.ts` into `agentLoop.ts` and `executeToolCall`.
 - [x] Task 47.2: Implement 6 Core Workspace Tools (`src/agent/tools/workspaceTools.ts`: `workspace_get_status`, `workspace_get_manifest`, `workspace_list_files`, `workspace_read_file`, `workspace_save_note`, `workspace_rename_paper`) adhering to atomic schemas, constructive self-healing errors, field projection, and mutation idempotency.
-- [ ] Task 47.3: Implement Paper Reading & Section Inspection Tools (`src/agent/tools/paperTools.ts`: `paper_get_metadata`, `paper_list_sections`, `paper_read_section`, `paper_read_full_context`).
-- [ ] Task 47.4: Register workspace and paper tools in `src/agent/tools/registry.ts` and verify dynamic system prompt awareness in `FrontierDenseStrategy` and `LocalIterativeStrategy`.
-- [ ] Task 47.5: Verify complete build (`tsc -b && vite build`) and test agent tool execution in chat (e.g., asking agent to inspect library papers and read specific sections).
+- [x] Task 47.3: Implement 5 Core Paper Reading & Section Tools (`src/agent/tools/paperTools.ts`: `paper_get_metadata`, `paper_list_sections`, `paper_read_section`, `paper_search_text`, `paper_read_full_context`) with active paper tab fallback, constructive missing-section guidance, and token budgeting.
+- [x] Task 47.4: Register workspace and paper tools in `src/agent/tools/registry.ts` and verify dynamic system prompt awareness in `FrontierDenseStrategy` and `LocalIterativeStrategy`.
+- [x] Task 47.5: Implement live workspace mutation auto-refresh (pass `onRefreshWorkspace` via `ToolExecutionContext` for immediate Explorer updates on agent note creation and renaming) and add a manual refresh icon in the Explorer header.
+- [x] Task 47.6: Verify complete build (`tsc -b && vite build`) and test agent tool execution in chat (e.g., asking agent to inspect library papers, read specific sections, and mutate files).
 
 
 

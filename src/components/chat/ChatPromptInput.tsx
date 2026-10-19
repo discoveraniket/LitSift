@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Plus, SlidersHorizontal, ArrowUp, Loader2 } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 
@@ -26,6 +26,19 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   placeholder = 'Ask LitSift Agent a research question, hypothesis, or methodology query...',
 }) => {
   const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    // Reset height to compute true scrollHeight
+    textarea.style.height = 'auto';
+    const maxHeight = 200; // Cap growth at 200px (~8-9 lines)
+    const newHeight = Math.min(Math.max(textarea.scrollHeight, 36), maxHeight);
+    textarea.style.height = `${newHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [value]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -42,13 +55,14 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
         <div className="p-2.5 space-y-2">
           {/* Text input area */}
           <textarea
+            ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            rows={2}
+            rows={1}
             disabled={disabled || isLoading}
-            className="w-full bg-transparent text-xs text-[#cccccc] placeholder-[#777777] focus:outline-none resize-none font-sans block leading-relaxed"
+            className="w-full bg-transparent text-xs text-[#cccccc] placeholder-[#777777] focus:outline-none resize-none font-sans block leading-relaxed min-h-[36px] max-h-[200px]"
           />
 
           {/* Bottom actions row */}

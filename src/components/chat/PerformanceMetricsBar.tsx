@@ -6,8 +6,20 @@ interface PerformanceMetricsBarProps {
   className?: string;
 }
 
+interface MetricItem {
+  id: string;
+  label: string;
+  tooltip?: string;
+}
+
 export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ metrics, className = '' }) => {
-  if (!metrics || (!metrics.ttftMs && !metrics.totalTimeMs && !metrics.tokensPerSec && !metrics.contextTokens)) {
+  if (
+    !metrics ||
+    (!metrics.ttftMs &&
+      !metrics.totalTimeMs &&
+      !metrics.tokensPerSec &&
+      metrics.contextTokens === undefined)
+  ) {
     return null;
   }
 
@@ -23,48 +35,72 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ me
     return `${ms}ms`;
   };
 
-  const parts: string[] = [];
+  const items: MetricItem[] = [];
 
   // 1. Generation Speed (t/s)
   if (metrics.tokensPerSec !== undefined && metrics.tokensPerSec > 0) {
-    parts.push(`${metrics.tokensPerSec} t/s`);
+    items.push({
+      id: 'speed',
+      label: `${metrics.tokensPerSec} t/s`,
+      tooltip: `Speed: ${metrics.tokensPerSec} tokens/sec`,
+    });
   }
 
   // 2. Time To First Token (ttft)
   if (metrics.ttftMs !== undefined) {
-    parts.push(`${metrics.ttftMs}ms ttft`);
+    items.push({
+      id: 'ttft',
+      label: `${metrics.ttftMs}ms ttft`,
+      tooltip: `TTFT: ${metrics.ttftMs}ms`,
+    });
   }
 
   // 3. Overall Time Taken
   if (metrics.totalTimeMs !== undefined) {
     const formattedTime = formatDuration(metrics.totalTimeMs);
-    if (formattedTime) parts.push(formattedTime);
+    if (formattedTime) {
+      items.push({
+        id: 'time',
+        label: formattedTime,
+        tooltip: `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s`,
+      });
+    }
   }
 
-  // 4. Context Size (ctx)
+  // 4. Context Size (New_token / total_ctx)
   if (metrics.contextTokens !== undefined) {
-    parts.push(`${formatTokens(metrics.contextTokens)} ctx`);
+    const totalCtx = metrics.contextTokens;
+    const cached = metrics.cachedTokens ?? 0;
+    const newTokens = Math.max(0, totalCtx - cached);
+
+    items.push({
+      id: 'context',
+      label: `${formatTokens(newTokens)} / ${formatTokens(totalCtx)} ctx`,
+      tooltip: `${cached.toLocaleString()} cached`,
+    });
   }
 
-  if (parts.length === 0) return null;
+  if (items.length === 0) return null;
 
-  const tooltipParts = [
+  const overallTooltip = [
     metrics.tokensPerSec !== undefined ? `Speed: ${metrics.tokensPerSec} tokens/sec` : null,
     metrics.ttftMs !== undefined ? `TTFT: ${metrics.ttftMs}ms` : null,
     metrics.totalTimeMs !== undefined ? `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s` : null,
-    metrics.contextTokens !== undefined ? `Context: ${metrics.contextTokens.toLocaleString()} tokens` : null,
+    metrics.contextTokens !== undefined ? `${(metrics.cachedTokens ?? 0).toLocaleString()} cached` : null,
     metrics.outputTokens !== undefined ? `Output: ${metrics.outputTokens.toLocaleString()} tokens` : null,
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div
       className={`font-mono text-[10.5px] text-[#666666] tracking-tight select-none flex items-center space-x-1.5 ${className}`}
-      title={tooltipParts}
+      title={overallTooltip}
     >
-      {parts.map((part, index) => (
-        <React.Fragment key={index}>
+      {items.map((item, index) => (
+        <React.Fragment key={item.id}>
           {index > 0 && <span className="text-[#444444] select-none">·</span>}
-          <span>{part}</span>
+          <span title={item.tooltip}>{item.label}</span>
         </React.Fragment>
       ))}
     </div>

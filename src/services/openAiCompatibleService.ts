@@ -253,6 +253,7 @@ export async function sendChatMessageToOpenAiCompatible(
   let tokenCount = 0;
   let sseBuffer = '';
   let apiContextTokens: number | undefined;
+  let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
 
@@ -283,6 +284,10 @@ export async function sendChatMessageToOpenAiCompatible(
           if (parsed.usage) {
             if (typeof parsed.usage.prompt_tokens === 'number') {
               apiContextTokens = parsed.usage.prompt_tokens;
+            }
+            const cached = parsed.usage.prompt_tokens_details?.cached_tokens ?? parsed.usage.cached_tokens;
+            if (typeof cached === 'number') {
+              apiCachedTokens = cached;
             }
             if (typeof parsed.usage.completion_tokens === 'number') {
               apiOutputTokens = parsed.usage.completion_tokens;
@@ -323,6 +328,7 @@ export async function sendChatMessageToOpenAiCompatible(
               totalTimeMs: currentDurationMs,
               tokensPerSec: tokensPerSecond,
               contextTokens,
+              cachedTokens: apiCachedTokens,
               outputTokens,
               totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
             },
@@ -351,6 +357,7 @@ export async function sendChatMessageToOpenAiCompatible(
       totalTimeMs,
       tokensPerSec: finalTokensPerSecond,
       contextTokens: finalContextTokens,
+      cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
       totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
@@ -472,6 +479,7 @@ export async function sendOpenAiCompatibleWithTools(
   let tokenCount = 0;
   let sseBuffer = '';
   let apiContextTokens: number | undefined;
+  let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
 
@@ -509,6 +517,10 @@ export async function sendOpenAiCompatibleWithTools(
           if (parsed.usage) {
             if (typeof parsed.usage.prompt_tokens === 'number') {
               apiContextTokens = parsed.usage.prompt_tokens;
+            }
+            const cached = parsed.usage.prompt_tokens_details?.cached_tokens ?? parsed.usage.cached_tokens;
+            if (typeof cached === 'number') {
+              apiCachedTokens = cached;
             }
             if (typeof parsed.usage.completion_tokens === 'number') {
               apiOutputTokens = parsed.usage.completion_tokens;
@@ -574,6 +586,7 @@ export async function sendOpenAiCompatibleWithTools(
                 totalTimeMs: currentDurationMs,
                 tokensPerSec: tokensPerSecond,
                 contextTokens,
+                cachedTokens: apiCachedTokens,
                 outputTokens,
                 totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
               },
@@ -649,6 +662,7 @@ export async function sendOpenAiCompatibleWithTools(
       totalTimeMs,
       tokensPerSec: finalTokensPerSecond,
       contextTokens: finalContextTokens,
+      cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
       totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },

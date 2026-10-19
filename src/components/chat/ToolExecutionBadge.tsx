@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { Terminal, Search, Wrench, Code, Zap, ChevronRight, ChevronDown, CheckCircle2 } from 'lucide-react';
+import {
+  Terminal,
+  Search,
+  Wrench,
+  Code,
+  Zap,
+  ChevronRight,
+  ChevronDown,
+  CheckCircle2,
+  Loader2,
+} from 'lucide-react';
 import { ToolStep } from '../../types/chat';
 
 interface ToolExecutionBadgeProps {
@@ -12,52 +22,55 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
   const renderIcon = () => {
     switch (tool.iconType) {
       case 'terminal':
-        return <Terminal className="w-3.5 h-3.5 text-[#38bdf8]" />;
+        return <Terminal className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />;
       case 'search':
-        return <Search className="w-3.5 h-3.5 text-[#a78bfa]" />;
+        return <Search className="w-3.5 h-3.5 text-[#a78bfa] shrink-0" />;
       case 'code':
-        return <Code className="w-3.5 h-3.5 text-[#34d399]" />;
+        return <Code className="w-3.5 h-3.5 text-[#34d399] shrink-0" />;
       case 'bolt':
-        return <Zap className="w-3.5 h-3.5 text-[#f59e0b]" />;
+        return <Zap className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />;
       default:
-        return <Wrench className="w-3.5 h-3.5 text-[#cccccc]" />;
+        return <Wrench className="w-3.5 h-3.5 text-[#888888] shrink-0" />;
     }
   };
 
   return (
-    <div className="mb-2.5 select-none font-sans">
-      {/* 1. Rounded Dark Tool Execution Pill Card */}
-      <div className="inline-flex items-center space-x-2 bg-[#222222] border border-[#303030] rounded-md px-2.5 py-1 text-xs text-[#d4d4d4] shadow-sm">
+    <div className="mb-1.5 font-sans">
+      {/* 1. Unified Single-Line Unboxed Tool Trigger */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors py-0.5 cursor-pointer group select-none"
+      >
         {renderIcon()}
-        <span className="font-mono text-[11.5px] font-medium tracking-tight text-[#e0e0e0]">
+
+        <span className="font-mono text-[11.5px] text-[#bbbbbb] group-hover:text-white transition-colors">
           {tool.label}
         </span>
-        {tool.status === 'completed' && (
-          <CheckCircle2 className="w-3 h-3 text-[#34d399] ml-1 opacity-70" />
+
+        {tool.durationText && (
+          <>
+            <span className="text-[#444444] select-none">·</span>
+            <span className="text-[#777777]">{tool.durationText}</span>
+          </>
         )}
-      </div>
 
-      {/* 2. Collapsible Execution Disclosure Link (e.g., "Worked for 4m >") */}
-      {tool.durationText && (
-        <div className="mt-1">
-          <button
-            type="button"
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="flex items-center space-x-1 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group py-0.5"
-          >
-            <span>{tool.durationText}</span>
-            {isOpen ? (
-              <ChevronDown className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
-            ) : (
-              <ChevronRight className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
-            )}
-          </button>
-        </div>
-      )}
+        {tool.status === 'completed' ? (
+          <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
+        ) : tool.status === 'running' ? (
+          <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8] ml-0.5 shrink-0" />
+        ) : null}
 
-      {/* 3. Expandable Command & Output Logs Drawer */}
+        {isOpen ? (
+          <ChevronDown className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+        ) : (
+          <ChevronRight className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+        )}
+      </button>
+
+      {/* 2. Expandable Command & Output Logs Drawer (Minimal Left-Rail) */}
       {isOpen && (
-        <div className="mt-1.5 p-2.5 rounded-md bg-[#161616] border border-[#282828] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78]">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78] select-text">
           {tool.command && (
             <div className="text-[#38bdf8] mb-1">
               <span className="text-[#666666] select-none">$ </span>
@@ -67,7 +80,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
           {tool.output ? (
             <div className="text-[#cccccc] whitespace-pre-wrap">{tool.output}</div>
           ) : (
-            <div className="text-[#777777] italic">Tool execution completed successfully with 0 warnings.</div>
+            <div className="text-[#777777] italic">Tool execution completed successfully.</div>
           )}
         </div>
       )}

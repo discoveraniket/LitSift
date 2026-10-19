@@ -11,6 +11,7 @@ interface SecondarySideBarProps {
   onClose: () => void;
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
   activePaperContext?: ActivePaperContext | null;
+  onRefreshFolder?: () => Promise<void> | void;
 }
 
 export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
@@ -21,13 +22,15 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
   onClose,
   workspaceDirHandle,
   activePaperContext,
+  onRefreshFolder,
 }) => {
   const toolContext: ToolExecutionContext = useMemo(
     () => ({
       workspaceDirHandle,
       activePaperContext,
+      onRefreshWorkspace: onRefreshFolder,
     }),
-    [workspaceDirHandle, activePaperContext]
+    [workspaceDirHandle, activePaperContext, onRefreshFolder]
   );
 
   return (

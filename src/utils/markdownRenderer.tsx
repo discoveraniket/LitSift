@@ -15,7 +15,7 @@ export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ cont
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return (
-    <div className={`space-y-3 leading-[1.75] text-[#d4d4d8] selection:bg-[#264f78] ${className}`}>
+    <div className={`space-y-3 leading-[1.75] text-[#d4d4d8] selection:bg-[#264f78] selection:text-white select-text ${className}`}>
       {parts.map((part, partIdx) => {
         if (part.startsWith('```') && part.endsWith('```')) {
           const lines = part.slice(3, -3).trim().split('\n');
@@ -170,9 +170,9 @@ function renderTextAndMath(text: string) {
       // Bullet points
       if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
         elements.push(
-          <div key={`li-${i}`} className="flex items-start space-x-1.5 ml-1.5 my-1">
-            <span className="text-[#38bdf8] font-bold text-xs select-none">•</span>
-            <span className="flex-1">{renderInlineFormatting(trimmed.slice(2))}</span>
+          <div key={`li-${i}`} className="flex items-start space-x-2 ml-1 my-1">
+            <span className="text-[#6e7681] select-none text-[10px] leading-[1.75]">•</span>
+            <span className="flex-1 leading-[1.75]">{renderInlineFormatting(trimmed.slice(2))}</span>
           </div>
         );
         i++;
@@ -183,11 +183,11 @@ function renderTextAndMath(text: string) {
       const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
       if (numMatch) {
         elements.push(
-          <div key={`ol-${i}`} className="flex items-start space-x-1.5 my-1.5">
-            <span className="text-[#888888] font-sans text-xs select-none font-medium flex-shrink-0">
+          <div key={`ol-${i}`} className="flex items-start space-x-2 my-1">
+            <span className="text-[#6e7681] font-mono text-xs select-none font-medium flex-shrink-0 leading-[1.75]">
               {numMatch[1]}.
             </span>
-            <span className="flex-1">{renderInlineFormatting(numMatch[2])}</span>
+            <span className="flex-1 leading-[1.75]">{renderInlineFormatting(numMatch[2])}</span>
           </div>
         );
         i++;
@@ -196,7 +196,7 @@ function renderTextAndMath(text: string) {
 
       // Regular paragraph
       elements.push(
-        <p key={`p-${i}`} className="my-3.5 leading-[1.75] text-[#d4d4d8]">
+        <p key={`p-${i}`} className="my-2 leading-[1.75] text-[#d4d4d8]">
           {renderInlineFormatting(line)}
         </p>
       );
@@ -342,7 +342,7 @@ function renderInlineFormatting(line: string) {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 bg-[#252525] border border-[#383838] rounded text-[#e0e0e0] font-mono text-[0.875em] font-normal mx-0.5 inline-block align-baseline"
+          className="px-1.5 py-0.5 bg-[#ffffff]/[0.08] rounded-[3px] text-[#e0e0e0] font-mono text-[0.875em] font-normal"
         >
           {sub.slice(1, -1)}
         </code>

@@ -62,7 +62,7 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) =>
       </div>
 
       {/* 2. Prompt Text */}
-      <div className="text-[#e2e2e2] text-xs font-normal leading-relaxed whitespace-pre-wrap selection:bg-[#264f78]">
+      <div className="text-[#e2e2e2] text-xs font-normal leading-relaxed whitespace-pre-wrap selection:bg-[#264f78] selection:text-white select-text">
         {textContent}
       </div>
 

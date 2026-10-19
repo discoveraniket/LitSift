@@ -192,6 +192,7 @@ export async function runAgentLoop(
   let firstTokenTimeMs: number | undefined;
   let cumulativeOutputTokens = 0;
   let latestContextTokens: number | undefined;
+  let latestCachedTokens: number | undefined;
   let latestMetrics: PerformanceMetrics | undefined;
 
   const computeAggregatedMetrics = (): PerformanceMetrics => {
@@ -208,6 +209,7 @@ export async function runAgentLoop(
       totalTimeMs: overallTotalTimeMs,
       tokensPerSec,
       contextTokens: latestContextTokens ?? latestMetrics?.contextTokens,
+      cachedTokens: latestCachedTokens ?? latestMetrics?.cachedTokens,
       outputTokens: cumulativeOutputTokens > 0 ? cumulativeOutputTokens : latestMetrics?.outputTokens,
       totalTokens: latestContextTokens ? latestContextTokens + cumulativeOutputTokens : latestMetrics?.totalTokens,
     };
@@ -252,6 +254,9 @@ export async function runAgentLoop(
         latestMetrics = streamState.metrics;
         if (firstTokenTimeMs === undefined && streamState.metrics.ttftMs !== undefined) {
           firstTokenTimeMs = streamState.metrics.ttftMs;
+        }
+        if (streamState.metrics.cachedTokens !== undefined) {
+          latestCachedTokens = streamState.metrics.cachedTokens;
         }
       }
 
@@ -328,6 +333,9 @@ export async function runAgentLoop(
       }
       if (stepResponse.metrics.contextTokens !== undefined) {
         latestContextTokens = stepResponse.metrics.contextTokens;
+      }
+      if (stepResponse.metrics.cachedTokens !== undefined) {
+        latestCachedTokens = stepResponse.metrics.cachedTokens;
       }
     }
 

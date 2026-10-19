@@ -380,6 +380,13 @@ export const workspaceSaveNoteTool: AgentTool = {
       await writable.write(content);
       await writable.close();
 
+      // Trigger automatic UI refresh if context hook is present
+      if (context?.onRefreshWorkspace) {
+        try {
+          await context.onRefreshWorkspace();
+        } catch {}
+      }
+
       return {
         success: true,
         fileName: cleanName,
@@ -463,6 +470,13 @@ export const workspaceRenamePaperTool: AgentTool = {
             availablePdfs.length > 0 ? ` Available PDFs in manifest: [${availablePdfs.join(', ')}].` : ''
           }`,
         };
+      }
+
+      // Trigger automatic UI refresh if context hook is present
+      if (context?.onRefreshWorkspace) {
+        try {
+          await context.onRefreshWorkspace();
+        } catch {}
       }
 
       return {

@@ -13,6 +13,7 @@ export interface ToolExecutionContext {
     doi?: string;
     title?: string;
   } | null;
+  onRefreshWorkspace?: () => Promise<void> | void;
   [key: string]: any;
 }
 
@@ -64,11 +65,15 @@ class ToolRegistry {
 }
 
 import { WORKSPACE_TOOLS } from './workspaceTools';
+import { PAPER_TOOLS } from './paperTools';
 
 export const toolRegistry = new ToolRegistry();
 
-// Register default workspace tools
+// Register default workspace and paper reading tools
 for (const tool of WORKSPACE_TOOLS) {
+  toolRegistry.register(tool);
+}
+for (const tool of PAPER_TOOLS) {
   toolRegistry.register(tool);
 }
 

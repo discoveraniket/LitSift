@@ -6,6 +6,7 @@ export interface PerformanceMetrics {
   totalTimeMs?: number;   // Total generation duration in ms
   tokensPerSec?: number;  // Generation speed in tokens/sec
   contextTokens?: number; // Input prompt context size estimation
+  cachedTokens?: number;  // Prompt tokens served from cache
   outputTokens?: number;  // Generated output token count estimation
   totalTokens?: number;
 }

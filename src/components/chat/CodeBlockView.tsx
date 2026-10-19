@@ -59,7 +59,7 @@ export const CodeBlockView: React.FC<CodeBlockViewProps> = ({
       </div>
 
       {/* Code Text Content */}
-      <pre className="p-3 text-[11.5px] font-mono leading-relaxed text-[#d4d4d4] overflow-x-auto whitespace-pre selection:bg-[#264f78]">
+      <pre className="p-3 text-[11.5px] font-mono leading-relaxed text-[#d4d4d4] overflow-x-auto whitespace-pre selection:bg-[#264f78] selection:text-white select-text">
         <code>{code}</code>
       </pre>
     </div>

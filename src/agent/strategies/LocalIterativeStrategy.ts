@@ -40,8 +40,8 @@ export class LocalIterativeStrategy implements AgentPipelineStrategy {
   }
 
   filterTools(availableTools: ToolDefinition[]): ToolDefinition[] {
-    // Return lean available tools for local model comprehension
-    return availableTools;
+    // Exclude heavy bulk context tools to protect smaller local context windows
+    return availableTools.filter((t) => t.name !== 'paper_read_full_context');
   }
 
   formatContextPrompt(context: Record<string, unknown>): string {

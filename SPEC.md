@@ -163,7 +163,10 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **`paper_get_metadata`**: Reads frontmatter, authors, journal, year, DOI, and structured abstract for a specified `paperId` or `doi`. If not found, returns available valid paper IDs.
     - **`paper_list_sections`**: Returns the list of section headings/TOC for a specified paper, enabling targeted reading without context bloat.
     - **`paper_read_section`**: Reads the text content of a specific section (e.g. *Methods*, *Results*). If section name is not found, returns available valid section headings for self-healing.
+    - **`paper_search_text`**: Performs token-efficient keyword/snippet search across paper text, returning matching paragraphs with parent section names for needle-in-a-haystack scientific queries.
     - **`paper_read_full_context`**: Reads `.litsift/llm/{id}.llm.txt` for frontier single-shot full context.
+    - **Active Tab Fallback**: All `paper_*` tools make `paperId` optional, automatically resolving to `context.activePaperContext` if omitted so researchers can query the open reading canvas directly.
+    - **Live Mutation Synchronization & Explorer Refresh**: Pass `onRefreshWorkspace` via `ToolExecutionContext` so that agent mutations (`workspace_save_note`, `workspace_rename_paper`) immediately trigger a directory re-scan in the Explorer without requiring page reloads, accompanied by an explicit manual refresh icon in the Explorer header bar.
     - **Adherence to Best Practices**: Flat schemas, negative guidance in descriptions, constructive self-healing errors, zero token bloat.
 
 ---

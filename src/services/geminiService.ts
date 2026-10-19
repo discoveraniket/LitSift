@@ -181,6 +181,7 @@ export async function sendChatMessageToGemini(
   let accumulatedText = '';
   let buffer = '';
   let apiContextTokens: number | undefined;
+  let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
 
@@ -215,6 +216,9 @@ export async function sendChatMessageToGemini(
             if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
               apiContextTokens = parsed.usageMetadata.promptTokenCount;
             }
+            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+              apiCachedTokens = parsed.usageMetadata.cachedContentTokenCount;
+            }
             if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
               apiOutputTokens = parsed.usageMetadata.candidatesTokenCount;
             }
@@ -243,6 +247,7 @@ export async function sendChatMessageToGemini(
                   totalTimeMs: currentDurationMs,
                   tokensPerSec,
                   contextTokens,
+                  cachedTokens: apiCachedTokens,
                   outputTokens,
                   totalTokens: apiTotalTokens,
                 },
@@ -275,6 +280,7 @@ export async function sendChatMessageToGemini(
       totalTimeMs,
       tokensPerSec: finalTokensPerSec,
       contextTokens: finalContextTokens,
+      cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
       totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
@@ -383,6 +389,7 @@ export async function sendGeminiWithTools(
   let buffer = '';
   let ttftMs: number | undefined;
   let apiContextTokens: number | undefined;
+  let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
 
@@ -430,6 +437,9 @@ export async function sendGeminiWithTools(
           if (parsed.usageMetadata) {
             if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
               apiContextTokens = parsed.usageMetadata.promptTokenCount;
+            }
+            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+              apiCachedTokens = parsed.usageMetadata.cachedContentTokenCount;
             }
             if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
               apiOutputTokens = parsed.usageMetadata.candidatesTokenCount;
@@ -488,6 +498,7 @@ export async function sendGeminiWithTools(
                     totalTimeMs: currentDurationMs,
                     tokensPerSec,
                     contextTokens,
+                    cachedTokens: apiCachedTokens,
                     outputTokens,
                     totalTokens: apiTotalTokens,
                   },
@@ -541,6 +552,7 @@ export async function sendGeminiWithTools(
       totalTimeMs,
       tokensPerSec: finalTokensPerSec,
       contextTokens: finalContextTokens,
+      cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
       totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
