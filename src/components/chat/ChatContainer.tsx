@@ -7,6 +7,8 @@ import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
 import { ChatPromptInput } from './ChatPromptInput';
 
+import { ToolExecutionContext } from '../../agent/tools/registry';
+
 interface ChatContainerProps {
   isMaximized?: boolean;
   onToggleMaximize?: () => void;
@@ -17,6 +19,7 @@ interface ChatContainerProps {
   onNewChat?: () => void;
   selectedModelName?: string;
   onSelectModel?: () => void;
+  toolContext?: ToolExecutionContext;
 }
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({
@@ -29,11 +32,12 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   onNewChat,
   selectedModelName,
   onSelectModel,
+  toolContext,
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const chatHook = useChat();
-  const agentHook = useAgent();
+  const agentHook = useAgent({ context: toolContext });
 
   const messages = externalMessages ?? chatHook.messages;
   const isLoading = externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);

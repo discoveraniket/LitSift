@@ -13,7 +13,7 @@ import {
 } from '../../types/agent';
 import { ToolStep, QUICK_MODELS, PerformanceMetrics } from '../../types/chat';
 import {
-  TOOL_DEFINITIONS,
+  getRegisteredToolDefinitions,
   executeToolCall,
   ToolExecutionContext,
 } from '../tools/registry';
@@ -160,7 +160,7 @@ export async function runAgentLoop(
 ): Promise<AgentLoopResult> {
   const strategy = options.strategy || getStrategyForModel(options.model);
   const maxIterations = options.maxIterations ?? strategy.maxIterations;
-  const exposedTools = strategy.filterTools(TOOL_DEFINITIONS);
+  const exposedTools = strategy.filterTools(getRegisteredToolDefinitions());
   const systemInstruction =
     options.systemInstruction ||
     (strategy.getSystemPrompt ? strategy.getSystemPrompt(exposedTools) : strategy.systemPrompt);

@@ -18,6 +18,8 @@ export interface UseAgentOptions {
 export function useAgent(options: UseAgentOptions = {}) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   const abortExecution = useCallback(() => {
     if (abortControllerRef.current) {
@@ -48,8 +50,8 @@ export function useAgent(options: UseAgentOptions = {}) {
         await runAgentLoop(history, userPrompt, {
           model: modelId,
           signal: controller.signal,
-          systemInstruction: options.systemInstruction,
-          context: options.context,
+          systemInstruction: optionsRef.current.systemInstruction,
+          context: optionsRef.current.context,
           onEvent: (event) => {
             switch (event.type) {
               case 'thinking':

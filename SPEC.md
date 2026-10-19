@@ -148,6 +148,24 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Clean Unboxed Math Typography**: Remove the heavy dark background and border (`bg-[#151515] border border-[#262626] rounded-md`) from display math, keeping it clean, unboxed, and centered (`my-2.5 py-1 text-center overflow-x-auto`).
     - **System Prompt Delimiter Escaping**: Ensure system prompts enclose math delimiter examples in code backticks (`` `inline $...$` and `display $$...$$` ``) to prevent LLM backends from outputting raw, unescaped meta-delimiters when describing their capabilities.
 
+- **Story 33: Workspace Perception & Paper Reading Agent Tools (Atomic-First)**
+  - As a researcher querying the AI assistant in the right sidebar,
+  - I want the agent to perceive my active workspace library and read papers section-by-section using atomic, local-friendly tools,
+  - So that both local models (Ollama, LM Studio) and cloud frontier models (Gemini, Claude) can accurately answer questions about papers and cite findings without hallucinating or running out of context.
+  - Acceptance Criteria:
+    - **Tool Registry Context Injection**: Pass `workspaceDirHandle` and `activePaperContext` (active tab fileBase, title, DOI) into `executeToolCall` in `agentLoop.ts`.
+    - **`workspace_get_status`**: Returns an ultra-lightweight environment snapshot (active project name, paper counts, and currently focused paper tab).
+    - **`workspace_get_manifest`**: Reads `litsift.json`, returning registered papers (`id`, `title`, `doi`, `pdfPath`, `mdPath`) with clean field projection and constructive error guidance if no workspace is open.
+    - **`workspace_list_files`**: Lists workspace files filtered by type (`markdown`, `pdf`, `grid`, `all`) with default pagination limit (20) and `hasMore` indication.
+    - **`workspace_read_file`**: Reads raw text from arbitrary project notes, CSVs, or markdown files in the folder with size safety.
+    - **`workspace_save_note`**: Saves agent-generated summaries or notes (markdown files) to the active workspace folder.
+    - **`workspace_rename_paper`**: Executes cascade renaming across root PDF and companion Markdown files via `renamePaperWithCascade` without breaking canonical `.litsift/` data IDs.
+    - **`paper_get_metadata`**: Reads frontmatter, authors, journal, year, DOI, and structured abstract for a specified `paperId` or `doi`. If not found, returns available valid paper IDs.
+    - **`paper_list_sections`**: Returns the list of section headings/TOC for a specified paper, enabling targeted reading without context bloat.
+    - **`paper_read_section`**: Reads the text content of a specific section (e.g. *Methods*, *Results*). If section name is not found, returns available valid section headings for self-healing.
+    - **`paper_read_full_context`**: Reads `.litsift/llm/{id}.llm.txt` for frontier single-shot full context.
+    - **Adherence to Best Practices**: Flat schemas, negative guidance in descriptions, constructive self-healing errors, zero token bloat.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

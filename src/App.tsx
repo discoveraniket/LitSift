@@ -928,6 +928,8 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
               isMaximized={isSecondaryMaximized}
               onToggleMaximize={() => setIsSecondaryMaximized(!isSecondaryMaximized)}
               onClose={() => setIsSecondarySidebarOpen(false)}
+              workspaceDirHandle={workspaceFolder?.handle}
+              activePaperContext={activePaperContext}
               onResizeStart={(e) => {
                 e.preventDefault();
                 isDraggingSecondary.current = true;

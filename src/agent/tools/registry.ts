@@ -63,7 +63,21 @@ class ToolRegistry {
   }
 }
 
+import { WORKSPACE_TOOLS } from './workspaceTools';
+
 export const toolRegistry = new ToolRegistry();
+
+// Register default workspace tools
+for (const tool of WORKSPACE_TOOLS) {
+  toolRegistry.register(tool);
+}
+
+/**
+ * Get all registered tool definitions formatted for function calling.
+ */
+export function getRegisteredToolDefinitions(): ToolDefinition[] {
+  return toolRegistry.getDefinitions();
+}
 
 /**
  * Execute a tool call against the registry.
