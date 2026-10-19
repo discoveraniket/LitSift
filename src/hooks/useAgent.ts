@@ -87,7 +87,11 @@ export function useAgent(options: UseAgentOptions = {}) {
                 break;
 
               case 'complete':
-                onUpdateAgentTurn((t) => ({ ...t, status: 'complete' }));
+                onUpdateAgentTurn((t) => ({
+                  ...t,
+                  status: 'complete',
+                  metrics: event.metrics || t.metrics,
+                }));
                 break;
 
               case 'error':

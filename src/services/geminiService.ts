@@ -65,6 +65,7 @@ export interface GeminiWithToolsResult {
   }>;
   /** Complete raw parts exactly as returned by Gemini, preserving thought_signature */
   rawModelParts?: GeminiContentPart[];
+  metrics?: PerformanceMetrics;
 }
 
 export const getEnvGeminiApiKey = (): string => {
@@ -178,8 +179,11 @@ export async function sendChatMessageToGemini(
   const decoder = new TextDecoder('utf-8');
   let accumulatedText = '';
   let buffer = '';
+  let apiContextTokens: number | undefined;
+  let apiOutputTokens: number | undefined;
+  let apiTotalTokens: number | undefined;
 
-  const contextTokens = Math.round(
+  const fallbackContextTokens = Math.round(
     messages.reduce((acc, m) => acc + (m.content ? m.content.length : 0), 0) / 4
   );
 
@@ -205,14 +209,29 @@ export async function sendChatMessageToGemini(
 
         try {
           const parsed = JSON.parse(dataStr);
+
+          if (parsed.usageMetadata) {
+            if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
+              apiContextTokens = parsed.usageMetadata.promptTokenCount;
+            }
+            if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
+              apiOutputTokens = parsed.usageMetadata.candidatesTokenCount;
+            }
+            if (typeof parsed.usageMetadata.totalTokenCount === 'number') {
+              apiTotalTokens = parsed.usageMetadata.totalTokenCount;
+            }
+          }
+
           const chunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
           if (chunk) {
             accumulatedText += chunk;
             const parsedChunk = parseThinkingAndContent(accumulatedText);
             const currentDurationMs = Math.round(performance.now() - startTime);
-            const outputTokens = Math.round(accumulatedText.length / 4);
+            const outputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+            const contextTokens = apiContextTokens ?? fallbackContextTokens;
+            const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
             const tokensPerSec =
-              currentDurationMs > 0 ? Math.round((outputTokens / (currentDurationMs / 1000)) * 10) / 10 : 0;
+              activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : 0;
 
             if (options.onChunk) {
               options.onChunk(chunk, {
@@ -224,6 +243,7 @@ export async function sendChatMessageToGemini(
                   tokensPerSec,
                   contextTokens,
                   outputTokens,
+                  totalTokens: apiTotalTokens,
                 },
               });
             }
@@ -238,9 +258,11 @@ export async function sendChatMessageToGemini(
   }
 
   const totalTimeMs = Math.round(performance.now() - startTime);
-  const outputTokens = Math.round(accumulatedText.length / 4);
-  const tokensPerSec =
-    totalTimeMs > 0 ? Math.round((outputTokens / (totalTimeMs / 1000)) * 10) / 10 : 0;
+  const finalOutputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+  const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
+  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const finalTokensPerSec =
+    activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : 0;
 
   const finalParsed = parseThinkingAndContent(accumulatedText);
 
@@ -248,11 +270,12 @@ export async function sendChatMessageToGemini(
     content: finalParsed.content || accumulatedText,
     thinking: finalParsed.thinking,
     metrics: {
-      ttftMs: ttftMs || totalTimeMs,
+      ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
-      tokensPerSec,
-      contextTokens,
-      outputTokens,
+      tokensPerSec: finalTokensPerSec,
+      contextTokens: finalContextTokens,
+      outputTokens: finalOutputTokens,
+      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
   };
 }
@@ -313,6 +336,7 @@ export async function sendGeminiWithTools(
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
+  const startTime = performance.now();
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -347,6 +371,8 @@ export async function sendGeminiWithTools(
   }
 
   const data = await response.json();
+  const totalTimeMs = Math.round(performance.now() - startTime);
+
   const candidate = data.candidates?.[0];
   const parts: GeminiContentPart[] = candidate?.content?.parts || [];
 
@@ -368,10 +394,17 @@ export async function sendGeminiWithTools(
 
   const parsed = parseThinkingAndContent(rawText);
 
+  const contextTokens = data.usageMetadata?.promptTokenCount;
+  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? Math.round(rawText.length / 4);
+  const totalTokens = data.usageMetadata?.totalTokenCount;
+  const tokensPerSec = totalTimeMs > 0 && outputTokens > 0 ? Math.round((outputTokens / (totalTimeMs / 1000)) * 10) / 10 : 0;
+
   agentLogger.api('geminiService', `Received response from Gemini`, {
     hasText: Boolean(parsed.content),
     toolCallsCount: toolCalls.length,
     toolCallNames: toolCalls.map((tc) => tc.name),
+    tokensPerSec,
+    totalTimeMs,
   });
 
   return {
@@ -379,5 +412,13 @@ export async function sendGeminiWithTools(
     thinking: parsed.thinking,
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     rawModelParts: parts,
+    metrics: {
+      ttftMs: totalTimeMs,
+      totalTimeMs,
+      tokensPerSec,
+      contextTokens,
+      outputTokens,
+      totalTokens,
+    },
   };
 }

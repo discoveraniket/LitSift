@@ -1,13 +1,13 @@
 import React from 'react';
 import { PerformanceMetrics } from '../../types/chat';
-import { Zap, Clock, Database, Gauge } from 'lucide-react';
 
 interface PerformanceMetricsBarProps {
   metrics?: PerformanceMetrics;
+  className?: string;
 }
 
-export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ metrics }) => {
-  if (!metrics || (!metrics.ttftMs && !metrics.totalTimeMs)) {
+export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ metrics, className = '' }) => {
+  if (!metrics || (!metrics.ttftMs && !metrics.totalTimeMs && !metrics.tokensPerSec && !metrics.contextTokens)) {
     return null;
   }
 
@@ -17,43 +17,56 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ me
     return `${tokens}`;
   };
 
-  const totalTimeFormatted = metrics.totalTimeMs
-    ? `${(metrics.totalTimeMs / 1000).toFixed(1)}s`
-    : undefined;
+  const formatDuration = (ms?: number) => {
+    if (ms === undefined) return undefined;
+    if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`;
+    return `${ms}ms`;
+  };
+
+  const parts: string[] = [];
+
+  // 1. Generation Speed (t/s)
+  if (metrics.tokensPerSec !== undefined && metrics.tokensPerSec > 0) {
+    parts.push(`${metrics.tokensPerSec} t/s`);
+  }
+
+  // 2. Time To First Token (ttft)
+  if (metrics.ttftMs !== undefined) {
+    parts.push(`${metrics.ttftMs}ms ttft`);
+  }
+
+  // 3. Overall Time Taken
+  if (metrics.totalTimeMs !== undefined) {
+    const formattedTime = formatDuration(metrics.totalTimeMs);
+    if (formattedTime) parts.push(formattedTime);
+  }
+
+  // 4. Context Size (ctx)
+  if (metrics.contextTokens !== undefined) {
+    parts.push(`${formatTokens(metrics.contextTokens)} ctx`);
+  }
+
+  if (parts.length === 0) return null;
+
+  const tooltipParts = [
+    metrics.tokensPerSec !== undefined ? `Speed: ${metrics.tokensPerSec} tokens/sec` : null,
+    metrics.ttftMs !== undefined ? `TTFT: ${metrics.ttftMs}ms` : null,
+    metrics.totalTimeMs !== undefined ? `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s` : null,
+    metrics.contextTokens !== undefined ? `Context: ${metrics.contextTokens.toLocaleString()} tokens` : null,
+    metrics.outputTokens !== undefined ? `Output: ${metrics.outputTokens.toLocaleString()} tokens` : null,
+  ].filter(Boolean).join(' · ');
 
   return (
-    <div className="pt-2 mt-2 border-t border-[#292929] flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#787878] font-mono select-none">
-      {/* TTFT */}
-      {metrics.ttftMs !== undefined && (
-        <div className="flex items-center space-x-1" title="Time to first token">
-          <Zap className="w-3 h-3 text-[#38bdf8]" />
-          <span>ttft: {metrics.ttftMs}ms</span>
-        </div>
-      )}
-
-      {/* Speed: tok/s */}
-      {metrics.tokensPerSec !== undefined && metrics.tokensPerSec > 0 && (
-        <div className="flex items-center space-x-1" title="Generation speed">
-          <Gauge className="w-3 h-3 text-[#34d399]" />
-          <span>{metrics.tokensPerSec} tok/s</span>
-        </div>
-      )}
-
-      {/* Context Size */}
-      {metrics.contextTokens !== undefined && (
-        <div className="flex items-center space-x-1" title="Input context size">
-          <Database className="w-3 h-3 text-[#a78bfa]" />
-          <span>ctx: {formatTokens(metrics.contextTokens)}</span>
-        </div>
-      )}
-
-      {/* Total Time */}
-      {totalTimeFormatted && (
-        <div className="flex items-center space-x-1" title="Total response time">
-          <Clock className="w-3 h-3 text-[#f59e0b]" />
-          <span>time: {totalTimeFormatted}</span>
-        </div>
-      )}
+    <div
+      className={`font-mono text-[10.5px] text-[#666666] tracking-tight select-none flex items-center space-x-1.5 ${className}`}
+      title={tooltipParts}
+    >
+      {parts.map((part, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && <span className="text-[#444444] select-none">·</span>}
+          <span>{part}</span>
+        </React.Fragment>
+      ))}
     </div>
   );
 };

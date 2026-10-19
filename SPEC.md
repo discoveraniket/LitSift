@@ -116,6 +116,16 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Pipeline Strategy Pattern**:
         - Clean strategy interface (`AgentPipelineStrategy`) decoupling prompt instructions, iteration caps, provider client, and tool exposure from the underlying ReAct loop.
 
+29. **Minimal Chat Performance Metrics & Telemetry Bar**: As a researcher querying the AI assistant in the right sidebar:
+    - **Minimal Icon-Less Text Presentation**: Each completed model response renders an ultra-subtle, dot-separated monospace telemetry line (`font-mono text-[10.5px] text-[#666666]`):
+      `{t/s} t/s · {ttft}ms ttft · {totalTime}s · {contextTokens} ctx`
+    - **Quiet Hover Interaction**: Displayed at low contrast (`opacity-60`) by default, smoothly brightening on turn hover (`group-hover/turn:opacity-100`), placed directly inline with message actions (Copy, Delete).
+    - **Dual-Sourced Metric Accuracy**:
+        - Native API Token Usage: Ingests ground-truth token accounting from Google Gemini `usageMetadata` (`promptTokenCount`, `candidatesTokenCount`) and OpenAI/OpenRouter `usage` via `stream_options: { include_usage: true }`.
+        - High-Resolution Client Latency: Measures true user-perceived TTFT and overall turn duration via `performance.now()`.
+        - Accurate Generation Speed: Computes exact tokens/second using API output tokens divided by active streaming duration.
+    - **Multi-Step ReAct Support**: Accumulates tokens and latency across multi-turn ReAct loops so researchers see accurate total turn performance.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

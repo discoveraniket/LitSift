@@ -69,8 +69,11 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       )}
 
       {/* 6. Turn Utility Row: Telemetry Bar & Action Icons */}
-      <div className="flex items-center justify-between pt-1 select-none">
-        <PerformanceMetricsBar metrics={turn.metrics} />
+      <div className="flex items-center justify-between pt-1.5 select-none min-h-[24px]">
+        <PerformanceMetricsBar
+          metrics={turn.metrics}
+          className="opacity-60 group-hover/turn:opacity-100 transition-opacity"
+        />
 
         <div className="opacity-0 group-hover/turn:opacity-100 flex items-center space-x-1 transition-opacity ml-auto">
           <button

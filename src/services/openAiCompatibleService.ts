@@ -110,6 +110,7 @@ export interface OpenAiWithToolsResult {
     args: Record<string, unknown>;
   }>;
   rawMessage?: OpenAiMessage;
+  metrics?: PerformanceMetrics;
 }
 
 /**
@@ -195,6 +196,7 @@ export async function sendChatMessageToOpenAiCompatible(
     model: options.model || 'llama3.2',
     messages: openAiMessages,
     stream: true,
+    stream_options: { include_usage: true },
     temperature: options.temperature ?? 0.7,
   };
 
@@ -249,6 +251,13 @@ export async function sendChatMessageToOpenAiCompatible(
   let accumulatedThinking = '';
   let tokenCount = 0;
   let sseBuffer = '';
+  let apiContextTokens: number | undefined;
+  let apiOutputTokens: number | undefined;
+  let apiTotalTokens: number | undefined;
+
+  const fallbackContextTokens = Math.round(
+    openAiMessages.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
+  );
 
   try {
     while (true) {
@@ -269,33 +278,52 @@ export async function sendChatMessageToOpenAiCompatible(
 
         try {
           const parsed = JSON.parse(dataStr);
-          const delta = parsed.choices?.[0]?.delta;
-          if (!delta) continue;
 
-          if (ttftMs === undefined) {
+          if (parsed.usage) {
+            if (typeof parsed.usage.prompt_tokens === 'number') {
+              apiContextTokens = parsed.usage.prompt_tokens;
+            }
+            if (typeof parsed.usage.completion_tokens === 'number') {
+              apiOutputTokens = parsed.usage.completion_tokens;
+            }
+            if (typeof parsed.usage.total_tokens === 'number') {
+              apiTotalTokens = parsed.usage.total_tokens;
+            }
+          }
+
+          const delta = parsed.choices?.[0]?.delta;
+          if (!delta && !parsed.usage) continue;
+
+          if (ttftMs === undefined && delta) {
             ttftMs = Math.round(performance.now() - startTime);
           }
 
-          if (delta.reasoning_content) {
+          if (delta?.reasoning_content) {
             accumulatedThinking += delta.reasoning_content;
           }
 
-          if (delta.content) {
+          if (delta?.content) {
             accumulatedContent += delta.content;
             tokenCount += 1;
           }
 
           const parsedStream = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
-          const elapsedSec = (performance.now() - startTime) / 1000;
-          const tokensPerSecond = elapsedSec > 0 ? Math.round(tokenCount / elapsedSec) : undefined;
+          const currentDurationMs = Math.round(performance.now() - startTime);
+          const outputTokens = apiOutputTokens ?? tokenCount;
+          const contextTokens = apiContextTokens ?? fallbackContextTokens;
+          const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
+          const tokensPerSecond = activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : undefined;
 
-          options.onChunk?.(delta.content || '', {
+          options.onChunk?.(delta?.content || '', {
             thinking: parsedStream.thinking,
             content: parsedStream.content,
             metrics: {
               ttftMs,
+              totalTimeMs: currentDurationMs,
               tokensPerSec: tokensPerSecond,
-              totalTokens: tokenCount,
+              contextTokens,
+              outputTokens,
+              totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
             },
           });
         } catch {
@@ -308,16 +336,22 @@ export async function sendChatMessageToOpenAiCompatible(
   }
 
   const parsedFinal = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
-  const elapsedSec = (performance.now() - startTime) / 1000;
-  const tokensPerSecond = elapsedSec > 0 ? Math.round(tokenCount / elapsedSec) : undefined;
+  const totalTimeMs = Math.round(performance.now() - startTime);
+  const finalOutputTokens = apiOutputTokens ?? tokenCount;
+  const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
+  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const finalTokensPerSecond = activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : undefined;
 
   return {
     content: parsedFinal.content,
     thinking: parsedFinal.thinking,
     metrics: {
-      ttftMs,
-      tokensPerSec: tokensPerSecond,
-      totalTokens: tokenCount,
+      ttftMs: ttftMs ?? totalTimeMs,
+      totalTimeMs,
+      tokensPerSec: finalTokensPerSecond,
+      contextTokens: finalContextTokens,
+      outputTokens: finalOutputTokens,
+      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
   };
 }
@@ -388,6 +422,7 @@ export async function sendOpenAiCompatibleWithTools(
     headers['X-Title'] = 'LitSift2';
   }
 
+  const startTime = performance.now();
   let response: Response;
   try {
     response = await fetch(url, {
@@ -420,6 +455,7 @@ export async function sendOpenAiCompatibleWithTools(
   }
 
   const data = await response.json();
+  const totalTimeMs = Math.round(performance.now() - startTime);
   const choice = data.choices?.[0];
   const message: OpenAiMessage = choice?.message || { role: 'assistant', content: '' };
 
@@ -448,10 +484,17 @@ export async function sendOpenAiCompatibleWithTools(
   const reasoningContent = (choice?.message as Record<string, unknown>)?.reasoning_content as string | undefined;
   const parsed = parseOpenAiThinkingAndContent(message.content || '', reasoningContent);
 
+  const contextTokens = data.usage?.prompt_tokens;
+  const outputTokens = data.usage?.completion_tokens ?? Math.round((message.content || '').length / 4);
+  const totalTokens = data.usage?.total_tokens;
+  const tokensPerSec = totalTimeMs > 0 && outputTokens > 0 ? Math.round((outputTokens / (totalTimeMs / 1000)) * 10) / 10 : undefined;
+
   agentLogger.api('openAiCompatibleService', 'Received response from provider', {
     hasText: Boolean(parsed.content),
     toolCallsCount: parsedToolCalls.length,
     toolCallNames: parsedToolCalls.map((tc) => tc.name),
+    tokensPerSec,
+    totalTimeMs,
   });
 
   return {
@@ -459,5 +502,13 @@ export async function sendOpenAiCompatibleWithTools(
     thinking: parsed.thinking,
     toolCalls: parsedToolCalls.length > 0 ? parsedToolCalls : undefined,
     rawMessage: message,
+    metrics: {
+      ttftMs: totalTimeMs,
+      totalTimeMs,
+      tokensPerSec,
+      contextTokens,
+      outputTokens,
+      totalTokens,
+    },
   };
 }

@@ -283,6 +283,13 @@
 - [x] Task 42.5: Decouple panel dimension restoration from tab presence in `applyWorkspaceSession` in `src/App.tsx`.
 - [x] Task 42.6: Verify complete build (`tsc -b && vite build`) and test that resizing sidebars, toggling panels, and reloading the browser reliably retains all dimensions and visibility states.
 
+## Phase 43: Chat Performance Metrics & Minimal Telemetry UI
+- [x] Task 43.1: Enable API-native usage ingestion in Gemini (`usageMetadata.promptTokenCount`, `candidatesTokenCount`) and OpenAI-compatible client (`stream_options: { include_usage: true }`), calculating accurate `t/s`, `ttft`, context, and total time in `geminiService.ts` and `openAiCompatibleService.ts`.
+- [x] Task 43.2: Propagate performance metrics through `agentLoop.ts` and `useAgent.ts`, recording metrics on agent completion events and accumulating metrics across multi-step ReAct iterations.
+- [x] Task 43.3: Refactor `PerformanceMetricsBar.tsx` into an icon-less, dot-separated, subtle text component (`{t/s} t/s · {ttft}ms ttft · {time}s · {ctx} ctx`) with muted styling.
+- [x] Task 43.4: Integrate the updated metrics bar in `AgentTurnItem.tsx` with smooth turn-hover brightening (`opacity-60 group-hover/turn:opacity-100`) aligned with the actions row.
+- [x] Task 43.5: Verify complete build (`tsc -b && vite build`) and test live chat performance metric rendering across both Gemini and OpenAI-compatible providers.
+
 
 
 

@@ -4,7 +4,7 @@
  * and the Dual-Pipeline Model Tiering Strategy.
  */
 
-import type { ToolStep } from './chat';
+import type { ToolStep, PerformanceMetrics } from './chat';
 
 /**
  * Model execution tiers for dual-pipeline routing.
@@ -95,5 +95,5 @@ export type AgentLoopEvent =
   | { type: 'tool_result'; toolStep: ToolStep; result: ToolExecutionResult }
   | { type: 'message_chunk'; text: string }
   | { type: 'follow_ups'; chips: string[] }
-  | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted' }
+  | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted'; metrics?: PerformanceMetrics }
   | { type: 'error'; error: string };

@@ -11,7 +11,7 @@ import {
   AgentPipelineStrategy,
   ModelProviderType,
 } from '../../types/agent';
-import { ToolStep, QUICK_MODELS } from '../../types/chat';
+import { ToolStep, QUICK_MODELS, PerformanceMetrics } from '../../types/chat';
 import {
   TOOL_DEFINITIONS,
   executeToolCall,
@@ -49,6 +49,7 @@ export interface AgentLoopResult {
   toolSteps: ToolStep[];
   followUpChips?: string[];
   finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted';
+  metrics?: PerformanceMetrics;
 }
 
 function mapToolToBadge(name: string): string {
@@ -185,6 +186,31 @@ export async function runAgentLoop(
     toolsExposedCount: exposedTools.length,
   });
 
+  const loopStartTime = performance.now();
+  let firstTokenTimeMs: number | undefined;
+  let cumulativeOutputTokens = 0;
+  let latestContextTokens: number | undefined;
+  let latestMetrics: PerformanceMetrics | undefined;
+
+  const computeAggregatedMetrics = (): PerformanceMetrics => {
+    const overallTotalTimeMs = Math.round(performance.now() - loopStartTime);
+    const ttftMs = firstTokenTimeMs ?? latestMetrics?.ttftMs ?? overallTotalTimeMs;
+    const totalSec = overallTotalTimeMs / 1000;
+    const tokensPerSec =
+      cumulativeOutputTokens > 0 && totalSec > 0.05
+        ? Math.round((cumulativeOutputTokens / totalSec) * 10) / 10
+        : latestMetrics?.tokensPerSec;
+
+    return {
+      ttftMs,
+      totalTimeMs: overallTotalTimeMs,
+      tokensPerSec,
+      contextTokens: latestContextTokens ?? latestMetrics?.contextTokens,
+      outputTokens: cumulativeOutputTokens > 0 ? cumulativeOutputTokens : latestMetrics?.outputTokens,
+      totalTokens: latestContextTokens ? latestContextTokens + cumulativeOutputTokens : latestMetrics?.totalTokens,
+    };
+  };
+
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     if (options.signal?.aborted) {
       options.onEvent({ type: 'error', error: 'Agent execution aborted by user.' });
@@ -210,6 +236,7 @@ export async function runAgentLoop(
       thinking?: string;
       toolCalls?: Array<{ id: string; name: string; args: Record<string, unknown> }>;
       rawModelParts?: GeminiContentPart[];
+      metrics?: PerformanceMetrics;
     };
 
     try {
@@ -238,6 +265,7 @@ export async function runAgentLoop(
           content: result.content,
           thinking: result.thinking,
           toolCalls: result.toolCalls,
+          metrics: result.metrics,
         };
       }
     } catch (err: unknown) {
@@ -253,6 +281,19 @@ export async function runAgentLoop(
       };
     }
 
+    if (stepResponse.metrics) {
+      latestMetrics = stepResponse.metrics;
+      if (firstTokenTimeMs === undefined && stepResponse.metrics.ttftMs !== undefined) {
+        firstTokenTimeMs = stepResponse.metrics.ttftMs;
+      }
+      if (stepResponse.metrics.outputTokens) {
+        cumulativeOutputTokens += stepResponse.metrics.outputTokens;
+      }
+      if (stepResponse.metrics.contextTokens !== undefined) {
+        latestContextTokens = stepResponse.metrics.contextTokens;
+      }
+    }
+
     if (stepResponse.thinking) {
       accumulatedThinking += (accumulatedThinking ? '\n' : '') + stepResponse.thinking;
       options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
@@ -266,13 +307,15 @@ export async function runAgentLoop(
     // If the model did not call any tools, the response is final
     if (!stepResponse.toolCalls || stepResponse.toolCalls.length === 0) {
       agentLogger.info('agentLoop', `Iteration ${iteration} concluded with no tool calls. Loop complete.`);
-      options.onEvent({ type: 'complete', finishReason: 'completed' });
+      const finalMetrics = computeAggregatedMetrics();
+      options.onEvent({ type: 'complete', finishReason: 'completed', metrics: finalMetrics });
       return {
         finalContent: accumulatedContent,
         thinking: accumulatedThinking,
         toolSteps,
         followUpChips,
         finishReason: 'completed',
+        metrics: finalMetrics,
       };
     }
 
@@ -353,12 +396,14 @@ export async function runAgentLoop(
     });
   }
 
-  options.onEvent({ type: 'complete', finishReason: 'max_iterations' });
+  const finalMetrics = computeAggregatedMetrics();
+  options.onEvent({ type: 'complete', finishReason: 'max_iterations', metrics: finalMetrics });
   return {
     finalContent: accumulatedContent,
     thinking: accumulatedThinking,
     toolSteps,
     followUpChips,
     finishReason: 'max_iterations',
+    metrics: finalMetrics,
   };
 }
