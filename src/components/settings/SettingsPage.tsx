@@ -11,7 +11,10 @@ import {
   Check,
   Cpu,
   Server,
-  Key
+  Key,
+  Plus,
+  Trash2,
+  Bookmark,
 } from 'lucide-react';
 import {
   getLocalEndpointUrl,
@@ -19,7 +22,17 @@ import {
   getOpenRouterApiKey,
   getEnvOpenRouterApiKey,
   setOpenRouterApiKey,
+  getGenericEndpointApiKey,
+  setGenericEndpointApiKey,
+  getEnvNvidiaApiKey,
+  getEnvGenericEndpointApiKey,
+  getSavedModelPresets,
+  saveModelPreset,
+  deleteModelPreset,
+  SavedModelPreset,
+  SAVED_MODELS_CHANGE_EVENT,
   DEFAULT_LOCAL_ENDPOINT,
+  PRESET_ENDPOINTS,
 } from '../../services/openAiCompatibleService';
 import { getEnvGeminiApiKey } from '../../services/geminiService';
 
@@ -67,11 +80,15 @@ export const SettingsPage: React.FC = () => {
   const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null);
   const [localEndpoint, setLocalEndpoint] = useState(getLocalEndpointUrl);
   const [openRouterKey, setOpenRouterKey] = useState(getOpenRouterApiKey);
+  const [genericEndpointKey, setGenericEndpointKey] = useState(getGenericEndpointApiKey);
+  const [savedPresets, setSavedPresets] = useState<SavedModelPreset[]>(getSavedModelPresets);
+  const [newModelId, setNewModelId] = useState('');
+  const [newModelName, setNewModelName] = useState('');
 
   const handleUpdateEndpoint = (val: string) => {
     setLocalEndpoint(val);
     setLocalEndpointUrl(val);
-    setCopiedFeedback('Local endpoint saved');
+    setCopiedFeedback('Endpoint URL saved');
     setTimeout(() => setCopiedFeedback(null), 2000);
   };
 
@@ -81,6 +98,52 @@ export const SettingsPage: React.FC = () => {
     setCopiedFeedback('OpenRouter API key saved');
     setTimeout(() => setCopiedFeedback(null), 2000);
   };
+
+  const handleUpdateGenericEndpointKey = (val: string) => {
+    setGenericEndpointKey(val);
+    setGenericEndpointApiKey(val);
+    setCopiedFeedback('Endpoint API key saved');
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
+
+  const handleSavePreset = () => {
+    const mid = newModelId.trim();
+    if (!mid) return;
+    const saved = saveModelPreset({
+      modelId: mid,
+      name: newModelName.trim() || mid,
+      endpointUrl: localEndpoint,
+    });
+    setSavedPresets(getSavedModelPresets());
+    setNewModelId('');
+    setNewModelName('');
+    setCopiedFeedback(`Model preset "${saved.name}" saved`);
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
+
+  const handleDeletePreset = (id: string, name: string) => {
+    deleteModelPreset(id);
+    setSavedPresets(getSavedModelPresets());
+    setCopiedFeedback(`Model preset "${name}" removed`);
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
+
+  const handleActivatePreset = (preset: SavedModelPreset) => {
+    if (preset.endpointUrl) {
+      handleUpdateEndpoint(preset.endpointUrl);
+    }
+    window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: preset.modelId }));
+    setCopiedFeedback(`Switched active model to "${preset.name}"`);
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
+
+  useEffect(() => {
+    const handlePresetsChange = () => {
+      setSavedPresets(getSavedModelPresets());
+    };
+    window.addEventListener(SAVED_MODELS_CHANGE_EVENT, handlePresetsChange);
+    return () => window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handlePresetsChange);
+  }, []);
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -360,21 +423,68 @@ export const SettingsPage: React.FC = () => {
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Local Inference Server Card */}
+            {/* OpenAI-Compatible & Local Inference Server Card */}
             <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Server className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Local Provider Endpoint</span>
+                  <span>OpenAI-Compatible Endpoint</span>
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Ollama / LM Studio
+                  {localEndpoint.includes('nvidia.com')
+                    ? 'NVIDIA NIM'
+                    : localEndpoint.includes('openrouter.ai')
+                    ? 'OpenRouter'
+                    : localEndpoint.includes('localhost') || localEndpoint.includes('127.0.0.1')
+                    ? 'Local (Ollama)'
+                    : 'Custom'}
                 </span>
               </div>
               <p className="text-xs text-[#858585] leading-relaxed">
-                Standard OpenAI-compatible endpoint for local models. Unlimited RPM, ideal for iterative step-by-step extraction.
+                Connect to local models (Ollama, LM Studio) or cloud endpoints (NVIDIA NIM, vLLM).
               </p>
-              <div className="space-y-1.5">
+
+              {/* Endpoint Presets */}
+              <div className="space-y-1">
+                <label className="text-[10px] text-[#888888] font-mono block uppercase tracking-wider">Quick Presets:</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateEndpoint(PRESET_ENDPOINTS.local)}
+                    className={`px-2 py-1 text-center rounded text-[11px] font-mono border transition-colors cursor-pointer ${
+                      localEndpoint === PRESET_ENDPOINTS.local
+                        ? 'bg-[#253028] text-emerald-400 border-emerald-500/40 font-medium'
+                        : 'bg-[#1a1a1a] text-[#888888] border-[#333333] hover:text-white hover:border-[#444444]'
+                    }`}
+                  >
+                    Ollama Local
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateEndpoint(PRESET_ENDPOINTS.nvidia)}
+                    className={`px-2 py-1 text-center rounded text-[11px] font-mono border transition-colors cursor-pointer ${
+                      localEndpoint === PRESET_ENDPOINTS.nvidia
+                        ? 'bg-[#1b2b3a] text-sky-400 border-sky-500/40 font-medium'
+                        : 'bg-[#1a1a1a] text-[#888888] border-[#333333] hover:text-white hover:border-[#444444]'
+                    }`}
+                  >
+                    NVIDIA NIM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateEndpoint(PRESET_ENDPOINTS.openrouter)}
+                    className={`px-2 py-1 text-center rounded text-[11px] font-mono border transition-colors cursor-pointer ${
+                      localEndpoint === PRESET_ENDPOINTS.openrouter
+                        ? 'bg-[#2b2438] text-purple-400 border-purple-500/40 font-medium'
+                        : 'bg-[#1a1a1a] text-[#888888] border-[#333333] hover:text-white hover:border-[#444444]'
+                    }`}
+                  >
+                    OpenRouter
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
                 <label className="text-[11px] text-[#888888] font-mono block">Base URL / Endpoint:</label>
                 <input
                   type="text"
@@ -384,9 +494,29 @@ export const SettingsPage: React.FC = () => {
                   className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
                 />
               </div>
-              <div className="flex items-center space-x-2 text-[10px] text-[#666666]">
-                <span>Default:</span>
-                <code className="text-[#888888] bg-[#252526] px-1 rounded">http://localhost:11434/v1</code>
+
+              <div className="space-y-1.5 pt-1 border-t border-[#2b2b2b]">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] text-[#888888] font-mono block">
+                    Endpoint API Key (NVIDIA / Remote):
+                  </label>
+                  {(getEnvNvidiaApiKey() || getEnvGenericEndpointApiKey()) && (
+                    <span className="text-[10px] text-emerald-400 font-mono">
+                      ✓ Detected NVIDIA_API_KEY in environment
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={genericEndpointKey}
+                  onChange={(e) => handleUpdateGenericEndpointKey(e.target.value)}
+                  placeholder={
+                    getEnvNvidiaApiKey() || getEnvGenericEndpointApiKey()
+                      ? '•••••••••••••••• (Detected NVIDIA_API_KEY in environment)'
+                      : 'nvapi-... or remote API key (optional for local)'
+                  }
+                  className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                />
               </div>
             </div>
 
@@ -395,18 +525,18 @@ export const SettingsPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Key className="w-3.5 h-3.5 text-sky-400" />
-                  <span>OpenRouter API Key</span>
+                  <span>Cloud Frontier Keys</span>
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                  OpenRouter / Nemotron
+                  Google Gemini & OpenRouter
                 </span>
               </div>
               <p className="text-xs text-[#858585] leading-relaxed">
-                Required for running Nemotron or other models via OpenRouter.
+                Configure cloud provider API keys for native Google Gemini and OpenRouter models.
               </p>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] text-[#888888] font-mono block">API Key:</label>
+                  <label className="text-[11px] text-[#888888] font-mono block">OpenRouter API Key:</label>
                   {getEnvOpenRouterApiKey() && (
                     <span className="text-[10px] text-emerald-400 font-mono">
                       ✓ Detected in environment
@@ -421,12 +551,156 @@ export const SettingsPage: React.FC = () => {
                   className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
                 />
               </div>
-              <div className="flex items-center justify-between text-[10px] text-[#888888] pt-1 border-t border-[#2b2b2b]">
-                <span>Gemini API Key:</span>
-                <span className={getEnvGeminiApiKey() ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}>
-                  {getEnvGeminiApiKey() ? '✓ Detected in environment' : 'Not detected'}
+
+              {/* Providers Status Summary */}
+              <div className="pt-2 border-t border-[#2b2b2b] space-y-1.5 text-[10px]">
+                <div className="flex items-center justify-between text-[#888888]">
+                  <span>Gemini API Key:</span>
+                  <span className={getEnvGeminiApiKey() ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}>
+                    {getEnvGeminiApiKey() ? '✓ Detected in environment' : 'Not detected'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[#888888]">
+                  <span>NVIDIA API Key:</span>
+                  <span className={getEnvNvidiaApiKey() ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}>
+                    {getEnvNvidiaApiKey() ? '✓ Detected in environment' : 'Not detected'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[#888888]">
+                  <span>OpenRouter API Key:</span>
+                  <span className={getEnvOpenRouterApiKey() || openRouterKey ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}>
+                    {getEnvOpenRouterApiKey() ? '✓ Detected in environment' : openRouterKey ? 'Configured in settings' : 'Not configured'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Model Presets Card */}
+            <div className="md:col-span-2 p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-xs font-medium text-white">
+                  <Bookmark className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Saved Custom Models</span>
+                </div>
+                <span className="text-[10px] font-mono text-[#888888]">
+                  {savedPresets.length} saved
                 </span>
               </div>
+              <p className="text-xs text-[#858585] leading-relaxed">
+                Add and save custom models (e.g. <code className="text-[#cccccc] font-mono">nvidia/nemotron-3.5-lightning-30b-a3b</code> or local Ollama models) for quick 1-click selection in chat.
+              </p>
+
+              {/* Add New Preset Row */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 pt-1">
+                <div className="md:col-span-6 space-y-1">
+                  <label className="text-[11px] text-[#888888] font-mono block">Model ID / Tag:</label>
+                  <input
+                    type="text"
+                    value={newModelId}
+                    onChange={(e) => setNewModelId(e.target.value)}
+                    placeholder="e.g. nvidia/nemotron-3.5-lightning-30b-a3b"
+                    className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                  />
+                </div>
+                <div className="md:col-span-4 space-y-1">
+                  <label className="text-[11px] text-[#888888] font-mono block">Friendly Label (optional):</label>
+                  <input
+                    type="text"
+                    value={newModelName}
+                    onChange={(e) => setNewModelName(e.target.value)}
+                    placeholder="e.g. Nemotron 3.5 (30B)"
+                    className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] outline-none"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-end">
+                  <button
+                    type="button"
+                    onClick={handleSavePreset}
+                    disabled={!newModelId.trim()}
+                    className="w-full flex items-center justify-center space-x-1 py-1.5 px-3 rounded bg-[#238636] hover:bg-[#2ea043] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Save Preset</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Template Suggestion Chips */}
+              <div className="flex items-center space-x-1.5 pt-1 text-[10.5px] text-[#888888] flex-wrap gap-y-1">
+                <span>Quick templates:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewModelId('nvidia/nemotron-3.5-lightning-30b-a3b');
+                    setNewModelName('Nemotron 3.5 Lightning (30B)');
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-[#252526] hover:bg-[#333333] text-[#cccccc] font-mono border border-[#383838] cursor-pointer"
+                >
+                  nvidia/nemotron-3.5-lightning-30b-a3b
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewModelId('meta/llama-3.3-70b-instruct');
+                    setNewModelName('Llama 3.3 (70B)');
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-[#252526] hover:bg-[#333333] text-[#cccccc] font-mono border border-[#383838] cursor-pointer"
+                >
+                  meta/llama-3.3-70b-instruct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewModelId('deepseek-ai/deepseek-r1');
+                    setNewModelName('DeepSeek R1');
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-[#252526] hover:bg-[#333333] text-[#cccccc] font-mono border border-[#383838] cursor-pointer"
+                >
+                  deepseek-ai/deepseek-r1
+                </button>
+              </div>
+
+              {/* Saved Presets List */}
+              {savedPresets.length > 0 && (
+                <div className="pt-2 border-t border-[#2b2b2b] space-y-1.5">
+                  <div className="text-[10px] font-mono text-[#888888] uppercase tracking-wider">
+                    Saved Presets ({savedPresets.length}):
+                  </div>
+                  <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                    {savedPresets.map((preset) => (
+                      <div
+                        key={preset.id}
+                        className="flex items-center justify-between p-2 rounded bg-[#161616] border border-[#2b2b2b] hover:border-[#383838] transition-colors"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <div className="text-xs font-medium text-white truncate">{preset.name}</div>
+                          <div className="text-[10.5px] font-mono text-[#888888] truncate">
+                            {preset.modelId} {preset.endpointUrl ? `· ${preset.endpointUrl}` : ''}
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleActivatePreset(preset)}
+                            className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#383b3d] text-[11px] text-[#58a6ff] hover:text-white border border-[#444444] transition-colors cursor-pointer"
+                            title="Activate this model for chat"
+                          >
+                            Set Active
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePreset(preset.id, preset.name)}
+                            className="p-1 text-[#888888] hover:text-red-400 rounded hover:bg-[#222222] transition-colors cursor-pointer"
+                            title="Delete preset"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>

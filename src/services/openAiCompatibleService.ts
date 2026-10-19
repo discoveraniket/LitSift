@@ -4,7 +4,7 @@
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
 
-import { ChatMessage, PerformanceMetrics } from '../types/chat';
+import { ChatMessage, PerformanceMetrics, AIModelOption, QUICK_MODELS } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 
@@ -12,6 +12,13 @@ export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
 
 export const LOCAL_ENDPOINT_STORAGE_KEY = 'litsift_local_endpoint_url';
 export const OPENROUTER_API_KEY_STORAGE_KEY = 'litsift_openrouter_api_key';
+export const GENERIC_ENDPOINT_API_KEY_STORAGE_KEY = 'litsift_generic_endpoint_api_key';
+
+export const PRESET_ENDPOINTS = {
+  local: 'http://localhost:11434/v1',
+  nvidia: 'https://integrate.api.nvidia.com/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
+} as const;
 
 export function getLocalEndpointUrl(): string {
   try {
@@ -59,6 +66,239 @@ export function setOpenRouterApiKey(key: string): void {
   } catch (err) {
     console.warn('Failed to store OpenRouter API key', err);
   }
+}
+
+export function getEnvNvidiaApiKey(): string {
+  return (
+    (import.meta.env.VITE_NVIDIA_API_KEY as string) ||
+    (import.meta.env.NVIDIA_API_KEY as string) ||
+    ''
+  );
+}
+
+export function getEnvGenericEndpointApiKey(): string {
+  return (
+    (import.meta.env.VITE_GENERIC_ENDPOINT_API_KEY as string) ||
+    (import.meta.env.GENERIC_ENDPOINT_API_KEY as string) ||
+    getEnvNvidiaApiKey() ||
+    ''
+  );
+}
+
+export function getGenericEndpointApiKey(): string {
+  try {
+    const stored = localStorage.getItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY);
+    if (stored && stored.trim().length > 0) {
+      return stored.trim();
+    }
+  } catch {
+    // fallback
+  }
+  return getEnvGenericEndpointApiKey();
+}
+
+export function setGenericEndpointApiKey(key: string): void {
+  try {
+    localStorage.setItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY, key.trim());
+  } catch (err) {
+    console.warn('Failed to store generic endpoint API key', err);
+  }
+}
+
+export interface SavedModelPreset {
+  id: string;
+  name: string;
+  modelId: string;
+  endpointUrl?: string;
+  tier?: 'local' | 'frontier';
+  createdAt: number;
+}
+
+export const SAVED_MODEL_PRESETS_STORAGE_KEY = 'litsift_saved_model_presets_v1';
+export const ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY = 'litsift_active_custom_model_id_v1';
+export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
+
+export function getSavedModelPresets(): SavedModelPreset[] {
+  try {
+    const raw = localStorage.getItem(SAVED_MODEL_PRESETS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn('Failed to load saved model presets', err);
+  }
+  return [];
+}
+
+export function saveModelPreset(preset: {
+  id?: string;
+  name: string;
+  modelId: string;
+  endpointUrl?: string;
+  tier?: 'local' | 'frontier';
+}): SavedModelPreset {
+  const existing = getSavedModelPresets();
+  const id = preset.id || `preset-${Date.now()}`;
+  const newPreset: SavedModelPreset = {
+    id,
+    name: preset.name.trim() || preset.modelId.trim(),
+    modelId: preset.modelId.trim(),
+    endpointUrl: preset.endpointUrl?.trim(),
+    tier: preset.tier || 'local',
+    createdAt: Date.now(),
+  };
+
+  const filtered = existing.filter((p) => p.id !== id && p.modelId !== newPreset.modelId);
+  const updated = [...filtered, newPreset];
+
+  try {
+    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
+  } catch (err) {
+    console.warn('Failed to persist model preset', err);
+  }
+
+  return newPreset;
+}
+
+export function deleteModelPreset(id: string): void {
+  const existing = getSavedModelPresets();
+  const updated = existing.filter((p) => p.id !== id);
+  try {
+    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
+  } catch (err) {
+    console.warn('Failed to delete model preset', err);
+  }
+}
+
+export function getActiveCustomModelId(): string {
+  try {
+    const stored = localStorage.getItem(ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY);
+    if (stored && stored.trim().length > 0) {
+      return stored.trim();
+    }
+  } catch {
+    // fallback
+  }
+  return '';
+}
+
+export function setActiveCustomModelId(modelId: string): void {
+  try {
+    localStorage.setItem(ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY, modelId.trim());
+  } catch (err) {
+    console.warn('Failed to store active custom model ID', err);
+  }
+}
+
+export function getAllAvailableModels(): AIModelOption[] {
+  const customPresets = getSavedModelPresets();
+  const customOptions: AIModelOption[] = customPresets.map((preset) => ({
+    id: preset.modelId,
+    name: preset.name,
+    tier: preset.tier || 'local',
+    provider: 'openai-compatible',
+    endpointUrl: preset.endpointUrl || getLocalEndpointUrl(),
+    description: `Custom model: ${preset.modelId}`,
+  }));
+
+  const combined = [...QUICK_MODELS];
+  for (const c of customOptions) {
+    const idx = combined.findIndex((m) => m.id === c.id);
+    if (idx >= 0) {
+      combined[idx] = c;
+    } else {
+      combined.push(c);
+    }
+  }
+  return combined;
+}
+
+export function resolveApiKeyForEndpoint(url: string, explicitKey?: string): string {
+  if (explicitKey && explicitKey.trim().length > 0) {
+    return explicitKey.trim();
+  }
+  if (url.includes('openrouter.ai')) {
+    return getOpenRouterApiKey();
+  }
+  if (url.includes('api.nvidia.com') || url.includes('/api/nvidia')) {
+    return getGenericEndpointApiKey() || getEnvNvidiaApiKey();
+  }
+  const isLocal = (url.includes('localhost') || url.includes('127.0.0.1')) && !url.includes('/api/nvidia');
+  if (isLocal) {
+    return getGenericEndpointApiKey() || '';
+  }
+  return getGenericEndpointApiKey() || getEnvNvidiaApiKey() || getOpenRouterApiKey() || '';
+}
+
+export interface ProviderApiErrorInfo {
+  status: number;
+  message: string;
+  isRateLimit: boolean;
+  isDailyQuotaExhausted: boolean;
+  suggestedAction?: string;
+}
+
+export function parseProviderHttpError(status: number, rawDetail: string, url: string): ProviderApiErrorInfo {
+  const isRateLimit = status === 429;
+  const isDailyQuotaExhausted =
+    isRateLimit &&
+    (rawDetail.includes('free-models-per-day') ||
+      rawDetail.toLowerCase().includes('daily') ||
+      rawDetail.toLowerCase().includes('add 10 credits'));
+
+  let message = rawDetail;
+  let suggestedAction: string | undefined;
+
+  if (isDailyQuotaExhausted) {
+    message = 'OpenRouter daily free-tier limit reached (50/50 requests used today).';
+    suggestedAction = 'Switch to Gemini 3.1 Flash Lite or NVIDIA NIM in the model selector, or add credits to OpenRouter to continue.';
+  } else if (isRateLimit) {
+    if (url.includes('api.nvidia.com')) {
+      message = `NVIDIA NIM rate limit exceeded: ${rawDetail}`;
+      suggestedAction = 'Wait a moment before retrying, or switch to Gemini 3.1 Flash Lite.';
+    } else {
+      message = `Rate limit exceeded (HTTP 429): ${rawDetail}`;
+      suggestedAction = 'Wait a few seconds before sending another request, or switch model provider.';
+    }
+  } else if (status === 403 && url.includes('api.nvidia.com')) {
+    message = 'NVIDIA NIM Authorization Error (403): Your account lacks Public API Endpoint permissions or the key is not active for chat inference.';
+    suggestedAction = 'Verify your API key permissions at build.nvidia.com or switch to Google Gemini.';
+  } else if (status === 401) {
+    message = `Provider Authentication Error (401): ${rawDetail}`;
+    suggestedAction = 'Please verify your API key in Settings or environment variables.';
+  }
+
+  return {
+    status,
+    message,
+    isRateLimit,
+    isDailyQuotaExhausted,
+    suggestedAction,
+  };
+}
+
+export function formatNetworkErrorMessage(err: unknown, originalUrl: string, targetUrl: string): string {
+  if (err instanceof Error && err.name === 'AbortError') {
+    return 'Request aborted by user';
+  }
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const isFailedToFetch = rawMsg.toLowerCase().includes('failed to fetch');
+
+  if (isFailedToFetch) {
+    if (originalUrl.includes('api.nvidia.com') || targetUrl.includes('/api/nvidia')) {
+      return `Network connection to NVIDIA NIM failed (${originalUrl}). If running locally, please restart your Vite dev server so the /api/nvidia proxy takes effect. Also ensure your network has internet reachability.`;
+    }
+    const isLocal = originalUrl.includes('localhost') || originalUrl.includes('127.0.0.1');
+    if (isLocal) {
+      return `Could not connect to local model server (${originalUrl}). Please ensure Ollama or LM Studio is running and accepting connections.`;
+    }
+    return `Network error connecting to endpoint (${originalUrl}): Failed to fetch. This may be caused by CORS restrictions, ad-blockers, or network reachability.`;
+  }
+
+  return `Network error connecting to endpoint (${originalUrl}): ${rawMsg}`;
 }
 
 export type OpenAiRole = 'system' | 'user' | 'assistant' | 'tool';
@@ -130,6 +370,18 @@ export function normalizeChatCompletionsUrl(endpointUrl?: string): string {
 }
 
 /**
+ * Resolves an external API endpoint to a local proxy route if required by browser CORS policy.
+ * Specifically, NVIDIA NIM (`https://integrate.api.nvidia.com`) does not supply CORS headers
+ * for browser origins, so it is transparently routed through Vite's `/api/nvidia` proxy.
+ */
+export function resolveProxyUrl(url: string): string {
+  if (typeof window !== 'undefined' && url.includes('integrate.api.nvidia.com')) {
+    return url.replace(/^https?:\/\/integrate\.api\.nvidia\.com/, '/api/nvidia');
+  }
+  return url;
+}
+
+/**
  * Extracts thinking/reasoning content whether emitted via <think> tags or reasoning fields.
  */
 export function parseOpenAiThinkingAndContent(
@@ -169,11 +421,14 @@ export async function sendChatMessageToOpenAiCompatible(
   options: SendOpenAiMessageOptions = {}
 ): Promise<{ content: string; thinking?: string; metrics: PerformanceMetrics }> {
   const url = normalizeChatCompletionsUrl(options.endpointUrl);
-  const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
-  const apiKey = options.apiKey || (isLocal ? '' : getOpenRouterApiKey());
+  const apiKey = resolveApiKeyForEndpoint(url, options.apiKey);
 
   if (!apiKey && url.includes('openrouter.ai')) {
     throw new Error('OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).');
+  }
+
+  if (!apiKey && url.includes('api.nvidia.com')) {
+    throw new Error('NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure the endpoint key in Settings.');
   }
 
   const openAiMessages: OpenAiMessage[] = [];
@@ -215,9 +470,10 @@ export async function sendChatMessageToOpenAiCompatible(
   const startTime = performance.now();
   let ttftMs: number | undefined;
 
+  const targetUrl = resolveProxyUrl(url);
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(targetUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
@@ -227,7 +483,8 @@ export async function sendChatMessageToOpenAiCompatible(
     if (err instanceof Error && err.name === 'AbortError') {
       throw err;
     }
-    throw new Error(`Network error connecting to endpoint (${url}): ${err instanceof Error ? err.message : String(err)}`);
+    const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
+    throw new Error(errMsg);
   }
 
   if (!response.ok) {
@@ -238,7 +495,11 @@ export async function sendChatMessageToOpenAiCompatible(
     } catch {
       errorDetail = response.statusText;
     }
-    throw new Error(`Provider API Error (${response.status}): ${errorDetail}`);
+    const parsed = parseProviderHttpError(response.status, errorDetail, url);
+    const finalMsg = parsed.suggestedAction
+      ? `Provider Rate Limit (${response.status}): ${parsed.message} ${parsed.suggestedAction}`
+      : `Provider API Error (${response.status}): ${errorDetail}`;
+    throw new Error(finalMsg);
   }
 
   if (!response.body) {
@@ -372,11 +633,17 @@ export async function sendOpenAiCompatibleWithTools(
 ): Promise<OpenAiWithToolsResult> {
   const url = normalizeChatCompletionsUrl(options.endpointUrl);
   const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
-  const apiKey = options.apiKey || (isLocal ? '' : getOpenRouterApiKey());
+  const apiKey = resolveApiKeyForEndpoint(url, options.apiKey);
   const model = options.model || (isLocal ? 'llama3.2' : 'nvidia/nemotron-3.5-lightning:free');
 
   if (!apiKey && url.includes('openrouter.ai')) {
-    const errorMsg = 'OpenRouter API key is required for Nemotron / OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).';
+    const errorMsg = 'OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).';
+    agentLogger.error('openAiCompatibleService', errorMsg);
+    throw new Error(errorMsg);
+  }
+
+  if (!apiKey && url.includes('api.nvidia.com')) {
+    const errorMsg = 'NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure the endpoint key in Settings.';
     agentLogger.error('openAiCompatibleService', errorMsg);
     throw new Error(errorMsg);
   }
@@ -436,9 +703,10 @@ export async function sendOpenAiCompatibleWithTools(
 
   const startTime = performance.now();
   let ttftMs: number | undefined;
+  const targetUrl = resolveProxyUrl(url);
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(targetUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify(requestPayload),
@@ -449,7 +717,7 @@ export async function sendOpenAiCompatibleWithTools(
       agentLogger.warn('openAiCompatibleService', 'Request aborted by user');
       throw err;
     }
-    const errMsg = `Network error connecting to endpoint (${url}): ${err instanceof Error ? err.message : String(err)}`;
+    const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
     agentLogger.error('openAiCompatibleService', errMsg);
     throw new Error(errMsg);
   }
@@ -462,9 +730,17 @@ export async function sendOpenAiCompatibleWithTools(
     } catch {
       errorDetail = response.statusText;
     }
-    const errorMsg = `Provider API Error (${response.status}): ${errorDetail}`;
-    agentLogger.error('openAiCompatibleService', errorMsg, { status: response.status, errorDetail });
-    throw new Error(errorMsg);
+    const parsed = parseProviderHttpError(response.status, errorDetail, url);
+    const finalMsg = parsed.suggestedAction
+      ? `Provider Rate Limit (${response.status}): ${parsed.message} ${parsed.suggestedAction}`
+      : `Provider API Error (${response.status}): ${errorDetail}`;
+
+    agentLogger.error('openAiCompatibleService', finalMsg, {
+      status: response.status,
+      errorDetail,
+      isDailyQuotaExhausted: parsed.isDailyQuotaExhausted,
+    });
+    throw new Error(finalMsg);
   }
 
   if (!response.body) {

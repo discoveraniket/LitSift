@@ -11,7 +11,7 @@ import {
   AgentPipelineStrategy,
   ModelProviderType,
 } from '../../types/agent';
-import { ToolStep, QUICK_MODELS, PerformanceMetrics } from '../../types/chat';
+import { ToolStep, PerformanceMetrics } from '../../types/chat';
 import {
   getRegisteredToolDefinitions,
   executeToolCall,
@@ -26,7 +26,8 @@ import {
   sendOpenAiCompatibleWithTools,
   OpenAiMessage,
   getLocalEndpointUrl,
-  getOpenRouterApiKey,
+  resolveApiKeyForEndpoint,
+  getAllAvailableModels,
 } from '../../services/openAiCompatibleService';
 import { getStrategyForModel } from '../strategies';
 import { agentLogger } from '../telemetry/logger';
@@ -70,7 +71,7 @@ export function resolveProviderForModel(modelId?: string, endpointUrl?: string):
   if (endpointUrl && endpointUrl.trim().length > 0) {
     return 'openai-compatible';
   }
-  const found = QUICK_MODELS.find((m) => m.id === modelId);
+  const found = getAllAvailableModels().find((m) => m.id === modelId);
   if (found) {
     return found.provider;
   }
@@ -165,7 +166,7 @@ export async function runAgentLoop(
     options.systemInstruction ||
     (strategy.getSystemPrompt ? strategy.getSystemPrompt(exposedTools) : strategy.systemPrompt);
 
-  const modelOption = QUICK_MODELS.find((m) => m.id === options.model);
+  const modelOption = getAllAvailableModels().find((m) => m.id === options.model);
   const endpointUrl = options.endpointUrl || modelOption?.endpointUrl;
   const provider = resolveProviderForModel(options.model, endpointUrl);
 
@@ -294,13 +295,14 @@ export async function runAgentLoop(
           onChunk: handleStreamChunk,
         });
       } else {
+        const effectiveEndpointUrl = endpointUrl || getLocalEndpointUrl();
         const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
         const result = await sendOpenAiCompatibleWithTools({
           messages: openAiMessages,
           tools: exposedTools,
           systemInstruction,
-          apiKey: options.apiKey || (endpointUrl?.includes('openrouter.ai') ? getOpenRouterApiKey() : undefined),
-          endpointUrl: endpointUrl || getLocalEndpointUrl(),
+          apiKey: options.apiKey || resolveApiKeyForEndpoint(effectiveEndpointUrl),
+          endpointUrl: effectiveEndpointUrl,
           model: options.model,
           signal: options.signal,
           onChunk: handleStreamChunk,

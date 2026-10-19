@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChatMessage, ChatSession, TimelineTurn, QUICK_MODELS } from '../types/chat';
+import { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
 import { sendChatMessageToGemini, DEFAULT_MODEL } from '../services/geminiService';
+import { getAllAvailableModels } from '../services/openAiCompatibleService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
@@ -48,7 +49,7 @@ export function useChat() {
   const [selectedModel, setSelectedModel] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(MODEL_STORAGE_KEY);
-      if (saved && QUICK_MODELS.some((m) => m.id === saved)) return saved;
+      if (saved && getAllAvailableModels().some((m) => m.id === saved)) return saved;
     } catch {
       // fallback
     }
@@ -68,13 +69,29 @@ export function useChat() {
 
   useEffect(() => {
     try {
-      if (selectedModel && QUICK_MODELS.some((m) => m.id === selectedModel)) {
+      if (selectedModel && getAllAvailableModels().some((m) => m.id === selectedModel)) {
         localStorage.setItem(MODEL_STORAGE_KEY, selectedModel);
       }
     } catch (e) {
       console.warn('Failed to persist selected model:', e);
     }
   }, [selectedModel]);
+
+  useEffect(() => {
+    const handleSwitch = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      if (customEvent.detail && getAllAvailableModels().some((m) => m.id === customEvent.detail)) {
+        setSelectedModel(customEvent.detail);
+        try {
+          localStorage.setItem(MODEL_STORAGE_KEY, customEvent.detail);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('litsift_switch_model', handleSwitch);
+    return () => window.removeEventListener('litsift_switch_model', handleSwitch);
+  }, []);
 
   const changeSelectedModel = useCallback((modelId: string) => {
     setSelectedModel(modelId);

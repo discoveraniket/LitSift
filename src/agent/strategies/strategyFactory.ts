@@ -4,9 +4,10 @@
  */
 
 import { AgentPipelineStrategy, ModelTier } from '../../types/agent';
-import { AIModelOption, QUICK_MODELS } from '../../types/chat';
+import { AIModelOption } from '../../types/chat';
 import { frontierDenseStrategy } from './FrontierDenseStrategy';
 import { localIterativeStrategy } from './LocalIterativeStrategy';
+import { getAllAvailableModels } from '../../services/openAiCompatibleService';
 
 /**
  * Returns the strategy singleton corresponding to a model tier.
@@ -34,8 +35,8 @@ export function getStrategyForModel(model?: string | AIModelOption): AgentPipeli
     return getStrategyByTier(model.tier);
   }
 
-  // Look up in quick models catalog
-  const found = QUICK_MODELS.find((m) => m.id === model);
+  // Look up in available models catalog (including custom presets)
+  const found = getAllAvailableModels().find((m) => m.id === model);
   if (found) {
     return getStrategyByTier(found.tier);
   }

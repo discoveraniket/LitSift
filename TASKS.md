@@ -323,6 +323,33 @@
 - [x] Task 48.3: Refactor `agentLoop.ts` to cleanly handle `AbortError` / `signal.aborted`, prevent subsequent tool chain execution, preserve already generated partial content, and mark the turn completed with `finishReason: 'aborted'` without raising red error alerts.
 - [x] Task 48.4: Verify complete build (`tsc -b && vite build`) and test immediate mid-flight cancellation during thinking streaming, content streaming, and multi-step tool calls.
 
+## Phase 49: Generic OpenAI-Compatible Endpoint, NVIDIA NIM Support & Graceful 429 Rate Limit Handling
+- [x] Task 49.1: Update `vite.config.ts` and `.env.example` to expose `NVIDIA_API_KEY` into Vite client environment (`import.meta.env.VITE_NVIDIA_API_KEY`).
+- [x] Task 49.2: Enhance `src/services/openAiCompatibleService.ts` to support generic endpoint API keys (`getGenericEndpointApiKey`, `setGenericEndpointApiKey`, `getEnvNvidiaApiKey`), auto-injecting authorization headers for non-local endpoints like NVIDIA NIM (`https://integrate.api.nvidia.com/v1`).
+- [x] Task 49.3: Implement structured HTTP 429 error diagnostics in `src/services/openAiCompatibleService.ts` and `src/agent/loop/agentLoop.ts`, detecting `free-models-per-day` exhaustion and distinguishing temporary burst limits from hard quota caps.
+- [x] Task 49.4: Update `src/components/settings/SettingsPage.tsx` with generic endpoint key input, environment detection badge (`✓ Detected NVIDIA_API_KEY in environment`), and 1-click endpoint presets (Local Ollama, NVIDIA NIM, OpenRouter).
+- [x] Task 49.5: Add NVIDIA NIM (`nvidia/llama-3.1-nemotron-70b-instruct`) into `src/types/chat.ts` (`QUICK_MODELS`) and verify model selector popover displays it with proper tier badge.
+- [x] Task 49.6: Update `src/components/chat/AgentTurnItem.tsx` error banner to provide actionable guidance and a 1-click model switch button when a 429 quota exhaustion is detected.
+- [x] Task 49.7: Verify complete build (`tsc -b && vite build`) and test endpoint switching, NVIDIA NIM dispatch with detected key, and 429 handling.
+
+## Phase 50: Custom Model Definition, Saved Presets & Minimalist Model Selector UI
+- [x] Task 50.1: Remove right-side provider badges from `src/components/chat/ModelSelectorPopover.tsx` to restore simple, clean text rows with checkmarks.
+- [x] Task 50.2: Define `SavedModelPreset` interface and storage helpers (`getSavedModelPresets()`, `saveModelPreset()`, `deleteModelPreset()`, `getActiveCustomModelId()`, `setActiveCustomModelId()`) in `src/services/openAiCompatibleService.ts`.
+- [x] Task 50.3: Implement the "Saved Custom Models" manager in `src/components/settings/SettingsPage.tsx` (inputs for model ID and friendly name, "Save Preset" button, and saved list with 1-click activate and delete).
+- [x] Task 50.4: Integrate saved model presets dynamically into `src/components/chat/ModelSelectorPopover.tsx` and `src/hooks/useChat.ts`, allowing instant 1-click selection from the chat popover.
+- [x] Task 50.5: Update `src/agent/loop/agentLoop.ts` and `src/agent/strategies/strategyFactory.ts` to resolve custom model presets and their associated endpoints during agent execution.
+- [x] Task 50.6: Wire "Configure Models..." button in `ModelSelectorPopover.tsx` to open or focus the Settings tab in the central editor.
+- [x] Task 50.7: Verify complete build (`tsc -b && vite build`) and test saving custom model presets (e.g. `nvidia/nemotron-3.5-lightning-30b-a3b`), selecting them in chat, and verifying clean popover aesthetics.
+
+## Phase 51: Vite Dev Proxy for NVIDIA NIM & CORS Resolution
+- [x] Task 51.1: Configure `/api/nvidia` proxy in `vite.config.ts` (`server.proxy` and `preview.proxy`) pointing to `https://integrate.api.nvidia.com` with `changeOrigin: true` and path rewriting.
+- [x] Task 51.2: Implement `resolveProxyUrl()` in `src/services/openAiCompatibleService.ts` to transparently route `https://integrate.api.nvidia.com` calls through `/api/nvidia` in browser mode across completions, tool calling, and models inspection.
+- [x] Task 51.3: Update network error handling in `src/services/openAiCompatibleService.ts` to detect `Failed to fetch` and provide clear diagnostic advice for CORS and endpoint reachability.
+- [x] Task 51.4: Verify complete build (`tsc -b && vite build`) and test proxy path resolution and dispatching.
+
+
+
+
 
 
 

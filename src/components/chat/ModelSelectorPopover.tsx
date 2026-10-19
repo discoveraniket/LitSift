@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Check, Settings } from 'lucide-react';
-import { QUICK_MODELS, AIModelOption } from '../../types/chat';
+import { AIModelOption } from '../../types/chat';
+import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT } from '../../services/openAiCompatibleService';
 
 interface ModelSelectorPopoverProps {
   selectedModelId: string;
@@ -14,7 +15,16 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   onClose,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [availableModels, setAvailableModels] = useState<AIModelOption[]>(getAllAvailableModels);
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleSavedChange = () => {
+      setAvailableModels(getAllAvailableModels());
+    };
+    window.addEventListener(SAVED_MODELS_CHANGE_EVENT, handleSavedChange);
+    return () => window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handleSavedChange);
+  }, []);
 
   // Outside click & Escape listener
   useEffect(() => {
@@ -38,7 +48,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
     };
   }, [onClose]);
 
-  const filteredModels = QUICK_MODELS.filter((m) =>
+  const filteredModels = availableModels.filter((m) =>
     m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     m.id.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -66,7 +76,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         <span className="w-4 flex items-center justify-center flex-shrink-0 mr-2 text-white">
           {isSelected && <Check className="w-3.5 h-3.5" />}
         </span>
-        <span className="truncate">{model.name}</span>
+        <span className="truncate flex-1">{model.name}</span>
       </button>
     );
   };

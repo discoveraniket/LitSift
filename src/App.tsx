@@ -158,6 +158,7 @@ export const App: React.FC = () => {
       setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
     }
     setActiveTabId('settings');
+    setIsSecondaryMaximized(false);
   };
 
   // Close Tab Handler

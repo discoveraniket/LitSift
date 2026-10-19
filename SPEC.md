@@ -181,6 +181,39 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Graceful Termination & Data Preservation**: User cancellation is caught cleanly without displaying false-positive red API error banners; already streamed thinking, content, and tool results are preserved in the conversation transcript.
     - **State Unlocking**: Both `isAgentExecuting` and `isLoading` are guaranteed to reset to `false` in `finally` blocks, immediately freeing the chat input for the next prompt.
 
+- **Story 35: Generic OpenAI-Compatible Endpoint, NVIDIA NIM Integration & Resilient 429 Handling**
+  - As a researcher utilizing diverse local, cloud, or specialized inference providers (e.g. NVIDIA NIM with free API credits, OpenRouter, or self-hosted vLLM),
+  - I want to configure a generic OpenAI-compatible endpoint URL and API key with automatic environment detection (`NVIDIA_API_KEY`), select NVIDIA models directly, and receive actionable guidance instead of raw cryptic failures when rate limits (HTTP 429) occur,
+  - So that I can seamlessly switch to high-performance free models and never get stranded when an external provider quota is exhausted.
+  - Acceptance Criteria:
+    - **Environment & Build Integration**: Expose `NVIDIA_API_KEY` through `vite.config.ts` (`import.meta.env.VITE_NVIDIA_API_KEY`) and `.env.example` so system environment variables are seamlessly recognized in-browser without manual copy-pasting.
+    - **Generic Endpoint & API Key Storage**: Support storing and retrieving a generic endpoint API key in `localStorage` (`litsift_generic_endpoint_api_key`) and detecting environment keys (`NVIDIA_API_KEY`, `OPENAI_API_KEY`, `GENERIC_ENDPOINT_API_KEY`) in `openAiCompatibleService.ts`.
+    - **Dynamic Endpoint Presets in Settings**: Provide intuitive preset options in `SettingsPage.tsx` (Local Ollama `http://localhost:11434/v1`, NVIDIA NIM `https://integrate.api.nvidia.com/v1`, OpenRouter `https://openrouter.ai/api/v1`, Custom) alongside API key inputs with active environment detection badges.
+    - **Direct NVIDIA NIM Model Availability**: Add NVIDIA NIM models (e.g. `nvidia/llama-3.1-nemotron-70b-instruct`) to `QUICK_MODELS` in `src/types/chat.ts` with direct endpoint routing.
+    - **Structured 429 Rate Limit Handling**: In `openAiCompatibleService.ts` and `agentLoop.ts`, intercept HTTP 429 responses and distinguish daily hard quota exhaustion (`free-models-per-day`) from temporary burst rate limits, returning clean, helpful guidance.
+    - **Actionable Chat UI Error Banner**: In `AgentTurnItem.tsx`, format 429 errors with an actionable suggestion (e.g., switch to Gemini or NVIDIA NIM) with a 1-click model switch button.
+
+- **Story 36: Custom Model Definition, Saved Presets in Settings & Minimalist Model Selector UI**
+  - As a researcher wishing to run custom or specialized models (e.g. `nvidia/nemotron-3.5-lightning-30b-a3b`, `meta/llama-3.3-70b-instruct`, or local Ollama tags),
+  - I want to freely specify and save custom model configurations in Settings for later quick use, and choose them from a clean, uncluttered model selector popover without distracting side badge tags,
+  - So that I can manage a personalized library of inference models and switch between them effortlessly during chat sessions.
+  - Acceptance Criteria:
+    - **Minimal Model Selector Popover**: Remove right-side badges ([Google AI], [NVIDIA], [OpenRouter]) from `ModelSelectorPopover.tsx`, displaying clean model titles alongside active selection checkmarks.
+    - **Saved Model Presets Storage**: Define `SavedModelPreset` (`{ id, name, modelId, endpointUrl?, tier? }`) persisted in `localStorage` (`litsift_saved_model_presets`).
+    - **Custom Model Management in Settings**: In `SettingsPage.tsx`, provide an intuitive "Saved Model Presets" manager allowing researchers to input a model ID (e.g. `nvidia/nemotron-3.5-lightning-30b-a3b`), optional friendly display name, and bind it to the active endpoint with an "Add Model Preset" action, alongside a list of existing saved models with delete and set-active controls.
+    - **Dynamic Quick Selection**: All saved model presets are dynamically surfaced in `ModelSelectorPopover.tsx` and `useChat.ts` for immediate 1-click selection during chat.
+    - **Execution Resolution**: In `agentLoop.ts`, resolve custom model presets so requests automatically use their associated endpoint URL, API key, and strategy tier.
+    - **Configure Models Action**: Ensure clicking "Configure Models..." in the popover opens or focuses the Settings tab directly.
+
+- **Story 37: Vite Dev Server Proxy for NVIDIA NIM & CORS-Restricted Endpoints**
+  - As a researcher using hosted NVIDIA NIM models directly from the LitSift2 browser workbench,
+  - I want requests to `https://integrate.api.nvidia.com` to be seamlessly proxied through the local Vite development server,
+  - So that browser Cross-Origin Resource Sharing (CORS) preflight blocks (`Failed to fetch`) are eliminated without requiring manual browser flag overrides or third-party extensions.
+  - Acceptance Criteria:
+    - **Vite Server & Preview Proxy**: In `vite.config.ts`, configure `/api/nvidia` proxy rules targeting `https://integrate.api.nvidia.com` with `changeOrigin: true` and path rewriting.
+    - **Transparent URL Rewriting**: In `src/services/openAiCompatibleService.ts`, transparently resolve `https://integrate.api.nvidia.com` endpoints to `/api/nvidia` in browser mode across streaming chat completions, tool calling, and models inspection.
+    - **Clear Network & CORS Diagnostics**: If an endpoint fails to fetch, provide actionable error messaging indicating whether a CORS block or connection failure occurred.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)
