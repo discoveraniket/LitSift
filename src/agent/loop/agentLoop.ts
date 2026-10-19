@@ -1,17 +1,15 @@
 /**
- * Multi-Turn ReAct Agent Loop for Idea Crystallization.
- * Coordinates between the LLM inference provider and the local Tool Registry.
+ * Multi-Turn ReAct Agent Loop for LitSift2.
+ * Coordinates iterative tool execution and inference with telemetry logging.
  */
 
 import {
   AgentLoopEvent,
-  ConceptCanvas,
-  CrystallizedDocument,
   ToolCallInvocation,
 } from '../../types/agent';
-import { StagedProposal, ToolStep } from '../../types/chat';
+import { ToolStep } from '../../types/chat';
 import {
-  CRYSTALLIZER_TOOL_DEFINITIONS,
+  TOOL_DEFINITIONS,
   executeToolCall,
   ToolExecutionContext,
 } from '../tools/registry';
@@ -26,38 +24,42 @@ export interface RunAgentLoopOptions {
   model?: string;
   signal?: AbortSignal;
   maxIterations?: number;
-  canvas: ConceptCanvas;
-  proposals: StagedProposal[];
+  systemInstruction?: string;
+  context?: ToolExecutionContext;
   onEvent: (event: AgentLoopEvent) => void;
 }
 
 export interface AgentLoopResult {
   finalContent: string;
   thinking?: string;
-  canvas: ConceptCanvas;
-  proposals: StagedProposal[];
-  crystallizedDoc?: CrystallizedDocument;
   toolSteps: ToolStep[];
   followUpChips?: string[];
   finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted';
 }
 
+function mapToolToBadge(name: string): string {
+  return `tool:${name}`;
+}
+
+function mapToolToIcon(name: string): ToolStep['iconType'] {
+  if (name.includes('search') || name.includes('query')) return 'search';
+  if (name.includes('read') || name.includes('doc') || name.includes('file')) return 'code';
+  if (name.includes('terminal') || name.includes('shell')) return 'terminal';
+  return 'tool';
+}
+
 /**
  * Execute the iterative ReAct loop.
  */
-export async function runCrystallizerAgentLoop(
+export async function runAgentLoop(
   history: GeminiContentMessage[],
   userPrompt: string,
   options: RunAgentLoopOptions
 ): Promise<AgentLoopResult> {
   const maxIterations = options.maxIterations || 5;
-  let activeCanvas = { ...options.canvas };
-  let activeProposals = [...options.proposals];
-  let crystallizedDoc: CrystallizedDocument | undefined;
-  let followUpChips: string[] = [];
+  const followUpChips: string[] = [];
   const toolSteps: ToolStep[] = [];
 
-  // Build the conversation transcript for multi-turn Gemini API
   const conversationMessages: GeminiContentMessage[] = [
     ...history,
     { role: 'user', parts: [{ text: userPrompt }] },
@@ -72,9 +74,6 @@ export async function runCrystallizerAgentLoop(
       return {
         finalContent: accumulatedContent,
         thinking: accumulatedThinking,
-        canvas: activeCanvas,
-        proposals: activeProposals,
-        crystallizedDoc,
         toolSteps,
         followUpChips,
         finishReason: 'aborted',
@@ -89,44 +88,15 @@ export async function runCrystallizerAgentLoop(
       maxSteps: maxIterations,
     });
 
-    const executionContext: ToolExecutionContext = {
-      canvas: activeCanvas,
-      proposals: activeProposals,
-      onCanvasUpdate: (updated) => {
-        activeCanvas = updated;
-        agentLogger.tool('agentLoop', 'Canvas state updated', updated);
-        options.onEvent({ type: 'canvas_updated', canvas: updated });
-      },
-      onProposalStage: (prop) => {
-        activeProposals.push(prop);
-        agentLogger.tool('agentLoop', `Proposal staged: ${prop.title}`);
-        options.onEvent({ type: 'proposal_staged', proposal: prop });
-      },
-      onFollowUps: (chips) => {
-        followUpChips = chips;
-        agentLogger.tool('agentLoop', `Follow-up branch chips received (${chips.length})`, chips);
-        options.onEvent({ type: 'follow_ups', chips });
-      },
-      onDiagnosticInquiry: (questions) => {
-        agentLogger.tool('agentLoop', `Diagnostic questions received (${questions.length})`, questions);
-        options.onEvent({ type: 'diagnostic_inquiry', questions });
-      },
-      onDocumentCrystallize: (doc) => {
-        crystallizedDoc = doc;
-        agentLogger.tool('agentLoop', `Document crystallized: ${doc.targetFileName}`);
-        options.onEvent({ type: 'document_crystallized', document: doc });
-      },
-    };
-
     let stepResponse;
     try {
       stepResponse = await sendGeminiWithTools({
         messages: conversationMessages,
-        tools: CRYSTALLIZER_TOOL_DEFINITIONS,
+        tools: TOOL_DEFINITIONS,
+        systemInstruction: options.systemInstruction,
         apiKey: options.apiKey,
         model: options.model,
         signal: options.signal,
-        activeCanvas,
       });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -135,9 +105,6 @@ export async function runCrystallizerAgentLoop(
       return {
         finalContent: accumulatedContent,
         thinking: accumulatedThinking,
-        canvas: activeCanvas,
-        proposals: activeProposals,
-        crystallizedDoc,
         toolSteps,
         followUpChips,
         finishReason: 'blocked',
@@ -161,9 +128,6 @@ export async function runCrystallizerAgentLoop(
       return {
         finalContent: accumulatedContent,
         thinking: accumulatedThinking,
-        canvas: activeCanvas,
-        proposals: activeProposals,
-        crystallizedDoc,
         toolSteps,
         followUpChips,
         finishReason: 'completed',
@@ -210,11 +174,11 @@ export async function runCrystallizerAgentLoop(
       });
 
       const startTime = performance.now();
-      const execResult = executeToolCall(
+      const execResult = await executeToolCall(
         toolCall.id,
         toolCall.name,
         toolCall.args,
-        executionContext
+        options.context
       );
       const elapsed = Math.round(performance.now() - startTime);
 
@@ -249,41 +213,8 @@ export async function runCrystallizerAgentLoop(
   return {
     finalContent: accumulatedContent,
     thinking: accumulatedThinking,
-    canvas: activeCanvas,
-    proposals: activeProposals,
-    crystallizedDoc,
     toolSteps,
     followUpChips,
     finishReason: 'max_iterations',
   };
-}
-
-function mapToolToBadge(name: string): string {
-  switch (name) {
-    case 'probe_assumptions':
-      return 'spar:probe_assumptions';
-    case 'update_concept_canvas':
-      return 'canvas:update_state';
-    case 'propose_document_section':
-      return 'stage:propose_section';
-    case 'crystallize_document':
-      return 'dossier:crystallize';
-    default:
-      return `tool:${name}`;
-  }
-}
-
-function mapToolToIcon(name: string): ToolStep['iconType'] {
-  switch (name) {
-    case 'probe_assumptions':
-      return 'bolt';
-    case 'update_concept_canvas':
-      return 'tool';
-    case 'propose_document_section':
-      return 'code';
-    case 'crystallize_document':
-      return 'terminal';
-    default:
-      return 'tool';
-  }
 }

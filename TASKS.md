@@ -254,6 +254,28 @@
 - [x] Task 39.6: Verify complete build (`tsc -b && vite build`) and test in browser (column deletion, left row delete button on hover, drag-and-drop column reordering, column width resizing, horizontal scrolling, and compact row height).
 - [x] Task 39.7: Lock row index `#` and `+` column widths strictly to compact fixed sizes (36px) via `<colgroup>` and trailing space-absorber filler column to prevent auto-expanding.
 
+## Phase 40: Legacy Idea Crystallizer Purge & Clean Agent Architecture
+- [x] Task 40.1: Remove legacy Crystallizer tool definitions and handlers from `src/agent/tools/registry.ts`, establishing a clean, modular tool registry structure for LitSift2.
+- [x] Task 40.2: Cleanse `src/types/agent.ts` and `src/types/chat.ts` to remove `ConceptCanvas`, `CrystallizedDocument`, `DiagnosticQuestion`, and legacy crystallization events, keeping clean agent execution and tool calling types.
+- [x] Task 40.3: Update `src/services/geminiService.ts` to remove `SOCRATIC_SYSTEM_PROMPT`, personas, and `activeCanvas`, establishing a neutral, clean-state baseline prompt and tool-calling execution.
+- [x] Task 40.4: Refactor `src/agent/loop/agentLoop.ts` and `src/hooks/useAgent.ts` into a clean, decoupled agent loop and hook.
+- [x] Task 40.5: Clean up chat components (`ChatContainer.tsx`, `AgentTimelineStream.tsx`, remove/retire obsolete components `ActiveInquiryForm.tsx`, `SocraticInquiryGroup.tsx`, `StagedProposalCard.tsx`) and clean up `App.tsx` and `SecondarySideBar.tsx` references.
+- [x] Task 40.6: Verify complete build (`tsc -b && vite build`) and confirm clean chat and telemetry execution.
+
+## Phase 41: Dual-Pipeline Foundation & Multi-Provider Abstraction
+- [x] Task 41.1: Define Model Tiering & Strategy Types in `src/types/agent.ts` and `src/types/chat.ts` (model tiers `'frontier'` | `'local'`, provider types `'gemini'` | `'openai-compatible'`, and `AgentPipelineStrategy` interface).
+- [ ] Task 41.2: Implement OpenAI-Compatible Provider Client in `src/services/openAiCompatibleService.ts` supporting standard `/v1/chat/completions` with streaming and tool calling (compatible with Ollama, LM Studio, and OpenRouter).
+- [ ] Task 41.3: Implement the Strategy Layer in `src/agent/strategies/`:
+  - `FrontierDenseStrategy.ts`: Low-turn cap (max 3), token-dense instructions, bulk tool exposure.
+  - `LocalIterativeStrategy.ts`: High-turn cap (max 25), step-by-step instructions, granular tool exposure.
+  - Strategy resolver factory mapping the active model setting to its respective strategy.
+- [ ] Task 41.4: Refactor `src/agent/loop/agentLoop.ts` to execute via the active strategy and provider dispatcher rather than hardcoding Gemini.
+- [ ] Task 41.5: Wire Settings & Model Selector UI:
+  - Add Local Provider Endpoint input (default `http://localhost:11434/v1`) and OpenRouter Key in `src/components/settings/SettingsPage.tsx`.
+  - Update `src/components/chat/ModelSelectorPopover.tsx` to group models by tier (`Frontier Cloud` vs `Local / Fast`) with visual pill badges.
+- [ ] Task 41.6: Verify complete build (`tsc -b && vite build`) and test provider dispatch against both Gemini and a local OpenAI-compatible endpoint.
+
+
 
 
 

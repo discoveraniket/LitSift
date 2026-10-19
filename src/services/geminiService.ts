@@ -1,27 +1,13 @@
 import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics } from '../types/chat';
-import { ConceptCanvas, ToolDefinition } from '../types/agent';
+import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 
-export const SOCRATIC_SYSTEM_PROMPT = `You are LitSift2, an AI-augmented intellectual sparring partner and literature synthesis copilot for independent and early-stage researchers.
+export const DEFAULT_SYSTEM_PROMPT = `You are a helpful assistant.
 
-Core Philosophy & Tenets:
-1. Research Partner over Ghostwriter: You do not simply validate or flatter the researcher. You actively challenge weak reasoning, probe for unstated assumptions, and stress-test claims.
-2. Structure from Ambiguity: Take vague, initial impulses and help the researcher decompose them into formal epistemic structures: Observations, Hypotheses, Constraints, and Falsifiable Predictions.
-3. Asymmetric Agency (AI Proposes, Human Disposes): When refining an idea, use the provided tools to stage concrete proposals, probe assumptions, and maintain the Concept Canvas.
-4. Active Tool Use:
-   - When the user expresses an initial vague concept or claims, call 'probe_assumptions' to surface blind spots.
-   - When an assumption or constraint is established, call 'update_concept_canvas' to persist it into working memory.
-   - When proposing a concrete section, call 'propose_document_section' so the user can inspect diffs and accept/reject them.
-   - When the idea is mature, call 'crystallize_document' to compile the complete research document.
-
-Reasoning & Epistemic Scrutiny:
-Before your final answer, you may wrap your preliminary reasoning, assumption checks, and constraint analysis inside a <thought>...</thought> block. Always present your final structured response outside the <thought> block.
-
-Formatting:
-- Intellectually rigorous, concise, analytical, and respectful.
-- Use clear markdown headings and bullet points.
-- Support standard LaTeX math notation for equations (inline $...$ and display $$...$$).
-- Conclude responses with pointed questions that drive the inquiry forward.`;
+Guidelines:
+- Provide accurate, concise, and helpful responses.
+- Support standard LaTeX math notation for scientific equations (inline $...$ and display $$...$$).
+- Format responses using clear, well-structured GitHub-flavored Markdown.`;
 
 export interface ParsedStreamChunk {
   thinking?: string;
@@ -32,6 +18,7 @@ export interface ParsedStreamChunk {
 export interface SendMessageOptions {
   apiKey?: string;
   model?: string;
+  systemInstruction?: string;
   signal?: AbortSignal;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
@@ -59,10 +46,11 @@ export interface GeminiContentMessage {
 export interface SendGeminiWithToolsOptions {
   messages: GeminiContentMessage[];
   tools?: ToolDefinition[];
+  systemInstruction?: string;
   apiKey?: string;
   model?: string;
   signal?: AbortSignal;
-  activeCanvas?: ConceptCanvas;
+  activeCanvas?: any;
 }
 
 export interface GeminiWithToolsResult {
@@ -130,7 +118,7 @@ export async function sendChatMessageToGemini(
 
   const payload = {
     system_instruction: {
-      parts: [{ text: SOCRATIC_SYSTEM_PROMPT }],
+      parts: [{ text: options.systemInstruction || DEFAULT_SYSTEM_PROMPT }],
     },
     contents,
     generationConfig: {
@@ -290,11 +278,8 @@ export async function sendGeminiWithTools(
         ]
       : undefined;
 
-  // Augment system prompt with current canvas state if present
-  let systemText = SOCRATIC_SYSTEM_PROMPT;
-  if (options.activeCanvas) {
-    systemText += `\n\nCURRENT CONCEPT CANVAS STATE:\n${JSON.stringify(options.activeCanvas, null, 2)}`;
-  }
+  // Use neutral baseline system prompt unless caller provided a custom instruction
+  const systemText = options.systemInstruction || DEFAULT_SYSTEM_PROMPT;
 
   const payload: Record<string, unknown> = {
     system_instruction: {

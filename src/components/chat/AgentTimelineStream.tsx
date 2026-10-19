@@ -11,8 +11,6 @@ interface AgentTimelineStreamProps {
   onEmptyStateAction?: () => void;
   onSelectChip?: (chip: string) => void;
   onDeleteTurn?: (id: string) => void;
-  onAcceptProposal?: (id: string) => void;
-  onRejectProposal?: (id: string) => void;
 }
 
 export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
@@ -21,8 +19,6 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
   onEmptyStateAction,
   onSelectChip,
   onDeleteTurn,
-  onAcceptProposal,
-  onRejectProposal,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -78,8 +74,6 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
               turn={turn as AgentTurn}
               onSelectChip={onSelectChip}
               onDelete={onDeleteTurn}
-              onAcceptProposal={onAcceptProposal}
-              onRejectProposal={onRejectProposal}
             />
           );
         })}
@@ -88,7 +82,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
         {isLoading && (turns[turns.length - 1]?.role === 'user' || turns[turns.length - 1]?.kind === 'user') && (
           <div className="flex items-center space-x-2 text-[#858585] text-xs py-2">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
-            <span>Generating agentic action plan...</span>
+            <span>Agent is working...</span>
           </div>
         )}
 

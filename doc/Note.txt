@@ -1,0 +1,4 @@
+Workspace Context Awareness (giving the agent awareness of the active folder, library files, and open paper tab)?
+Literature Search & Ingestion Tool (agent searches Europe PMC / Open Access and downloads papers into the workspace)?
+Paper Reading / Section Inspection Tool (agent reads active paper content or .litsift/llm/{id}.llm.txt)?
+Data Grid Extraction Tool (agent extracts observations and populates columns/rows in the Data Grid)?

@@ -26,7 +26,7 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({ onActionClick })
 
       <div>
         <h3 className="text-sm font-semibold text-white">
-          Research with Agent
+          LitSift Research Assistant
         </h3>
         <p className="text-xs text-[#858585] mt-1">
           AI responses may be inaccurate
@@ -35,9 +35,11 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({ onActionClick })
           onClick={onActionClick}
           className="text-xs text-[#3794ff] hover:underline cursor-pointer mt-2 leading-relaxed block max-w-[260px] mx-auto"
         >
-          Pose a research idea to begin Socratic interrogation.
+          Ask questions about papers, methodology, or data extraction.
         </button>
       </div>
     </div>
   );
 };
+
+export default ChatEmptyState;

@@ -26,19 +26,6 @@ export interface ToolStep {
   output?: string;
 }
 
-export interface DiffLine {
-  type: 'add' | 'remove' | 'context';
-  text: string;
-}
-
-export interface StagedProposal {
-  id: string;
-  title: string;             // e.g. "Core Research Constraint"
-  target?: string;           // e.g. "Project Dossier / Scope Boundaries"
-  diffLines: DiffLine[];
-  status?: 'pending' | 'accepted' | 'rejected';
-}
-
 export interface UserTurn {
   id: string;
   kind: 'user';
@@ -66,7 +53,6 @@ export interface AgentTurn {
   thinking?: string;
   content: string;
   prompt?: string;
-  proposals?: StagedProposal[];
   followUpChips?: string[];
   metrics?: PerformanceMetrics;
   error?: string;
@@ -74,7 +60,7 @@ export interface AgentTurn {
 
 export type TimelineTurn = UserTurn | AgentTurn;
 
-// Unified message type providing seamless compatibility across legacy and agentic turns
+// Unified message type providing seamless compatibility across turns
 export interface ChatMessage {
   id: string;
   kind?: 'user' | 'agent';
@@ -87,7 +73,6 @@ export interface ChatMessage {
   error?: string;
   metrics?: PerformanceMetrics;
   toolSteps?: ToolStep[];
-  proposals?: StagedProposal[];
   followUpChips?: string[];
   contextPills?: ContextPill[];
 }
@@ -101,13 +86,18 @@ export interface ChatSession {
   messages?: ChatMessage[];
 }
 
+import type { ModelTier, ModelProviderType } from './agent';
+
 export interface AIModelOption {
   id: string;
   name: string;
-  provider: 'gemini' | 'mock';
+  tier: ModelTier;
+  provider: ModelProviderType;
   description?: string;
   isDefault?: boolean;
+  contextWindow?: number;
   tag?: string;
+  endpointUrl?: string;
 }
 
 export const DEFAULT_MODEL_ID = 'gemini-3.1-flash-lite';
@@ -115,27 +105,52 @@ export const DEFAULT_MODEL_ID = 'gemini-3.1-flash-lite';
 export const QUICK_MODELS: AIModelOption[] = [
   {
     id: 'auto',
-    name: 'Auto',
+    name: 'Auto (Gemini Flash)',
+    tier: 'frontier',
     provider: 'gemini',
-    description: 'Automatically routes to default research model',
+    description: 'Cloud frontier model with large context window',
   },
   {
     id: 'gemini-3.1-flash-lite',
-    name: 'gemini-3.1-flash-lite',
+    name: 'Gemini 3.1 Flash Lite',
+    tier: 'frontier',
     provider: 'gemini',
     isDefault: true,
-    description: 'Default fast responsive research model',
-  },
-  {
-    id: 'gemini-3.5-flash-lite',
-    name: 'gemini-3.5-flash-lite',
-    provider: 'gemini',
-    description: 'Balanced speed and synthesis depth',
+    description: 'Fast cloud frontier model (1M context)',
+    contextWindow: 1_000_000,
   },
   {
     id: 'gemini-3.8-flash',
-    name: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
+    tier: 'frontier',
     provider: 'gemini',
-    description: 'Advanced reasoning and hypothesis testing',
+    description: 'Advanced reasoning cloud frontier model (1M+ context)',
+    contextWindow: 1_000_000,
+  },
+  {
+    id: 'ollama-local',
+    name: 'Ollama (Local)',
+    tier: 'local',
+    provider: 'openai-compatible',
+    description: 'Local execution via Ollama (32k context, unlimited RPM)',
+    contextWindow: 32_768,
+    endpointUrl: 'http://localhost:11434/v1',
+  },
+  {
+    id: 'lmstudio-local',
+    name: 'LM Studio (Local)',
+    tier: 'local',
+    provider: 'openai-compatible',
+    description: 'Local execution via LM Studio (32k context, unlimited RPM)',
+    contextWindow: 32_768,
+    endpointUrl: 'http://localhost:1234/v1',
+  },
+  {
+    id: 'openrouter-frontier',
+    name: 'OpenRouter (Frontier)',
+    tier: 'frontier',
+    provider: 'openai-compatible',
+    description: 'Cloud frontier models via OpenRouter OpenAI endpoint',
+    endpointUrl: 'https://openrouter.ai/api/v1',
   },
 ];

@@ -667,16 +667,6 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
     setActiveTabId(newId);
   };
 
-  const handleDocumentCrystallized = (doc: { targetFileName: string; markdownContent: string; id: string }) => {
-    const newTab: EditorTab = {
-      id: doc.id,
-      title: doc.targetFileName,
-      content: doc.markdownContent,
-    };
-    setOpenTabs((prev) => [...prev.filter((t) => t.id !== 'welcome' && t.id !== newTab.id), newTab]);
-    setActiveTabId(newTab.id);
-  };
-
   // Mouse drag resize event listeners
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -871,7 +861,6 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
               isMaximized={isSecondaryMaximized}
               onToggleMaximize={() => setIsSecondaryMaximized(!isSecondaryMaximized)}
               onClose={() => setIsSecondarySidebarOpen(false)}
-              onDocumentCrystallized={handleDocumentCrystallized}
               onResizeStart={(e) => {
                 e.preventDefault();
                 isDraggingSecondary.current = true;

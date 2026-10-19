@@ -1,96 +1,29 @@
 /**
- * Agent Hook: Coordinates the Idea Crystallizer ReAct Loop,
- * Concept Canvas state, Staged Proposals, and Document Crystallization.
+ * Agent Hook for LitSift2.
+ * Coordinates execution of the multi-turn ReAct agent loop
+ * against the workspace and tool registry.
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { ConceptCanvas, CrystallizedDocument, DiagnosticQuestion } from '../types/agent';
-import { StagedProposal, TimelineTurn, ChatMessage } from '../types/chat';
-import { runCrystallizerAgentLoop } from '../agent/loop/agentLoop';
+import { TimelineTurn, ChatMessage } from '../types/chat';
+import { runAgentLoop } from '../agent/loop/agentLoop';
 import { GeminiContentMessage } from '../services/geminiService';
-
-const CANVAS_STORAGE_KEY = 'litsift2_concept_canvas_v1';
-
-function createInitialCanvas(): ConceptCanvas {
-  return {
-    knownConstraints: [],
-    openAmbiguities: [],
-    nonGoals: [],
-    status: 'drafting',
-    lastUpdated: Date.now(),
-  };
-}
+import { ToolExecutionContext } from '../agent/tools/registry';
 
 export interface UseAgentOptions {
-  onDocumentCrystallized?: (doc: CrystallizedDocument) => void;
+  context?: ToolExecutionContext;
+  systemInstruction?: string;
 }
 
 export function useAgent(options: UseAgentOptions = {}) {
-  const [canvas, setCanvas] = useState<ConceptCanvas>(() => {
-    try {
-      const saved = localStorage.getItem(CANVAS_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return createInitialCanvas();
-  });
-
-  const [proposals, setProposals] = useState<StagedProposal[]>([]);
-  const [activeQuestions, setActiveQuestions] = useState<DiagnosticQuestion[]>([]);
-  const [crystallizedDoc, setCrystallizedDoc] = useState<CrystallizedDocument | null>(null);
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const saveCanvas = useCallback((next: ConceptCanvas) => {
-    setCanvas(next);
-    try {
-      localStorage.setItem(CANVAS_STORAGE_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.warn('Failed to persist canvas:', e);
+  const abortExecution = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
     }
-  }, []);
-
-  const resetCanvas = useCallback(() => {
-    const fresh = createInitialCanvas();
-    saveCanvas(fresh);
-    setProposals([]);
-    setActiveQuestions([]);
-    setCrystallizedDoc(null);
-  }, [saveCanvas]);
-
-  const dismissQuestions = useCallback(() => {
-    setActiveQuestions([]);
-  }, []);
-
-  const handleAcceptProposal = useCallback(
-    (proposalId: string) => {
-      setProposals((prev) =>
-        prev.map((p) => (p.id === proposalId ? { ...p, status: 'accepted' } : p))
-      );
-
-      // Find proposal and update canvas
-      const targetProposal = proposals.find((p) => p.id === proposalId);
-      if (targetProposal) {
-        const addedTexts = targetProposal.diffLines
-          .filter((l) => l.type === 'add')
-          .map((l) => l.text);
-
-        const updatedCanvas: ConceptCanvas = {
-          ...canvas,
-          knownConstraints: [...canvas.knownConstraints, ...addedTexts],
-          lastUpdated: Date.now(),
-        };
-        saveCanvas(updatedCanvas);
-      }
-    },
-    [canvas, proposals, saveCanvas]
-  );
-
-  const handleRejectProposal = useCallback((proposalId: string) => {
-    setProposals((prev) =>
-      prev.map((p) => (p.id === proposalId ? { ...p, status: 'rejected' } : p))
-    );
   }, []);
 
   const executeAgentTurn = useCallback(
@@ -105,7 +38,6 @@ export function useAgent(options: UseAgentOptions = {}) {
       abortControllerRef.current = controller;
 
       try {
-        // Convert existing chat turns to Gemini transcript format
         const history: GeminiContentMessage[] = currentMessages
           .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
           .map((m) => ({
@@ -113,12 +45,11 @@ export function useAgent(options: UseAgentOptions = {}) {
             parts: [{ text: m.content || m.prompt || '' }],
           }));
 
-        await runCrystallizerAgentLoop(history, userPrompt, {
-          apiKey: undefined,
+        await runAgentLoop(history, userPrompt, {
           model: modelId,
           signal: controller.signal,
-          canvas,
-          proposals,
+          systemInstruction: options.systemInstruction,
+          context: options.context,
           onEvent: (event) => {
             switch (event.type) {
               case 'thinking':
@@ -148,32 +79,11 @@ export function useAgent(options: UseAgentOptions = {}) {
                 }));
                 break;
 
-              case 'canvas_updated':
-                saveCanvas(event.canvas);
-                break;
-
-              case 'proposal_staged':
-                setProposals((prev) => [...prev, event.proposal]);
-                onUpdateAgentTurn((t) => ({
-                  ...t,
-                  proposals: [...(t.proposals || []), event.proposal],
-                }));
-                break;
-
               case 'follow_ups':
                 onUpdateAgentTurn((t) => ({
                   ...t,
                   followUpChips: event.chips,
                 }));
-                break;
-
-              case 'diagnostic_inquiry':
-                setActiveQuestions(event.questions);
-                break;
-
-              case 'document_crystallized':
-                setCrystallizedDoc(event.document);
-                options.onDocumentCrystallized?.(event.document);
                 break;
 
               case 'complete':
@@ -191,19 +101,12 @@ export function useAgent(options: UseAgentOptions = {}) {
         abortControllerRef.current = null;
       }
     },
-    [canvas, proposals, saveCanvas, options]
+    [options.context, options.systemInstruction]
   );
 
   return {
-    canvas,
-    proposals,
-    activeQuestions,
-    crystallizedDoc,
     isAgentExecuting,
-    resetCanvas,
-    dismissQuestions,
-    handleAcceptProposal,
-    handleRejectProposal,
     executeAgentTurn,
+    abortExecution,
   };
 }

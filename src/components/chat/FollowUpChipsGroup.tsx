@@ -1,12 +1,12 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 
-interface SocraticInquiryGroupProps {
+interface FollowUpChipsGroupProps {
   chips?: string[];
   onSelectChip?: (chip: string) => void;
 }
 
-export const SocraticInquiryGroup: React.FC<SocraticInquiryGroupProps> = ({
+export const FollowUpChipsGroup: React.FC<FollowUpChipsGroupProps> = ({
   chips,
   onSelectChip,
 }) => {
@@ -29,4 +29,4 @@ export const SocraticInquiryGroup: React.FC<SocraticInquiryGroupProps> = ({
   );
 };
 
-export default SocraticInquiryGroup;
+export default FollowUpChipsGroup;

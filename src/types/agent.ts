@@ -1,43 +1,42 @@
 /**
- * Core domain types for the LitSift2 Literature & Idea Crystallizer Agentic Engine.
- * Provides strict typing for the Concept Canvas, Tool System,
- * ReAct Agent Loop events, and synthesized documents.
+ * Core agent domain types for the LitSift2 Agentic Engine.
+ * Provides strict typing for the Tool System, ReAct Agent Loop events,
+ * and the Dual-Pipeline Model Tiering Strategy.
  */
 
-import type { StagedProposal, ToolStep } from './chat';
+import type { ToolStep } from './chat';
 
 /**
- * Structured epistemic canvas tracking the evolving state of a research idea.
+ * Model execution tiers for dual-pipeline routing.
+ * - 'frontier': Cloud frontier models with 1M+ context and strict RPM limits (Gemini, Claude, OpenRouter Frontier).
+ * - 'local': Local or high-throughput models with smaller context and unlimited free RPM (Ollama, LM Studio).
  */
-export interface ConceptCanvas {
-  /** The central premise or core value proposition */
-  coreHypothesis?: string;
-  /** Primary beneficiaries, personas, or target domain */
-  targetAudience?: string;
-  /** Hard technical, methodological, or operational constraints */
-  knownConstraints: string[];
-  /** Open questions, blind spots, or unresolved ambiguities */
-  openAmbiguities: string[];
-  /** Explicitly excluded scope or anti-features */
-  nonGoals: string[];
-  /** Progression status of the canvas */
-  status: 'drafting' | 'crystallized';
-  /** Last updated timestamp */
-  lastUpdated: number;
+export type ModelTier = 'frontier' | 'local';
+
+/**
+ * Supported provider API protocols.
+ */
+export type ModelProviderType = 'gemini' | 'openai-compatible';
+
+/**
+ * Strategy interface governing how the agent executes based on the active model tier.
+ */
+export interface AgentPipelineStrategy {
+  /** The model tier targeted by this strategy */
+  tier: ModelTier;
+  /** Maximum number of ReAct loop iterations allowed */
+  maxIterations: number;
+  /** Baseline system instructions tailored for the tier */
+  systemPrompt: string;
+  /** Filters or exposes tools appropriate for this execution tier */
+  filterTools: (availableTools: ToolDefinition[]) => ToolDefinition[];
+  /** Optional hook to format context payloads (e.g. bulk-packing documents for frontier) */
+  formatContextPrompt?: (context: Record<string, unknown>) => string;
 }
 
 /**
- * Supported core tool names for Idea Crystallization.
- */
-export type CrystallizerToolName =
-  | 'probe_assumptions'
-  | 'update_concept_canvas'
-  | 'propose_document_section'
-  | 'crystallize_document';
-
-/**
  * Parameter definition for tools, matching the JSON Schema format
- * required by LLM Function Calling (e.g., Google Gemini).
+ * required by LLM Function Calling.
  */
 export interface ToolPropertyDef {
   type: 'string' | 'number' | 'boolean' | 'array' | 'object';
@@ -61,7 +60,7 @@ export interface ToolParameterSchema {
  * Definition of an agent tool for model declaration.
  */
 export interface ToolDefinition {
-  name: CrystallizerToolName | string;
+  name: string;
   description: string;
   parameters: ToolParameterSchema;
 }
@@ -71,7 +70,7 @@ export interface ToolDefinition {
  */
 export interface ToolCallInvocation {
   id: string;
-  name: CrystallizerToolName | string;
+  name: string;
   args: Record<string, unknown>;
 }
 
@@ -87,16 +86,6 @@ export interface ToolExecutionResult {
 }
 
 /**
- * Discrete question for user calibration.
- */
-export interface DiagnosticQuestion {
-  id: string;
-  question: string;
-  placeholder?: string;
-  category?: string;
-}
-
-/**
  * Discrete events streamed by the ReAct Agent Loop during execution.
  */
 export type AgentLoopEvent =
@@ -104,22 +93,7 @@ export type AgentLoopEvent =
   | { type: 'thinking'; thinking: string }
   | { type: 'tool_call'; toolStep: ToolStep; invocation: ToolCallInvocation }
   | { type: 'tool_result'; toolStep: ToolStep; result: ToolExecutionResult }
-  | { type: 'canvas_updated'; canvas: ConceptCanvas }
-  | { type: 'proposal_staged'; proposal: StagedProposal }
-  | { type: 'follow_ups'; chips: string[] }
-  | { type: 'diagnostic_inquiry'; questions: DiagnosticQuestion[] }
   | { type: 'message_chunk'; text: string }
-  | { type: 'document_crystallized'; document: CrystallizedDocument }
-  | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' }
+  | { type: 'follow_ups'; chips: string[] }
+  | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted' }
   | { type: 'error'; error: string };
-
-/**
- * Output document produced once an idea reaches crystallization.
- */
-export interface CrystallizedDocument {
-  id: string;
-  title: string;
-  markdownContent: string;
-  targetFileName: string; // e.g. "SPEC.md" or "RESEARCH_DOSSIER.md"
-  createdAt: number;
-}

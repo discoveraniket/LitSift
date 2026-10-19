@@ -2,13 +2,10 @@ import React, { useState } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
 import { ChatMessage, TimelineTurn } from '../../types/chat';
-import { CrystallizedDocument } from '../../types/agent';
 import { ChatHeader } from './ChatHeader';
 import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
 import { ChatPromptInput } from './ChatPromptInput';
-
-import { ActiveInquiryForm } from './ActiveInquiryForm';
 
 interface ChatContainerProps {
   isMaximized?: boolean;
@@ -20,7 +17,6 @@ interface ChatContainerProps {
   onNewChat?: () => void;
   selectedModelName?: string;
   onSelectModel?: () => void;
-  onDocumentCrystallized?: (doc: CrystallizedDocument) => void;
 }
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({
@@ -33,16 +29,11 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   onNewChat,
   selectedModelName,
   onSelectModel,
-  onDocumentCrystallized,
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const chatHook = useChat();
-  const agentHook = useAgent({
-    onDocumentCrystallized: (doc) => {
-      onDocumentCrystallized?.(doc);
-    },
-  });
+  const agentHook = useAgent();
 
   const messages = externalMessages ?? chatHook.messages;
   const isLoading = externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
@@ -54,29 +45,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     if (onSendMessage) {
       onSendMessage(text);
     } else {
-      // Execute via the Idea Crystallizer Agentic ReAct loop
       chatHook.sendAgentMessage(text, agentHook.executeAgentTurn);
     }
     setInputPrompt('');
-  };
-
-  const handleInquiryAnswersSubmit = (answers: Record<string, string>) => {
-    const lines: string[] = ['**Answers to calibration questions:**'];
-    agentHook.activeQuestions.forEach((q) => {
-      const ans = answers[q.id]?.trim();
-      if (ans) {
-        lines.push(`- *${q.question}*: ${ans}`);
-      }
-    });
-
-    const formattedMessage = lines.join('\n');
-    agentHook.dismissQuestions();
-
-    if (onSendMessage) {
-      onSendMessage(formattedMessage);
-    } else {
-      chatHook.sendAgentMessage(formattedMessage, agentHook.executeAgentTurn);
-    }
   };
 
   const handleReset = () => {
@@ -111,7 +82,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       if (m.role === 'user' || m.kind === 'user') {
         lines.push(`### Researcher (${new Date(m.timestamp).toLocaleTimeString()})\n${m.prompt || m.content}\n`);
       } else {
-        lines.push(`### LitSift2 Agent\n${m.content}\n`);
+        lines.push(`### LitSift Agent\n${m.content}\n`);
       }
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
@@ -151,28 +122,16 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         onExportMarkdown={handleExportMarkdown}
       />
 
-      {/* 3. Modern Unboxed Action Timeline Stream */}
+      {/* 2. Action Timeline Stream */}
       <AgentTimelineStream
         turns={messages}
         isLoading={isLoading}
         onSelectChip={handleSelectChip}
         onDeleteTurn={chatHook.deleteMessage}
-        onAcceptProposal={agentHook.handleAcceptProposal}
-        onRejectProposal={agentHook.handleRejectProposal}
-        onEmptyStateAction={() => setInputPrompt('I have an idea for an AI research agent. Challenge my assumptions and help me structure it.')}
+        onEmptyStateAction={() => setInputPrompt('What literature do we currently have in this workspace?')}
       />
 
-      {/* 3.5. Active Socratic Diagnostic Questionnaire Form */}
-      {agentHook.activeQuestions.length > 0 && (
-        <ActiveInquiryForm
-          questions={agentHook.activeQuestions}
-          onSubmit={handleInquiryAnswersSubmit}
-          onDismiss={agentHook.dismissQuestions}
-          isLoading={isLoading}
-        />
-      )}
-
-      {/* 4. Bottom Floating Prompt Box with 4 unboxed controls */}
+      {/* 3. Bottom Floating Prompt Box with controls */}
       <ChatPromptInput
         value={inputPrompt}
         onChange={setInputPrompt}

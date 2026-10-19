@@ -97,6 +97,25 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Bidirectional Shared State**: Edits made to observation cells, new rows, or new columns in the bottom panel immediately persist to the workspace grid state and synchronize with the main `DataGridWorkspace`.
     - **Native Bottom Panel Aesthetics**: Conforms strictly to VS Code pill tab styling, `#181818` dark theme, `#2b2b2b` borders, and maximum vertical data density.
 
+27. **Clean Literature Agent Architecture & Legacy Crystallizer Purge**: As a researcher interacting with the right sidebar AI assistant:
+    - **Legacy Purge**: Complete removal of the legacy Dialectic "Idea Crystallizer" concepts (Socratic assumption probing, Concept Canvas state, staged proposal diffs, diagnostic inquiry forms, and specification crystallization).
+    - **Clean Agent Engine**: A focused, lightweight ReAct agent engine with clean tool registration, standard message streaming, and telemetry dispatch to the bottom panel.
+    - **Domain Neutral System Prompt**: Grounded, neutral baseline prompt without hardcoded persona or socratic bias, ready for modular tools and research assistance.
+
+28. **Dual-Pipeline Model Tiering Architecture (Frontier Dense vs. Local Iterative)**: As a researcher configuring my AI workbench in Settings:
+    - **Explicit User Model Control**: The user explicitly chooses their model and provider in Settings or the chat model selector; the system never switches or overrides the model automatically.
+    - **Frontier Pipeline (`frontier-dense`)**:
+        - Specifically optimized for cloud frontier models (Google Gemini Pro/Flash, Claude 3.5/3.7 via OpenRouter) featuring 1M+ token context windows and strict rate limits (RPM/RPD quotas).
+        - Execution design: Low-iteration, high-context packing (max 2–3 iterations). Emphasizes bulk document loading, holistic cross-paper synthesis, and batched state mutations to conserve API rate limits.
+    - **Local Pipeline (`local-iterative`)**:
+        - Specifically optimized for local or fast open-weight models (Ollama, LM Studio, local vLLM, fast OpenRouter models like Llama 3 / Qwen 2.5) featuring smaller context windows (8k–32k) and unlimited free RPM.
+        - Execution design: High-iteration, narrow-context micro-stepping (max 20–30 iterations). Emphasizes step-by-step tool calling (e.g. read one section, extract one row) to maintain high schema accuracy and zero GPU memory overflow.
+    - **Multi-Provider Client Abstraction**:
+        - Native Google Gemini REST client (existing).
+        - OpenAI-compatible REST client supporting standard `/v1/chat/completions` with tool calling for Ollama (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), and OpenRouter (`https://openrouter.ai/api/v1`).
+    - **Pipeline Strategy Pattern**:
+        - Clean strategy interface (`AgentPipelineStrategy`) decoupling prompt instructions, iteration caps, provider client, and tool exposure from the underlying ReAct loop.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)
