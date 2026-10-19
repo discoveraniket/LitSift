@@ -32,8 +32,8 @@ export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ cont
 };
 
 function renderTextAndMath(text: string) {
-  // Split on display math $$...$$
-  const displayMathParts = text.split(/(\$\$[\s\S]*?\$\$)/g);
+  // Split on standalone display math blocks: $$...$$ starting and ending on their own line
+  const displayMathParts = text.split(/(?:^|\n)\s*(\$\$[\s\S]*?\$\$)\s*(?:\n|$)/g);
 
   return displayMathParts.map((segment, segIdx) => {
     if (segment.startsWith('$$') && segment.endsWith('$$')) {
@@ -43,7 +43,7 @@ function renderTextAndMath(text: string) {
         return (
           <div
             key={segIdx}
-            className="my-3 py-2 px-3 bg-[#151515] border border-[#262626] rounded-md text-center overflow-x-auto"
+            className="my-3 py-1 text-center overflow-x-auto selection:bg-[#264f78]"
             dangerouslySetInnerHTML={{ __html: mathHtml }}
           />
         );
@@ -263,12 +263,27 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
 }
 
 function renderInlineFormatting(line: string) {
-  // Tokenize inline markdown: math, links, bold, italic, code
-  const inlineRegex = /(\$[^\$]+?\$|\[[^\]]+\]\([^)]+\)|\*\*[^\*]+?\*\*|\*[^\*]+?\*|`[^`]+?`)/g;
+  // Tokenize inline markdown: display math, inline math, links, bold, italic, code
+  const inlineRegex = /(\$\$[^\$]+?\$\$|\$[^\$]+?\$|\[[^\]]+\]\([^)]+\)|\*\*[^\*]+?\*\*|\*[^\*]+?\*|`[^`]+?`)/g;
   const parts = line.split(inlineRegex);
 
   return parts.map((sub, idx) => {
-    // 1. Math
+    // 1. Math ($$...$$ or $...$)
+    if (sub.startsWith('$$') && sub.endsWith('$$') && sub.length > 4) {
+      const expr = sub.slice(2, -2).trim();
+      try {
+        const mathHtml = katex.renderToString(expr, { displayMode: false, throwOnError: false });
+        return (
+          <span
+            key={idx}
+            className="inline-math mx-0.5 text-[#79c0ff]"
+            dangerouslySetInnerHTML={{ __html: mathHtml }}
+          />
+        );
+      } catch {
+        return <code key={idx} className="font-mono text-[#79c0ff]">{expr}</code>;
+      }
+    }
     if (sub.startsWith('$') && sub.endsWith('$') && sub.length > 2) {
       const expr = sub.slice(1, -1);
       try {

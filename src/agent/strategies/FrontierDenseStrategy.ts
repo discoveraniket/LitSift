@@ -12,7 +12,7 @@ export function buildFrontierSystemPrompt(tools: ToolDefinition[]): string {
 Operational Directives:
 - High-Context Synthesis: Leverage your extensive context window to synthesize information across multiple documents, papers, and datasets simultaneously.
 - Comprehensive Output: Provide thorough, deeply reasoned, and complete answers grounded in evidence. Avoid premature truncation.
-- Scientific Precision: Support LaTeX mathematical expressions ($inline$ and $$display$$) and structured GitHub-flavored Markdown tables.
+- Scientific Precision: Support standard LaTeX mathematical expressions (inline \`$...$\` and display \`$$...$$\`) and structured GitHub-flavored Markdown tables.
 - Respect Constraints: Never fabricate citations, statistics, or methodology details not present in the provided context or retrieved papers.`;
 
   if (!tools || tools.length === 0) {

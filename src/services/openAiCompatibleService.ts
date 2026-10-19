@@ -99,6 +99,7 @@ export interface SendOpenAiWithToolsOptions {
   model?: string;
   signal?: AbortSignal;
   temperature?: number;
+  onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
 }
 
 export interface OpenAiWithToolsResult {
@@ -399,6 +400,10 @@ export async function sendOpenAiCompatibleWithTools(
     model,
     messages: messagesPayload,
     temperature: options.temperature ?? 0.6,
+    stream: true,
+    stream_options: {
+      include_usage: true,
+    },
   };
 
   if (toolsPayload && toolsPayload.length > 0) {
@@ -423,6 +428,7 @@ export async function sendOpenAiCompatibleWithTools(
   }
 
   const startTime = performance.now();
+  let ttftMs: number | undefined;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -454,61 +460,197 @@ export async function sendOpenAiCompatibleWithTools(
     throw new Error(errorMsg);
   }
 
-  const data = await response.json();
-  const totalTimeMs = Math.round(performance.now() - startTime);
-  const choice = data.choices?.[0];
-  const message: OpenAiMessage = choice?.message || { role: 'assistant', content: '' };
-
-  const parsedToolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
-  if (message.tool_calls && Array.isArray(message.tool_calls)) {
-    for (const tc of message.tool_calls) {
-      let parsedArgs: Record<string, unknown> = {};
-      if (typeof tc.function?.arguments === 'string') {
-        try {
-          parsedArgs = JSON.parse(tc.function.arguments);
-        } catch {
-          parsedArgs = { _rawArguments: tc.function.arguments };
-        }
-      } else if (typeof tc.function?.arguments === 'object' && tc.function.arguments !== null) {
-        parsedArgs = tc.function.arguments as Record<string, unknown>;
-      }
-
-      parsedToolCalls.push({
-        id: tc.id || `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        name: tc.function?.name || 'unknown_tool',
-        args: parsedArgs,
-      });
-    }
+  if (!response.body) {
+    throw new Error('No response body received from provider.');
   }
 
-  const reasoningContent = (choice?.message as Record<string, unknown>)?.reasoning_content as string | undefined;
-  const parsed = parseOpenAiThinkingAndContent(message.content || '', reasoningContent);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
 
-  const contextTokens = data.usage?.prompt_tokens;
-  const outputTokens = data.usage?.completion_tokens ?? Math.round((message.content || '').length / 4);
-  const totalTokens = data.usage?.total_tokens;
-  const tokensPerSec = totalTimeMs > 0 && outputTokens > 0 ? Math.round((outputTokens / (totalTimeMs / 1000)) * 10) / 10 : undefined;
+  let accumulatedContent = '';
+  let accumulatedThinking = '';
+  let tokenCount = 0;
+  let sseBuffer = '';
+  let apiContextTokens: number | undefined;
+  let apiOutputTokens: number | undefined;
+  let apiTotalTokens: number | undefined;
 
-  agentLogger.api('openAiCompatibleService', 'Received response from provider', {
-    hasText: Boolean(parsed.content),
+  const fallbackContextTokens = Math.round(
+    messagesPayload.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
+  );
+
+  interface PartialToolCall {
+    index: number;
+    id: string;
+    name: string;
+    arguments: string;
+  }
+  const toolCallsByIndex = new Map<number, PartialToolCall>();
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      sseBuffer += decoder.decode(value, { stream: true });
+      const lines = sseBuffer.split('\n');
+      sseBuffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith('data:')) continue;
+
+        const dataStr = trimmed.slice(5).trim();
+        if (dataStr === '[DONE]') break;
+
+        try {
+          const parsed = JSON.parse(dataStr);
+
+          if (parsed.usage) {
+            if (typeof parsed.usage.prompt_tokens === 'number') {
+              apiContextTokens = parsed.usage.prompt_tokens;
+            }
+            if (typeof parsed.usage.completion_tokens === 'number') {
+              apiOutputTokens = parsed.usage.completion_tokens;
+            }
+            if (typeof parsed.usage.total_tokens === 'number') {
+              apiTotalTokens = parsed.usage.total_tokens;
+            }
+          }
+
+          const delta = parsed.choices?.[0]?.delta;
+          if (!delta && !parsed.usage) continue;
+
+          if (ttftMs === undefined && (delta?.content || delta?.reasoning_content || delta?.tool_calls)) {
+            ttftMs = Math.round(performance.now() - startTime);
+          }
+
+          if (delta?.reasoning_content) {
+            accumulatedThinking += delta.reasoning_content;
+          } else if ((delta as Record<string, unknown>)?.reasoning) {
+            accumulatedThinking += (delta as Record<string, unknown>).reasoning as string;
+          }
+
+          if (delta?.content) {
+            accumulatedContent += delta.content;
+            tokenCount += 1;
+          }
+
+          if (delta?.tool_calls && Array.isArray(delta.tool_calls)) {
+            for (const tcDelta of delta.tool_calls) {
+              const idx = tcDelta.index ?? 0;
+              let existing = toolCallsByIndex.get(idx);
+              if (!existing) {
+                existing = {
+                  index: idx,
+                  id: tcDelta.id || `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                  name: tcDelta.function?.name || '',
+                  arguments: '',
+                };
+                toolCallsByIndex.set(idx, existing);
+              } else {
+                if (tcDelta.id) existing.id = tcDelta.id;
+                if (tcDelta.function?.name) existing.name += tcDelta.function.name;
+              }
+              if (tcDelta.function?.arguments) {
+                existing.arguments += tcDelta.function.arguments;
+              }
+            }
+          }
+
+          if (delta?.content || delta?.reasoning_content || (delta as Record<string, unknown>)?.reasoning) {
+            const parsedStream = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
+            const currentDurationMs = Math.round(performance.now() - startTime);
+            const outputTokens = apiOutputTokens ?? (tokenCount + Math.round(accumulatedThinking.length / 4));
+            const contextTokens = apiContextTokens ?? fallbackContextTokens;
+            const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
+            const tokensPerSecond = activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : undefined;
+
+            options.onChunk?.(delta?.content || '', {
+              thinking: parsedStream.thinking,
+              content: parsedStream.content,
+              metrics: {
+                ttftMs,
+                totalTimeMs: currentDurationMs,
+                tokensPerSec: tokensPerSecond,
+                contextTokens,
+                outputTokens,
+                totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
+              },
+            });
+          }
+        } catch {
+          // ignore chunk parse errors
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const totalTimeMs = Math.round(performance.now() - startTime);
+
+  const parsedToolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
+  const rawToolCalls: OpenAiToolCall[] = [];
+
+  for (const [, item] of Array.from(toolCallsByIndex.entries()).sort((a, b) => a[0] - b[0])) {
+    let parsedArgs: Record<string, unknown> = {};
+    if (item.arguments.trim()) {
+      try {
+        parsedArgs = JSON.parse(item.arguments);
+      } catch {
+        parsedArgs = { _rawArguments: item.arguments };
+      }
+    }
+
+    parsedToolCalls.push({
+      id: item.id,
+      name: item.name || 'unknown_tool',
+      args: parsedArgs,
+    });
+
+    rawToolCalls.push({
+      id: item.id,
+      type: 'function',
+      function: {
+        name: item.name || 'unknown_tool',
+        arguments: item.arguments,
+      },
+    });
+  }
+
+  const parsedFinal = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
+  const finalOutputTokens = apiOutputTokens ?? (tokenCount + Math.round(accumulatedThinking.length / 4));
+  const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
+  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const finalTokensPerSecond = activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : undefined;
+
+  const rawMessage: OpenAiMessage = {
+    role: 'assistant',
+    content: parsedFinal.content || (parsedToolCalls.length > 0 ? null : ''),
+    tool_calls: rawToolCalls.length > 0 ? rawToolCalls : undefined,
+  };
+
+  agentLogger.api('openAiCompatibleService', 'Received streaming response from provider', {
+    hasText: Boolean(parsedFinal.content),
     toolCallsCount: parsedToolCalls.length,
     toolCallNames: parsedToolCalls.map((tc) => tc.name),
-    tokensPerSec,
+    tokensPerSec: finalTokensPerSecond,
     totalTimeMs,
   });
 
   return {
-    content: parsed.content,
-    thinking: parsed.thinking,
+    content: parsedFinal.content,
+    thinking: parsedFinal.thinking,
     toolCalls: parsedToolCalls.length > 0 ? parsedToolCalls : undefined,
-    rawMessage: message,
+    rawMessage,
     metrics: {
-      ttftMs: totalTimeMs,
+      ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
-      tokensPerSec,
-      contextTokens,
-      outputTokens,
-      totalTokens,
+      tokensPerSec: finalTokensPerSecond,
+      contextTokens: finalContextTokens,
+      outputTokens: finalOutputTokens,
+      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
   };
 }

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronRight, Brain, Loader2 } from 'lucide-react';
+import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 
 interface ReasoningDisclosureProps {
   thinking: string;
@@ -14,7 +15,17 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
   durationText,
   isStreaming = false,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isStreaming);
+  const prevStreamingRef = useRef(isStreaming);
+
+  useEffect(() => {
+    if (isStreaming && !prevStreamingRef.current) {
+      setIsOpen(true);
+    } else if (!isStreaming && prevStreamingRef.current) {
+      setIsOpen(false);
+    }
+    prevStreamingRef.current = isStreaming;
+  }, [isStreaming]);
 
   if (!thinking && !isStreaming) return null;
 
@@ -55,8 +66,11 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
 
       {/* Expandable Thinking Drawer */}
       {isOpen && (
-        <div className="mt-1.5 p-2.5 rounded-md bg-[#161616] border border-[#282828] text-[#999999] text-[11px] leading-relaxed whitespace-pre-wrap font-sans selection:bg-[#264f78]">
-          {thinking || 'Formulating epistemic problem decomposition...'}
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[#8e8e93] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78]">
+          <MarkdownAndLatexRenderer
+            content={thinking || 'Formulating epistemic problem decomposition...'}
+            className="text-[#8e8e93] text-[11.5px] space-y-1.5 [&_p]:leading-relaxed [&_strong]:text-[#cccccc] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5"
+          />
           {isStreaming && (
             <span className="inline-block w-1.5 h-3 ml-1 bg-[#38bdf8] animate-pulse align-middle" />
           )}

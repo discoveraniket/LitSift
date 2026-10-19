@@ -11,7 +11,7 @@ export function buildLocalSystemPrompt(tools: ToolDefinition[]): string {
 
 Operational Directives:
 - Concise Output: Keep responses concise, objective, and dense with facts. Do not write filler commentary or speculative narrative.
-- Scientific Precision: Support LaTeX mathematical expressions ($inline$ and $$display$$) and structured GitHub-flavored Markdown.
+- Scientific Precision: Support standard LaTeX mathematical expressions (inline \`$...$\` and display \`$$...$$\`) and structured GitHub-flavored Markdown.
 - Respect Constraints: Never fabricate citations, statistics, or methodology details not present in the provided context.`;
 
   if (!tools || tools.length === 0) {

@@ -59,7 +59,7 @@ export function useAgent(options: UseAgentOptions = {}) {
               case 'message_chunk':
                 onUpdateAgentTurn((t) => ({
                   ...t,
-                  content: (t.content ? t.content + '\n' : '') + event.text,
+                  content: (t.content || '') + event.text,
                 }));
                 break;
 

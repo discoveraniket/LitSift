@@ -126,6 +126,28 @@ LitSift2 is a modern, high-performance research literature screening and synthes
         - Accurate Generation Speed: Computes exact tokens/second using API output tokens divided by active streaming duration.
     - **Multi-Step ReAct Support**: Accumulates tokens and latency across multi-turn ReAct loops so researchers see accurate total turn performance.
 
+30. **Real-Time Agent Streaming (Thinking & Content)**: As a researcher conversing with the AI assistant in the right sidebar:
+    - **Real-Time Token Streaming**: Both reasoning thinking tokens (`<thought>` / `reasoning_content`) and final answer text stream token-by-token across Server-Sent Events (SSE) directly into the UI, giving immediate visual feedback with a blinking pulse cursor.
+    - **Live Thought Disclosure**: Thought tokens stream live into the expandable `ReasoningDisclosure` drawer, indicating "Thinking & evaluating constraints..." while reasoning is in progress.
+    - **Streaming Tool Call Assembly**: In multi-step ReAct loops, tool call arguments are assembled incrementally in the background without UI stutter, activating the tool badge and executing cleanly before streaming subsequent synthetic responses.
+- **Story 31: Beautiful & Minimal Unboxed Thinking Presentation**
+  - As a researcher reading complex chain-of-thought rationale,
+  - I want thinking to be formatted with clear markdown and LaTeX hierarchy rather than raw unformatted text,
+  - Without heavy container boxes or intrusive borders, using a minimal muted left-rail styling that seamlessly distinguishes intermediate reasoning from the primary response.
+  - Acceptance Criteria:
+    - **No Enclosing Box**: Remove the heavy dark background box and surrounding border (`bg-[#161616] border border-[#282828]`).
+    - **Minimal Left-Rail Accent**: Render the expanded thinking area indented with a subtle vertical line (`border-l border-[#2e2e2e] pl-3.5 my-2`).
+    - **Rich Markdown & LaTeX Rendering**: Format lists, bold terms, headers, inline math, and code blocks using `MarkdownAndLatexRenderer` with muted typography (`text-[#888888] text-[11.5px] [&_strong]:text-[#cccccc] space-y-1.5`).
+    - **Live Streaming Blinking Cursor**: Maintain smooth live cursor rendering while streaming tokens.
+    - **Dynamic Expansion Lifecycle**: Automatically uncollapse the thinking area while thinking tokens are streaming, and automatically collapse it when thinking is done (showing duration e.g. "Thought for 5.7s"), allowing user manual toggle at any point.
+- **Story 32: Clean LaTeX & Math Formatting Integrity**
+  - As a researcher reviewing scientific prose containing mathematical equations,
+  - I want display and inline LaTeX math formulas to render seamlessly without breaking paragraphs, severing sentences, or adding heavy card boxes around equations.
+  - Acceptance Criteria:
+    - **No Mid-Sentence Paragraph Breaking**: Block display math (`$$...$$`) must only be treated as a block when on its own line/paragraph. When `$$...$$` occurs inline within a sentence, render it inline without splitting the paragraph into disconnected pieces.
+    - **Clean Unboxed Math Typography**: Remove the heavy dark background and border (`bg-[#151515] border border-[#262626] rounded-md`) from display math, keeping it clean, unboxed, and centered (`my-2.5 py-1 text-center overflow-x-auto`).
+    - **System Prompt Delimiter Escaping**: Ensure system prompts enclose math delimiter examples in code backticks (`` `inline $...$` and `display $$...$$` ``) to prevent LLM backends from outputting raw, unescaped meta-delimiters when describing their capabilities.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

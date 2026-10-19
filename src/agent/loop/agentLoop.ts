@@ -241,6 +241,39 @@ export async function runAgentLoop(
       metrics?: PerformanceMetrics;
     };
 
+    let lastDispatchedContentLength = 0;
+    let isFirstContentChunkOfStep = true;
+
+    const handleStreamChunk = (
+      _delta: string,
+      streamState: { thinking?: string; content: string; metrics?: PerformanceMetrics }
+    ) => {
+      if (streamState.metrics) {
+        latestMetrics = streamState.metrics;
+        if (firstTokenTimeMs === undefined && streamState.metrics.ttftMs !== undefined) {
+          firstTokenTimeMs = streamState.metrics.ttftMs;
+        }
+      }
+
+      if (streamState.thinking) {
+        const fullThinking = accumulatedThinking
+          ? `${accumulatedThinking}\n${streamState.thinking}`
+          : streamState.thinking;
+        options.onEvent({ type: 'thinking', thinking: fullThinking });
+      }
+
+      if (streamState.content.length > lastDispatchedContentLength) {
+        let contentDelta = streamState.content.slice(lastDispatchedContentLength);
+        lastDispatchedContentLength = streamState.content.length;
+
+        if (isFirstContentChunkOfStep && accumulatedContent.trim().length > 0) {
+          contentDelta = '\n\n' + contentDelta;
+          isFirstContentChunkOfStep = false;
+        }
+        options.onEvent({ type: 'message_chunk', text: contentDelta });
+      }
+    };
+
     try {
       if (provider === 'gemini') {
         stepResponse = await sendGeminiWithTools({
@@ -250,6 +283,7 @@ export async function runAgentLoop(
           apiKey: options.apiKey,
           model: options.model,
           signal: options.signal,
+          onChunk: handleStreamChunk,
         });
       } else {
         const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
@@ -261,6 +295,7 @@ export async function runAgentLoop(
           endpointUrl: endpointUrl || getLocalEndpointUrl(),
           model: options.model,
           signal: options.signal,
+          onChunk: handleStreamChunk,
         });
 
         stepResponse = {
@@ -296,14 +331,22 @@ export async function runAgentLoop(
       }
     }
 
+    // Flush any remaining content that wasn't dispatched during chunk streaming
+    if (stepResponse.content.length > lastDispatchedContentLength) {
+      let remaining = stepResponse.content.slice(lastDispatchedContentLength);
+      if (isFirstContentChunkOfStep && accumulatedContent.trim().length > 0) {
+        remaining = '\n\n' + remaining;
+      }
+      options.onEvent({ type: 'message_chunk', text: remaining });
+    }
+
     if (stepResponse.thinking) {
-      accumulatedThinking += (accumulatedThinking ? '\n' : '') + stepResponse.thinking;
+      accumulatedThinking = (accumulatedThinking ? `${accumulatedThinking}\n` : '') + stepResponse.thinking;
       options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
     }
 
     if (stepResponse.content) {
-      accumulatedContent += (accumulatedContent ? '\n' : '') + stepResponse.content;
-      options.onEvent({ type: 'message_chunk', text: stepResponse.content });
+      accumulatedContent = (accumulatedContent ? `${accumulatedContent}\n\n` : '') + stepResponse.content;
     }
 
     // If the model did not call any tools, the response is final

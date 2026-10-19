@@ -6,7 +6,7 @@ export const DEFAULT_SYSTEM_PROMPT = `You are a helpful assistant.
 
 Guidelines:
 - Provide accurate, concise, and helpful responses.
-- Support standard LaTeX math notation for scientific equations (inline $...$ and display $$...$$).
+- Support standard LaTeX math notation for scientific equations (inline \`$...$\` and display \`$$...$$\`).
 - Format responses using clear, well-structured GitHub-flavored Markdown.`;
 
 export interface ParsedStreamChunk {
@@ -53,6 +53,7 @@ export interface SendGeminiWithToolsOptions {
   model?: string;
   signal?: AbortSignal;
   activeCanvas?: any;
+  onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
 
 export interface GeminiWithToolsResult {
@@ -83,15 +84,15 @@ export const getGeminiApiKey = (): string => {
 export const DEFAULT_MODEL = DEFAULT_MODEL_ID;
 
 export function parseThinkingAndContent(rawText: string): { thinking?: string; content: string } {
-  const thoughtMatch = rawText.match(/<thought>([\s\S]*?)<\/thought>/i);
+  const thoughtMatch = rawText.match(/<(?:thought|think)>([\s\S]*?)<\/(?:thought|think)>/i);
   if (thoughtMatch) {
     const thinking = thoughtMatch[1].trim();
-    const content = rawText.replace(/<thought>[\s\S]*?<\/thought>/i, '').trim();
+    const content = rawText.replace(/<(?:thought|think)>[\s\S]*?<\/(?:thought|think)>/gi, '').trim();
     return { thinking, content };
   }
 
-  // Handle unclosed <thought> during live streaming
-  const openThoughtMatch = rawText.match(/<thought>([\s\S]*)$/i);
+  // Handle unclosed <thought> or <think> during live streaming
+  const openThoughtMatch = rawText.match(/<(?:thought|think)>([\s\S]*)$/i);
   if (openThoughtMatch) {
     return {
       thinking: openThoughtMatch[1].trim(),
@@ -334,7 +335,7 @@ export async function sendGeminiWithTools(
     toolsProvided: options.tools?.map((t) => t.name),
   });
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
   const startTime = performance.now();
   let response: Response;
@@ -370,55 +371,178 @@ export async function sendGeminiWithTools(
     throw new Error(errorMsg);
   }
 
-  const data = await response.json();
-  const totalTimeMs = Math.round(performance.now() - startTime);
-
-  const candidate = data.candidates?.[0];
-  const parts: GeminiContentPart[] = candidate?.content?.parts || [];
-
-  let rawText = '';
-  const toolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
-
-  for (const part of parts) {
-    if (part.text) {
-      rawText += part.text;
-    }
-    if (part.functionCall) {
-      toolCalls.push({
-        id: `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        name: part.functionCall.name,
-        args: part.functionCall.args || {},
-      });
-    }
+  if (!response.body) {
+    throw new Error('No response body received from Gemini API');
   }
 
-  const parsed = parseThinkingAndContent(rawText);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let accumulatedText = '';
+  let accumulatedThoughtText = '';
+  let accumulatedContentText = '';
+  let buffer = '';
+  let ttftMs: number | undefined;
+  let apiContextTokens: number | undefined;
+  let apiOutputTokens: number | undefined;
+  let apiTotalTokens: number | undefined;
 
-  const contextTokens = data.usageMetadata?.promptTokenCount;
-  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? Math.round(rawText.length / 4);
-  const totalTokens = data.usageMetadata?.totalTokenCount;
-  const tokensPerSec = totalTimeMs > 0 && outputTokens > 0 ? Math.round((outputTokens / (totalTimeMs / 1000)) * 10) / 10 : 0;
+  const fallbackContextTokens = Math.round(
+    options.messages.reduce(
+      (acc, m) =>
+        acc +
+        m.parts.reduce(
+          (pAcc, p) =>
+            pAcc +
+            (p.text ? p.text.length : 0) +
+            (p.functionResponse ? JSON.stringify(p.functionResponse).length : 0),
+          0
+        ),
+      0
+    ) / 4
+  );
 
-  agentLogger.api('geminiService', `Received response from Gemini`, {
-    hasText: Boolean(parsed.content),
+  const toolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
+  const rawModelParts: GeminiContentPart[] = [];
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      if (ttftMs === undefined) {
+        ttftMs = Math.round(performance.now() - startTime);
+      }
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith('data:')) continue;
+
+        const dataStr = trimmed.replace(/^data:\s*/, '');
+        if (dataStr === '[DONE]') continue;
+
+        try {
+          const parsed = JSON.parse(dataStr);
+
+          if (parsed.usageMetadata) {
+            if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
+              apiContextTokens = parsed.usageMetadata.promptTokenCount;
+            }
+            if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
+              apiOutputTokens = parsed.usageMetadata.candidatesTokenCount;
+            }
+            if (typeof parsed.usageMetadata.totalTokenCount === 'number') {
+              apiTotalTokens = parsed.usageMetadata.totalTokenCount;
+            }
+          }
+
+          const candidate = parsed.candidates?.[0];
+          const parts: GeminiContentPart[] = candidate?.content?.parts || [];
+
+          for (const part of parts) {
+            if (part.functionCall) {
+              toolCalls.push({
+                id: (part.functionCall.id as string) || `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                name: part.functionCall.name,
+                args: (part.functionCall.args as Record<string, unknown>) || {},
+              });
+              rawModelParts.push(part);
+            }
+
+            if (part.text) {
+              if (part.thought === true) {
+                accumulatedThoughtText += part.text;
+              } else {
+                accumulatedContentText += part.text;
+              }
+              accumulatedText += part.text;
+
+              const currentDurationMs = Math.round(performance.now() - startTime);
+              const outputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+              const contextTokens = apiContextTokens ?? fallbackContextTokens;
+              const activeGenSec =
+                ttftMs !== undefined && currentDurationMs > ttftMs
+                  ? (currentDurationMs - ttftMs) / 1000
+                  : currentDurationMs / 1000;
+              const tokensPerSec =
+                activeGenSec > 0.05 && outputTokens > 0
+                  ? Math.round((outputTokens / activeGenSec) * 10) / 10
+                  : 0;
+
+              const parsedChunk = parseThinkingAndContent(accumulatedContentText || accumulatedText);
+              const thinkingCombined =
+                (
+                  accumulatedThoughtText +
+                  (parsedChunk.thinking ? (accumulatedThoughtText ? '\n' : '') + parsedChunk.thinking : '')
+                ).trim() || undefined;
+
+              if (options.onChunk) {
+                options.onChunk(part.text, {
+                  thinking: thinkingCombined,
+                  content: parsedChunk.content,
+                  metrics: {
+                    ttftMs,
+                    totalTimeMs: currentDurationMs,
+                    tokensPerSec,
+                    contextTokens,
+                    outputTokens,
+                    totalTokens: apiTotalTokens,
+                  },
+                });
+              }
+            }
+          }
+        } catch {
+          // Ignore partial SSE lines
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const totalTimeMs = Math.round(performance.now() - startTime);
+  const finalOutputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+  const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
+  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const finalTokensPerSec =
+    activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : 0;
+
+  const finalParsed = parseThinkingAndContent(accumulatedContentText || accumulatedText);
+  const finalThinking =
+    (
+      accumulatedThoughtText +
+      (finalParsed.thinking ? (accumulatedThoughtText ? '\n' : '') + finalParsed.thinking : '')
+    ).trim() || undefined;
+
+  // Ensure rawModelParts contains the accumulated text part if present
+  if (accumulatedText.trim().length > 0) {
+    rawModelParts.unshift({ text: finalParsed.content || accumulatedText });
+  }
+
+  agentLogger.api('geminiService', `Received streaming response from Gemini`, {
+    hasText: Boolean(finalParsed.content),
     toolCallsCount: toolCalls.length,
     toolCallNames: toolCalls.map((tc) => tc.name),
-    tokensPerSec,
+    tokensPerSec: finalTokensPerSec,
     totalTimeMs,
   });
 
   return {
-    content: parsed.content,
-    thinking: parsed.thinking,
+    content: finalParsed.content,
+    thinking: finalThinking,
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-    rawModelParts: parts,
+    rawModelParts: rawModelParts.length > 0 ? rawModelParts : undefined,
     metrics: {
-      ttftMs: totalTimeMs,
+      ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
-      tokensPerSec,
-      contextTokens,
-      outputTokens,
-      totalTokens,
+      tokensPerSec: finalTokensPerSec,
+      contextTokens: finalContextTokens,
+      outputTokens: finalOutputTokens,
+      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
     },
   };
 }

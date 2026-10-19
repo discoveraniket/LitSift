@@ -290,6 +290,25 @@
 - [x] Task 43.4: Integrate the updated metrics bar in `AgentTurnItem.tsx` with smooth turn-hover brightening (`opacity-60 group-hover/turn:opacity-100`) aligned with the actions row.
 - [x] Task 43.5: Verify complete build (`tsc -b && vite build`) and test live chat performance metric rendering across both Gemini and OpenAI-compatible providers.
 
+## Phase 44: Real-Time Agent Streaming (Thinking & Content)
+- [x] Task 44.1: Convert `sendGeminiWithTools` in `src/services/geminiService.ts` to SSE streaming with tool calling and live chunk callbacks.
+- [x] Task 44.2: Convert `sendOpenAiCompatibleWithTools` in `src/services/openAiCompatibleService.ts` to SSE streaming with incremental tool argument assembly.
+- [x] Task 44.3: Wire streaming chunk forwarding in `src/agent/loop/agentLoop.ts` for live thinking and text dispatch.
+- [x] Task 44.4: Fix token concatenation in `src/hooks/useAgent.ts` and verify smooth markdown rendering in `AgentTurnItem.tsx`.
+- [x] Task 44.5: Verify complete build (`tsc -b && vite build`) and test live streaming with both thinking models and standard models.
+
+## Phase 45: Beautiful & Minimal Unboxed Thinking Presentation
+- [x] Task 45.1: Refactor `ReasoningDisclosure.tsx` to remove the background box and border (`bg-[#161616] border border-[#282828]`), adopting a minimal left-rail accent (`border-l border-[#2e2e2e] pl-3.5 my-2`).
+- [x] Task 45.2: Integrate `MarkdownAndLatexRenderer` into `ReasoningDisclosure.tsx` with muted typography and proper spacing (`text-[#888888] text-[11.5px] [&_strong]:text-[#cccccc] space-y-1.5`), maintaining the streaming blinking cursor.
+- [x] Task 45.3: Implement the dynamic auto-expansion lifecycle in `ReasoningDisclosure.tsx` (auto-uncollapse while thinking tokens are streaming, auto-collapse when thinking is done, while preserving manual user toggle).
+- [x] Task 45.4: Verify complete build (`tsc -b && vite build`) and test live thinking formatting, unboxed aesthetics, and auto-collapse transition in the browser.
+
+## Phase 46: Clean LaTeX & Math Formatting Integrity
+- [x] Task 46.1: Refactor `src/utils/markdownRenderer.tsx` to distinguish standalone display math blocks from inline math, preventing mid-sentence `$$...$$` from splitting paragraphs.
+- [x] Task 46.2: Remove the heavy card background box and border (`bg-[#151515] border border-[#262626] rounded-md`) from display math in `src/utils/markdownRenderer.tsx`, adopting clean unboxed centered math typography.
+- [x] Task 46.3: Update `DEFAULT_SYSTEM_PROMPT` in `src/services/geminiService.ts` to wrap math delimiter notation in code backticks, preventing LLMs from emitting unescaped math tags when describing capabilities.
+- [x] Task 46.4: Verify complete build (`tsc -b && vite build`) and test that inline math and display equations render cleanly without sentence breaks or unwanted boxes.
+
 
 
 
