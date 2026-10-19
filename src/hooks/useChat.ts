@@ -66,6 +66,25 @@ export function useChat() {
     }
   }, [sessions, activeSessionId]);
 
+  useEffect(() => {
+    try {
+      if (selectedModel && QUICK_MODELS.some((m) => m.id === selectedModel)) {
+        localStorage.setItem(MODEL_STORAGE_KEY, selectedModel);
+      }
+    } catch (e) {
+      console.warn('Failed to persist selected model:', e);
+    }
+  }, [selectedModel]);
+
+  const changeSelectedModel = useCallback((modelId: string) => {
+    setSelectedModel(modelId);
+    try {
+      localStorage.setItem(MODEL_STORAGE_KEY, modelId);
+    } catch (e) {
+      console.warn('Failed to persist selected model:', e);
+    }
+  }, []);
+
   const switchSession = useCallback((id: string) => {
     if (sessions.some((s) => s.id === id)) {
       setActiveSessionId(id);
@@ -337,7 +356,7 @@ export function useChat() {
     isLoading,
     error,
     selectedModel,
-    setSelectedModel,
+    setSelectedModel: changeSelectedModel,
     switchSession,
     renameSession,
     clearCurrentSession,
