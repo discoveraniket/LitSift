@@ -33,6 +33,14 @@ export function setLocalEndpointUrl(url: string): void {
   }
 }
 
+export function getEnvOpenRouterApiKey(): string {
+  return (
+    (import.meta.env.VITE_OPENROUTER_API_KEY as string) ||
+    (import.meta.env.OPENROUTER_API_KEY as string) ||
+    ''
+  );
+}
+
 export function getOpenRouterApiKey(): string {
   try {
     const stored = localStorage.getItem(OPENROUTER_API_KEY_STORAGE_KEY);
@@ -42,7 +50,7 @@ export function getOpenRouterApiKey(): string {
   } catch {
     // fallback
   }
-  return (import.meta.env.VITE_OPENROUTER_API_KEY as string) || '';
+  return getEnvOpenRouterApiKey();
 }
 
 export function setOpenRouterApiKey(key: string): void {

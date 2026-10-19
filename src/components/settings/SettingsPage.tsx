@@ -17,9 +17,11 @@ import {
   getLocalEndpointUrl,
   setLocalEndpointUrl,
   getOpenRouterApiKey,
+  getEnvOpenRouterApiKey,
   setOpenRouterApiKey,
   DEFAULT_LOCAL_ENDPOINT,
 } from '../../services/openAiCompatibleService';
+import { getEnvGeminiApiKey } from '../../services/geminiService';
 
 export type FontSize = 'small' | 'medium' | 'large';
 export type FontFamily = 'sans' | 'serif';
@@ -393,27 +395,37 @@ export const SettingsPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Key className="w-3.5 h-3.5 text-sky-400" />
-                  <span>OpenRouter API Key (Optional)</span>
+                  <span>OpenRouter API Key</span>
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                  Frontier Cloud
+                  OpenRouter / Nemotron
                 </span>
               </div>
               <p className="text-xs text-[#858585] leading-relaxed">
-                Optional key for routing to Claude, Llama 3.3, or other models via OpenRouter. Google Gemini is used natively.
+                Required for running Nemotron or other models via OpenRouter.
               </p>
               <div className="space-y-1.5">
-                <label className="text-[11px] text-[#888888] font-mono block">API Key:</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] text-[#888888] font-mono block">API Key:</label>
+                  {getEnvOpenRouterApiKey() && (
+                    <span className="text-[10px] text-emerald-400 font-mono">
+                      ✓ Detected in environment
+                    </span>
+                  )}
+                </div>
                 <input
                   type="password"
                   value={openRouterKey}
                   onChange={(e) => handleUpdateOpenRouterKey(e.target.value)}
-                  placeholder="sk-or-v1-..."
+                  placeholder={getEnvOpenRouterApiKey() ? '•••••••••••••••• (Detected in environment)' : 'sk-or-v1-...'}
                   className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
                 />
               </div>
-              <div className="flex items-center space-x-2 text-[10px] text-[#666666]">
-                <span>Stored securely in browser local storage.</span>
+              <div className="flex items-center justify-between text-[10px] text-[#888888] pt-1 border-t border-[#2b2b2b]">
+                <span>Gemini API Key:</span>
+                <span className={getEnvGeminiApiKey() ? 'text-emerald-400 font-mono' : 'text-amber-400 font-mono'}>
+                  {getEnvGeminiApiKey() ? '✓ Detected in environment' : 'Not detected'}
+                </span>
               </div>
             </div>
           </div>

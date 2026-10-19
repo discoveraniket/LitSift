@@ -67,8 +67,16 @@ export interface GeminiWithToolsResult {
   rawModelParts?: GeminiContentPart[];
 }
 
+export const getEnvGeminiApiKey = (): string => {
+  return (
+    (import.meta.env.VITE_GEMINI_API_KEY as string) ||
+    (import.meta.env.GEMINI_API_KEY as string) ||
+    ''
+  );
+};
+
 export const getGeminiApiKey = (): string => {
-  return (import.meta.env.VITE_GEMINI_API_KEY as string) || '';
+  return getEnvGeminiApiKey();
 };
 
 export const DEFAULT_MODEL = DEFAULT_MODEL_ID;
