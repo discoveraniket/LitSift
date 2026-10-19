@@ -275,6 +275,15 @@
   - Update `src/components/chat/ModelSelectorPopover.tsx` to group models by tier (`Frontier Cloud` vs `Local / Fast`) with visual pill badges.
 - [x] Task 41.6: Verify complete build (`tsc -b && vite build`) and test provider dispatch against both Gemini and a local OpenAI-compatible endpoint.
 
+## Phase 42: Workbench Layout & Panel State Persistence Across Browser Sessions
+- [x] Task 42.1: Define `WorkbenchLayoutState` interface, default dimensions, and synchronous `loadWorkbenchLayout` / `saveWorkbenchLayout` methods in `src/utils/sessionManager.ts`.
+- [x] Task 42.2: Refactor `src/App.tsx` layout state initialization to lazily load stored layout dimensions and toggle states synchronously on mount.
+- [x] Task 42.3: Implement unconditional debounced auto-save effect in `src/App.tsx` persisting layout changes to localStorage regardless of folder handle status.
+- [x] Task 42.4: Update `verifyHandlePermission` in `src/services/fileSystemService.ts` to support non-prompting checks (`requestIfNeeded = false`), preventing `DOMException` on page load.
+- [x] Task 42.5: Decouple panel dimension restoration from tab presence in `applyWorkspaceSession` in `src/App.tsx`.
+- [x] Task 42.6: Verify complete build (`tsc -b && vite build`) and test that resizing sidebars, toggling panels, and reloading the browser reliably retains all dimensions and visibility states.
+
+
 
 
 

@@ -94,10 +94,13 @@ export async function pickWorkspaceDirectory(): Promise<FileSystemDirectoryHandl
 
 /**
  * Verify or query permission for an existing handle (e.g. restored from Dexie).
+ * When `requestIfNeeded` is false, it only queries existing permission without triggering
+ * prompt dialogs, avoiding browser DOMException errors during automatic page load.
  */
 export async function verifyHandlePermission(
   handle: FileSystemHandle,
-  readWrite = true
+  readWrite = true,
+  requestIfNeeded = true
 ): Promise<boolean> {
   const options: { mode: 'read' | 'readwrite' } = {
     mode: readWrite ? 'readwrite' : 'read',
@@ -110,11 +113,23 @@ export async function verifyHandlePermission(
 
   if (!handleWithPerms.queryPermission) return true;
 
-  const current = await handleWithPerms.queryPermission(options);
-  if (current === 'granted') return true;
+  try {
+    const current = await handleWithPerms.queryPermission(options);
+    if (current === 'granted') return true;
+  } catch (err) {
+    console.warn('Could not query handle permission:', err);
+  }
 
-  const requested = await handleWithPerms.requestPermission(options);
-  return requested === 'granted';
+  if (requestIfNeeded && handleWithPerms.requestPermission) {
+    try {
+      const requested = await handleWithPerms.requestPermission(options);
+      return requested === 'granted';
+    } catch (err) {
+      console.warn('Could not request handle permission (user gesture may be required):', err);
+    }
+  }
+
+  return false;
 }
 
 /**

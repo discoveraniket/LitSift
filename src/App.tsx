@@ -20,27 +20,36 @@ import {
   syncWorkspacePdfRegistry 
 } from './services/fileSystemService';
 import { db } from './services/db';
-import { saveWorkspaceSession, loadWorkspaceSession } from './utils/sessionManager';
+import { 
+  saveWorkspaceSession, 
+  loadWorkspaceSession, 
+  loadWorkbenchLayout, 
+  saveWorkbenchLayout, 
+  type WorkbenchLayoutState 
+} from './utils/sessionManager';
 import { getPaperFileBase, ReaderViewFormat } from './utils/paperReaderUtils';
 import { type ActivePaperContext } from './components/layout/BottomPanelDataGrid';
 
 export const App: React.FC = () => {
+  // Synchronously load saved workbench layout for instant, zero-flicker reload restoration
+  const initialLayout = useRef<WorkbenchLayoutState>(loadWorkbenchLayout()).current;
+
   // Panel Visibilities
-  const [isActivityBarVisible, setIsActivityBarVisible] = useState(true);
-  const [isPrimarySidebarOpen, setIsPrimarySidebarOpen] = useState(true);
-  const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(true);
-  const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(false);
-  const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(false);
+  const [isActivityBarVisible, setIsActivityBarVisible] = useState(initialLayout.isActivityBarVisible);
+  const [isPrimarySidebarOpen, setIsPrimarySidebarOpen] = useState(initialLayout.isPrimarySidebarOpen);
+  const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(initialLayout.isSecondarySidebarOpen);
+  const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(initialLayout.isBottomPanelOpen);
+  const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(initialLayout.isBottomPanelMaximized);
 
   // Active Navigation & Paper Context
-  const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>('explorer');
+  const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>(initialLayout.activeActivityItem);
   const [activePaperContext, setActivePaperContext] = useState<ActivePaperContext | null>(null);
 
   // Resizable Dimensions
-  const [primaryWidth, setPrimaryWidth] = useState(260);
-  const [secondaryWidth, setSecondaryWidth] = useState(320);
-  const [panelHeight, setPanelHeight] = useState(160);
-  const [isSecondaryMaximized, setIsSecondaryMaximized] = useState(false);
+  const [primaryWidth, setPrimaryWidth] = useState(initialLayout.primaryWidth);
+  const [secondaryWidth, setSecondaryWidth] = useState(initialLayout.secondaryWidth);
+  const [panelHeight, setPanelHeight] = useState(initialLayout.panelHeight);
+  const [isSecondaryMaximized, setIsSecondaryMaximized] = useState(initialLayout.isSecondaryMaximized);
 
   // Dragging states
   const isDraggingPrimary = useRef(false);
@@ -175,7 +184,38 @@ export const App: React.FC = () => {
   // Tracks whether session rehydration on initial mount has completed
   const isRestoredRef = useRef(false);
 
-  // Debounced auto-save session whenever tabs, activeTab, or panels change
+  // Unconditional debounced auto-save of workbench layout (persists even with no folder opened)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveWorkbenchLayout({
+        isActivityBarVisible,
+        isPrimarySidebarOpen,
+        isSecondarySidebarOpen,
+        isBottomPanelOpen,
+        isBottomPanelMaximized,
+        isSecondaryMaximized,
+        activeActivityItem,
+        primaryWidth,
+        secondaryWidth,
+        panelHeight,
+      });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [
+    isActivityBarVisible,
+    isPrimarySidebarOpen,
+    isSecondarySidebarOpen,
+    isBottomPanelOpen,
+    isBottomPanelMaximized,
+    isSecondaryMaximized,
+    activeActivityItem,
+    primaryWidth,
+    secondaryWidth,
+    panelHeight,
+  ]);
+
+  // Debounced auto-save workspace session whenever tabs, activeTab, or panels change
   useEffect(() => {
     if (!workspaceFolder?.id || !isRestoredRef.current) return;
 
@@ -199,6 +239,9 @@ export const App: React.FC = () => {
         secondaryWidth,
         isBottomPanelOpen,
         panelHeight,
+        isBottomPanelMaximized,
+        isSecondaryMaximized,
+        isActivityBarVisible,
         updatedAt: Date.now(),
       });
     }, 300);
@@ -215,6 +258,9 @@ export const App: React.FC = () => {
     secondaryWidth,
     isBottomPanelOpen,
     panelHeight,
+    isBottomPanelMaximized,
+    isSecondaryMaximized,
+    isActivityBarVisible,
   ]);
 
 // Helper to locate the first available PDF in a workspace (prioritizing papers/ subfolder)
@@ -281,62 +327,8 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
     isFreshOpen = false
   ) => {
     const savedSession = loadWorkspaceSession(workspaceId);
-    if (savedSession && Array.isArray(savedSession.openTabs) && savedSession.openTabs.length > 0) {
-      const restoredTabs: EditorTab[] = [];
-
-      for (const savedTab of savedSession.openTabs) {
-        if (savedTab.id === 'search-import') {
-          restoredTabs.push({ id: 'search-import', title: 'Search & Import' });
-          continue;
-        }
-
-        if (savedTab.id === 'data-grid') {
-          restoredTabs.push({ id: 'data-grid', title: savedTab.title || 'Data Grid' });
-          continue;
-        }
-
-        if (savedTab.id === 'settings') {
-          restoredTabs.push({ id: 'settings', title: 'Settings' });
-          continue;
-        }
-
-        const matchingFile = files.find(
-          (f) => f.path === savedTab.path || f.name === savedTab.title || f.path === savedTab.id
-        );
-
-        if (matchingFile && matchingFile.handle && matchingFile.handle.kind === 'file') {
-          const fileHandle = matchingFile.handle as FileSystemFileHandle;
-          let content = '';
-          if (!matchingFile.name.toLowerCase().endsWith('.pdf')) {
-            try {
-              content = await readTextFileHandle(fileHandle);
-            } catch (readErr) {
-              console.warn('Could not read restored file content:', readErr);
-            }
-          }
-          restoredTabs.push({
-            id: savedTab.id,
-            title: savedTab.title,
-            path: matchingFile.path || matchingFile.name,
-            handle: fileHandle,
-            content,
-          });
-        }
-      }
-
-      const onlySearchImport = restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
-      const firstPdf = findFirstWorkspacePdf(files);
-
-      if ((restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) && firstPdf) {
-        openDefaultWorkspaceContent(files);
-      } else if (restoredTabs.length > 0) {
-        setOpenTabs(restoredTabs);
-        const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
-        setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
-      } else {
-        openDefaultWorkspaceContent(files);
-      }
-
+    if (savedSession) {
+      // 1. Restore layout dimensions and visibility states
       if (savedSession.activeActivityItem) {
         setActiveActivityItem(savedSession.activeActivityItem);
       }
@@ -358,6 +350,72 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
       if (savedSession.panelHeight) {
         setPanelHeight(savedSession.panelHeight);
       }
+      if (typeof savedSession.isBottomPanelMaximized === 'boolean') {
+        setIsBottomPanelMaximized(savedSession.isBottomPanelMaximized);
+      }
+      if (typeof savedSession.isSecondaryMaximized === 'boolean') {
+        setIsSecondaryMaximized(savedSession.isSecondaryMaximized);
+      }
+      if (typeof savedSession.isActivityBarVisible === 'boolean') {
+        setIsActivityBarVisible(savedSession.isActivityBarVisible);
+      }
+
+      // 2. Restore open tabs independently of panel dimensions
+      const restoredTabs: EditorTab[] = [];
+      if (Array.isArray(savedSession.openTabs) && savedSession.openTabs.length > 0) {
+        for (const savedTab of savedSession.openTabs) {
+          if (savedTab.id === 'search-import') {
+            restoredTabs.push({ id: 'search-import', title: 'Search & Import' });
+            continue;
+          }
+
+          if (savedTab.id === 'data-grid') {
+            restoredTabs.push({ id: 'data-grid', title: savedTab.title || 'Data Grid' });
+            continue;
+          }
+
+          if (savedTab.id === 'settings') {
+            restoredTabs.push({ id: 'settings', title: 'Settings' });
+            continue;
+          }
+
+          const matchingFile = files.find(
+            (f) => f.path === savedTab.path || f.name === savedTab.title || f.path === savedTab.id
+          );
+
+          if (matchingFile && matchingFile.handle && matchingFile.handle.kind === 'file') {
+            const fileHandle = matchingFile.handle as FileSystemFileHandle;
+            let content = '';
+            if (!matchingFile.name.toLowerCase().endsWith('.pdf')) {
+              try {
+                content = await readTextFileHandle(fileHandle);
+              } catch (readErr) {
+                console.warn('Could not read restored file content:', readErr);
+              }
+            }
+            restoredTabs.push({
+              id: savedTab.id,
+              title: savedTab.title,
+              path: matchingFile.path || matchingFile.name,
+              handle: fileHandle,
+              content,
+            });
+          }
+        }
+      }
+
+      const onlySearchImport = restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
+      const firstPdf = findFirstWorkspacePdf(files);
+
+      if ((restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) && firstPdf) {
+        openDefaultWorkspaceContent(files);
+      } else if (restoredTabs.length > 0) {
+        setOpenTabs(restoredTabs);
+        const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
+        setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
+      } else {
+        openDefaultWorkspaceContent(files);
+      }
     } else {
       openDefaultWorkspaceContent(files);
     }
@@ -374,7 +432,7 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
 
         const record = await db.workspaces.get(lastId);
         if (record && record.handle) {
-          const hasPerm = await verifyHandlePermission(record.handle, false);
+          const hasPerm = await verifyHandlePermission(record.handle, false, false);
           if (hasPerm) {
             const scannedItems = await scanWorkspaceFiles(record.handle);
             const files: WorkspaceFile[] = scannedItems.map((item) => ({

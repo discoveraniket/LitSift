@@ -13,6 +13,32 @@ export interface PersistedTab {
   path?: string;
 }
 
+export interface WorkbenchLayoutState {
+  isActivityBarVisible: boolean;
+  isPrimarySidebarOpen: boolean;
+  isSecondarySidebarOpen: boolean;
+  isBottomPanelOpen: boolean;
+  isBottomPanelMaximized: boolean;
+  isSecondaryMaximized: boolean;
+  activeActivityItem: ActivityBarItem;
+  primaryWidth: number;
+  secondaryWidth: number;
+  panelHeight: number;
+}
+
+export const DEFAULT_WORKBENCH_LAYOUT: WorkbenchLayoutState = {
+  isActivityBarVisible: true,
+  isPrimarySidebarOpen: true,
+  isSecondarySidebarOpen: true,
+  isBottomPanelOpen: false,
+  isBottomPanelMaximized: false,
+  isSecondaryMaximized: false,
+  activeActivityItem: 'explorer',
+  primaryWidth: 260,
+  secondaryWidth: 320,
+  panelHeight: 160,
+};
+
 export interface WorkspaceSessionState {
   workspaceId: string;
   openTabs: PersistedTab[];
@@ -24,12 +50,53 @@ export interface WorkspaceSessionState {
   secondaryWidth: number;
   isBottomPanelOpen: boolean;
   panelHeight: number;
+  isBottomPanelMaximized?: boolean;
+  isSecondaryMaximized?: boolean;
+  isActivityBarVisible?: boolean;
   preferredReaderFormat?: ReaderViewFormat;
   updatedAt: number;
 }
 
 const SESSION_PREFIX = 'litsift2_session_';
 const READER_FORMAT_KEY = 'litsift2_preferred_reader_format';
+const WORKBENCH_LAYOUT_KEY = 'litsift2_workbench_layout';
+
+/**
+ * Synchronously load workbench layout from localStorage with safe defaults.
+ */
+export function loadWorkbenchLayout(): WorkbenchLayoutState {
+  try {
+    const raw = localStorage.getItem(WORKBENCH_LAYOUT_KEY);
+    if (!raw) return { ...DEFAULT_WORKBENCH_LAYOUT };
+    const parsed = JSON.parse(raw) as Partial<WorkbenchLayoutState>;
+    return {
+      isActivityBarVisible: typeof parsed.isActivityBarVisible === 'boolean' ? parsed.isActivityBarVisible : DEFAULT_WORKBENCH_LAYOUT.isActivityBarVisible,
+      isPrimarySidebarOpen: typeof parsed.isPrimarySidebarOpen === 'boolean' ? parsed.isPrimarySidebarOpen : DEFAULT_WORKBENCH_LAYOUT.isPrimarySidebarOpen,
+      isSecondarySidebarOpen: typeof parsed.isSecondarySidebarOpen === 'boolean' ? parsed.isSecondarySidebarOpen : DEFAULT_WORKBENCH_LAYOUT.isSecondarySidebarOpen,
+      isBottomPanelOpen: typeof parsed.isBottomPanelOpen === 'boolean' ? parsed.isBottomPanelOpen : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
+      isBottomPanelMaximized: typeof parsed.isBottomPanelMaximized === 'boolean' ? parsed.isBottomPanelMaximized : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelMaximized,
+      isSecondaryMaximized: typeof parsed.isSecondaryMaximized === 'boolean' ? parsed.isSecondaryMaximized : DEFAULT_WORKBENCH_LAYOUT.isSecondaryMaximized,
+      activeActivityItem: parsed.activeActivityItem || DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,
+      primaryWidth: typeof parsed.primaryWidth === 'number' && parsed.primaryWidth >= 160 && parsed.primaryWidth <= 600 ? parsed.primaryWidth : DEFAULT_WORKBENCH_LAYOUT.primaryWidth,
+      secondaryWidth: typeof parsed.secondaryWidth === 'number' && parsed.secondaryWidth >= 200 && parsed.secondaryWidth <= 800 ? parsed.secondaryWidth : DEFAULT_WORKBENCH_LAYOUT.secondaryWidth,
+      panelHeight: typeof parsed.panelHeight === 'number' && parsed.panelHeight >= 80 && parsed.panelHeight <= 600 ? parsed.panelHeight : DEFAULT_WORKBENCH_LAYOUT.panelHeight,
+    };
+  } catch (err) {
+    console.warn('Could not load workbench layout:', err);
+    return { ...DEFAULT_WORKBENCH_LAYOUT };
+  }
+}
+
+/**
+ * Synchronously save workbench layout to localStorage.
+ */
+export function saveWorkbenchLayout(layout: WorkbenchLayoutState): void {
+  try {
+    localStorage.setItem(WORKBENCH_LAYOUT_KEY, JSON.stringify(layout));
+  } catch (err) {
+    console.warn('Could not save workbench layout:', err);
+  }
+}
 
 /**
  * Save workspace session to localStorage.
