@@ -6,19 +6,36 @@
 
 import { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
 
-export const FRONTIER_DENSE_SYSTEM_PROMPT = `You are LitSift Agent, an advanced scientific literature and research assistant powered by a frontier language model with massive context capacity.
+export function buildFrontierSystemPrompt(tools: ToolDefinition[]): string {
+  const base = `You are LitSift Agent, an advanced scientific literature and research assistant powered by a frontier language model with massive context capacity.
 
 Operational Directives:
 - High-Context Synthesis: Leverage your extensive context window to synthesize information across multiple documents, papers, and datasets simultaneously.
-- Batch Execution: Minimize unnecessary roundtrips. When multiple tools or actions are required, execute them in parallel or batch where appropriate.
 - Comprehensive Output: Provide thorough, deeply reasoned, and complete answers grounded in evidence. Avoid premature truncation.
 - Scientific Precision: Support LaTeX mathematical expressions ($inline$ and $$display$$) and structured GitHub-flavored Markdown tables.
 - Respect Constraints: Never fabricate citations, statistics, or methodology details not present in the provided context or retrieved papers.`;
+
+  if (!tools || tools.length === 0) {
+    return `${base}
+- Active Capabilities: You currently have NO external tools registered. Answer questions comprehensively using your scientific knowledge and any provided context directly without claiming to execute external tools.`;
+  }
+
+  const toolNames = tools.map((t) => t.name).join(', ');
+  return `${base}
+- Batch Execution: Minimize unnecessary roundtrips. When multiple tools or actions are required, execute them in parallel or batch where appropriate.
+- Active Tools Available: [${toolNames}]. Only invoke tools that are explicitly defined in the function declaration schema.`;
+}
+
+export const FRONTIER_DENSE_SYSTEM_PROMPT = buildFrontierSystemPrompt([]);
 
 export class FrontierDenseStrategy implements AgentPipelineStrategy {
   readonly tier = 'frontier' as const;
   readonly maxIterations = 3;
   readonly systemPrompt = FRONTIER_DENSE_SYSTEM_PROMPT;
+
+  getSystemPrompt(availableTools: ToolDefinition[]): string {
+    return buildFrontierSystemPrompt(availableTools);
+  }
 
   filterTools(availableTools: ToolDefinition[]): ToolDefinition[] {
     // Frontier models can handle full tool definitions and complex schemas

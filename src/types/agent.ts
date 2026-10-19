@@ -28,6 +28,8 @@ export interface AgentPipelineStrategy {
   maxIterations: number;
   /** Baseline system instructions tailored for the tier */
   systemPrompt: string;
+  /** Dynamically generates system instructions based on available tools */
+  getSystemPrompt?: (availableTools: ToolDefinition[]) => string;
   /** Filters or exposes tools appropriate for this execution tier */
   filterTools: (availableTools: ToolDefinition[]) => ToolDefinition[];
   /** Optional hook to format context payloads (e.g. bulk-packing documents for frontier) */

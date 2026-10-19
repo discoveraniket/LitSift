@@ -160,8 +160,10 @@ export async function runAgentLoop(
 ): Promise<AgentLoopResult> {
   const strategy = options.strategy || getStrategyForModel(options.model);
   const maxIterations = options.maxIterations ?? strategy.maxIterations;
-  const systemInstruction = options.systemInstruction || strategy.systemPrompt;
   const exposedTools = strategy.filterTools(TOOL_DEFINITIONS);
+  const systemInstruction =
+    options.systemInstruction ||
+    (strategy.getSystemPrompt ? strategy.getSystemPrompt(exposedTools) : strategy.systemPrompt);
 
   const modelOption = QUICK_MODELS.find((m) => m.id === options.model);
   const endpointUrl = options.endpointUrl || modelOption?.endpointUrl;
