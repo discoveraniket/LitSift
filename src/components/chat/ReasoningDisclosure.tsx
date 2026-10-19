@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, ChevronRight, Brain, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Brain, Loader2, Copy, Check } from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 
 interface ReasoningDisclosureProps {
@@ -16,6 +16,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
   isStreaming = false,
 }) => {
   const [isOpen, setIsOpen] = useState(isStreaming);
+  const [copied, setCopied] = useState(false);
   const prevStreamingRef = useRef(isStreaming);
 
   useEffect(() => {
@@ -27,6 +28,14 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
     prevStreamingRef.current = isStreaming;
   }, [isStreaming]);
 
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!thinking) return;
+    navigator.clipboard.writeText(thinking);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (!thinking && !isStreaming) return null;
 
   const displayDuration = durationText
@@ -37,32 +46,49 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
 
   return (
     <div className="mb-2 text-xs">
-      {/* Header Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors py-0.5 cursor-pointer group select-none"
-      >
-        {isStreaming ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
-        ) : (
-          <Brain className="w-3.5 h-3.5 text-[#38bdf8] group-hover:text-white transition-colors" />
-        )}
+      {/* Header Row with Toggle & Quick Copy */}
+      <div className="flex items-center space-x-1.5 group/thinking select-none py-0.5">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group"
+        >
+          {isStreaming ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+          ) : (
+            <Brain className="w-3.5 h-3.5 text-[#38bdf8] group-hover:text-white transition-colors" />
+          )}
 
-        <span className="font-normal text-[11px]">
-          {isStreaming
-            ? 'Thinking & evaluating constraints...'
-            : displayDuration
-            ? `Thought for ${displayDuration}`
-            : 'Epistemic Scrutiny'}
-        </span>
+          <span className="font-normal text-[11px]">
+            {isStreaming
+              ? 'Thinking & evaluating constraints...'
+              : displayDuration
+              ? `Thought for ${displayDuration}`
+              : 'Epistemic Scrutiny'}
+          </span>
 
-        {isOpen ? (
-          <ChevronDown className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
-        ) : (
-          <ChevronRight className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
+          {isOpen ? (
+            <ChevronDown className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
+          ) : (
+            <ChevronRight className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
+          )}
+        </button>
+
+        {thinking && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            title={copied ? 'Copied thinking' : 'Copy thinking'}
+            className="opacity-0 group-hover/thinking:opacity-100 p-0.5 text-[#666666] hover:text-[#cccccc] transition-opacity rounded hover:bg-[#252525] cursor-pointer ml-0.5"
+          >
+            {copied ? (
+              <Check className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+          </button>
         )}
-      </button>
+      </div>
 
       {/* Expandable Thinking Drawer */}
       {isOpen && (
