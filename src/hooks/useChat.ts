@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
+import { ChatMessage, ChatSession, TimelineTurn, QUICK_MODELS } from '../types/chat';
 import { sendChatMessageToGemini, DEFAULT_MODEL } from '../services/geminiService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
@@ -48,7 +48,7 @@ export function useChat() {
   const [selectedModel, setSelectedModel] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(MODEL_STORAGE_KEY);
-      if (saved) return saved;
+      if (saved && QUICK_MODELS.some((m) => m.id === saved)) return saved;
     } catch {
       // fallback
     }

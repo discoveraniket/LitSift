@@ -406,6 +406,15 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
     restoreLastWorkspace();
   }, []);
 
+  // Global Event Listener for Opening Settings Tab
+  useEffect(() => {
+    const handleOpenSettingsEvent = () => handleOpenSettings();
+    window.addEventListener('litsift_open_settings', handleOpenSettingsEvent);
+    return () => {
+      window.removeEventListener('litsift_open_settings', handleOpenSettingsEvent);
+    };
+  }, []);
+
   // Folder Actions: Native File System Access API
   const handleOpenFolderClick = async () => {
     try {

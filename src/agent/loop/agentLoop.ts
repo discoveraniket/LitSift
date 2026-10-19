@@ -1,13 +1,17 @@
 /**
  * Multi-Turn ReAct Agent Loop for LitSift2.
- * Coordinates iterative tool execution and inference with telemetry logging.
+ * Coordinates iterative tool execution and inference with telemetry logging
+ * across multi-provider backends (Google Gemini and OpenAI-compatible endpoints)
+ * using the Strategy Pattern.
  */
 
 import {
   AgentLoopEvent,
   ToolCallInvocation,
+  AgentPipelineStrategy,
+  ModelProviderType,
 } from '../../types/agent';
-import { ToolStep } from '../../types/chat';
+import { ToolStep, QUICK_MODELS } from '../../types/chat';
 import {
   TOOL_DEFINITIONS,
   executeToolCall,
@@ -16,15 +20,25 @@ import {
 import {
   sendGeminiWithTools,
   GeminiContentMessage,
+  GeminiContentPart,
 } from '../../services/geminiService';
+import {
+  sendOpenAiCompatibleWithTools,
+  OpenAiMessage,
+  getLocalEndpointUrl,
+  getOpenRouterApiKey,
+} from '../../services/openAiCompatibleService';
+import { getStrategyForModel } from '../strategies';
 import { agentLogger } from '../telemetry/logger';
 
 export interface RunAgentLoopOptions {
   apiKey?: string;
+  endpointUrl?: string;
   model?: string;
   signal?: AbortSignal;
   maxIterations?: number;
   systemInstruction?: string;
+  strategy?: AgentPipelineStrategy;
   context?: ToolExecutionContext;
   onEvent: (event: AgentLoopEvent) => void;
 }
@@ -49,14 +63,109 @@ function mapToolToIcon(name: string): ToolStep['iconType'] {
 }
 
 /**
- * Execute the iterative ReAct loop.
+ * Resolves the provider API protocol for a given model or endpoint.
+ */
+export function resolveProviderForModel(modelId?: string, endpointUrl?: string): ModelProviderType {
+  if (endpointUrl && endpointUrl.trim().length > 0) {
+    return 'openai-compatible';
+  }
+  const found = QUICK_MODELS.find((m) => m.id === modelId);
+  if (found) {
+    return found.provider;
+  }
+  const lower = (modelId || '').toLowerCase();
+  if (
+    lower.includes('ollama') ||
+    lower.includes('lmstudio') ||
+    lower.includes('openrouter') ||
+    lower.includes('openai') ||
+    lower.includes('nemotron') ||
+    lower.includes('local')
+  ) {
+    return 'openai-compatible';
+  }
+  return 'gemini';
+}
+
+/**
+ * Converts internal GeminiContentMessage transcript to OpenAI-compatible messages.
+ */
+export function convertTranscriptToOpenAiMessages(
+  messages: GeminiContentMessage[]
+): OpenAiMessage[] {
+  const openAiMessages: OpenAiMessage[] = [];
+
+  for (const m of messages) {
+    if (m.role === 'model') {
+      const text = m.parts
+        .map((p) => p.text)
+        .filter(Boolean)
+        .join('\n');
+
+      const toolCalls = m.parts
+        .filter((p) => p.functionCall)
+        .map((p, idx) => ({
+          id: (p.functionCall?.id as string) || `call-${p.functionCall?.name || 'tool'}-${idx}`,
+          type: 'function' as const,
+          function: {
+            name: p.functionCall!.name,
+            arguments: JSON.stringify(p.functionCall!.args || {}),
+          },
+        }));
+
+      openAiMessages.push({
+        role: 'assistant',
+        content: text || (toolCalls.length > 0 ? null : ''),
+        tool_calls: toolCalls.length > 0 ? toolCalls : undefined,
+      });
+    } else {
+      // Role is user: could be user input text or tool execution responses
+      const functionResponses = m.parts.filter((p) => p.functionResponse);
+
+      if (functionResponses.length > 0) {
+        for (const fr of functionResponses) {
+          const resp = fr.functionResponse!;
+          openAiMessages.push({
+            role: 'tool',
+            tool_call_id: (resp.id as string) || `call-${resp.name}`,
+            name: resp.name,
+            content: typeof resp.response === 'string' ? resp.response : JSON.stringify(resp.response),
+          });
+        }
+      } else {
+        const text = m.parts
+          .map((p) => p.text)
+          .filter(Boolean)
+          .join('\n');
+
+        openAiMessages.push({
+          role: 'user',
+          content: text,
+        });
+      }
+    }
+  }
+
+  return openAiMessages;
+}
+
+/**
+ * Execute the multi-turn ReAct loop via strategy-directed provider dispatching.
  */
 export async function runAgentLoop(
   history: GeminiContentMessage[],
   userPrompt: string,
   options: RunAgentLoopOptions
 ): Promise<AgentLoopResult> {
-  const maxIterations = options.maxIterations || 5;
+  const strategy = options.strategy || getStrategyForModel(options.model);
+  const maxIterations = options.maxIterations ?? strategy.maxIterations;
+  const systemInstruction = options.systemInstruction || strategy.systemPrompt;
+  const exposedTools = strategy.filterTools(TOOL_DEFINITIONS);
+
+  const modelOption = QUICK_MODELS.find((m) => m.id === options.model);
+  const endpointUrl = options.endpointUrl || modelOption?.endpointUrl;
+  const provider = resolveProviderForModel(options.model, endpointUrl);
+
   const followUpChips: string[] = [];
   const toolSteps: ToolStep[] = [];
 
@@ -67,6 +176,14 @@ export async function runAgentLoop(
 
   let accumulatedContent = '';
   let accumulatedThinking = '';
+
+  agentLogger.info('agentLoop', 'Initiating Agent Loop', {
+    model: options.model,
+    provider,
+    tier: strategy.tier,
+    maxIterations,
+    toolsExposedCount: exposedTools.length,
+  });
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     if (options.signal?.aborted) {
@@ -88,16 +205,41 @@ export async function runAgentLoop(
       maxSteps: maxIterations,
     });
 
-    let stepResponse;
+    let stepResponse: {
+      content: string;
+      thinking?: string;
+      toolCalls?: Array<{ id: string; name: string; args: Record<string, unknown> }>;
+      rawModelParts?: GeminiContentPart[];
+    };
+
     try {
-      stepResponse = await sendGeminiWithTools({
-        messages: conversationMessages,
-        tools: TOOL_DEFINITIONS,
-        systemInstruction: options.systemInstruction,
-        apiKey: options.apiKey,
-        model: options.model,
-        signal: options.signal,
-      });
+      if (provider === 'gemini') {
+        stepResponse = await sendGeminiWithTools({
+          messages: conversationMessages,
+          tools: exposedTools,
+          systemInstruction,
+          apiKey: options.apiKey,
+          model: options.model,
+          signal: options.signal,
+        });
+      } else {
+        const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
+        const result = await sendOpenAiCompatibleWithTools({
+          messages: openAiMessages,
+          tools: exposedTools,
+          systemInstruction,
+          apiKey: options.apiKey || (endpointUrl?.includes('openrouter.ai') ? getOpenRouterApiKey() : undefined),
+          endpointUrl: endpointUrl || getLocalEndpointUrl(),
+          model: options.model,
+          signal: options.signal,
+        });
+
+        stepResponse = {
+          content: result.content,
+          thinking: result.thinking,
+          toolCalls: result.toolCalls,
+        };
+      }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       agentLogger.error('agentLoop', `Iteration ${iteration} failed: ${errMsg}`);
@@ -134,13 +276,14 @@ export async function runAgentLoop(
       };
     }
 
-    // Append model output with function calls to transcript, preserving exact thought_signatures
-    const modelPartsToAppend = stepResponse.rawModelParts && stepResponse.rawModelParts.length > 0
+    // Append model output with function calls to transcript
+    const modelPartsToAppend: GeminiContentPart[] = stepResponse.rawModelParts && stepResponse.rawModelParts.length > 0
       ? stepResponse.rawModelParts
       : [
           ...(stepResponse.content ? [{ text: stepResponse.content }] : []),
           ...stepResponse.toolCalls.map((tc) => ({
             functionCall: {
+              id: tc.id,
               name: tc.name,
               args: tc.args,
             },
@@ -153,7 +296,7 @@ export async function runAgentLoop(
     });
 
     // Execute each tool call and collect results
-    const functionResponseParts = [];
+    const functionResponseParts: GeminiContentPart[] = [];
 
     for (const toolCall of stepResponse.toolCalls) {
       agentLogger.tool('agentLoop', `Executing tool: ${toolCall.name}`, toolCall.args);
@@ -196,6 +339,7 @@ export async function runAgentLoop(
 
       functionResponseParts.push({
         functionResponse: {
+          id: toolCall.id,
           name: toolCall.name,
           response: execResult.result,
         },

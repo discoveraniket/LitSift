@@ -8,8 +8,18 @@ import {
   HardDrive, 
   Globe, 
   Sparkles,
-  Check
+  Check,
+  Cpu,
+  Server,
+  Key
 } from 'lucide-react';
+import {
+  getLocalEndpointUrl,
+  setLocalEndpointUrl,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  DEFAULT_LOCAL_ENDPOINT,
+} from '../../services/openAiCompatibleService';
 
 export type FontSize = 'small' | 'medium' | 'large';
 export type FontFamily = 'sans' | 'serif';
@@ -53,6 +63,22 @@ export function saveStoredReaderPreferences(prefs: ReaderPreferences): void {
 export const SettingsPage: React.FC = () => {
   const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
   const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null);
+  const [localEndpoint, setLocalEndpoint] = useState(getLocalEndpointUrl);
+  const [openRouterKey, setOpenRouterKey] = useState(getOpenRouterApiKey);
+
+  const handleUpdateEndpoint = (val: string) => {
+    setLocalEndpoint(val);
+    setLocalEndpointUrl(val);
+    setCopiedFeedback('Local endpoint saved');
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
+
+  const handleUpdateOpenRouterKey = (val: string) => {
+    setOpenRouterKey(val);
+    setOpenRouterApiKey(val);
+    setCopiedFeedback('OpenRouter API key saved');
+    setTimeout(() => setCopiedFeedback(null), 2000);
+  };
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -314,6 +340,80 @@ export const SettingsPage: React.FC = () => {
               </p>
               <div className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded bg-[#1f6feb]/15 text-[#58a6ff] border border-[#1f6feb]/30 text-[10px] font-mono">
                 <span>Automatic Generation</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 3: Dual-Pipeline AI Model Configuration */}
+        <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
+          <div className="flex items-center space-x-2">
+            <Cpu className="w-4 h-4 text-[#58a6ff]" />
+            <h2 className="text-sm font-semibold text-white uppercase tracking-wider font-mono">
+              Dual-Pipeline AI Models & Providers
+            </h2>
+          </div>
+          <p className="text-xs text-[#858585] leading-relaxed">
+            LitSift2 dynamically routes between Frontier Cloud models (large context, rate-limited) and Local / Fast models (unlimited free RPM micro-stepping).
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Local Inference Server Card */}
+            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-xs font-medium text-white">
+                  <Server className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Local Provider Endpoint</span>
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Ollama / LM Studio
+                </span>
+              </div>
+              <p className="text-xs text-[#858585] leading-relaxed">
+                Standard OpenAI-compatible endpoint for local models. Unlimited RPM, ideal for iterative step-by-step extraction.
+              </p>
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-[#888888] font-mono block">Base URL / Endpoint:</label>
+                <input
+                  type="text"
+                  value={localEndpoint}
+                  onChange={(e) => handleUpdateEndpoint(e.target.value)}
+                  placeholder={DEFAULT_LOCAL_ENDPOINT}
+                  className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                />
+              </div>
+              <div className="flex items-center space-x-2 text-[10px] text-[#666666]">
+                <span>Default:</span>
+                <code className="text-[#888888] bg-[#252526] px-1 rounded">http://localhost:11434/v1</code>
+              </div>
+            </div>
+
+            {/* Cloud Frontier Provider Card */}
+            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-xs font-medium text-white">
+                  <Key className="w-3.5 h-3.5 text-sky-400" />
+                  <span>OpenRouter API Key (Optional)</span>
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                  Frontier Cloud
+                </span>
+              </div>
+              <p className="text-xs text-[#858585] leading-relaxed">
+                Optional key for routing to Claude, Llama 3.3, or other models via OpenRouter. Google Gemini is used natively.
+              </p>
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-[#888888] font-mono block">API Key:</label>
+                <input
+                  type="password"
+                  value={openRouterKey}
+                  onChange={(e) => handleUpdateOpenRouterKey(e.target.value)}
+                  placeholder="sk-or-v1-..."
+                  className="w-full bg-[#161616] border border-[#383838] focus:border-[#58a6ff] rounded px-3 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                />
+              </div>
+              <div className="flex items-center space-x-2 text-[10px] text-[#666666]">
+                <span>Stored securely in browser local storage.</span>
               </div>
             </div>
           </div>

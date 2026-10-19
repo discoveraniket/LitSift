@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
-import { ChatMessage, TimelineTurn } from '../../types/chat';
+import { ChatMessage, TimelineTurn, QUICK_MODELS } from '../../types/chat';
 import { ChatHeader } from './ChatHeader';
 import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
@@ -59,11 +59,10 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   };
 
   const currentModelId = chatHook.selectedModel;
+  const activeOption = QUICK_MODELS.find((m) => m.id === currentModelId);
   const modelLabel =
     selectedModelName ??
-    (currentModelId === 'auto'
-      ? 'Auto'
-      : currentModelId);
+    (activeOption?.name || currentModelId);
 
   const handleSelectModel = (modelId: string) => {
     if (onSelectModel) {

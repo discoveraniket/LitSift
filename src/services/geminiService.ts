@@ -27,11 +27,13 @@ export interface GeminiContentPart {
   text?: string;
   thought_signature?: string;
   functionCall?: {
+    id?: string;
     name: string;
     args: Record<string, unknown>;
     thought_signature?: string;
   };
   functionResponse?: {
+    id?: string;
     name: string;
     response: Record<string, unknown>;
   };

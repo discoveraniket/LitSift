@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Check } from 'lucide-react';
-import { QUICK_MODELS } from '../../types/chat';
+import { Check, Settings } from 'lucide-react';
+import { QUICK_MODELS, AIModelOption } from '../../types/chat';
 
 interface ModelSelectorPopoverProps {
   selectedModelId: string;
@@ -39,8 +39,37 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   }, [onClose]);
 
   const filteredModels = QUICK_MODELS.filter((m) =>
-    m.name.toLowerCase().includes(searchQuery.toLowerCase())
+    m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    m.id.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const frontierModels = filteredModels.filter((m) => m.tier === 'frontier');
+  const localModels = filteredModels.filter((m) => m.tier === 'local');
+
+  const renderModelItem = (model: AIModelOption) => {
+    const isSelected = selectedModelId === model.id;
+
+    return (
+      <button
+        key={model.id}
+        type="button"
+        onClick={() => {
+          onSelectModel(model.id);
+          onClose();
+        }}
+        className={`w-full flex items-center px-2 py-1.5 rounded text-left transition-colors cursor-pointer text-xs ${
+          isSelected
+            ? 'bg-[#2a2d2e] text-white font-medium'
+            : 'text-[#cccccc] hover:bg-[#2a2d2e] hover:text-white'
+        }`}
+      >
+        <span className="w-4 flex items-center justify-center flex-shrink-0 mr-2 text-white">
+          {isSelected && <Check className="w-3.5 h-3.5" />}
+        </span>
+        <span className="truncate">{model.name}</span>
+      </button>
+    );
+  };
 
   return (
     <div
@@ -53,45 +82,33 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search models"
+          placeholder="Search models..."
           autoFocus
-          className="w-full bg-[#1b1b1b] border border-[#383838] focus:border-[#007acc] rounded px-2.5 py-1 text-xs text-[#cccccc] placeholder-[#777777] outline-none"
+          className="w-full bg-[#1b1b1b] border border-[#383838] focus:border-[#58a6ff] rounded px-2.5 py-1 text-xs text-[#cccccc] placeholder-[#777777] outline-none"
         />
       </div>
 
-      {/* Model List */}
-      <div className="space-y-0.5 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-[#383838]">
-        {filteredModels.map((model) => {
-          const isSelected = selectedModelId === model.id;
+      {/* Model List Grouped by Tier */}
+      <div className="space-y-1.5 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-[#383838]">
+        {/* Frontier Cloud Group */}
+        {frontierModels.length > 0 && (
+          <div className="space-y-0.5">
+            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[#858585] uppercase tracking-wider">
+              Frontier Cloud
+            </div>
+            {frontierModels.map(renderModelItem)}
+          </div>
+        )}
 
-          return (
-            <button
-              key={model.id}
-              type="button"
-              onClick={() => {
-                onSelectModel(model.id);
-                onClose();
-              }}
-              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-left transition-colors cursor-pointer ${
-                isSelected
-                  ? 'bg-[#2f2f2f] text-white'
-                  : 'text-[#cccccc] hover:bg-[#2a2d2e] hover:text-white'
-              }`}
-            >
-              <div className="flex items-center space-x-2 truncate">
-                <span className="w-3.5 flex items-center justify-center flex-shrink-0">
-                  {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
-                </span>
-                <span className="truncate">{model.name}</span>
-              </div>
-              {model.isDefault && (
-                <span className="text-[10px] text-[#888888] font-normal flex-shrink-0 ml-1">
-                  [Default]
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {/* Local / Fast Group */}
+        {localModels.length > 0 && (
+          <div className="space-y-0.5 pt-1 border-t border-[#333333]">
+            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[#858585] uppercase tracking-wider">
+              Local / Fast
+            </div>
+            {localModels.map(renderModelItem)}
+          </div>
+        )}
 
         {filteredModels.length === 0 && (
           <div className="p-2 text-center text-xs text-[#777777]">
@@ -103,16 +120,17 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
       {/* Divider */}
       <div className="my-1 border-t border-[#333333]" />
 
-      {/* Manage Models Action */}
+      {/* Configure Models Action */}
       <button
         type="button"
         onClick={() => {
-          alert('Model management and custom endpoint configuration will be available in future releases.');
+          window.dispatchEvent(new CustomEvent('litsift_open_settings'));
           onClose();
         }}
-        className="w-full px-2.5 py-1.5 text-left rounded text-xs text-[#999999] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer"
+        className="w-full px-2 py-1.5 text-left rounded text-xs text-[#858585] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer flex items-center space-x-2"
       >
-        Manage Models...
+        <Settings className="w-3.5 h-3.5" />
+        <span>Configure Models...</span>
       </button>
     </div>
   );

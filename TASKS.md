@@ -264,16 +264,16 @@
 
 ## Phase 41: Dual-Pipeline Foundation & Multi-Provider Abstraction
 - [x] Task 41.1: Define Model Tiering & Strategy Types in `src/types/agent.ts` and `src/types/chat.ts` (model tiers `'frontier'` | `'local'`, provider types `'gemini'` | `'openai-compatible'`, and `AgentPipelineStrategy` interface).
-- [ ] Task 41.2: Implement OpenAI-Compatible Provider Client in `src/services/openAiCompatibleService.ts` supporting standard `/v1/chat/completions` with streaming and tool calling (compatible with Ollama, LM Studio, and OpenRouter).
-- [ ] Task 41.3: Implement the Strategy Layer in `src/agent/strategies/`:
+- [x] Task 41.2: Implement OpenAI-Compatible Provider Client in `src/services/openAiCompatibleService.ts` supporting standard `/v1/chat/completions` with streaming and tool calling (compatible with Ollama, LM Studio, and OpenRouter).
+- [x] Task 41.3: Implement the Strategy Layer in `src/agent/strategies/`:
   - `FrontierDenseStrategy.ts`: Low-turn cap (max 3), token-dense instructions, bulk tool exposure.
   - `LocalIterativeStrategy.ts`: High-turn cap (max 25), step-by-step instructions, granular tool exposure.
   - Strategy resolver factory mapping the active model setting to its respective strategy.
-- [ ] Task 41.4: Refactor `src/agent/loop/agentLoop.ts` to execute via the active strategy and provider dispatcher rather than hardcoding Gemini.
-- [ ] Task 41.5: Wire Settings & Model Selector UI:
+- [x] Task 41.4: Refactor `src/agent/loop/agentLoop.ts` to execute via the active strategy and provider dispatcher rather than hardcoding Gemini.
+- [x] Task 41.5: Wire Settings & Model Selector UI:
   - Add Local Provider Endpoint input (default `http://localhost:11434/v1`) and OpenRouter Key in `src/components/settings/SettingsPage.tsx`.
   - Update `src/components/chat/ModelSelectorPopover.tsx` to group models by tier (`Frontier Cloud` vs `Local / Fast`) with visual pill badges.
-- [ ] Task 41.6: Verify complete build (`tsc -b && vite build`) and test provider dispatch against both Gemini and a local OpenAI-compatible endpoint.
+- [x] Task 41.6: Verify complete build (`tsc -b && vite build`) and test provider dispatch against both Gemini and a local OpenAI-compatible endpoint.
 
 
 
