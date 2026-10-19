@@ -217,13 +217,16 @@ export async function runAgentLoop(
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     if (options.signal?.aborted) {
-      options.onEvent({ type: 'error', error: 'Agent execution aborted by user.' });
+      agentLogger.info('agentLoop', `Loop halted mid-flight by user.`);
+      const finalMetrics = computeAggregatedMetrics();
+      options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
       return {
         finalContent: accumulatedContent,
         thinking: accumulatedThinking,
         toolSteps,
         followUpChips,
         finishReason: 'aborted',
+        metrics: finalMetrics,
       };
     }
 
@@ -311,6 +314,23 @@ export async function runAgentLoop(
         };
       }
     } catch (err: unknown) {
+      if (
+        options.signal?.aborted ||
+        (err instanceof Error && (err.name === 'AbortError' || err.message.toLowerCase().includes('abort')))
+      ) {
+        agentLogger.info('agentLoop', `Iteration ${iteration} stream aborted by user.`);
+        const finalMetrics = computeAggregatedMetrics();
+        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        return {
+          finalContent: accumulatedContent,
+          thinking: accumulatedThinking,
+          toolSteps,
+          followUpChips,
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        };
+      }
+
       const errMsg = err instanceof Error ? err.message : String(err);
       agentLogger.error('agentLoop', `Iteration ${iteration} failed: ${errMsg}`);
       options.onEvent({ type: 'error', error: errMsg });
@@ -395,6 +415,20 @@ export async function runAgentLoop(
     const functionResponseParts: GeminiContentPart[] = [];
 
     for (const toolCall of stepResponse.toolCalls) {
+      if (options.signal?.aborted) {
+        agentLogger.info('agentLoop', 'Halting tool execution chain mid-flight due to abort.');
+        const finalMetrics = computeAggregatedMetrics();
+        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        return {
+          finalContent: accumulatedContent,
+          thinking: accumulatedThinking,
+          toolSteps,
+          followUpChips,
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        };
+      }
+
       agentLogger.tool('agentLoop', `Executing tool: ${toolCall.name}`, toolCall.args);
 
       const toolStep: ToolStep = {
@@ -440,6 +474,20 @@ export async function runAgentLoop(
           response: execResult.result,
         },
       });
+
+      if (options.signal?.aborted) {
+        agentLogger.info('agentLoop', 'Tool finished but abort requested; stopping execution chain.');
+        const finalMetrics = computeAggregatedMetrics();
+        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        return {
+          finalContent: accumulatedContent,
+          thinking: accumulatedThinking,
+          toolSteps,
+          followUpChips,
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        };
+      }
     }
 
     // Feed tool results back into the conversation for the next model iteration

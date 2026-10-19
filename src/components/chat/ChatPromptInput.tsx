@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, SlidersHorizontal, ArrowUp, Loader2 } from 'lucide-react';
+import { Plus, SlidersHorizontal, ArrowUp, Square } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 
 interface ChatPromptInputProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  onStop?: () => void;
   selectedModelId?: string;
   selectedModelName?: string;
   onSelectModel?: (modelId: string) => void;
@@ -18,6 +19,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   value,
   onChange,
   onSubmit,
+  onStop,
   selectedModelId,
   selectedModelName = 'Gemini 3.1 Flash Lite',
   onSelectModel,
@@ -40,7 +42,24 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
     textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [value]);
 
+  useEffect(() => {
+    if (!isLoading || !onStop) return;
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onStop();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [isLoading, onStop]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape' && isLoading && onStop) {
+      e.preventDefault();
+      onStop();
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (value.trim() && !disabled && !isLoading) {
@@ -114,24 +133,31 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
               </button>
             </div>
 
-            {/* 4. Send Button */}
-            <button
-              type="button"
-              onClick={onSubmit}
-              disabled={!value.trim() || disabled || isLoading}
-              title={isLoading ? 'Agent is working...' : 'Send Prompt (Enter)'}
-              className={`transition-colors p-1 rounded flex items-center justify-center ${
-                value.trim() && !disabled && !isLoading
-                  ? 'text-white hover:text-[#58a6ff] hover:bg-[#2b2b2b] cursor-pointer'
-                  : 'text-[#555555] cursor-not-allowed'
-              }`}
-            >
-              {isLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin text-[#58a6ff]" />
-              ) : (
+            {/* 4. Send / Stop Button */}
+            {isLoading ? (
+              <button
+                type="button"
+                onClick={onStop}
+                title="Stop generation (Esc)"
+                className="transition-all p-1.5 rounded flex items-center justify-center bg-[#ffffff] text-[#181818] hover:bg-[#e0e0e0] cursor-pointer shadow-sm animate-in fade-in zoom-in-90 duration-100"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSubmit}
+                disabled={!value.trim() || disabled}
+                title="Send Prompt (Enter)"
+                className={`transition-colors p-1.5 rounded flex items-center justify-center ${
+                  value.trim() && !disabled
+                    ? 'text-white hover:text-[#58a6ff] hover:bg-[#2b2b2b] cursor-pointer'
+                    : 'text-[#555555] cursor-not-allowed'
+                }`}
+              >
                 <ArrowUp className="w-4 h-4" />
-              )}
-            </button>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -317,6 +317,12 @@
 - [x] Task 47.5: Implement live workspace mutation auto-refresh (pass `onRefreshWorkspace` via `ToolExecutionContext` for immediate Explorer updates on agent note creation and renaming) and add a manual refresh icon in the Explorer header.
 - [x] Task 47.6: Verify complete build (`tsc -b && vite build`) and test agent tool execution in chat (e.g., asking agent to inspect library papers, read specific sections, and mutate files).
 
+## Phase 48: Immediate Agent Execution Kill Switch & Safe Stream Abort
+- [x] Task 48.1: Update `ChatPromptInput.tsx` to support `onStop`, dynamically morphing the send button into an enabled Stop/Square button with tooltip when `isLoading` is true, and registering `Escape` key abort.
+- [x] Task 48.2: Wire `onStop` in `ChatContainer.tsx` to `agentHook.abortExecution`, and ensure `useAgent` and `useChat` lifecycle state unlocks reliably on user abort.
+- [x] Task 48.3: Refactor `agentLoop.ts` to cleanly handle `AbortError` / `signal.aborted`, prevent subsequent tool chain execution, preserve already generated partial content, and mark the turn completed with `finishReason: 'aborted'` without raising red error alerts.
+- [x] Task 48.4: Verify complete build (`tsc -b && vite build`) and test immediate mid-flight cancellation during thinking streaming, content streaming, and multi-step tool calls.
+
 
 
 

@@ -169,6 +169,18 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Live Mutation Synchronization & Explorer Refresh**: Pass `onRefreshWorkspace` via `ToolExecutionContext` so that agent mutations (`workspace_save_note`, `workspace_rename_paper`) immediately trigger a directory re-scan in the Explorer without requiring page reloads, accompanied by an explicit manual refresh icon in the Explorer header bar.
     - **Adherence to Best Practices**: Flat schemas, negative guidance in descriptions, constructive self-healing errors, zero token bloat.
 
+- **Story 34: Immediate Agent Execution Kill Switch & Safe Stream Abort**
+  - As a researcher observing the agent generating a response or executing tools in the chat UI,
+  - I want an immediate kill switch to cancel and stop the execution mid-flight,
+  - So that I can halt runaway loops, stop unneeded tool calls, or rephrase my prompt without waiting for generation to finish or refreshing the page.
+  - Acceptance Criteria:
+    - **Dynamic Button Morph**: When `isLoading` is true, the `ArrowUp` send button in `ChatPromptInput.tsx` morphs into an active, clickable Stop button (`Square` icon) with tooltip `"Stop generation (Esc)"`.
+    - **Keyboard Shortcut**: Pressing `Escape` while typing or during active generation immediately fires the abort sequence.
+    - **Native Abort Termination**: Calling `abortExecution()` triggers `AbortController.abort()`, terminating active HTTP fetch connections and closing SSE stream readers instantly at the browser network socket level.
+    - **Tool Chain Interruption**: The agent loop checks `signal.aborted` before each tool execution, immediately halting pending tools and preventing unintended workspace mutations.
+    - **Graceful Termination & Data Preservation**: User cancellation is caught cleanly without displaying false-positive red API error banners; already streamed thinking, content, and tool results are preserved in the conversation transcript.
+    - **State Unlocking**: Both `isAgentExecuting` and `isLoading` are guaranteed to reset to `false` in `finally` blocks, immediately freeing the chat input for the next prompt.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

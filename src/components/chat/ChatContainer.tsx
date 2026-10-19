@@ -139,6 +139,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         value={inputPrompt}
         onChange={setInputPrompt}
         onSubmit={handleSubmit}
+        onStop={() => {
+          agentHook.abortExecution();
+        }}
         isLoading={isLoading}
         selectedModelId={currentModelId}
         selectedModelName={modelLabel}
