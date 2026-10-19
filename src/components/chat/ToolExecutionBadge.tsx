@@ -9,6 +9,8 @@ import {
   ChevronDown,
   CheckCircle2,
   Loader2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { ToolStep } from '../../types/chat';
 
@@ -18,6 +20,19 @@ interface ToolExecutionBadgeProps {
 
 export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const copyText =
+      tool.command && tool.output
+        ? `$ ${tool.command}\n${tool.output}`
+        : tool.output || tool.command || tool.label;
+    if (!copyText) return;
+    navigator.clipboard.writeText(copyText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const renderIcon = () => {
     switch (tool.iconType) {
@@ -36,37 +51,54 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
 
   return (
     <div className="mb-1.5 font-sans">
-      {/* 1. Unified Single-Line Unboxed Tool Trigger */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors py-0.5 cursor-pointer group select-none"
-      >
-        {renderIcon()}
+      {/* 1. Unified Single-Line Unboxed Tool Trigger with Copy */}
+      <div className="flex items-center space-x-1.5 group/tool select-none py-0.5">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group"
+        >
+          {renderIcon()}
 
-        <span className="font-mono text-[11.5px] text-[#bbbbbb] group-hover:text-white transition-colors">
-          {tool.label}
-        </span>
+          <span className="font-mono text-[11.5px] text-[#bbbbbb] group-hover:text-white transition-colors">
+            {tool.label}
+          </span>
 
-        {tool.durationText && (
-          <>
-            <span className="text-[#444444] select-none">·</span>
-            <span className="text-[#777777]">{tool.durationText}</span>
-          </>
+          {tool.durationText && (
+            <>
+              <span className="text-[#444444] select-none">·</span>
+              <span className="text-[#777777]">{tool.durationText}</span>
+            </>
+          )}
+
+          {tool.status === 'completed' ? (
+            <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
+          ) : tool.status === 'running' ? (
+            <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8] ml-0.5 shrink-0" />
+          ) : null}
+
+          {isOpen ? (
+            <ChevronDown className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+          ) : (
+            <ChevronRight className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+          )}
+        </button>
+
+        {(tool.output || tool.command) && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            title={copied ? 'Copied tool output' : 'Copy tool output'}
+            className="opacity-0 group-hover/tool:opacity-100 p-0.5 text-[#666666] hover:text-[#cccccc] transition-opacity rounded hover:bg-[#252525] cursor-pointer ml-0.5"
+          >
+            {copied ? (
+              <Check className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+          </button>
         )}
-
-        {tool.status === 'completed' ? (
-          <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
-        ) : tool.status === 'running' ? (
-          <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8] ml-0.5 shrink-0" />
-        ) : null}
-
-        {isOpen ? (
-          <ChevronDown className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
-        ) : (
-          <ChevronRight className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
-        )}
-      </button>
+      </div>
 
       {/* 2. Expandable Command & Output Logs Drawer (Minimal Left-Rail) */}
       {isOpen && (
