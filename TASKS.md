@@ -347,6 +347,12 @@
 - [x] Task 51.3: Update network error handling in `src/services/openAiCompatibleService.ts` to detect `Failed to fetch` and provide clear diagnostic advice for CORS and endpoint reachability.
 - [x] Task 51.4: Verify complete build (`tsc -b && vite build`) and test proxy path resolution and dispatching.
 
+## Phase 52: Data Grid & Tabular Extraction Agent Tools (Phase 2 Rollout)
+- [ ] Task 52.1: Implement 5 Core Data Grid Tools (`src/agent/tools/gridTools.ts`: `grid_get_schema`, `grid_get_rows`, `grid_add_columns`, `grid_insert_rows`, `grid_update_cell`) with reactive state persistence and paper provenance linking.
+- [ ] Task 52.2: Register grid tools in `src/agent/tools/registry.ts` and verify tool definitions exposure across both `FrontierDenseStrategy` and `LocalIterativeStrategy`.
+- [ ] Task 52.3: Verify complete build (`tsc -b && vite build`) and test tabular extraction workflows in chat (e.g., asking agent to extract experimental parameters from active paper into the grid).
+
+
 
 
 

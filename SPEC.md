@@ -212,7 +212,18 @@ LitSift2 is a modern, high-performance research literature screening and synthes
   - Acceptance Criteria:
     - **Vite Server & Preview Proxy**: In `vite.config.ts`, configure `/api/nvidia` proxy rules targeting `https://integrate.api.nvidia.com` with `changeOrigin: true` and path rewriting.
     - **Transparent URL Rewriting**: In `src/services/openAiCompatibleService.ts`, transparently resolve `https://integrate.api.nvidia.com` endpoints to `/api/nvidia` in browser mode across streaming chat completions, tool calling, and models inspection.
-    - **Clear Network & CORS Diagnostics**: If an endpoint fails to fetch, provide actionable error messaging indicating whether a CORS block or connection failure occurred.
+- **Story 38: Data Grid & Tabular Extraction Agent Tools (Atomic-First)**
+  - As a researcher synthesizing literature and extracting experimental parameters across papers,
+  - I want the AI assistant in the right sidebar to inspect, modify, and populate the active workspace Data Grid using atomic, local-friendly tools,
+  - So that experimental observations (e.g. host strains, phage titers, burst sizes, biological metrics) can be extracted directly into the matrix with provenance automatically linked to the source paper.
+  - Acceptance Criteria:
+    - **`grid_get_schema`**: Returns active grid title, defined columns (`id`, `name`, `type`, `isMetadata`), and total row count.
+    - **`grid_get_rows`**: Queries rows with optional paper DOI or title filter and pagination (`limit`, `offset`), returning lean row representations.
+    - **`grid_add_columns`**: Appends new custom observation columns to the grid schema with type defaults and deduplicated column names.
+    - **`grid_insert_rows`**: Inserts one or more observation rows with automatic DOI/title provenance linking to the active paper tab, respecting observation idempotency.
+    - **`grid_update_cell`**: Updates or corrects a specific cell value in an existing row identified by `rowId` and `columnId`.
+    - **Reactive Real-Time UI Synchronization**: All grid mutations dispatch `'litsift-grid-state-changed'` via `gridStateService`, immediately rendering updates across the bottom contextual Data Grid and main Data Grid workspace without page refresh.
+    - **Adherence to Best Practices**: Flat schemas, negative guidance in descriptions, constructive self-healing errors on missing column/row IDs, and token budgeting.
 
 ---
 
