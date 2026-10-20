@@ -80,3 +80,26 @@ body {
 .monaco-sash-horizontal.active {
   background-color: #0078d4;
 }
+
+/* Document Provenance Highlighting Pulse */
+@keyframes provenancePulse {
+  0% {
+    background-color: rgba(78, 201, 176, 0.45);
+    outline: 2px solid #4ec9b0;
+    box-shadow: 0 0 10px rgba(78, 201, 176, 0.35);
+  }
+  65% {
+    background-color: rgba(78, 201, 176, 0.25);
+    outline: 1.5px solid rgba(78, 201, 176, 0.6);
+  }
+  100% {
+    background-color: transparent;
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+.litsift-provenance-pulse {
+  animation: provenancePulse 3.5s ease-out forwards;
+  border-radius: 2px;
+}

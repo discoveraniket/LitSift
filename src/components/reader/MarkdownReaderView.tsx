@@ -7,6 +7,14 @@ import {
   SETTINGS_CHANGE_EVENT, 
   ReaderPreferences 
 } from '../settings/SettingsPage';
+import {
+  PROVENANCE_NAVIGATE_EVENT,
+  ProvenanceNavigateEventDetail,
+  normalizeText,
+  tokenize,
+  tokenJaccard,
+} from '../../services/provenanceService';
+import { slugifyHeading } from '../../utils/tocParser';
 
 interface MarkdownReaderViewProps {
   parsed: ParsedMarkdownFile;
@@ -98,6 +106,91 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
 
     window.addEventListener('litsift-scroll-to-section', handleScrollTo);
     return () => window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
+  }, []);
+
+  // Listen to provenance evidence navigation and pulse highlight
+  useEffect(() => {
+    const handleProvenanceNavigate = (e: Event) => {
+      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+      const { anchor, targetFormat } = customEvent.detail || {};
+      if (!anchor) return;
+      if (targetFormat === 'pdf') return; // Targeted specifically for PDF
+
+      const article = articleRef.current;
+      if (!article) return;
+
+      // Clean up previous highlights
+      article.querySelectorAll('.litsift-provenance-pulse').forEach((el) => {
+        el.classList.remove('litsift-provenance-pulse');
+      });
+
+      const quoteText =
+        typeof anchor.quote === 'string'
+          ? anchor.quote
+          : anchor.quote?.exact || anchor.cellValue || '';
+
+      let bestElement: HTMLElement | null = null;
+      let headingEl: HTMLElement | null = null;
+
+      // 1. Locate heading if section is specified
+      if (anchor.section) {
+        const slug = slugifyHeading(anchor.section);
+        headingEl = article.querySelector(`[data-section-slug="${slug}"]`);
+        if (!headingEl) {
+          const headings = article.querySelectorAll('h1, h2, h3, h4, h5, h6, [data-section-slug]');
+          const lowerSection = anchor.section.toLowerCase();
+          for (const h of headings) {
+            if (h.textContent?.toLowerCase().includes(lowerSection)) {
+              headingEl = h as HTMLElement;
+              break;
+            }
+          }
+        }
+      }
+
+      // 2. Locate exact or best sentence/paragraph match in DOM
+      if (quoteText.trim()) {
+        const cleanQuote = normalizeText(quoteText).toLowerCase();
+        const targetTokens = tokenize(quoteText);
+        const candidates = article.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, tr, td');
+        let bestScore = 0;
+
+        for (const el of candidates) {
+          const text = normalizeText(el.textContent || '');
+          if (!text) continue;
+          const lowerText = text.toLowerCase();
+
+          // Substring match
+          if (lowerText.includes(cleanQuote) || cleanQuote.includes(lowerText)) {
+            bestElement = el as HTMLElement;
+            bestScore = 1.0;
+            break;
+          }
+
+          // Token overlap
+          if (targetTokens.length > 0) {
+            const elTokens = tokenize(text);
+            const score = tokenJaccard(targetTokens, elTokens);
+            if (score > bestScore && score >= 0.35) {
+              bestScore = score;
+              bestElement = el as HTMLElement;
+            }
+          }
+        }
+      }
+
+      const targetToPulse = bestElement || headingEl;
+      if (targetToPulse) {
+        targetToPulse.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetToPulse.classList.add('litsift-provenance-pulse');
+        setTimeout(() => {
+          targetToPulse.classList.remove('litsift-provenance-pulse');
+        }, 3600);
+      }
+    };
+
+    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
   }, []);
 
   const isCorresponding = (authorName: string): boolean => {

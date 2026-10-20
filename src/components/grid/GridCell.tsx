@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { Compass } from 'lucide-react';
+import { ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
 
 interface GridCellProps {
   initialValue: string;
@@ -7,6 +9,7 @@ interface GridCellProps {
   isDoi: boolean;
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
   diff?: { oldValue?: string; newValue: string };
+  provenance?: ProvenanceAnchor;
   onUpdateCell: (rowId: string, colId: string, value: string) => void;
 }
 
@@ -56,6 +59,7 @@ export const GridCell: React.FC<GridCellProps> = ({
   isDoi,
   paperSuggestions,
   diff,
+  provenance,
   onUpdateCell,
 }) => {
   const [value, setValue] = useState(initialValue);
@@ -119,6 +123,14 @@ export const GridCell: React.FC<GridCellProps> = ({
     }
   };
 
+  const handleContainerClick = (e: React.MouseEvent) => {
+    if (e.altKey && provenance) {
+      e.preventDefault();
+      e.stopPropagation();
+      provenanceService.dispatchNavigateToProvenance(provenance);
+    }
+  };
+
   const filteredSuggestions =
     isDoi && paperSuggestions
       ? paperSuggestions.filter((p) =>
@@ -131,6 +143,7 @@ export const GridCell: React.FC<GridCellProps> = ({
 
   return (
     <div
+      onClick={handleContainerClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className={`relative w-full h-full min-h-[28px] transition-colors ${
@@ -155,6 +168,26 @@ export const GridCell: React.FC<GridCellProps> = ({
           className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#4ec9b0]/80 pointer-events-none"
           title={`Previous: ${diff.oldValue || '(empty)'}`}
         />
+      )}
+
+      {/* Subtle Document Provenance Affordance Icon */}
+      {provenance && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            provenanceService.dispatchNavigateToProvenance(provenance);
+          }}
+          className={`absolute right-1 bottom-1 p-0.5 rounded text-[#4ec9b0] transition-opacity z-10 cursor-pointer hover:bg-[#4ec9b0]/20 ${
+            isHovered ? 'opacity-90' : 'opacity-40'
+          }`}
+          title={`Evidence: ${provenance.section ? `Section "${provenance.section}" ` : ''}${
+            provenance.pageNumber ? `(p. ${provenance.pageNumber}) ` : ''
+          }• Click or Alt+Click to jump`}
+        >
+          <Compass className="w-3 h-3" />
+        </button>
       )}
 
       {/* 1. Multiline / Bullet-separated view mode (renders clean, distinct bullet items) */}
@@ -205,7 +238,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
             placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
-            className="w-full h-full bg-transparent px-2 text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate"
+            className={`w-full h-full bg-transparent px-2 ${provenance ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate`}
             title={value}
           />
 

@@ -4,9 +4,6 @@ This file holds high-level upcoming phases. When starting a phase, promote it in
 
 > **Feature Proposals & Discussion Points**: Detailed concept notes are tracked in [`docs/future-concepts.md`](../future-concepts.md).
 
-## Phase 64: Document Provenance Highlighting & Bi-directional Navigation
-- Goal: Click cell to scroll paper reader directly to source section and highlight matching sentences/keywords in Markdown and PDF.
-
 ## Phase 65: Advanced Corpus Export & Citation Formats
 - Goal: Enable bulk BibTeX, RIS, and CSV export of selected corpus papers and extracted table columns.
 

@@ -423,3 +423,10 @@
 - [x] Task 63.3: Update `GridSelectionToolbar.tsx` with minimalist icon-only `✓` (Accept) and `↩` (Reject) buttons.
 - [x] Task 63.4: Integrate `useAgentDiff` into `BottomPanelDataGrid.tsx` and `DataGridTable.tsx` for cell, row, and column highlighting.
 - [x] Task 63.5: Verify with test scripts and production build (`tsc -b && vite build`).
+
+## Phase 64: Document Provenance Highlighting & Bi-directional Navigation
+- [x] Task 64.1: Implement `src/services/provenanceService.ts` with `ProvenanceAnchor` model, text normalization, and 4-tier fallback resolution.
+- [x] Task 64.2: Update `grid_insert_rows` in `src/agent/tools/gridTools.ts` to mandate provenance grounding and attach `row._provenance` (Option A).
+- [x] Task 64.3: Add subtle provenance affordance icon and click-to-navigate in `GridCell.tsx`, `BottomPanelDataGrid.tsx`, and `DataGridTable.tsx`.
+- [x] Task 64.4: Implement scroll-to-target and sentence pulse highlighting in `MarkdownReaderView.tsx` and `PdfReaderView.tsx` / `PdfPageItem.tsx`.
+- [x] Task 64.5: Verify with automated test scripts and production build (`tsc -b && vite build`).

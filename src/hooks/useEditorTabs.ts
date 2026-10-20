@@ -10,6 +10,10 @@ import {
   findExistingPaperTab, 
   restoreTabsFromSession 
 } from '../utils/editorTabUtils';
+import {
+  PROVENANCE_NAVIGATE_EVENT,
+  ProvenanceNavigateEventDetail,
+} from '../services/provenanceService';
 
 export interface UseEditorTabsOptions {
   workspaceFolder: WorkspaceFolder | null;
@@ -331,6 +335,51 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       window.removeEventListener('litsift_open_settings', handleOpenSettingsEvent);
     };
   }, []);
+
+  // Global Event Listener for Provenance Navigation Tab Activation
+  useEffect(() => {
+    const handleProvenanceNavigate = (e: Event) => {
+      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+      const anchor = customEvent.detail?.anchor;
+      if (!anchor) return;
+
+      const targetTab = openTabs.find((t) => {
+        const base = getPaperFileBase(t.path || t.title);
+        if (anchor.fileBase && base.toLowerCase() === anchor.fileBase.toLowerCase()) return true;
+        if (
+          anchor.doi &&
+          (t.id.toLowerCase().includes(anchor.doi.toLowerCase()) ||
+            t.title.toLowerCase().includes(anchor.doi.toLowerCase()))
+        ) {
+          return true;
+        }
+        return false;
+      });
+
+      if (targetTab) {
+        setActiveTabId(targetTab.id);
+        const targetBase = getPaperFileBase(targetTab.path || targetTab.title);
+        if (customEvent.detail?.targetFormat === 'pdf' || (anchor.pageNumber && !customEvent.detail?.targetFormat)) {
+          window.dispatchEvent(
+            new CustomEvent('litsift-set-paper-format', {
+              detail: { tabId: targetTab.id, fileBase: targetBase, format: 'pdf' },
+            })
+          );
+        } else if (customEvent.detail?.targetFormat === 'markdown') {
+          window.dispatchEvent(
+            new CustomEvent('litsift-set-paper-format', {
+              detail: { tabId: targetTab.id, fileBase: targetBase, format: 'reading' },
+            })
+          );
+        }
+      }
+    };
+
+    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    return () => {
+      window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    };
+  }, [openTabs]);
 
   return {
     openTabs,

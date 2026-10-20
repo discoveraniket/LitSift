@@ -465,6 +465,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
             col.type === 'doi' ||
             col.id.toLowerCase().includes('doi') ||
             col.name.toLowerCase().includes('doi');
+          const rowOriginal = info.row.original;
+          const cellProvenance = (rowOriginal._provenance as any)?.[col.id] || (rowOriginal._provenance as any)?._row;
 
           return (
             <GridCell
@@ -474,6 +476,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               isDoi={isDoi}
               diff={diffState?.updatedCells.get(`${info.row.original.id}:${col.id}`)}
               paperSuggestions={paperSuggestions}
+              provenance={cellProvenance}
               onUpdateCell={onUpdateCell}
             />
           );

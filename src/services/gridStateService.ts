@@ -1,4 +1,5 @@
 import { gridHistoryManager, SaveGridOptions } from './gridHistoryManager';
+import type { ProvenanceAnchor } from './provenanceService';
 
 export interface GridColumn {
   id: string;
@@ -9,6 +10,7 @@ export interface GridColumn {
 
 export interface GridRow {
   id: string;
+  _provenance?: Record<string, ProvenanceAnchor>;
   [columnId: string]: any;
 }
 

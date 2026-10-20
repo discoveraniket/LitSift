@@ -661,6 +661,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                   {columns.map((col) => {
                     const colWidth = columnWidths[col.id] || 160;
                     const isColSelected = selectedColIds.has(col.id);
+                    const cellProvenance = (row._provenance as any)?.[col.id] || (row._provenance as any)?._row;
 
                     return (
                       <td
@@ -676,6 +677,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                           colId={col.id}
                           isDoi={col.type === 'doi' || col.name.toLowerCase().includes('doi')}
                           diff={diffState?.updatedCells.get(`${row.id}:${col.id}`)}
+                          provenance={cellProvenance}
                           onUpdateCell={handleUpdateCell}
                         />
                       </td>

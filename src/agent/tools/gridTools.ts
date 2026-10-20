@@ -19,6 +19,7 @@ import {
   deleteColumns,
   isMetadataColumn,
 } from '../../utils/gridOperations';
+import type { ProvenanceAnchor } from '../../services/provenanceService';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -244,15 +245,53 @@ export const gridInsertRowsTool: AgentTool = {
   definition: {
     name: 'grid_insert_rows',
     description:
-      'Inserts one or more observation rows into the active data grid. Automatically attaches provenance metadata (Article DOI and Paper Title) from the active editor tab or parameters. If target columns do not exist yet in the grid, they are automatically created.',
+      'Inserts one or more observation rows into the active data grid. Provenance metadata (Article DOI and Paper Title) is automatically attached. Each observation row MUST include provenance citation grounding (section, pageNumber, and exact supporting quote from the document). If exact reference is not possible, state the reason in quote (e.g. "Calculated from Table 2 ratio").',
     parameters: {
       type: 'object',
       properties: {
         rows: {
           type: 'array',
-          items: { type: 'object' },
+          items: {
+            type: 'object',
+            properties: {
+              data: {
+                type: 'object',
+                description:
+                  'Key-value pairs of extracted data (e.g. {"Host Strain": "E. coli B", "Burst Size": 120}). Can also be passed directly as flat properties.',
+              },
+              provenance: {
+                type: 'object',
+                description:
+                  'Mandatory citation grounding for the extracted data. Must provide the section name, page number, and exact quote from the document supporting the findings. If exact reference is not possible, state the reason in quote.',
+                properties: {
+                  section: {
+                    type: 'string',
+                    description: 'Section title (e.g. "Results", "Materials and Methods").',
+                  },
+                  pageNumber: {
+                    type: 'number',
+                    description: 'PDF page number where evidence is found (1-based).',
+                  },
+                  quote: {
+                    type: 'string',
+                    description:
+                      'Exact verbatim sentence from the paper supporting the extraction. If exact quote is impossible, state why.',
+                  },
+                  prefix: {
+                    type: 'string',
+                    description: 'Optional preceding sentence fragment for disambiguation.',
+                  },
+                  suffix: {
+                    type: 'string',
+                    description: 'Optional succeeding sentence fragment for disambiguation.',
+                  },
+                },
+                required: ['quote'],
+              },
+            },
+          },
           description:
-            'Array of observation row objects containing column-value pairs (e.g. [{"Host Strain": "E. coli B", "Burst Size": 120}]).',
+            'Array of observation row objects containing data values and mandatory provenance citation grounding.',
         },
         paperDoi: {
           type: 'string',
@@ -302,17 +341,23 @@ export const gridInsertRowsTool: AgentTool = {
       // Collect all keys from input rows and auto-create missing custom columns
       for (const item of inputRows) {
         if (!item || typeof item !== 'object') continue;
-        for (const rawKey of Object.keys(item)) {
+        const candidateKeys =
+          (item as any).data && typeof (item as any).data === 'object'
+            ? Object.keys((item as any).data)
+            : Object.keys(item);
+
+        for (const rawKey of candidateKeys) {
           const keyTrimmed = rawKey.trim();
-          if (!keyTrimmed || keyTrimmed.toLowerCase() === 'id') continue;
+          const lower = keyTrimmed.toLowerCase();
+          if (!keyTrimmed || lower === 'id' || lower === 'provenance' || lower === '_provenance') continue;
 
           const colExists = columns.some(
-            (c) => c.name.toLowerCase() === keyTrimmed.toLowerCase() || c.id.toLowerCase() === keyTrimmed.toLowerCase()
+            (c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower
           );
 
           if (!colExists) {
-            const isDoi = keyTrimmed.toLowerCase().includes('doi');
-            const isTitle = keyTrimmed.toLowerCase().includes('title');
+            const isDoi = lower.includes('doi');
+            const isTitle = lower.includes('title');
             const newCol: GridColumn = {
               id: isDoi ? 'doi' : isTitle ? 'title' : `col_${Date.now()}_${columns.length}_${Math.random().toString(36).substring(2, 6)}`,
               name: keyTrimmed,
@@ -346,8 +391,29 @@ export const gridInsertRowsTool: AgentTool = {
         if (doiCol && doi) row[doiCol.id] = doi;
         if (titleCol && title) row[titleCol.id] = title;
 
+        // Extract data and provenance objects defensively
+        let dataObj: Record<string, unknown> = {};
+        let provObj: Record<string, unknown> | null = null;
+
+        if (item.data && typeof item.data === 'object') {
+          dataObj = item.data as Record<string, unknown>;
+          if (item.provenance && typeof item.provenance === 'object') {
+            provObj = item.provenance as Record<string, unknown>;
+          } else if (item._provenance && typeof item._provenance === 'object') {
+            provObj = item._provenance as Record<string, unknown>;
+          }
+        } else {
+          for (const [k, v] of Object.entries(item)) {
+            if (k === 'provenance' || k === '_provenance') {
+              if (v && typeof v === 'object') provObj = v as Record<string, unknown>;
+            } else {
+              dataObj[k] = v;
+            }
+          }
+        }
+
         // Fill custom observation values
-        for (const [key, val] of Object.entries(item)) {
+        for (const [key, val] of Object.entries(dataObj)) {
           const cleanKey = key.trim().toLowerCase();
           const targetCol = columns.find(
             (c) => c.name.toLowerCase() === cleanKey || c.id.toLowerCase() === cleanKey
@@ -356,6 +422,44 @@ export const gridInsertRowsTool: AgentTool = {
           if (targetCol) {
             row[targetCol.id] = val !== undefined && val !== null ? String(val) : '';
           }
+        }
+
+        // Option A: Attach provenance citation bag to row._provenance
+        if (provObj) {
+          const anchorQuote =
+            typeof provObj.quote === 'string'
+              ? provObj.quote.trim()
+              : (provObj.quote as any)?.exact || '';
+
+          const anchor: ProvenanceAnchor = {
+            doi: doi || undefined,
+            fileBase: context?.activePaperContext?.fileBase,
+            section: typeof provObj.section === 'string' ? provObj.section.trim() : undefined,
+            pageNumber: typeof provObj.pageNumber === 'number' ? provObj.pageNumber : undefined,
+            quote: anchorQuote
+              ? {
+                  exact: anchorQuote,
+                  prefix: typeof provObj.prefix === 'string' ? provObj.prefix.trim() : undefined,
+                  suffix: typeof provObj.suffix === 'string' ? provObj.suffix.trim() : undefined,
+                }
+              : undefined,
+          };
+
+          const rowProvenance: Record<string, ProvenanceAnchor> = {
+            _row: anchor,
+          };
+
+          for (const col of columns) {
+            if (!col.isMetadata && row[col.id]) {
+              rowProvenance[col.id] = {
+                ...anchor,
+                cellValue: String(row[col.id]),
+                columnName: col.name,
+              };
+            }
+          }
+
+          row._provenance = rowProvenance;
         }
 
         // Idempotency check: avoid identical duplicate rows

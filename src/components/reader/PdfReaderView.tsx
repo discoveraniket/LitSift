@@ -6,6 +6,13 @@ import { PdfPageItem } from './pdf/PdfPageItem';
 import { PdfFloatingControls } from './pdf/PdfFloatingControls';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
 import { TocItem } from '../../utils/tocParser';
+import {
+  PROVENANCE_NAVIGATE_EVENT,
+  ProvenanceNavigateEventDetail,
+  normalizeText,
+  tokenize,
+  tokenJaccard,
+} from '../../services/provenanceService';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -352,6 +359,109 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       window.removeEventListener('litsift-pdf-jump-page', handleJumpToPage);
     };
   }, [scrollToPage]);
+
+  // Listen to provenance evidence navigation and pulse highlight in PDF
+  useEffect(() => {
+    const handleProvenanceNavigate = async (e: Event) => {
+      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+      const { anchor, targetFormat } = customEvent.detail || {};
+      if (!anchor) return;
+      if (targetFormat === 'markdown') return; // Targeted specifically for Markdown
+
+      const quoteText =
+        typeof anchor.quote === 'string'
+          ? anchor.quote
+          : anchor.quote?.exact || anchor.cellValue || '';
+
+      let targetPage = anchor.pageNumber;
+
+      // Tier 2/3 Search across PDF pages if pageNumber was omitted
+      if (!targetPage && pdfDocRef.current && quoteText.trim()) {
+        const tokens = tokenize(quoteText);
+        const normTarget = normalizeText(quoteText).toLowerCase();
+
+        for (let p = 1; p <= numPages; p++) {
+          try {
+            const page = await pdfDocRef.current.getPage(p);
+            const content = await page.getTextContent();
+            const pageStr = content.items.map((item: any) => item.str || '').join(' ');
+            const normPage = normalizeText(pageStr).toLowerCase();
+
+            if (normPage.includes(normTarget)) {
+              targetPage = p;
+              break;
+            }
+            if (tokens.length >= 3 && tokenJaccard(tokens, tokenize(pageStr)) > 0.4) {
+              targetPage = p;
+              break;
+            }
+          } catch {
+            // Ignore page inspection error
+          }
+        }
+      }
+
+      if (!targetPage) return;
+
+      // Scroll to target page
+      scrollToPage(targetPage);
+
+      // Attempt to highlight spans on the target page
+      const tryHighlightSpans = (attempt = 0) => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const pageEl = container.querySelector(`[data-page-number="${targetPage}"]`);
+        const textLayerDiv = pageEl?.querySelector('.textLayer') as HTMLElement | null;
+        const spans = textLayerDiv ? Array.from(textLayerDiv.querySelectorAll('span')) : [];
+
+        if (spans.length > 0) {
+          // Clear old highlights in the PDF container
+          container.querySelectorAll('.litsift-provenance-pulse').forEach((el) => {
+            el.classList.remove('litsift-provenance-pulse');
+          });
+
+          const targetTokens = tokenize(quoteText);
+          const cleanQuote = normalizeText(quoteText).toLowerCase();
+          const matchedSpans: HTMLElement[] = [];
+
+          for (const span of spans) {
+            const spanText = (span.textContent || '').trim().toLowerCase();
+            if (!spanText) continue;
+
+            if (cleanQuote && (cleanQuote.includes(spanText) || spanText.includes(cleanQuote))) {
+              matchedSpans.push(span);
+            } else if (targetTokens.length > 0) {
+              const spanTokens = tokenize(spanText);
+              if (spanTokens.some((t) => targetTokens.includes(t) && t.length > 2)) {
+                matchedSpans.push(span);
+              }
+            }
+          }
+
+          if (matchedSpans.length > 0) {
+            matchedSpans.forEach((span) => span.classList.add('litsift-provenance-pulse'));
+            matchedSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+              matchedSpans.forEach((span) => span.classList.remove('litsift-provenance-pulse'));
+            }, 3600);
+          } else if (textLayerDiv) {
+            textLayerDiv.classList.add('litsift-provenance-pulse');
+            setTimeout(() => {
+              textLayerDiv.classList.remove('litsift-provenance-pulse');
+            }, 3600);
+          }
+        } else if (attempt < 5) {
+          setTimeout(() => tryHighlightSpans(attempt + 1), 200);
+        }
+      };
+
+      tryHighlightSpans();
+    };
+
+    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+  }, [numPages, scrollToPage]);
 
   const defaultDimensions = {
     width: Math.round(unscaledDimensions.width * scale),

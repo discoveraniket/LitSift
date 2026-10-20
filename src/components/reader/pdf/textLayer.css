@@ -77,3 +77,14 @@
 .pdf-text-layer br::selection {
   background: transparent !important;
 }
+
+/* Provenance evidence pulse highlight for PDF Text Layer */
+.textLayer span.litsift-provenance-pulse,
+.pdf-text-layer span.litsift-provenance-pulse {
+  background-color: rgba(78, 201, 176, 0.45) !important;
+  outline: 1.5px solid #4ec9b0 !important;
+  box-shadow: 0 0 8px rgba(78, 201, 176, 0.4) !important;
+  border-radius: 2px;
+  z-index: 10 !important;
+  animation: provenancePulse 3.5s ease-out forwards;
+}
