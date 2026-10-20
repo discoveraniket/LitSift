@@ -341,7 +341,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     const result = splitRowOptionA(gridState, rowId);
     if (result) {
       saveActiveGridState(result.nextState, {
-        description: 'Split row (Option A)',
+        description: 'Split row',
         affected: { rowIds: [result.newRowId] },
       });
       setSelectedRowIds(new Set([result.newRowId]));

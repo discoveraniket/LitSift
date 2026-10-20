@@ -12,12 +12,13 @@ interface MergeColumnsModalProps {
   onConfirm: (options: MergeColumnsOptions) => void;
 }
 
-type DelimiterPreset = 'comma' | 'space' | 'semicolon' | 'hyphen' | 'custom';
+type DelimiterPreset = 'bullet' | 'pipe' | 'comma' | 'space' | 'hyphen' | 'custom';
 
 const DELIMITER_PRESETS: { id: DelimiterPreset; label: string; value: string }[] = [
+  { id: 'bullet', label: 'Bullet (" • ")', value: ' • ' },
+  { id: 'pipe', label: 'Pipe (" | ")', value: ' | ' },
   { id: 'comma', label: 'Comma (", ")', value: ', ' },
   { id: 'space', label: 'Space (" ")', value: ' ' },
-  { id: 'semicolon', label: 'Semicolon ("; ")', value: '; ' },
   { id: 'hyphen', label: 'Hyphen (" - ")', value: ' - ' },
   { id: 'custom', label: 'Custom...', value: '' },
 ];
@@ -40,14 +41,14 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
   }, [selectedCols]);
 
   const [newColumnName, setNewColumnName] = useState('');
-  const [selectedPreset, setSelectedPreset] = useState<DelimiterPreset>('comma');
-  const [customDelimiter, setCustomDelimiter] = useState(' | ');
+  const [selectedPreset, setSelectedPreset] = useState<DelimiterPreset>('bullet');
+  const [customDelimiter, setCustomDelimiter] = useState(' • ');
   const [deleteSourceColumns, setDeleteSourceColumns] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setNewColumnName(defaultTitle || 'Merged Column');
-      setSelectedPreset('comma');
+      setSelectedPreset('bullet');
       setDeleteSourceColumns(false);
     }
   }, [isOpen, defaultTitle]);

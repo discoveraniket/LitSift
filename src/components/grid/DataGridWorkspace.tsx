@@ -517,7 +517,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     const result = splitRowOptionA(currentState, rowId);
     if (result) {
       saveActiveGridState(result.nextState, {
-        description: 'Split row (Option A)',
+        description: 'Split row',
         affected: { rowIds: [result.newRowId] },
       });
       setRows(result.nextState.rows);

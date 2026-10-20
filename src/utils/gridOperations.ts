@@ -2,7 +2,7 @@ import { ActiveGridState, GridColumn, GridRow } from '../services/gridStateServi
 
 /**
  * Common paper metadata column identifiers.
- * In Option A row splitting, metadata columns are preserved while extraction columns are blanked.
+ * In row splitting, metadata columns are preserved while extraction columns are blanked.
  */
 const KNOWN_METADATA_KEYS = new Set([
   'doi',
@@ -47,60 +47,80 @@ export function generateGridId(prefix: 'row' | 'col' = 'row'): string {
 }
 
 /**
- * Option A Row Split:
- * Creates a child/sibling row directly beneath the target row.
+ * Row Splitting:
+ * Creates child/sibling rows directly beneath each target row.
  * Copies all metadata columns (DOI, Title, Authors, Journal, Year, etc.)
  * Blanks out extraction/experimental fields for the new sub-cohort or experiment.
+ * Supports a single row ID or an array of multiple row IDs.
  */
-export function splitRowOptionA(
+export function splitRows(
   state: ActiveGridState,
-  targetRowId: string
-): { nextState: ActiveGridState; newRowId: string } | null {
-  const rowIndex = state.rows.findIndex((r) => r.id === targetRowId);
-  if (rowIndex === -1) return null;
+  targetRowIds: string[]
+): { nextState: ActiveGridState; newRowIds: string[] } | null {
+  if (targetRowIds.length === 0) return null;
+  const targetIdSet = new Set(targetRowIds);
+  const newRowIds: string[] = [];
+  const nextRows: GridRow[] = [];
 
-  const parentRow = state.rows[rowIndex];
-  const newRowId = generateGridId('row');
-  const newRow: GridRow = { id: newRowId };
-
-  // Copy metadata fields, blank extraction fields
-  for (const col of state.columns) {
-    if (isMetadataColumn(col)) {
-      newRow[col.id] = parentRow[col.id] ?? '';
-    } else {
-      newRow[col.id] = '';
+  for (const row of state.rows) {
+    nextRows.push(row);
+    if (targetIdSet.has(row.id)) {
+      const newRowId = generateGridId('row');
+      const newRow: GridRow = { id: newRowId };
+      for (const col of state.columns) {
+        if (isMetadataColumn(col)) {
+          newRow[col.id] = row[col.id] ?? '';
+        } else {
+          newRow[col.id] = '';
+        }
+      }
+      nextRows.push(newRow);
+      newRowIds.push(newRowId);
     }
   }
 
-  // Insert immediately after parent row
-  const nextRows = [...state.rows];
-  nextRows.splice(rowIndex + 1, 0, newRow);
+  if (newRowIds.length === 0) return null;
 
   return {
     nextState: {
       ...state,
       rows: nextRows,
     },
-    newRowId,
+    newRowIds,
   };
 }
+
+/**
+ * Split a single row by ID (convenience wrapper over splitRows).
+ */
+export function splitRow(
+  state: ActiveGridState,
+  targetRowId: string
+): { nextState: ActiveGridState; newRowId: string } | null {
+  const result = splitRows(state, [targetRowId]);
+  if (!result || result.newRowIds.length === 0) return null;
+  return { nextState: result.nextState, newRowId: result.newRowIds[0] };
+}
+
+export const splitRowOptionA = splitRow;
 
 export interface MergeColumnsOptions {
   columnIds: string[];
   newColumnName: string;
-  delimiter: string;
+  delimiter?: string;
   deleteSourceColumns?: boolean;
 }
 
 /**
- * Merges multiple columns into a single column with a configurable delimiter.
- * Optionally deletes the original source columns.
+ * Merges multiple columns into a single column with a configurable delimiter (default bullet " • ").
+ * If cell content across source columns is identical, keeps one; else joins with delimiter.
+ * Optionally deletes the original source columns (defaults to non-destructive false).
  */
 export function mergeColumns(
   state: ActiveGridState,
   options: MergeColumnsOptions
 ): ActiveGridState {
-  const { columnIds, newColumnName, delimiter, deleteSourceColumns = false } = options;
+  const { columnIds, newColumnName, delimiter = ' • ', deleteSourceColumns = false } = options;
   if (columnIds.length < 2) return state;
 
   const selectedColSet = new Set(columnIds);
@@ -116,18 +136,27 @@ export function mergeColumns(
 
   // Build new rows
   const nextRows: GridRow[] = state.rows.map((row) => {
-    const valuesToJoin: string[] = [];
+    const uniqueValues: string[] = [];
+    const seen = new Set<string>();
+
     for (const colId of columnIds) {
       const val = row[colId];
       if (val !== undefined && val !== null) {
         const str = String(val).trim();
-        if (str.length > 0) {
-          valuesToJoin.push(str);
+        if (str.length > 0 && !seen.has(str)) {
+          seen.add(str);
+          uniqueValues.push(str);
         }
       }
     }
 
-    const mergedValue = valuesToJoin.join(delimiter);
+    let mergedValue = '';
+    if (uniqueValues.length === 1) {
+      mergedValue = uniqueValues[0];
+    } else if (uniqueValues.length > 1) {
+      mergedValue = uniqueValues.join(delimiter);
+    }
+
     const updatedRow: GridRow = {
       ...row,
       [newColId]: mergedValue,
@@ -146,7 +175,6 @@ export function mergeColumns(
   let nextColumns = [...state.columns];
   if (deleteSourceColumns) {
     nextColumns = nextColumns.filter((c) => !selectedColSet.has(c.id));
-    // Determine new insertion position in pruned column array
     const prunedFirstIndex = state.columns
       .slice(0, insertIndex)
       .filter((c) => !selectedColSet.has(c.id)).length;
@@ -266,3 +294,34 @@ export function deleteRowsById(state: ActiveGridState, rowIds: string[]): Active
     rows: state.rows.filter((r) => !toDelete.has(r.id)),
   };
 }
+
+/**
+ * Deletes one or more columns by ID or Name.
+ */
+export function deleteColumns(
+  state: ActiveGridState,
+  columnIdsOrNames: string[]
+): ActiveGridState {
+  const targets = new Set(columnIdsOrNames.map((s) => s.trim().toLowerCase()));
+  const removedCols = state.columns.filter(
+    (c) => targets.has(c.id.toLowerCase()) || targets.has(c.name.toLowerCase())
+  );
+  const removedColIds = new Set(removedCols.map((c) => c.id));
+
+  const nextColumns = state.columns.filter((c) => !removedColIds.has(c.id));
+  const nextRows = state.rows.map((row) => {
+    const copy = { ...row };
+    for (const colId of removedColIds) {
+      delete copy[colId];
+    }
+    return copy;
+  });
+
+  return {
+    ...state,
+    columns: nextColumns,
+    rows: nextRows,
+  };
+}
+
+export const deleteColumnsById = deleteColumns;

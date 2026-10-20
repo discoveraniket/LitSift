@@ -45,7 +45,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             <button
               type="button"
               onClick={() => onSplitRow(firstSelectedRowId)}
-              title="Split Row (Option A: sub-row with shared metadata)"
+              title="Split Row (sub-row with shared metadata)"
               className="p-1 rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer"
             >
               <Split className="w-3.5 h-3.5" />

@@ -409,3 +409,10 @@
 - [x] Task 61.4: Floating / Toolbar grid action controls (`Split Row`, `Merge Columns`, `Delete Selected`, `Clear Selection`).
 - [x] Task 61.5: Build `MergeColumnsModal.tsx` for configurable column concatenation (custom delimiter, live preview, optional source column deletion) and verify UI in browser.
 - [x] Task 61.6: Implement row merging in `src/utils/gridOperations.ts`, `BottomPanelDataGrid`, and `DataGridTable` (exact same kept as one, differing merged as bullet-separated).
+
+## Phase 62: Agent Structural Grid Tools
+- [x] Task 62.1: Implement `grid_split_rows` tool supporting single or multiple row IDs with shared provenance metadata and blank extraction fields.
+- [x] Task 62.2: Implement `grid_merge_rows` tool accepting 2+ row IDs with exact-value deduplication and bullet-separated diffs.
+- [x] Task 62.3: Implement `grid_merge_columns` tool accepting 2+ columns, default bullet separator (`" • "`), and non-destructive default.
+- [x] Task 62.4: Implement `grid_delete_columns` tool accepting single or multiple column names or IDs to prune columns cleanly.
+- [x] Task 62.5: Register tools in `GRID_TOOLS`, verify with automated execution test script, and confirm TypeScript build passes.
