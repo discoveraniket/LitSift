@@ -576,7 +576,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               return (
                 <tr 
                   key={row.id} 
-                  className={`group h-[30px] transition-colors ${
+                  className={`group min-h-[30px] transition-colors ${
                     isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#232323]'
                   }`}
                 >
@@ -587,7 +587,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     return (
                       <td
                         key={cell.id}
-                        className={`border-r border-[#242424] p-0 h-[30px] ${
+                        className={`border-r border-[#242424] p-0 min-h-[30px] align-top ${
                           isIndex ? 'sticky left-0 z-10' : ''
                         } ${isColSelected ? 'bg-[#ffffff]/[0.02]' : ''}`}
                       >

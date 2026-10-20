@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 
 interface GridCellProps {
   initialValue: string;
@@ -7,6 +7,45 @@ interface GridCellProps {
   isDoi: boolean;
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
   onUpdateCell: (rowId: string, colId: string, value: string) => void;
+}
+
+/**
+ * Parses bullet-separated or multiline cell values into distinct items.
+ * Handles \n separated lines, space-bullet separated (" • "), or multiple bullets ("• ").
+ */
+export function parseCellBulletItems(val: string): string[] | null {
+  if (!val || typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+
+  // Case 1: Contains newlines (e.g. from row merge "• Item 1\n• Item 2")
+  if (trimmed.includes('\n')) {
+    const lines = trimmed
+      .split('\n')
+      .map((l) => l.replace(/^[•\s*-]+/, '').trim())
+      .filter((l) => l.length > 0);
+    return lines.length > 0 ? lines : null;
+  }
+
+  // Case 2: Space-bullet separated (e.g. from column merge "Item 1 • Item 2")
+  if (trimmed.includes(' • ')) {
+    const parts = trimmed
+      .split(' • ')
+      .map((p) => p.replace(/^[•\s*-]+/, '').trim())
+      .filter((p) => p.length > 0);
+    return parts.length > 1 ? parts : null;
+  }
+
+  // Case 3: Multiple bullets on single line (e.g. "• Item 1 • Item 2")
+  if (trimmed.startsWith('•') && trimmed.slice(1).includes('•')) {
+    const parts = trimmed
+      .split('•')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    return parts.length > 1 ? parts : null;
+  }
+
+  return null;
 }
 
 export const GridCell: React.FC<GridCellProps> = ({
@@ -21,29 +60,34 @@ export const GridCell: React.FC<GridCellProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Synchronize external value changes (e.g. DOI auto-fill or sorting) when not actively typing
+  // Synchronize external value changes when not actively typing
   useEffect(() => {
     if (!isFocused) {
       setValue(initialValue);
     }
   }, [initialValue, isFocused]);
 
-  const commitValue = useCallback((valToCommit: string) => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    if (valToCommit !== initialValue) {
-      onUpdateCell(rowId, colId, valToCommit);
-    }
-  }, [initialValue, onUpdateCell, rowId, colId]);
+  const commitValue = useCallback(
+    (valToCommit: string) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (valToCommit !== initialValue) {
+        onUpdateCell(rowId, colId, valToCommit);
+      }
+    },
+    [initialValue, onUpdateCell, rowId, colId]
+  );
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const bulletItems = useMemo(() => parseCellBulletItems(value), [value]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const nextVal = e.target.value;
     setValue(nextVal);
 
-    // Debounce updates to parent state so typing remains fluid and never drops DOM focus
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
@@ -57,21 +101,74 @@ export const GridCell: React.FC<GridCellProps> = ({
     commitValue(value);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       commitValue(value);
       inputRef.current?.blur();
     }
   };
 
-  const filteredSuggestions = isDoi && paperSuggestions
-    ? paperSuggestions.filter((p) =>
-        value ? p.doi.toLowerCase().includes(value.toLowerCase()) || p.title.toLowerCase().includes(value.toLowerCase()) : true
-      )
-    : [];
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      commitValue(value);
+      textareaRef.current?.blur();
+    }
+  };
 
+  const filteredSuggestions =
+    isDoi && paperSuggestions
+      ? paperSuggestions.filter((p) =>
+          value
+            ? p.doi.toLowerCase().includes(value.toLowerCase()) ||
+              p.title.toLowerCase().includes(value.toLowerCase())
+            : true
+        )
+      : [];
+
+  // 1. Multiline / Bullet-separated view mode (renders clean, distinct bullet items)
+  if (bulletItems && !isFocused) {
+    return (
+      <div
+        onClick={() => {
+          setIsFocused(true);
+          setTimeout(() => textareaRef.current?.focus(), 20);
+        }}
+        className="w-full min-h-[28px] px-2 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors"
+        title={value}
+      >
+        {bulletItems.map((item, idx) => (
+          <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug">
+            <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
+              •
+            </span>
+            <span className="break-words leading-tight">{item}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea)
+  if (bulletItems && isFocused) {
+    return (
+      <div className="relative w-full h-full p-1">
+        <textarea
+          ref={textareaRef}
+          value={value}
+          rows={Math.max(2, Math.min(bulletItems.length, 6))}
+          onBlur={handleBlur}
+          onChange={handleChange}
+          onKeyDown={handleTextareaKeyDown}
+          className="w-full bg-[#252525] px-2 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
+        />
+      </div>
+    );
+  }
+
+  // 3. Standard single-line cell (view & edit)
   return (
-    <div className="relative w-full h-full flex items-center">
+    <div className="relative w-full h-full flex items-center min-h-[28px]">
       <input
         ref={inputRef}
         type="text"
@@ -79,7 +176,7 @@ export const GridCell: React.FC<GridCellProps> = ({
         onFocus={() => setIsFocused(true)}
         onBlur={handleBlur}
         onChange={handleChange}
-        onKeyDown={handleKeyDown}
+        onKeyDown={handleInputKeyDown}
         placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
         className="w-full h-full bg-transparent px-2 text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate"
         title={value}
@@ -87,7 +184,7 @@ export const GridCell: React.FC<GridCellProps> = ({
 
       {/* Autocomplete suggestion popover for DOI columns */}
       {isFocused && isDoi && filteredSuggestions.length > 0 && (
-        <div 
+        <div
           className="absolute left-0 top-[30px] z-50 w-72 max-h-48 overflow-y-auto bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none"
           onMouseDown={(e) => e.preventDefault()}
         >

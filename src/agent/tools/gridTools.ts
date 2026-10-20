@@ -17,6 +17,7 @@ import {
   mergeRows,
   mergeColumns,
   deleteColumns,
+  isMetadataColumn,
 } from '../../utils/gridOperations';
 
 function revealBottomDataGrid(): void {
@@ -1049,7 +1050,7 @@ export const gridDeleteColumnsTool: AgentTool = {
   definition: {
     name: 'grid_delete_columns',
     description:
-      'Deletes one or more columns from the active data grid by column name or ID, and removes their data from all rows. Supports single or multiple columns. Do NOT delete metadata provenance columns like "Article DOI" unless explicitly requested by the user.',
+      'Deletes one or more observation columns from the active data grid by column name or ID, and removes their data from all rows. Supports single or multiple columns. Metadata provenance columns (such as "Article DOI" or "Paper Title") are strictly protected and cannot be deleted by the agent.',
     parameters: {
       type: 'object',
       properties: {
@@ -1058,11 +1059,6 @@ export const gridDeleteColumnsTool: AgentTool = {
           items: { type: 'string' },
           description:
             'One or more column names or IDs to delete (e.g. ["Temp_Notes"] or ["col_1", "col_2"]). Can also accept a single column name or ID string.',
-        },
-        force: {
-          type: 'boolean',
-          description:
-            'Set to true to force deletion of metadata provenance columns (e.g. "Article DOI"). Defaults to false.',
         },
       },
       required: ['columns'],
@@ -1123,14 +1119,19 @@ export const gridDeleteColumnsTool: AgentTool = {
         };
       }
 
-      // Safeguard provenance metadata column
-      const hasProvenanceCol = matchedCols.some(
-        (c) => c.isMetadata || c.type === 'doi' || c.id === 'doi'
+      // Safeguard provenance metadata column against deletion
+      const protectedCol = matchedCols.find(
+        (c) =>
+          isMetadataColumn(c) ||
+          c.type === 'doi' ||
+          c.id.toLowerCase() === 'doi' ||
+          c.name.toLowerCase().includes('doi')
       );
-      if (hasProvenanceCol && !args.force) {
+
+      if (protectedCol) {
         return {
           success: false,
-          error: `Column "Article DOI" / metadata provenance column is protected against accidental deletion. If you genuinely intend to delete it, set parameter "force: true".`,
+          error: `Deletion rejected: Column "${protectedCol.name}" is a protected metadata provenance column required for paper citation and literature linking. Provenance metadata columns cannot be deleted by the agent. If you wish to remove it, please delete it manually via the grid interface or initialize a standalone table using grid_clear with standaloneTable: true.`,
         };
       }
 

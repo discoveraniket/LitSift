@@ -628,7 +628,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
               return (
                 <tr 
                   key={row.id} 
-                  className={`h-[28px] transition-colors group ${
+                  className={`min-h-[28px] transition-colors group ${
                     isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#202020]'
                   }`}
                 >
@@ -636,14 +636,14 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                   <td 
                     onClick={(e) => handleToggleSelectRow(row.id, e.shiftKey, e.ctrlKey || e.metaKey)}
                     title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
-                    className={`w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-mono text-center relative select-none h-[28px] cursor-pointer border-r border-[#2b2b2b] transition-colors ${
+                    className={`w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-mono text-center relative select-none min-h-[28px] align-middle cursor-pointer border-r border-[#2b2b2b] transition-colors ${
                       isRowSelected 
                         ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
                         : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
                     }`}
                     style={{ width: 36, minWidth: 36, maxWidth: 36 }}
                   >
-                    <div className="flex items-center justify-center relative w-full h-full">
+                    <div className="flex items-center justify-center relative w-full h-full min-h-[28px]">
                       {isRowSelected ? (
                         <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
                       ) : (
@@ -659,7 +659,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                       <td
                         key={col.id}
                         style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
-                        className={`p-0 border-r border-[#2b2b2b] relative h-[28px] overflow-hidden ${
+                        className={`p-0 border-r border-[#2b2b2b] relative min-h-[28px] align-top ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
                         }`}
                       >
@@ -675,11 +675,11 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                   })}
                   {/* Empty cell under '+' column header */}
                   <td 
-                    className="w-[36px] min-w-[36px] max-w-[36px] border-r border-[#2b2b2b] bg-[#1a1a1a]/20 h-[28px]"
+                    className="w-[36px] min-w-[36px] max-w-[36px] border-r border-[#2b2b2b] bg-[#1a1a1a]/20 min-h-[28px]"
                     style={{ width: 36, minWidth: 36, maxWidth: 36 }} 
                   />
                   {/* Trailing space-absorber body cell */}
-                  <td className="h-[28px] border-b border-[#252525]" />
+                  <td className="min-h-[28px] border-b border-[#252525]" />
                 </tr>
               );
             })}
