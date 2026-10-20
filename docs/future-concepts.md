@@ -50,3 +50,7 @@ This document captures upcoming feature concepts for LitSift2. These points are 
   - **Cell-to-Document Jump**: Clicking an extraction cell (or a dedicated quote/citation icon) opens or focuses the paper reader and smoothly scrolls to the exact section/page.
   - **In-Document Highlighting**: Visually highlight the source sentence, keyword, or paragraph in the Markdown reader and the continuous PDF text layer.
   - **Provenance Model**: Storing grounding metadata (quote snippet, section heading, or page number) alongside the cell value during agent or manual extraction.
+
+---
+
+## 6. editable artifects and files. where human and agent can collaborate. user cant not create a file or folder from inside app ui. he have to do it from os level

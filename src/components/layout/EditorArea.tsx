@@ -16,6 +16,7 @@ import {
   Check,
   Globe,
   Paperclip,
+  Trash2,
 } from 'lucide-react';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -35,6 +36,9 @@ import {
   savePreferredReaderFormat 
 } from '../../utils/sessionManager';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
+import { deletePaperWithCascade } from '../../services/fileSystemService';
+import { DeletePaperModal } from '../reader/DeletePaperModal';
+import { loadActiveGridState, saveActiveGridState } from '../../services/gridStateService';
 import { agentLogger } from '../../agent/telemetry/logger';
 
 import { type ActivePaperContext } from './BottomPanelDataGrid';
@@ -106,6 +110,68 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       }
     }
     e.target.value = '';
+  };
+
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  const handleConfirmDeletePaper = async (options: { removeFromGrid: boolean }) => {
+    if (!workspaceDirHandle || !activeTab) return;
+    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+
+    // 1. Cascade delete files from disk and manifest
+    const res = await deletePaperWithCascade(workspaceDirHandle, fileBase);
+    if (!res.success && res.error) {
+      throw new Error(res.error);
+    }
+
+    // 2. Optionally prune matching rows from Data Grid
+    if (options.removeFromGrid) {
+      try {
+        const currentGrid = loadActiveGridState();
+        if (currentGrid.rows.length > 0) {
+          const paperInfo = paperInfoMap[fileBase];
+          const targetDoi = (paperInfo?.metadata?.doi || '').toLowerCase().trim();
+          const targetTitle = (paperInfo?.metadata?.title || activeTab.title || fileBase).toLowerCase().trim();
+
+          const remainingRows = currentGrid.rows.filter((r) => {
+            const rowDoi = String(r.doi || r.DOI || r['Article DOI'] || '').toLowerCase().trim();
+            if (targetDoi && rowDoi === targetDoi) return false;
+
+            const rowTitle = String(r.title || r.Title || r['Paper Title'] || '').toLowerCase().trim();
+            if (rowTitle && (rowTitle === targetTitle || rowTitle.includes(fileBase.toLowerCase()))) return false;
+
+            return true;
+          });
+
+          if (remainingRows.length !== currentGrid.rows.length) {
+            saveActiveGridState(
+              { ...currentGrid, rows: remainingRows },
+              {
+                description: `Delete paper rows (${activeTab.title})`,
+                source: 'user',
+              }
+            );
+          }
+        }
+      } catch (gridErr) {
+        console.warn('Could not remove paper rows from grid:', gridErr);
+      }
+    }
+
+    // 3. Close open tabs matching this paper
+    const matchingTabs = openTabs.filter(
+      (t) => getPaperFileBase(t.path || t.title) === fileBase
+    );
+    for (const t of matchingTabs) {
+      onCloseTab(t.id, { stopPropagation: () => {} } as React.MouseEvent);
+    }
+
+    // 4. Refresh folder in sidebar
+    if (onRefreshFolder) {
+      await onRefreshFolder();
+    }
+
+    agentLogger.info('Workspace', `Deleted paper "${fileBase}" from workspace folder.`);
   };
 
   // Close dropdown menu on click outside
@@ -576,6 +642,23 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 <Settings className="w-3.5 h-3.5 text-[#858585]" />
                 <span>Reader Settings...</span>
               </button>
+
+              {isPaperDoc && (
+                <>
+                  <div className="h-[1px] bg-[#333333] my-1.5" />
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      setIsDeleteModalOpen(true);
+                    }}
+                    className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-rose-950/40 hover:text-rose-300 text-rose-400 transition-colors cursor-pointer text-xs"
+                    title="Permanently remove paper and companion files from workspace"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>Delete Paper from Workspace...</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
 
@@ -659,6 +742,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               )}
             </div>
           </div>
+        )}
+
+        {/* Delete Paper Confirmation Modal */}
+        {isPaperDoc && activeTab && (
+          <DeletePaperModal
+            isOpen={isDeleteModalOpen}
+            paperTitle={activeTab.title}
+            paperFileBase={getPaperFileBase(activeTab.path || activeTab.title)}
+            onClose={() => setIsDeleteModalOpen(false)}
+            onConfirmDelete={handleConfirmDeletePaper}
+          />
         )}
       </div>
     </div>

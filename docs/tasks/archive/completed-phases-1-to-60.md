@@ -396,3 +396,8 @@
 - [x] Task 59.3: Implement useGridHistory React hook (src/hooks/useGridHistory.ts) with global Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z) keyboard shortcuts and native input focus protection.
 - [x] Task 59.4: Add sleek Undo / Redo controls in DataGridWorkspace.tsx and BottomPanelDataGrid.tsx with dynamic action tooltips and disabled states.
 - [x] Task 59.5: Verify complete build (tsc -b && vite build) and test multi-step undo/redo for user edits, column additions, row deletions, and agent tool execution.
+## Phase 60: Workspace Paper Deletion & Cascade Removal
+- [x] Task 60.1: Implement deletePaperWithCascade() in src/services/fileSystemService.ts (removes root/papers PDF, companion markdown in markdown/, .litsift/ data & llm files, and cleans manifest entry).
+- [x] Task 60.2: Create DeletePaperModal.tsx in src/components/reader/DeletePaperModal.tsx with paper file summary, grid row removal checkbox, and deletion confirmation.
+- [x] Task 60.3: Wire "Delete Paper from Workspace..." into EditorArea.tsx's "..." (More Actions) menu and connect deletion cascade (closing tabs, refreshing folder, grid row cleanup).
+- [x] Task 60.4: Update docs/specs/01-workspace-storage.md and verify complete build (tsc -b && vite build).

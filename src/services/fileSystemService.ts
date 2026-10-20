@@ -516,3 +516,98 @@ export async function syncWorkspacePdfRegistry(
 
   return { addedCount, manifest };
 }
+
+/**
+ * Completely deletes a paper and its associated representations (root PDF, companion markdown in markdown/,
+ * and .litsift metadata/LLM text, cleanly pruning it from the workspace manifest).
+ */
+export async function deletePaperWithCascade(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  paperFileNameOrBase: string
+): Promise<{
+  success: boolean;
+  deletedFiles: string[];
+  paperId?: string;
+  error?: string;
+}> {
+  try {
+    const baseName = getPaperFileBase(paperFileNameOrBase);
+    const deletedFiles: string[] = [];
+    let matchedPaperId: string | undefined;
+
+    // 1. Delete root PDF (or in papers/ directory)
+    const pdfName = `${baseName}.pdf`;
+    try {
+      await (workspaceDirHandle as any).removeEntry(pdfName);
+      deletedFiles.push(pdfName);
+    } catch {
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await (papersDir as any).removeEntry(pdfName);
+        deletedFiles.push(`papers/${pdfName}`);
+      } catch {}
+    }
+
+    // 2. Delete companion Markdown in markdown/ (or in papers/)
+    const mdName = `${baseName}.md`;
+    try {
+      const mdDir = await workspaceDirHandle.getDirectoryHandle('markdown');
+      await (mdDir as any).removeEntry(mdName);
+      deletedFiles.push(`markdown/${mdName}`);
+    } catch {
+      try {
+        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+        await (papersDir as any).removeEntry(mdName);
+        deletedFiles.push(`papers/${mdName}`);
+      } catch {}
+    }
+
+    // 3. Inspect manifest and remove .litsift data/LLM artifacts
+    try {
+      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      if (manifest.papers) {
+        for (const [id, entry] of Object.entries(manifest.papers)) {
+          const entryPdfBase = getPaperFileBase(entry.pdfPath);
+          const entryMdBase = entry.mdPath ? getPaperFileBase(entry.mdPath) : '';
+          if (entryPdfBase === baseName || entryMdBase === baseName) {
+            matchedPaperId = id;
+            delete manifest.papers[id];
+            await saveWorkspaceManifest(workspaceDirHandle, manifest);
+            break;
+          }
+        }
+      }
+
+      if (matchedPaperId) {
+        try {
+          const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift');
+          try {
+            const dataDir = await litsiftDir.getDirectoryHandle('data');
+            await (dataDir as any).removeEntry(`${matchedPaperId}.json`);
+            deletedFiles.push(`.litsift/data/${matchedPaperId}.json`);
+          } catch {}
+
+          try {
+            const llmDir = await litsiftDir.getDirectoryHandle('llm');
+            await (llmDir as any).removeEntry(`${matchedPaperId}.llm.txt`);
+            deletedFiles.push(`.litsift/llm/${matchedPaperId}.llm.txt`);
+          } catch {}
+        } catch {}
+      }
+    } catch (manifestErr) {
+      console.warn('Could not clean manifest or .litsift during paper delete:', manifestErr);
+    }
+
+    return {
+      success: deletedFiles.length > 0 || Boolean(matchedPaperId),
+      deletedFiles,
+      paperId: matchedPaperId,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      deletedFiles: [],
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
