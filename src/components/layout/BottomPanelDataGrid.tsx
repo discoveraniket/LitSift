@@ -89,7 +89,10 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   const handleUpdateCell = useCallback(async (rowId: string, colId: string, value: string) => {
     const updatedRows = gridState.rows.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r));
     const nextState = { ...gridState, rows: updatedRows };
-    saveActiveGridState(nextState);
+    saveActiveGridState(nextState, {
+      description: 'Edit cell',
+      affected: { rowIds: [rowId], columnIds: [colId] },
+    });
 
     // If DOI column updated, resolve metadata
     const targetCol = columns.find((c) => c.id === colId);
@@ -258,7 +261,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     const newCols = [...gridState.columns];
     const [moved] = newCols.splice(fromIndex, 1);
     newCols.splice(toIndex, 0, moved);
-    saveActiveGridState({ ...gridState, columns: newCols });
+    saveActiveGridState({ ...gridState, columns: newCols }, { description: 'Reorder columns' });
   }, [gridState]);
 
   const [renamingColId, setRenamingColId] = useState<string | null>(null);
@@ -275,7 +278,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
       const updatedCols = gridState.columns.map((c) =>
         c.id === colId ? { ...c, name: trimmed } : c
       );
-      saveActiveGridState({ ...gridState, columns: updatedCols });
+      saveActiveGridState({ ...gridState, columns: updatedCols }, { description: `Rename column to ${trimmed}` });
     }
     setRenamingColId(null);
   };
@@ -287,10 +290,13 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
       name: `Variable ${colNumber}`,
       type: 'text',
     };
-    saveActiveGridState({
-      ...gridState,
-      columns: [...gridState.columns, newCol],
-    });
+    saveActiveGridState(
+      {
+        ...gridState,
+        columns: [...gridState.columns, newCol],
+      },
+      { description: `Add column (${newCol.name})` }
+    );
   }, [gridState]);
 
   const handleDeleteColumn = useCallback((colId: string) => {
@@ -300,12 +306,18 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
       delete copy[colId];
       return copy;
     });
-    saveActiveGridState({ ...gridState, columns: updatedCols, rows: updatedRows });
+    saveActiveGridState(
+      { ...gridState, columns: updatedCols, rows: updatedRows },
+      { description: 'Delete column' }
+    );
   }, [gridState]);
 
   const handleDeleteRow = useCallback((rowId: string) => {
     const nextRows = gridState.rows.filter((r) => r.id !== rowId);
-    saveActiveGridState({ ...gridState, rows: nextRows });
+    saveActiveGridState(
+      { ...gridState, rows: nextRows },
+      { description: 'Delete row', affected: { rowIds: [rowId] } }
+    );
   }, [gridState]);
 
   return (

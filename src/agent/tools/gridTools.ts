@@ -205,7 +205,13 @@ export const gridAddColumnsTool: AgentTool = {
         columns: updatedColumns,
       };
 
-      saveActiveGridState(newState);
+      saveActiveGridState(newState, {
+        description: `Agent: Add column(s) ${added.map((c) => c.name).join(', ')}`,
+        source: 'agent',
+        affected: {
+          columnIds: added.map((c) => c.id),
+        },
+      });
       revealBottomDataGrid();
 
       return {
@@ -367,7 +373,13 @@ export const gridInsertRowsTool: AgentTool = {
         rows: [...state.rows, ...newRows],
       };
 
-      saveActiveGridState(newState);
+      saveActiveGridState(newState, {
+        description: `Agent: Insert ${newRows.length} row(s)`,
+        source: 'agent',
+        affected: {
+          rowIds: insertedRowIds,
+        },
+      });
       revealBottomDataGrid();
 
       return {
@@ -466,7 +478,14 @@ export const gridUpdateCellTool: AgentTool = {
         rows: updatedRows,
       };
 
-      saveActiveGridState(newState);
+      saveActiveGridState(newState, {
+        description: `Agent: Update cell (${targetCol.name})`,
+        source: 'agent',
+        affected: {
+          rowIds: [rowId],
+          columnIds: [targetCol.id],
+        },
+      });
       revealBottomDataGrid();
 
       return {
@@ -545,7 +564,13 @@ export const gridDeleteRowsTool: AgentTool = {
         rows: remainingRows,
       };
 
-      saveActiveGridState(newState);
+      saveActiveGridState(newState, {
+        description: `Agent: Delete ${deletedCount} row(s)`,
+        source: 'agent',
+        affected: {
+          rowIds: Array.from(idsToDelete),
+        },
+      });
       revealBottomDataGrid();
 
       return {
@@ -608,8 +633,11 @@ export const gridClearTool: AgentTool = {
           ...state,
           rows: [],
         };
-        saveActiveGridState(newState);
-      revealBottomDataGrid();
+        saveActiveGridState(newState, {
+          description: 'Agent: Clear rows',
+          source: 'agent',
+        });
+        revealBottomDataGrid();
         return {
           success: true,
           title: newState.title,
@@ -660,7 +688,10 @@ export const gridClearTool: AgentTool = {
         rows: [],
       };
 
-      saveActiveGridState(newState);
+      saveActiveGridState(newState, {
+        description: `Agent: Initialize table (${cleanTitle})`,
+        source: 'agent',
+      });
       revealBottomDataGrid();
 
       return {

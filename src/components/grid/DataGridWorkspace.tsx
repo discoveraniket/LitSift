@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DataGridLaunchpad } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
+import { GridHistoryControls } from './GridHistoryControls';
 import { parseCsvText } from '../../utils/csvGridParser';
 import { resolveDoiMetadata, getWorkspacePaperSuggestions } from '../../services/doiMetadataService';
 import { 
@@ -67,11 +68,13 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const corpusMenuRef = useRef<HTMLDivElement>(null);
 
   const isInternalUpdate = useRef(false);
+  const isIncomingUpdate = useRef(false);
 
-  // Subscribe to external grid updates (e.g. from bottom panel)
+  // Subscribe to external grid updates (e.g. from bottom panel or undo/redo)
   useEffect(() => {
     const unsubscribe = subscribeToGridState((state) => {
       if (isInternalUpdate.current) return;
+      isIncomingUpdate.current = true;
       setGridTitle(state.title);
       setColumns(state.columns);
       setRows(state.rows);
@@ -81,6 +84,10 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   // Auto-persist active grid state via gridStateService
   useEffect(() => {
+    if (isIncomingUpdate.current) {
+      isIncomingUpdate.current = false;
+      return;
+    }
     isInternalUpdate.current = true;
     saveActiveGridState({ title: gridTitle, columns, rows });
     const timer = setTimeout(() => {
@@ -590,6 +597,10 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
         {/* Right: Minimal Actions */}
         <div className="flex items-center space-x-1">
+          {/* History Controls (Undo / Redo) */}
+          <GridHistoryControls className="mr-1" />
+          <div className="h-4 w-[1px] bg-[#2b2b2b] mx-1" />
+
           <button
             onClick={() => headerCsvInputRef.current?.click()}
             title="Import existing data from a CSV file"

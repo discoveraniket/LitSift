@@ -12,6 +12,7 @@ import {
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, LogLevel } from '../../agent/telemetry/logger';
 import { BottomPanelDataGrid, type ActivePaperContext } from './BottomPanelDataGrid';
+import { GridHistoryControls } from '../grid/GridHistoryControls';
 
 interface BottomPanelProps {
   height: number;
@@ -241,6 +242,13 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   )}
                 </div>
               </>
+            )}
+
+            {/* Quick Action Tools for Data Grid tab */}
+            {activeTab === 'grid' && (
+              <div className="flex items-center space-x-1 mr-1">
+                <GridHistoryControls />
+              </div>
             )}
 
             {/* Vertical Divider */}

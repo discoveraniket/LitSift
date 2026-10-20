@@ -1,3 +1,5 @@
+import { gridHistoryManager, SaveGridOptions } from './gridHistoryManager';
+
 export interface GridColumn {
   id: string;
   name: string;
@@ -16,8 +18,8 @@ export interface ActiveGridState {
   rows: GridRow[];
 }
 
-const STORAGE_KEY = 'litsift_active_grid';
-const EVENT_NAME = 'litsift-grid-state-changed';
+export const STORAGE_KEY = 'litsift_active_grid';
+export const EVENT_NAME = 'litsift-grid-state-changed';
 
 export function loadActiveGridState(): ActiveGridState {
   try {
@@ -40,7 +42,7 @@ export function loadActiveGridState(): ActiveGridState {
   };
 }
 
-export function saveActiveGridState(state: ActiveGridState): void {
+export function saveActiveGridState(state: ActiveGridState, options?: SaveGridOptions): void {
   try {
     if (state.columns.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -48,6 +50,15 @@ export function saveActiveGridState(state: ActiveGridState): void {
       localStorage.removeItem(STORAGE_KEY);
     }
     window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: state }));
+
+    if (!options?.skipHistory) {
+      gridHistoryManager.pushTransaction(
+        state,
+        options?.description || 'Edit table',
+        options?.source || 'user',
+        options?.affected
+      );
+    }
   } catch (err) {
     console.warn('Failed to save active grid state:', err);
   }

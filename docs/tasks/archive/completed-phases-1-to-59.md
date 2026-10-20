@@ -390,3 +390,9 @@
 - [x] Task 58.4: Create src/components/layout/WorkbenchTiles.tsx isolating the 3-tile floating layout container and drag sashes.
 - [x] Task 58.5: Refactor src/App.tsx into a lightweight orchestrator (109 lines) composing the extracted hooks and components.
 - [x] Task 58.6: Verify complete build (	sc -b && vite build) and perform Phase Compaction Ceremony & Git commit.
+## Phase 59: Universal Data Grid Undo & Redo System (Transaction Stack)
+- [x] Task 59.1: Create src/services/gridHistoryManager.ts implementing the immutable snapshot transaction stack (past, present, future, max 50 entries, pushTransaction, undo, redo, canUndo, canRedo, event dispatching litsift-grid-history-changed).
+- [x] Task 59.2: Integrate gridHistoryManager into src/services/gridStateService.ts and src/agent/tools/gridTools.ts to push discrete atomic transactions with descriptive tags.
+- [x] Task 59.3: Implement useGridHistory React hook (src/hooks/useGridHistory.ts) with global Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z) keyboard shortcuts and native input focus protection.
+- [x] Task 59.4: Add sleek Undo / Redo controls in DataGridWorkspace.tsx and BottomPanelDataGrid.tsx with dynamic action tooltips and disabled states.
+- [x] Task 59.5: Verify complete build (tsc -b && vite build) and test multi-step undo/redo for user edits, column additions, row deletions, and agent tool execution.
