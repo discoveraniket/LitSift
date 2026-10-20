@@ -45,9 +45,9 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
 
   const { columns, rows } = gridState;
 
-  // Filter rows matching active paper
+  // Filter rows matching active paper, or return all rows if no active paper is open
   const filteredRows = useMemo(() => {
-    if (!paperContext) return [];
+    if (!paperContext) return rows;
     const targetDoi = (paperContext.doi || '').trim().toLowerCase();
     const targetTitle = (paperContext.title || '').trim().toLowerCase();
     const targetBase = (paperContext.fileBase || '').trim().toLowerCase();
@@ -524,7 +524,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
               <td colSpan={columns.length} className="px-3 text-[11px] italic h-[28px]">
                 <span className="flex items-center space-x-1.5">
                   <Plus className="w-3 h-3 text-[#666666] group-hover/addrow:text-[#4ec9b0]" />
-                  <span>Click to add new observation row for this paper...</span>
+                  <span>{paperContext ? 'Click to add new observation row for this paper...' : 'Click to add new observation row...'}</span>
                 </span>
               </td>
               <td 

@@ -1,0 +1,25 @@
+# Domain Spec: Workspace & Storage Architecture
+
+## 1. Overview
+LitSift2 is a local-first application operating directly against user-selected folders on disk via the browser File System Access API.
+
+## 2. Directory Structure & Storage Tiers
+When a workspace folder is opened, LitSift2 organizes paper assets into three synchronized tiers:
+
+```text
+<workspace_root>/
+├── <Paper_Title>.pdf             # Tier 1: User-facing root PDFs for external viewer access
+├── markdown/
+│   └── <Paper_Title>.md          # Tier 2: Human-readable markdown with YAML frontmatter & KaTeX
+└── .litsift/                     # Tier 3: Internal machine representations
+    ├── data/
+    │   └── <paperId>.json        # BioC JSON structured metadata & abstract sections
+    └── llm/
+        └── <paperId>.llm.txt     # Token-optimized semantic XML representation for AI agents
+```
+
+## 3. Key Behaviors & Rules
+- **Canonical Paper Identity**: Papers are anchored by `paperId` (or sanitized DOI/hash) inside `.litsift/`. Moving or renaming PDFs never breaks database relationships.
+- **Root PDF Auto-Registration**: Dropping a PDF into the root directory automatically registers it; the system generates companion markdown and `.litsift/` records.
+- **Local Persistence (Dexie.js v4)**: IndexedDB handles workspace metadata, table schema, and session cache.
+- **Session State**: Open tabs, active document, bottom panel height, and sidebar widths persist across page reloads in `localStorage` / IndexedDB.

@@ -40,6 +40,7 @@ export const App: React.FC = () => {
   const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(initialLayout.isSecondarySidebarOpen);
   const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(initialLayout.isBottomPanelOpen);
   const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(initialLayout.isBottomPanelMaximized);
+  const [bottomPanelTab, setBottomPanelTab] = useState<'output' | 'grid'>('output');
 
   // Active Navigation & Paper Context
   const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>(initialLayout.activeActivityItem);
@@ -473,6 +474,49 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
       window.removeEventListener('litsift_open_settings', handleOpenSettingsEvent);
     };
   }, []);
+
+  // Global Event Listener for Workbench Navigation (via Agent ui_navigate or internal shortcuts)
+  useEffect(() => {
+    const handleWorkbenchNavigate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ target: string }>;
+      const target = customEvent.detail?.target;
+      if (!target) return;
+
+      switch (target) {
+        case 'bottom_data_grid':
+          setIsBottomPanelOpen(true);
+          setBottomPanelTab('grid');
+          window.dispatchEvent(
+            new CustomEvent('litsift-bottom-panel-tab', { detail: { tab: 'grid' } })
+          );
+          break;
+        case 'bottom_output':
+          setIsBottomPanelOpen(true);
+          setBottomPanelTab('output');
+          window.dispatchEvent(
+            new CustomEvent('litsift-bottom-panel-tab', { detail: { tab: 'output' } })
+          );
+          break;
+        case 'full_data_grid':
+          handleSelectActivityItem('data-grid');
+          break;
+        case 'search_sidebar':
+          handleSelectActivityItem('paper-search');
+          break;
+        case 'papers_sidebar':
+          handleSelectActivityItem('explorer');
+          break;
+        case 'close_bottom_panel':
+          setIsBottomPanelOpen(false);
+          break;
+      }
+    };
+
+    window.addEventListener('litsift-workbench-navigate', handleWorkbenchNavigate);
+    return () => {
+      window.removeEventListener('litsift-workbench-navigate', handleWorkbenchNavigate);
+    };
+  }, [openTabs, activeActivityItem, isPrimarySidebarOpen]);
 
   // Folder Actions: Native File System Access API
   const handleOpenFolderClick = async () => {
@@ -972,6 +1016,8 @@ const findFirstWorkspacePdf = (fileList: WorkspaceFile[]): WorkspaceFile | undef
           activePaperContext={activePaperContext}
           workspaceDirHandle={workspaceFolder?.handle}
           onOpenFullGrid={() => handleSelectActivityItem('data-grid')}
+          activeTab={bottomPanelTab}
+          onTabChange={setBottomPanelTab}
           onResizeStart={(e) => {
             e.preventDefault();
             isDraggingPanel.current = true;

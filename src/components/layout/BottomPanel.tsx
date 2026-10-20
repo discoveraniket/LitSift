@@ -22,6 +22,8 @@ interface BottomPanelProps {
   activePaperContext?: ActivePaperContext | null;
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onOpenFullGrid?: () => void;
+  activeTab?: 'output' | 'grid';
+  onTabChange?: (tab: 'output' | 'grid') => void;
 }
 
 export const BottomPanel: React.FC<BottomPanelProps> = ({
@@ -33,20 +35,40 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   activePaperContext,
   workspaceDirHandle,
   onOpenFullGrid,
+  activeTab: propActiveTab,
+  onTabChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<'output' | 'grid'>('output');
+  const [internalTab, setInternalTab] = useState<'output' | 'grid'>(propActiveTab || 'output');
+  const activeTab = propActiveTab !== undefined ? propActiveTab : internalTab;
+
+  const setActiveTab = (tab: 'output' | 'grid') => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
+
+  // Synchronize external prop changes
+  useEffect(() => {
+    if (propActiveTab !== undefined) {
+      setInternalTab(propActiveTab);
+    }
+  }, [propActiveTab]);
   const [filterLevel, setFilterLevel] = useState<LogLevel | 'ALL'>('ALL');
   const [logCount, setLogCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // If paper context is cleared while in grid tab, safely fallback to output
+  // Listen for programmatic tab switch events (e.g. from ui_navigate or auto-reveal)
   useEffect(() => {
-    if (!activePaperContext && activeTab === 'grid') {
-      setActiveTab('output');
-    }
-  }, [activePaperContext, activeTab]);
+    const handleSetTab = (e: Event) => {
+      const customEvent = e as CustomEvent<{ tab: 'output' | 'grid' }>;
+      if (customEvent.detail?.tab) {
+        setActiveTab(customEvent.detail.tab);
+      }
+    };
+    window.addEventListener('litsift-bottom-panel-tab', handleSetTab);
+    return () => window.removeEventListener('litsift-bottom-panel-tab', handleSetTab);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = agentLogger.subscribe((logs) => {
@@ -104,19 +126,17 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             >
               Output
             </button>
-            {activePaperContext && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('grid')}
-                className={`px-2.5 py-1 text-xs font-normal rounded transition-colors cursor-pointer ${
-                  activeTab === 'grid'
-                    ? 'bg-[#2d2d2d] text-[#e0e0e0]'
-                    : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#222222]'
-                }`}
-              >
-                Data Grid
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('grid')}
+              className={`px-2.5 py-1 text-xs font-normal rounded transition-colors cursor-pointer ${
+                activeTab === 'grid'
+                  ? 'bg-[#2d2d2d] text-[#e0e0e0]'
+                  : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#222222]'
+              }`}
+            >
+              Data Grid
+            </button>
           </div>
 
           {/* Right: Contextual Controls & Window Actions */}
@@ -248,7 +268,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
 
         {/* Panel Body: Output Telemetry or Contextual Filtered Data Grid */}
         <div className="flex-1 overflow-hidden min-h-0 bg-[#181818]">
-          {activeTab === 'grid' && activePaperContext ? (
+          {activeTab === 'grid' ? (
             <BottomPanelDataGrid
               paperContext={activePaperContext}
               workspaceDirHandle={workspaceDirHandle}

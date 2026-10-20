@@ -66,14 +66,22 @@ class ToolRegistry {
 
 import { WORKSPACE_TOOLS } from './workspaceTools';
 import { PAPER_TOOLS } from './paperTools';
+import { GRID_TOOLS } from './gridTools';
+import { UI_TOOLS } from './uiTools';
 
 export const toolRegistry = new ToolRegistry();
 
-// Register default workspace and paper reading tools
+// Register default workspace, paper reading, grid extraction, and UI tools
 for (const tool of WORKSPACE_TOOLS) {
   toolRegistry.register(tool);
 }
 for (const tool of PAPER_TOOLS) {
+  toolRegistry.register(tool);
+}
+for (const tool of GRID_TOOLS) {
+  toolRegistry.register(tool);
+}
+for (const tool of UI_TOOLS) {
   toolRegistry.register(tool);
 }
 
