@@ -3,7 +3,7 @@
  * Manages global font family and workbench scaling across the application.
  */
 
-export type GlobalFontFamily = 'sans' | 'inter' | 'serif' | 'mono';
+export type GlobalFontFamily = 'system' | 'inter' | 'serif' | 'mono';
 export type GlobalFontSizeScale = 'small' | 'medium' | 'large' | 'xlarge';
 
 export interface GlobalTypographyPreferences {
@@ -12,7 +12,7 @@ export interface GlobalTypographyPreferences {
 }
 
 export const FONT_FAMILY_STACKS: Record<GlobalFontFamily, string> = {
-  sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  system: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   inter: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   serif: 'Georgia, Cambria, "Times New Roman", Times, serif',
   mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
@@ -29,7 +29,7 @@ export const FONT_SIZE_SCALES: Record<
 };
 
 export const DEFAULT_GLOBAL_TYPOGRAPHY: GlobalTypographyPreferences = {
-  fontFamily: 'sans',
+  fontFamily: 'system',
   fontSizeScale: 'medium',
 };
 
@@ -60,7 +60,7 @@ export function getStoredGlobalTypography(): GlobalTypographyPreferences {
  */
 export function applyGlobalTypography(prefs?: GlobalTypographyPreferences): void {
   const current = prefs || getStoredGlobalTypography();
-  const fontStack = FONT_FAMILY_STACKS[current.fontFamily] || FONT_FAMILY_STACKS.sans;
+  const fontStack = FONT_FAMILY_STACKS[current.fontFamily] || FONT_FAMILY_STACKS.system;
   const scale = FONT_SIZE_SCALES[current.fontSizeScale] || FONT_SIZE_SCALES.medium;
 
   if (typeof document !== 'undefined') {

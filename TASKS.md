@@ -366,6 +366,11 @@
 - [x] Task 54.3: Update `src/components/settings/SettingsPage.tsx` typography controls to display baseline font sizes (`Compact (14px)`, `Default (16px)`, `Comfortable (18px)`, `Expanded (20px)`) and preview text dynamically without layout distortion.
 - [x] Task 54.4: Verify complete build (`tsc -b && vite build`) and test that switching between Compact, Default, Comfortable, and Expanded scales font sizes cleanly while keeping the workbench full-screen with 0 viewport shrink or overflow.
 
+## Phase 55: Distinct System Native Font, Authentic Inter Webfont & Document Canvas Background Cohesion
+- [x] Task 55.1: Update `src/utils/typographyManager.ts` to define `GlobalFontFamily = 'system' | 'inter' | 'serif' | 'mono'`, set default to `'system'`, strictly eliminate backward compatibility for legacy `'sans'`, and import Google Fonts `Inter` in `src/index.css`.
+- [x] Task 55.2: Update `src/components/settings/SettingsPage.tsx` root container background to `#1f1f1f` (matching normal document page canvas), nested cards to `#181818`, and typography style selectors to `System Default` (`system`) and `Inter UI` (`inter`).
+- [x] Task 55.3: Verify complete build (`tsc -b && vite build`) and test visual distinction between System Native font and Inter font, as well as background color consistency.
+
 
 
 

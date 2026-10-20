@@ -188,7 +188,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[#181818] text-[#cccccc] font-sans select-none">
+    <div className="h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] font-sans select-none">
       <div className="max-w-4xl mx-auto px-8 py-10 space-y-10">
         {/* Header */}
         <div className="flex items-center justify-between pb-6 border-b border-[#2b2b2b]">
@@ -232,7 +232,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Control: Interface Font Size Scaling */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
               <div>
                 <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
                   <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
@@ -300,7 +300,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Control: Global Typography Style */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
               <div>
                 <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
                   <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
@@ -314,15 +314,15 @@ export const SettingsPage: React.FC = () => {
               <div className="grid grid-cols-4 gap-1.5 p-1 bg-[#252526] rounded-md border border-[#333333]">
                 <button
                   type="button"
-                  onClick={() => updateGlobalTypography('fontFamily', 'sans')}
+                  onClick={() => updateGlobalTypography('fontFamily', 'system')}
                   className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
-                    globalTypography.fontFamily === 'sans'
+                    globalTypography.fontFamily === 'system'
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="System default sans-serif font"
+                  title="Native operating system UI font"
                 >
-                  Modern Sans
+                  System Default
                 </button>
                 <button
                   type="button"
@@ -332,7 +332,7 @@ export const SettingsPage: React.FC = () => {
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="Inter clean UI font"
+                  title="Inter clean modern UI font"
                 >
                   Inter UI
                 </button>
@@ -365,7 +365,7 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           {/* Live Global Typography Preview Card */}
-          <div className="p-5 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3 select-text">
+          <div className="p-5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-3 select-text">
             <div className="flex items-center justify-between text-xs text-[#858585] border-b border-[#2b2b2b] pb-2">
               <span className="font-mono text-[10px] uppercase tracking-wider text-[#58a6ff]">Live Workbench Preview</span>
               <span className="text-[11px]">
@@ -375,7 +375,7 @@ export const SettingsPage: React.FC = () => {
                   ? 'Monospace Code'
                   : globalTypography.fontFamily === 'inter'
                   ? 'Inter UI'
-                  : 'Modern Sans'}{' '}
+                  : 'System Default'}{' '}
                 • Font Size:{' '}
                 {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.label || 'Default'} ({FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize || '16px'})
               </span>
@@ -403,7 +403,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Control: Column Width */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
               <div>
                 <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
                   <Columns className="w-3.5 h-3.5 text-[#58a6ff]" />
@@ -452,7 +452,7 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-2">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
               <div className="flex items-center space-x-2 text-xs font-medium text-white">
                 <Globe className="w-3.5 h-3.5 text-[#3fb950]" />
                 <span>Primary Open Access Provider</span>
@@ -466,7 +466,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-2">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
               <div className="flex items-center space-x-2 text-xs font-medium text-white">
                 <Sparkles className="w-3.5 h-3.5 text-[#d29922]" />
                 <span>Tri-Format Ingestion</span>
@@ -495,7 +495,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* OpenAI-Compatible & Local Inference Server Card */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Server className="w-3.5 h-3.5 text-emerald-400" />
@@ -592,7 +592,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Cloud Frontier Provider Card */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3">
+            <div className="p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Key className="w-3.5 h-3.5 text-sky-400" />
@@ -647,7 +647,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Custom Model Presets Card */}
-            <div className="md:col-span-2 p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-4">
+            <div className="md:col-span-2 p-4 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2 text-xs font-medium text-white">
                   <Bookmark className="w-3.5 h-3.5 text-purple-400" />
