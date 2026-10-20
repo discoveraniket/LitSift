@@ -88,3 +88,23 @@
   z-index: 10 !important;
   animation: provenancePulse 3.5s ease-out forwards;
 }
+
+/* Provenance evidence Tier 1: Double Flash Glowing Box on PDF Spans */
+.textLayer span.litsift-provenance-flash-box,
+.pdf-text-layer span.litsift-provenance-flash-box {
+  animation: doubleFlashGlowBox 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  outline: 2px solid #4ec9b0 !important;
+  box-shadow: 0 0 14px rgba(78, 201, 176, 0.65) !important;
+  background-color: rgba(78, 201, 176, 0.25) !important;
+  border-radius: 3px !important;
+  z-index: 20 !important;
+}
+
+/* Provenance evidence Tier 2: Sentence Underline on PDF Spans */
+.textLayer span.litsift-provenance-sentence-underline,
+.pdf-text-layer span.litsift-provenance-sentence-underline {
+  border-bottom: 2.5px solid #4ec9b0 !important;
+  background-color: rgba(78, 201, 176, 0.18) !important;
+  border-radius: 2px !important;
+  z-index: 15 !important;
+}

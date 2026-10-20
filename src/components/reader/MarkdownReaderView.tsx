@@ -13,8 +13,135 @@ import {
   normalizeText,
   tokenize,
   tokenJaccard,
+  tokenOverlap,
 } from '../../services/provenanceService';
 import { slugifyHeading } from '../../utils/tocParser';
+
+interface NodeOffset {
+  node: Text;
+  start: number;
+  end: number;
+}
+
+function collectTextNodes(element: HTMLElement): { fullText: string; offsets: NodeOffset[] } {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const offsets: NodeOffset[] = [];
+  let fullText = '';
+
+  let curr = walker.nextNode() as Text | null;
+  while (curr) {
+    const val = curr.nodeValue || '';
+    const start = fullText.length;
+    fullText += val;
+    offsets.push({ node: curr, start, end: fullText.length });
+    curr = walker.nextNode() as Text | null;
+  }
+  return { fullText, offsets };
+}
+
+function createRangeFromOffsets(offsets: NodeOffset[], startChar: number, endChar: number): Range | null {
+  let startNode: Text | null = null;
+  let startOffset = 0;
+  let endNode: Text | null = null;
+  let endOffset = 0;
+
+  for (const { node, start, end } of offsets) {
+    if (!startNode && startChar >= start && startChar <= end) {
+      startNode = node;
+      startOffset = Math.max(0, Math.min(startChar - start, node.nodeValue?.length || 0));
+    }
+    if (endChar >= start && endChar <= end) {
+      endNode = node;
+      endOffset = Math.max(0, Math.min(endChar - start, node.nodeValue?.length || 0));
+      break;
+    }
+  }
+
+  if (startNode && endNode) {
+    try {
+      const range = document.createRange();
+      range.setStart(startNode, startOffset);
+      range.setEnd(endNode, endOffset);
+      return range;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function findTextRangeInElement(element: HTMLElement, searchText: string): Range | null {
+  if (!element || !searchText || !searchText.trim()) return null;
+  const { fullText, offsets } = collectTextNodes(element);
+  if (!fullText) return null;
+
+  const target = searchText.trim();
+  const lowerFull = fullText.toLowerCase();
+  const lowerTarget = target.toLowerCase();
+
+  // 1. Direct substring match
+  const idx = lowerFull.indexOf(lowerTarget);
+  if (idx !== -1) {
+    return createRangeFromOffsets(offsets, idx, idx + target.length);
+  }
+
+  // 2. Normalized whitespace / punctuation regex match
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  try {
+    const re = new RegExp(escaped, 'i');
+    const m = re.exec(fullText);
+    if (m) {
+      return createRangeFromOffsets(offsets, m.index, m.index + m[0].length);
+    }
+  } catch {}
+
+  // 3. Fallback: match tokens
+  const tokens = tokenize(target);
+  if (tokens.length >= 2) {
+    const tokenReStr = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+[^\\s]+\\s+');
+    try {
+      const re = new RegExp(tokenReStr, 'i');
+      const m = re.exec(fullText);
+      if (m) {
+        return createRangeFromOffsets(offsets, m.index, m.index + m[0].length);
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
+function findSentenceRangeInElement(element: HTMLElement, quoteText: string): Range | null {
+  if (!element) return null;
+  const { fullText, offsets } = collectTextNodes(element);
+  if (!fullText) return null;
+
+  const sentenceRegex = /[^.!?\n]+(?:[.!?]+|\n|$)/g;
+  let match: RegExpExecArray | null = null;
+  let bestRange: Range | null = null;
+  let bestScore = 0;
+
+  const targetTokens = tokenize(quoteText);
+
+  while ((match = sentenceRegex.exec(fullText)) !== null) {
+    const sentence = match[0].trim();
+    if (!sentence) continue;
+
+    const sentTokens = tokenize(sentence);
+    const jaccard = tokenJaccard(targetTokens, sentTokens);
+    const overlap = tokenOverlap(targetTokens, sentTokens);
+    const score = Math.max(jaccard, overlap);
+
+    if (score > bestScore && score >= 0.25) {
+      bestScore = score;
+      const startIdx = match.index;
+      const endIdx = match.index + match[0].length;
+      bestRange = createRangeFromOffsets(offsets, startIdx, endIdx);
+    }
+  }
+
+  return bestRange;
+}
 
 interface MarkdownReaderViewProps {
   parsed: ParsedMarkdownFile;
@@ -108,7 +235,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
     return () => window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
   }, []);
 
-  // Listen to provenance evidence navigation and pulse highlight
+  // Listen to provenance evidence navigation with 3-Tier Granular Highlighting
   useEffect(() => {
     const handleProvenanceNavigate = (e: Event) => {
       const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
@@ -119,10 +246,15 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
       const article = articleRef.current;
       if (!article) return;
 
-      // Clean up previous highlights
-      article.querySelectorAll('.litsift-provenance-pulse').forEach((el) => {
-        el.classList.remove('litsift-provenance-pulse');
-      });
+      // 1. Clean up previous highlights (boxes, underlines, and CSS highlights)
+      article.querySelectorAll('.litsift-provenance-flash-box').forEach((el) => el.remove());
+      article.querySelectorAll('.litsift-provenance-para-box').forEach((el) => el.classList.remove('litsift-provenance-para-box'));
+      article.querySelectorAll('.litsift-provenance-pulse').forEach((el) => el.classList.remove('litsift-provenance-pulse'));
+
+      if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
+        (CSS as any).highlights.delete('provenance-keyword');
+        (CSS as any).highlights.delete('provenance-sentence');
+      }
 
       const quoteText =
         typeof anchor.quote === 'string'
@@ -132,7 +264,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
       let bestElement: HTMLElement | null = null;
       let headingEl: HTMLElement | null = null;
 
-      // 1. Locate heading if section is specified
+      // Locate heading if section is specified
       if (anchor.section) {
         const slug = slugifyHeading(anchor.section);
         headingEl = article.querySelector(`[data-section-slug="${slug}"]`);
@@ -148,7 +280,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
         }
       }
 
-      // 2. Locate exact or best sentence/paragraph match in DOM
+      // Locate exact or best sentence/paragraph match in DOM
       if (quoteText.trim()) {
         const cleanQuote = normalizeText(quoteText).toLowerCase();
         const targetTokens = tokenize(quoteText);
@@ -179,13 +311,70 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
         }
       }
 
-      const targetToPulse = bestElement || headingEl;
-      if (targetToPulse) {
-        targetToPulse.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        targetToPulse.classList.add('litsift-provenance-pulse');
-        setTimeout(() => {
-          targetToPulse.classList.remove('litsift-provenance-pulse');
-        }, 3600);
+      const targetEl = bestElement || headingEl;
+
+      if (targetEl) {
+        // TIER 1: Exact keyword match -> Double flash light glowing box
+        const keywordToSearch = (anchor.cellValue || '').trim() ||
+          (typeof anchor.quote === 'string' && anchor.quote.length < 50 ? anchor.quote.trim() :
+          (typeof anchor.quote === 'object' && anchor.quote?.exact && anchor.quote.exact.length < 50 ? anchor.quote.exact.trim() : ''));
+
+        let kwRange: Range | null = null;
+        if (keywordToSearch) {
+          kwRange = findTextRangeInElement(targetEl, keywordToSearch);
+        }
+
+        if (kwRange) {
+          // Scroll keyword into view
+          kwRange.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+          // Register in CSS Custom Highlight API
+          if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
+            (CSS as any).highlights.set('provenance-keyword', new (window as any).Highlight(kwRange));
+          }
+
+          // Render Double Flash Glowing Box overlays
+          const containerRect = article.getBoundingClientRect();
+          const rects = kwRange.getClientRects();
+          for (let i = 0; i < rects.length; i++) {
+            const r = rects[i];
+            if (r.width === 0 || r.height === 0) continue;
+            const box = document.createElement('div');
+            box.className = 'litsift-provenance-flash-box';
+            box.style.left = `${r.left - containerRect.left + article.scrollLeft - 3}px`;
+            box.style.top = `${r.top - containerRect.top + article.scrollTop - 2}px`;
+            box.style.width = `${r.width + 6}px`;
+            box.style.height = `${r.height + 4}px`;
+            article.appendChild(box);
+          }
+          return;
+        }
+
+        // TIER 2: If keyword not possible, underline the sentence (persistent until next cell)
+        const sentenceToSearch = typeof anchor.quote === 'string'
+          ? anchor.quote
+          : anchor.quote?.exact || anchor.cellValue || '';
+
+        const sentenceRange = findSentenceRangeInElement(targetEl, sentenceToSearch);
+        if (sentenceRange) {
+          sentenceRange.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+          if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
+            (CSS as any).highlights.set('provenance-sentence', new (window as any).Highlight(sentenceRange));
+          } else {
+            // Fallback for non-supporting browsers
+            try {
+              const mark = document.createElement('mark');
+              mark.className = 'litsift-provenance-sentence-underline';
+              sentenceRange.surroundContents(mark);
+            } catch {}
+          }
+          return;
+        }
+
+        // TIER 3: If both fail, box the paragraph (persistent until next cell)
+        targetEl.classList.add('litsift-provenance-para-box');
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     };
 
@@ -256,7 +445,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
   return (
     <article
       ref={articleRef}
-      className="h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] font-sans"
+      className="relative h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] font-sans"
     >
       <div
         className={`${

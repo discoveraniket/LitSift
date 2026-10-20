@@ -170,8 +170,8 @@ export const GridCell: React.FC<GridCellProps> = ({
         />
       )}
 
-      {/* Subtle Document Provenance Affordance Icon */}
-      {provenance && (
+      {/* Subtle Document Provenance Affordance Icon - ONLY on mouse hover */}
+      {provenance && isHovered && !isFocused && (
         <button
           type="button"
           onClick={(e) => {
@@ -179,9 +179,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             e.stopPropagation();
             provenanceService.dispatchNavigateToProvenance(provenance);
           }}
-          className={`absolute right-1 bottom-1 p-0.5 rounded text-[#4ec9b0] transition-opacity z-10 cursor-pointer hover:bg-[#4ec9b0]/20 ${
-            isHovered ? 'opacity-90' : 'opacity-40'
-          }`}
+          className="absolute right-1 bottom-1 p-0.5 rounded text-[#4ec9b0] bg-[#181818]/90 border border-[#4ec9b0]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[#4ec9b0] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
           title={`Evidence: ${provenance.section ? `Section "${provenance.section}" ` : ''}${
             provenance.pageNumber ? `(p. ${provenance.pageNumber}) ` : ''
           }• Click or Alt+Click to jump`}
@@ -238,7 +236,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
             placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
-            className={`w-full h-full bg-transparent px-2 ${provenance ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate`}
+            className={`w-full h-full bg-transparent px-2 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate`}
             title={value}
           />
 

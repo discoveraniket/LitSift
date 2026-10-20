@@ -417,39 +417,65 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
         if (spans.length > 0) {
           // Clear old highlights in the PDF container
+          container.querySelectorAll('.litsift-provenance-flash-box').forEach((el) => {
+            el.classList.remove('litsift-provenance-flash-box');
+          });
+          container.querySelectorAll('.litsift-provenance-sentence-underline').forEach((el) => {
+            el.classList.remove('litsift-provenance-sentence-underline');
+          });
+          container.querySelectorAll('.litsift-provenance-para-box').forEach((el) => {
+            el.classList.remove('litsift-provenance-para-box');
+          });
           container.querySelectorAll('.litsift-provenance-pulse').forEach((el) => {
             el.classList.remove('litsift-provenance-pulse');
           });
 
+          // TIER 1: Exact keyword match -> Double flash glowing box on span
+          const keyword = (anchor.cellValue || '').trim();
+          let kwSpans: HTMLElement[] = [];
+          if (keyword) {
+            const cleanKw = normalizeText(keyword).toLowerCase();
+            kwSpans = spans.filter((s) => {
+              const txt = normalizeText(s.textContent || '').toLowerCase();
+              return txt.includes(cleanKw) || (cleanKw.length > 2 && cleanKw.includes(txt));
+            });
+          }
+
+          if (kwSpans.length > 0) {
+            kwSpans.forEach((s) => s.classList.add('litsift-provenance-flash-box'));
+            kwSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+
+          // TIER 2: If keyword not possible, underline sentence spans (persistent until next cell)
           const targetTokens = tokenize(quoteText);
           const cleanQuote = normalizeText(quoteText).toLowerCase();
-          const matchedSpans: HTMLElement[] = [];
+          const sentenceSpans: HTMLElement[] = [];
 
           for (const span of spans) {
             const spanText = (span.textContent || '').trim().toLowerCase();
             if (!spanText) continue;
 
             if (cleanQuote && (cleanQuote.includes(spanText) || spanText.includes(cleanQuote))) {
-              matchedSpans.push(span);
+              sentenceSpans.push(span);
             } else if (targetTokens.length > 0) {
               const spanTokens = tokenize(spanText);
               if (spanTokens.some((t) => targetTokens.includes(t) && t.length > 2)) {
-                matchedSpans.push(span);
+                sentenceSpans.push(span);
               }
             }
           }
 
-          if (matchedSpans.length > 0) {
-            matchedSpans.forEach((span) => span.classList.add('litsift-provenance-pulse'));
-            matchedSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-            setTimeout(() => {
-              matchedSpans.forEach((span) => span.classList.remove('litsift-provenance-pulse'));
-            }, 3600);
-          } else if (textLayerDiv) {
-            textLayerDiv.classList.add('litsift-provenance-pulse');
-            setTimeout(() => {
-              textLayerDiv.classList.remove('litsift-provenance-pulse');
-            }, 3600);
+          if (sentenceSpans.length > 0) {
+            sentenceSpans.forEach((span) => span.classList.add('litsift-provenance-sentence-underline'));
+            sentenceSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+
+          // TIER 3: If both fail, box the text layer container (persistent until next cell)
+          if (textLayerDiv) {
+            textLayerDiv.classList.add('litsift-provenance-para-box');
+            textLayerDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         } else if (attempt < 5) {
           setTimeout(() => tryHighlightSpans(attempt + 1), 200);

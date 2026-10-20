@@ -103,3 +103,88 @@ body {
   animation: provenancePulse 3.5s ease-out forwards;
   border-radius: 2px;
 }
+
+/* Document Provenance - CSS Custom Highlight API Pseudo-elements */
+::highlight(provenance-keyword) {
+  background-color: rgba(78, 201, 176, 0.4);
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(78, 201, 176, 0.9);
+}
+
+::highlight(provenance-sentence) {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: #4ec9b0;
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 4px;
+  background-color: rgba(78, 201, 176, 0.15);
+  color: inherit;
+}
+
+/* Tier 1: Double Flash Light Glowing Box Animation */
+@keyframes doubleFlashGlowBox {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+    box-shadow: 0 0 0 rgba(78, 201, 176, 0);
+    border-color: rgba(78, 201, 176, 0);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.04);
+    box-shadow: 0 0 25px rgba(78, 201, 176, 0.95), inset 0 0 10px rgba(78, 201, 176, 0.5);
+    border-color: #4ec9b0;
+    background-color: rgba(78, 201, 176, 0.45);
+  }
+  36% {
+    opacity: 0.35;
+    transform: scale(1.0);
+    box-shadow: 0 0 8px rgba(78, 201, 176, 0.3);
+    background-color: rgba(78, 201, 176, 0.12);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.04);
+    box-shadow: 0 0 25px rgba(78, 201, 176, 0.95), inset 0 0 10px rgba(78, 201, 176, 0.5);
+    border-color: #4ec9b0;
+    background-color: rgba(78, 201, 176, 0.45);
+  }
+  80% {
+    opacity: 0.85;
+    transform: scale(1.0);
+  }
+  100% {
+    opacity: 0.95;
+    transform: scale(1.0);
+    box-shadow: 0 0 14px rgba(78, 201, 176, 0.65), inset 0 0 6px rgba(78, 201, 176, 0.25);
+    border-color: #4ec9b0;
+    background-color: rgba(78, 201, 176, 0.2);
+  }
+}
+
+.litsift-provenance-flash-box {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #4ec9b0;
+  border-radius: 4px;
+  animation: doubleFlashGlowBox 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 30;
+}
+
+/* Tier 3: Paragraph Fallback Box (persists until cell change) */
+.litsift-provenance-para-box {
+  border: 1.5px solid #4ec9b0 !important;
+  background-color: rgba(78, 201, 176, 0.08) !important;
+  box-shadow: 0 0 16px rgba(78, 201, 176, 0.25) !important;
+  border-radius: 4px !important;
+  padding: 6px 10px !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+/* Fallback / PDF Sentence Underline */
+.litsift-provenance-sentence-underline {
+  text-decoration: underline 2.5px #4ec9b0 !important;
+  text-underline-offset: 4px !important;
+  background-color: rgba(78, 201, 176, 0.15) !important;
+  border-radius: 2px !important;
+}
