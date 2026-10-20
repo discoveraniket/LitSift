@@ -6,6 +6,7 @@ interface GridCellProps {
   colId: string;
   isDoi: boolean;
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
+  diff?: { oldValue?: string; newValue: string };
   onUpdateCell: (rowId: string, colId: string, value: string) => void;
 }
 
@@ -54,10 +55,12 @@ export const GridCell: React.FC<GridCellProps> = ({
   colId,
   isDoi,
   paperSuggestions,
+  diff,
   onUpdateCell,
 }) => {
   const [value, setValue] = useState(initialValue);
   const [isFocused, setIsFocused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -126,96 +129,122 @@ export const GridCell: React.FC<GridCellProps> = ({
         )
       : [];
 
-  // 1. Multiline / Bullet-separated view mode (renders clean, distinct bullet items)
-  if (bulletItems && !isFocused) {
-    return (
-      <div
-        onClick={() => {
-          setIsFocused(true);
-          setTimeout(() => textareaRef.current?.focus(), 20);
-        }}
-        className="w-full min-h-[28px] px-2 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors"
-        title={value}
-      >
-        {bulletItems.map((item, idx) => (
-          <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug">
-            <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
-              •
-            </span>
-            <span className="break-words leading-tight">{item}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea)
-  if (bulletItems && isFocused) {
-    return (
-      <div className="relative w-full h-full p-1">
-        <textarea
-          ref={textareaRef}
-          value={value}
-          rows={Math.max(2, Math.min(bulletItems.length, 6))}
-          onBlur={handleBlur}
-          onChange={handleChange}
-          onKeyDown={handleTextareaKeyDown}
-          className="w-full bg-[#252525] px-2 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
-        />
-      </div>
-    );
-  }
-
-  // 3. Standard single-line cell (view & edit)
   return (
-    <div className="relative w-full h-full flex items-center min-h-[28px]">
-      <input
-        ref={inputRef}
-        type="text"
-        value={value}
-        onFocus={() => setIsFocused(true)}
-        onBlur={handleBlur}
-        onChange={handleChange}
-        onKeyDown={handleInputKeyDown}
-        placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
-        className="w-full h-full bg-transparent px-2 text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate"
-        title={value}
-      />
+    <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className={`relative w-full h-full min-h-[28px] transition-colors ${
+        diff && !isFocused
+          ? 'border-l-2 border-l-[#4ec9b0]/80 bg-[#4ec9b0]/[0.05]'
+          : ''
+      }`}
+    >
+      {/* Minimalist Hover Tooltip showing only Previous value */}
+      {isHovered && !isFocused && diff && (
+        <div className="absolute left-1 bottom-[calc(100%+4px)] z-50 pointer-events-none whitespace-nowrap bg-[#181818] border border-[#3c3c3c] text-[#888888] px-2 py-0.5 text-[11px] rounded shadow-xl flex items-center space-x-1.5 animate-in fade-in duration-100 select-none">
+          <span>Previous:</span>
+          <span className="text-[#4ec9b0] font-mono font-medium max-w-[200px] truncate">
+            {diff.oldValue ? `"${diff.oldValue}"` : '(empty)'}
+          </span>
+        </div>
+      )}
 
-      {/* Autocomplete suggestion popover for DOI columns */}
-      {isFocused && isDoi && filteredSuggestions.length > 0 && (
+      {/* Tiny subtle corner dot when modified */}
+      {diff && !isFocused && (
+        <span
+          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#4ec9b0]/80 pointer-events-none"
+          title={`Previous: ${diff.oldValue || '(empty)'}`}
+        />
+      )}
+
+      {/* 1. Multiline / Bullet-separated view mode (renders clean, distinct bullet items) */}
+      {bulletItems && !isFocused && (
         <div
-          className="absolute left-0 top-[30px] z-50 w-72 max-h-48 overflow-y-auto bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none"
-          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setIsFocused(true);
+            setTimeout(() => textareaRef.current?.focus(), 20);
+          }}
+          className="w-full min-h-[28px] px-2 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors"
+          title={value}
         >
-          <div className="px-2 py-1 text-[10px] text-[#858585] uppercase tracking-wider font-semibold border-b border-[#333333]">
-            Workspace Papers ({filteredSuggestions.length})
-          </div>
-          {filteredSuggestions.map((suggestion) => (
-            <button
-              key={suggestion.doi}
-              onClick={() => {
-                setValue(suggestion.doi);
-                commitValue(suggestion.doi);
-                setIsFocused(false);
-              }}
-              className="w-full text-left px-2.5 py-1.5 hover:bg-[#007acc]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
-            >
-              <div className="text-white truncate font-medium text-[11px]">
-                {suggestion.title}
-              </div>
-              <div className="flex items-center space-x-1.5 mt-0.5">
-                <span className="text-[10px] text-[#4ec9b0] font-mono">
-                  {suggestion.doi}
-                </span>
-                {suggestion.authors?.[0] && (
-                  <span className="text-[10px] text-[#888888] truncate">
-                    · {suggestion.authors[0]}
-                  </span>
-                )}
-              </div>
-            </button>
+          {bulletItems.map((item, idx) => (
+            <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug">
+              <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
+                •
+              </span>
+              <span className="break-words leading-tight">{item}</span>
+            </div>
           ))}
+        </div>
+      )}
+
+      {/* 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea) */}
+      {bulletItems && isFocused && (
+        <div className="relative w-full h-full p-1">
+          <textarea
+            ref={textareaRef}
+            value={value}
+            rows={Math.max(2, Math.min(bulletItems.length, 6))}
+            onBlur={handleBlur}
+            onChange={handleChange}
+            onKeyDown={handleTextareaKeyDown}
+            className="w-full bg-[#252525] px-2 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
+          />
+        </div>
+      )}
+
+      {/* 3. Standard single-line cell (view & edit) */}
+      {!bulletItems && (
+        <div className="relative w-full h-full flex items-center min-h-[28px]">
+          <input
+            ref={inputRef}
+            type="text"
+            value={value}
+            onFocus={() => setIsFocused(true)}
+            onBlur={handleBlur}
+            onChange={handleChange}
+            onKeyDown={handleInputKeyDown}
+            placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
+            className="w-full h-full bg-transparent px-2 text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate"
+            title={value}
+          />
+
+          {/* Autocomplete suggestion popover for DOI columns */}
+          {isFocused && isDoi && filteredSuggestions.length > 0 && (
+            <div
+              className="absolute left-0 top-[30px] z-50 w-72 max-h-48 overflow-y-auto bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none"
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <div className="px-2 py-1 text-[10px] text-[#858585] uppercase tracking-wider font-semibold border-b border-[#333333]">
+                Workspace Papers ({filteredSuggestions.length})
+              </div>
+              {filteredSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.doi}
+                  onClick={() => {
+                    setValue(suggestion.doi);
+                    commitValue(suggestion.doi);
+                    setIsFocused(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-[#007acc]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
+                >
+                  <div className="text-white truncate font-medium text-[11px]">
+                    {suggestion.title}
+                  </div>
+                  <div className="flex items-center space-x-1.5 mt-0.5">
+                    <span className="text-[10px] text-[#4ec9b0] font-mono">
+                      {suggestion.doi}
+                    </span>
+                    {suggestion.authors?.[0] && (
+                      <span className="text-[10px] text-[#888888] truncate">
+                        · {suggestion.authors[0]}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

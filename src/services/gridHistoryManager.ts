@@ -29,6 +29,7 @@ export interface GridHistoryState {
   undoDescription: string | null;
   redoDescription: string | null;
   historyLength: number;
+  lastTransaction?: GridHistoryTransaction | null;
 }
 
 const MAX_HISTORY_LENGTH = 50;
@@ -82,6 +83,11 @@ class GridHistoryManager {
     return this.future[this.future.length - 1].description;
   }
 
+  public getLastTransaction(): GridHistoryTransaction | null {
+    if (this.past.length === 0) return null;
+    return this.past[this.past.length - 1];
+  }
+
   public getHistoryState(): GridHistoryState {
     return {
       canUndo: this.canUndo(),
@@ -89,6 +95,7 @@ class GridHistoryManager {
       undoDescription: this.getUndoDescription(),
       redoDescription: this.getRedoDescription(),
       historyLength: this.past.length,
+      lastTransaction: this.getLastTransaction(),
     };
   }
 

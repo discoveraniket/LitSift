@@ -27,6 +27,7 @@ import { GridColumn, GridRow } from './DataGridWorkspace';
 import { GridCell } from './GridCell';
 import { GridSelectionToolbar } from './GridSelectionToolbar';
 import { MergeColumnsModal } from './MergeColumnsModal';
+import { useAgentDiff } from '../../hooks/useAgentDiff';
 import { MergeColumnsOptions } from '../../utils/gridOperations';
 
 interface DataGridTableProps {
@@ -79,6 +80,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   // Drag and drop column reordering state
   const [draggedColId, setDraggedColId] = useState<string | null>(null);
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
+  const { diffState, hasAgentChanges, acceptDiff, rejectDiff, dismissDiff } = useAgentDiff();
 
   // Keyboard shortcut: Escape clears selection
   useEffect(() => {
@@ -313,6 +315,10 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   </span>
                 )}
 
+                {diffState?.insertedColIds.has(col.id) && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
+                )}
+
                 {isSorted === 'asc' && <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
                 {isSorted === 'desc' && <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
                 {filterVal && (
@@ -466,6 +472,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               rowId={info.row.original.id}
               colId={col.id}
               isDoi={isDoi}
+              diff={diffState?.updatedCells.get(`${info.row.original.id}:${col.id}`)}
               paperSuggestions={paperSuggestions}
               onUpdateCell={onUpdateCell}
             />
@@ -583,13 +590,16 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   {row.getVisibleCells().map((cell) => {
                     const isIndex = cell.column.id === '__row_index__';
                     const isColSelected = selectedColIds.has(cell.column.id);
+                    const isInsertedRow = isIndex && diffState?.insertedRowIds.has(row.original.id);
 
                     return (
                       <td
                         key={cell.id}
                         className={`border-r border-[#242424] p-0 min-h-[30px] align-top ${
                           isIndex ? 'sticky left-0 z-10' : ''
-                        } ${isColSelected ? 'bg-[#ffffff]/[0.02]' : ''}`}
+                        } ${isInsertedRow ? 'border-l-2 border-l-[#4ec9b0]' : ''} ${
+                          isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
+                        }`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -616,6 +626,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       <GridSelectionToolbar
         selectedRowIds={selectedRowIds}
         selectedColIds={selectedColIds}
+        hasAgentDiff={hasAgentChanges}
+        onAcceptAgentDiff={acceptDiff}
+        onRejectAgentDiff={rejectDiff}
         onSplitRow={
           onSplitRow
             ? (rowId) => {
@@ -639,6 +652,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         onClearSelection={() => {
           setSelectedRowIds(new Set());
           setSelectedColIds(new Set());
+          dismissDiff();
         }}
       />
 

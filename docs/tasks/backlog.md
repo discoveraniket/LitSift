@@ -4,9 +4,6 @@ This file holds high-level upcoming phases. When starting a phase, promote it in
 
 > **Feature Proposals & Discussion Points**: Detailed concept notes are tracked in [`docs/future-concepts.md`](../future-concepts.md).
 
-## Phase 63: Agent Mutation Highlighting
-- Goal: Visual pulse and diff highlights on cells, columns, and rows updated or inserted by the AI agent.
-
 ## Phase 64: Document Provenance Highlighting & Bi-directional Navigation
 - Goal: Click cell to scroll paper reader directly to source section and highlight matching sentences/keywords in Markdown and PDF.
 

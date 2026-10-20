@@ -15,6 +15,7 @@ import {
 import { GridCell } from '../grid/GridCell';
 import { GridSelectionToolbar } from '../grid/GridSelectionToolbar';
 import { MergeColumnsModal } from '../grid/MergeColumnsModal';
+import { useAgentDiff } from '../../hooks/useAgentDiff';
 import { resolveDoiMetadata } from '../../services/doiMetadataService';
 import { 
   splitRowOptionA, 
@@ -46,6 +47,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   const [selectedColIds, setSelectedColIds] = useState<Set<string>>(new Set());
   const [lastSelectedRowIdx, setLastSelectedRowIdx] = useState<number | null>(null);
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const { diffState, hasAgentChanges, acceptDiff, rejectDiff, dismissDiff } = useAgentDiff();
 
   useEffect(() => {
     setGridState(loadActiveGridState());
@@ -589,6 +591,9 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                               (PMC)
                             </span>
                           )}
+                          {diffState?.insertedColIds.has(col.id) && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
+                          )}
                         </span>
                       </div>
                     )}
@@ -637,6 +642,8 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                     onClick={(e) => handleToggleSelectRow(row.id, e.shiftKey, e.ctrlKey || e.metaKey)}
                     title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
                     className={`w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-mono text-center relative select-none min-h-[28px] align-middle cursor-pointer border-r border-[#2b2b2b] transition-colors ${
+                      diffState?.insertedRowIds.has(row.id) ? 'border-l-2 border-l-[#4ec9b0]' : ''
+                    } ${
                       isRowSelected 
                         ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
                         : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
@@ -668,6 +675,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                           rowId={row.id}
                           colId={col.id}
                           isDoi={col.type === 'doi' || col.name.toLowerCase().includes('doi')}
+                          diff={diffState?.updatedCells.get(`${row.id}:${col.id}`)}
                           onUpdateCell={handleUpdateCell}
                         />
                       </td>
@@ -716,13 +724,19 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
       <GridSelectionToolbar
         selectedRowIds={selectedRowIds}
         selectedColIds={selectedColIds}
+        hasAgentDiff={hasAgentChanges}
+        onAcceptAgentDiff={acceptDiff}
+        onRejectAgentDiff={rejectDiff}
         onSplitRow={handleSplitRow}
         onMergeRows={handleMergeSelectedRows}
         onOpenMergeColumnsModal={() => setIsMergeModalOpen(true)}
         onDeleteSelectedRows={handleDeleteSelectedRows}
         onRenameColumn={handleStartRenameById}
         onDeleteSelectedColumns={handleDeleteSelectedColumns}
-        onClearSelection={handleClearSelection}
+        onClearSelection={() => {
+          handleClearSelection();
+          dismissDiff();
+        }}
       />
 
       {/* Merge Columns Modal */}

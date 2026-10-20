@@ -416,3 +416,10 @@
 - [x] Task 62.3: Implement `grid_merge_columns` tool accepting 2+ columns, default bullet separator (`" • "`), and non-destructive default.
 - [x] Task 62.4: Implement `grid_delete_columns` tool accepting single or multiple column names or IDs to prune columns cleanly.
 - [x] Task 62.5: Register tools in `GRID_TOOLS`, verify with automated execution test script, and confirm TypeScript build passes.
+
+## Phase 63: Agent Mutation Highlighting & Visual Diffs
+- [x] Task 63.1: Implement `src/services/agentDiffService.ts` and `src/hooks/useAgentDiff.ts` computing cell diffs (`oldValue`), inserted rows, and columns from `gridHistoryManager`.
+- [x] Task 63.2: Update `GridCell.tsx` with non-clashing subtle indicator and minimalist hover tooltip showing only `Previous: <val>`.
+- [x] Task 63.3: Update `GridSelectionToolbar.tsx` with minimalist icon-only `✓` (Accept) and `↩` (Reject) buttons.
+- [x] Task 63.4: Integrate `useAgentDiff` into `BottomPanelDataGrid.tsx` and `DataGridTable.tsx` for cell, row, and column highlighting.
+- [x] Task 63.5: Verify with test scripts and production build (`tsc -b && vite build`).

@@ -44,3 +44,11 @@ The bottom panel and editor workspace house a high-density, MS Access / Excel-st
 9. `grid_merge_rows`: Multi-row consolidation (exact matches kept as 1, differing values bullet-separated).
 10. `grid_merge_columns`: Multi-column consolidation (default bullet separator `" • "`, non-destructive default).
 11. `grid_delete_columns`: Multi/single column pruning with protected provenance safeguards (`force: true`).
+
+## 7. Agent Mutation Highlighting & Visual Diffs
+- **Diff Detection**: `src/services/agentDiffService.ts` and `src/hooks/useAgentDiff.ts` monitor transactions with `source === 'agent'` and compute in-memory cell diffs (`oldValue` vs `newValue`), newly inserted row IDs, and newly inserted column IDs by comparing snapshots.
+- **Subtle Visual Cues**: Modified cells feature a non-clashing delicate 2px teal left border (`border-l-2 border-l-[#4ec9b0]/80`), soft background tint (`bg-[#4ec9b0]/[0.05]`), and corner pip that cleanly layer over row or column selection without visual conflict. Inserted rows show a left accent line on index `#`; inserted columns display a subtle teal dot indicator.
+- **Minimalist Hover Diff**: Hovering over any agent-mutated cell reveals a sleek dark popover displaying only `Previous: <oldValue>` (or `Previous: (empty)`) without clutter or current-value redundancy.
+- **Floating Accept / Reject Controls**: When unreviewed agent changes are active, the floating action toolbar (`GridSelectionToolbar.tsx`) renders minimalist, glowing icon-only controls:
+  - `✓` (**Accept**): Commits and dismisses visual diff highlights while retaining changes.
+  - `↩` (**Reject**): Reverts changes in one click via `gridHistoryManager.undo()` and clears highlights.
