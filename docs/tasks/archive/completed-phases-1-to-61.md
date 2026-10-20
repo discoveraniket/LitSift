@@ -401,3 +401,11 @@
 - [x] Task 60.2: Create DeletePaperModal.tsx in src/components/reader/DeletePaperModal.tsx with paper file summary, grid row removal checkbox, and deletion confirmation.
 - [x] Task 60.3: Wire "Delete Paper from Workspace..." into EditorArea.tsx's "..." (More Actions) menu and connect deletion cascade (closing tabs, refreshing folder, grid row cleanup).
 - [x] Task 60.4: Update docs/specs/01-workspace-storage.md and verify complete build (tsc -b && vite build).
+
+## Phase 61: Advanced Grid Structural Operations & Selection UI
+- [x] Task 61.1: Core operations module (`src/utils/gridOperations.ts`) for Option A row split (shared provenance metadata + blank extraction fields) and column merge.
+- [x] Task 61.2: Remove row index hover delete trash button in `BottomPanelDataGrid` and `DataGridTable`, and replace with clean row selection indicator / row number.
+- [x] Task 61.3: Implement multi-row (`selectedRowIds`) and multi-column (`selectedColIds`) selection state with visual active styling in both grids.
+- [x] Task 61.4: Floating / Toolbar grid action controls (`Split Row`, `Merge Columns`, `Delete Selected`, `Clear Selection`).
+- [x] Task 61.5: Build `MergeColumnsModal.tsx` for configurable column concatenation (custom delimiter, live preview, optional source column deletion) and verify UI in browser.
+- [x] Task 61.6: Implement row merging in `src/utils/gridOperations.ts`, `BottomPanelDataGrid`, and `DataGridTable` (exact same kept as one, differing merged as bullet-separated).

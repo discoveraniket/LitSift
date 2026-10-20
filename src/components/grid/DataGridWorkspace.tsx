@@ -23,6 +23,13 @@ import {
   saveActiveGridState, 
   subscribeToGridState 
 } from '../../services/gridStateService';
+import { 
+  splitRowOptionA, 
+  mergeRows,
+  mergeColumns, 
+  deleteRowsById, 
+  type MergeColumnsOptions 
+} from '../../utils/gridOperations';
 
 export type { GridColumn, GridRow };
 
@@ -505,6 +512,50 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     });
   };
 
+  const handleSplitRow = (rowId: string) => {
+    const currentState = { title: gridTitle, columns, rows };
+    const result = splitRowOptionA(currentState, rowId);
+    if (result) {
+      saveActiveGridState(result.nextState, {
+        description: 'Split row (Option A)',
+        affected: { rowIds: [result.newRowId] },
+      });
+      setRows(result.nextState.rows);
+    }
+  };
+
+  const handleMergeRows = (rowIds: string[]) => {
+    const currentState = { title: gridTitle, columns, rows };
+    const result = mergeRows(currentState, rowIds);
+    if (result) {
+      saveActiveGridState(result.nextState, {
+        description: `Merge ${rowIds.length} rows`,
+        affected: { rowIds: [result.mergedRowId] },
+      });
+      setRows(result.nextState.rows);
+    }
+  };
+
+  const handleMergeColumns = (options: MergeColumnsOptions) => {
+    const currentState = { title: gridTitle, columns, rows };
+    const nextState = mergeColumns(currentState, options);
+    saveActiveGridState(nextState, {
+      description: `Merge columns (${options.newColumnName})`,
+    });
+    setColumns(nextState.columns);
+    setRows(nextState.rows);
+  };
+
+  const handleDeleteMultipleRows = (rowIds: string[]) => {
+    const currentState = { title: gridTitle, columns, rows };
+    const nextState = deleteRowsById(currentState, rowIds);
+    saveActiveGridState(nextState, {
+      description: `Delete ${rowIds.length} row(s)`,
+      affected: { rowIds },
+    });
+    setRows(nextState.rows);
+  };
+
   const handleDeleteGrid = () => {
     if (window.confirm(`Clear and delete "${gridTitle}"? All active columns and rows will be reset.`)) {
       setColumns([]);
@@ -768,6 +819,10 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             onMoveColumnLeft={handleMoveColumnLeft}
             onMoveColumnRight={handleMoveColumnRight}
             onReorderColumns={handleReorderColumns}
+            onSplitRow={handleSplitRow}
+            onMergeRows={handleMergeRows}
+            onMergeColumns={handleMergeColumns}
+            onDeleteMultipleRows={handleDeleteMultipleRows}
           />
         )}
       </div>

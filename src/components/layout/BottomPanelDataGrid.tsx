@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Plus, 
-  Trash2, 
-  Edit2,
-  GripVertical
+  GripVertical, 
+  Check 
 } from 'lucide-react';
 import { 
   type GridColumn,
@@ -14,7 +13,16 @@ import {
   subscribeToGridState 
 } from '../../services/gridStateService';
 import { GridCell } from '../grid/GridCell';
+import { GridSelectionToolbar } from '../grid/GridSelectionToolbar';
+import { MergeColumnsModal } from '../grid/MergeColumnsModal';
 import { resolveDoiMetadata } from '../../services/doiMetadataService';
+import { 
+  splitRowOptionA, 
+  mergeRows,
+  mergeColumns, 
+  deleteRowsById, 
+  type MergeColumnsOptions 
+} from '../../utils/gridOperations';
 
 export interface ActivePaperContext {
   doi?: string;
@@ -34,6 +42,10 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   onOpenFullGrid: _onOpenFullGrid,
 }) => {
   const [gridState, setGridState] = useState<ActiveGridState>(() => loadActiveGridState());
+  const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
+  const [selectedColIds, setSelectedColIds] = useState<Set<string>>(new Set());
+  const [lastSelectedRowIdx, setLastSelectedRowIdx] = useState<number | null>(null);
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
 
   useEffect(() => {
     setGridState(loadActiveGridState());
@@ -299,26 +311,169 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     );
   }, [gridState]);
 
-  const handleDeleteColumn = useCallback((colId: string) => {
-    const updatedCols = gridState.columns.filter((c) => c.id !== colId);
+  const handleDeleteSelectedColumns = useCallback((colIds: string[]) => {
+    if (colIds.length === 0) return;
+    const toDelete = new Set(colIds);
+    const updatedCols = gridState.columns.filter((c) => !toDelete.has(c.id));
     const updatedRows = gridState.rows.map((r) => {
       const copy = { ...r };
-      delete copy[colId];
+      for (const id of colIds) {
+        delete copy[id];
+      }
       return copy;
     });
     saveActiveGridState(
       { ...gridState, columns: updatedCols, rows: updatedRows },
-      { description: 'Delete column' }
+      { description: `Delete ${colIds.length} column(s)` }
     );
+    setSelectedColIds(new Set());
   }, [gridState]);
 
-  const handleDeleteRow = useCallback((rowId: string) => {
-    const nextRows = gridState.rows.filter((r) => r.id !== rowId);
-    saveActiveGridState(
-      { ...gridState, rows: nextRows },
-      { description: 'Delete row', affected: { rowIds: [rowId] } }
-    );
+  const handleStartRenameById = useCallback((colId: string) => {
+    const targetCol = gridState.columns.find((c) => c.id === colId);
+    if (targetCol) {
+      handleStartRename(targetCol);
+    }
+  }, [gridState.columns]);
+
+  // Option A Row Split: clone metadata, blank extraction fields
+  const handleSplitRow = useCallback((rowId: string) => {
+    const result = splitRowOptionA(gridState, rowId);
+    if (result) {
+      saveActiveGridState(result.nextState, {
+        description: 'Split row (Option A)',
+        affected: { rowIds: [result.newRowId] },
+      });
+      setSelectedRowIds(new Set([result.newRowId]));
+    }
   }, [gridState]);
+
+  // Merge multiple rows (keep identical, bullet-separate differences)
+  const handleMergeSelectedRows = useCallback(() => {
+    if (selectedRowIds.size < 2) return;
+    const result = mergeRows(gridState, Array.from(selectedRowIds));
+    if (result) {
+      saveActiveGridState(result.nextState, {
+        description: `Merge ${selectedRowIds.size} rows`,
+        affected: { rowIds: [result.mergedRowId] },
+      });
+      setSelectedRowIds(new Set([result.mergedRowId]));
+    }
+  }, [gridState, selectedRowIds]);
+
+  // Merge columns confirmation
+  const handleConfirmMergeColumns = useCallback((options: MergeColumnsOptions) => {
+    const nextState = mergeColumns(gridState, options);
+    saveActiveGridState(nextState, {
+      description: `Merge columns (${options.newColumnName})`,
+    });
+    setSelectedColIds(new Set());
+  }, [gridState]);
+
+  // Bulk delete selected rows
+  const handleDeleteSelectedRows = useCallback(() => {
+    if (selectedRowIds.size === 0) return;
+    const nextState = deleteRowsById(gridState, Array.from(selectedRowIds));
+    saveActiveGridState(nextState, {
+      description: `Delete ${selectedRowIds.size} row(s)`,
+      affected: { rowIds: Array.from(selectedRowIds) },
+    });
+    setSelectedRowIds(new Set());
+  }, [gridState, selectedRowIds]);
+
+  // Row selection handler with Shift (range) and Ctrl/Cmd support
+  const handleToggleSelectRow = useCallback(
+    (rowId: string, isShift: boolean, isCtrl: boolean) => {
+      const rowIdx = filteredRows.findIndex((r) => r.id === rowId);
+      if (rowIdx === -1) return;
+
+      if (isShift && lastSelectedRowIdx !== null) {
+        const start = Math.min(lastSelectedRowIdx, rowIdx);
+        const end = Math.max(lastSelectedRowIdx, rowIdx);
+        const rangeIds = filteredRows.slice(start, end + 1).map((r) => r.id);
+        setSelectedRowIds(new Set(rangeIds));
+      } else if (isCtrl) {
+        setSelectedRowIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(rowId)) next.delete(rowId);
+          else next.add(rowId);
+          return next;
+        });
+        setLastSelectedRowIdx(rowIdx);
+      } else {
+        setSelectedRowIds((prev) => {
+          if (prev.size === 1 && prev.has(rowId)) {
+            return new Set();
+          }
+          return new Set([rowId]);
+        });
+        setLastSelectedRowIdx(rowIdx);
+      }
+    },
+    [filteredRows, lastSelectedRowIdx]
+  );
+
+  // Column selection handler (simple click, Shift-range, or Ctrl/Cmd multi-toggle)
+  const [lastSelectedColIdx, setLastSelectedColIdx] = useState<number | null>(null);
+
+  const handleToggleSelectCol = useCallback(
+    (colId: string, isShift: boolean, isCtrl: boolean) => {
+      const colIdx = columns.findIndex((c) => c.id === colId);
+      if (colIdx === -1) return;
+
+      if (isShift && lastSelectedColIdx !== null) {
+        const start = Math.min(lastSelectedColIdx, colIdx);
+        const end = Math.max(lastSelectedColIdx, colIdx);
+        const rangeIds = columns.slice(start, end + 1).map((c) => c.id);
+        setSelectedColIds(new Set(rangeIds));
+      } else if (isCtrl) {
+        setSelectedColIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(colId)) next.delete(colId);
+          else next.add(colId);
+          return next;
+        });
+        setLastSelectedColIdx(colIdx);
+      } else {
+        setSelectedColIds((prev) => {
+          if (prev.size === 1 && prev.has(colId)) {
+            return new Set();
+          }
+          return new Set([colId]);
+        });
+        setLastSelectedColIdx(colIdx);
+      }
+    },
+    [columns, lastSelectedColIdx]
+  );
+
+  // Select all or clear all rows
+  const handleToggleSelectAllRows = useCallback(() => {
+    if (filteredRows.length === 0) return;
+    if (selectedRowIds.size === filteredRows.length) {
+      setSelectedRowIds(new Set());
+    } else {
+      setSelectedRowIds(new Set(filteredRows.map((r) => r.id)));
+    }
+  }, [filteredRows, selectedRowIds]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedRowIds(new Set());
+    setSelectedColIds(new Set());
+  }, []);
+
+  // Keyboard shortcut: Escape clears selection
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedRowIds(new Set());
+        setSelectedColIds(new Set());
+        setIsMergeModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans select-none overflow-hidden">
@@ -343,19 +498,30 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
           <thead className="sticky top-0 z-10 bg-[#222222] border-b border-[#2b2b2b]">
             <tr className="h-[28px]">
               <th 
-                className="w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-semibold text-[#888888] border-r border-[#2b2b2b] text-center select-none"
+                onClick={handleToggleSelectAllRows}
+                title={selectedRowIds.size === filteredRows.length && filteredRows.length > 0 ? "Deselect all rows" : "Select all rows"}
+                className="w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-semibold text-[#888888] hover:text-white hover:bg-[#2a2a2a] border-r border-[#2b2b2b] text-center select-none cursor-pointer transition-colors"
                 style={{ width: 36, minWidth: 36, maxWidth: 36 }}
               >
-                #
+                {filteredRows.length > 0 && selectedRowIds.size === filteredRows.length ? (
+                  <Check className="w-3.5 h-3.5 mx-auto text-[#4ec9b0]" />
+                ) : (
+                  <span>#</span>
+                )}
               </th>
               {columns.map((col) => {
                 const isDragTarget = dragOverColId === col.id && draggedColId !== col.id;
                 const colWidth = columnWidths[col.id] || 160;
+                const isColSelected = selectedColIds.has(col.id);
 
                 return (
                   <th
                     key={col.id}
                     draggable={renamingColId !== col.id}
+                    onClick={(e) => {
+                      if (renamingColId === col.id) return;
+                      handleToggleSelectCol(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
+                    }}
                     onDragStart={(e) => {
                       e.dataTransfer.setData('text/plain', col.id);
                       setDraggedColId(col.id);
@@ -383,7 +549,16 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                       setDragOverColId(null);
                     }}
                     style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
-                    className={`relative px-2 py-0.5 h-[28px] text-[11px] font-medium text-[#cccccc] border-r border-[#2b2b2b] group/col transition-colors ${
+                    title={
+                      isColSelected
+                        ? `${col.name} (Selected. Click to deselect)`
+                        : `${col.name} (Click to select, Shift/Ctrl for multi)`
+                    }
+                    className={`relative px-2 py-0.5 h-[28px] text-[11px] font-medium border-r border-[#2b2b2b] group/col transition-colors cursor-pointer ${
+                      isColSelected
+                        ? 'bg-[#2a2d2e] text-white border-b-2 border-b-[#007acc]'
+                        : 'text-[#cccccc] hover:bg-[#252525]'
+                    } ${
                       isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#2a2a2a]' : ''
                     } ${draggedColId === col.id ? 'opacity-40' : ''}`}
                   >
@@ -401,44 +576,20 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                         className="bg-[#181818] text-white text-xs px-1 py-0.5 rounded border border-[#007acc] outline-none w-full"
                       />
                     ) : (
-                      <div className="flex items-center justify-between h-full pr-1">
-                        <div className="flex items-center min-w-0 mr-1 overflow-hidden">
-                          <GripVertical className="w-3 h-3 text-[#555555] group-hover/col:text-[#888888] cursor-grab active:cursor-grabbing mr-1 shrink-0 select-none" />
-                          <span 
-                            onDoubleClick={() => handleStartRename(col)}
-                            title="Double-click to rename column (drag grip to reorder)"
-                            className="truncate cursor-text flex items-center"
-                          >
-                            {col.name}
-                            {col.isMetadata && (
-                              <span className="ml-1 text-[9px] text-[#6e7681] italic shrink-0">
-                                (PMC)
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex items-center space-x-1 opacity-0 group-hover/col:opacity-100 transition-opacity shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleStartRename(col)}
-                            title="Rename Column"
-                            className="p-0.5 hover:text-white rounded hover:bg-[#2e2e2e] cursor-pointer"
-                          >
-                            <Edit2 className="w-2.5 h-2.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              e.preventDefault();
-                              handleDeleteColumn(col.id);
-                            }}
-                            title="Delete Column"
-                            className="p-0.5 hover:text-rose-400 rounded hover:bg-[#2e2e2e] cursor-pointer"
-                          >
-                            <Trash2 className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
+                      <div className="flex items-center h-full pr-1 overflow-hidden">
+                        <GripVertical className="w-3 h-3 text-[#555555] group-hover/col:text-[#888888] cursor-grab active:cursor-grabbing mr-1 shrink-0 select-none" />
+                        <span 
+                          onDoubleClick={() => handleStartRename(col)}
+                          title="Double-click to rename column (drag grip to reorder)"
+                          className="truncate cursor-text flex items-center"
+                        >
+                          {col.name}
+                          {col.isMetadata && (
+                            <span className="ml-1 text-[9px] text-[#6e7681] italic shrink-0">
+                              (PMC)
+                            </span>
+                          )}
+                        </span>
                       </div>
                     )}
 
@@ -471,56 +622,67 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#252525]">
-            {filteredRows.map((row, idx) => (
-              <tr key={row.id} className="h-[28px] hover:bg-[#202020] transition-colors group">
-                {/* Left # Index cell with hover Delete Row button */}
-                <td 
-                  className="w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] text-[#666666] border-r border-[#2b2b2b] font-mono text-center relative select-none h-[28px]"
-                  style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+            {filteredRows.map((row, idx) => {
+              const isRowSelected = selectedRowIds.has(row.id);
+
+              return (
+                <tr 
+                  key={row.id} 
+                  className={`h-[28px] transition-colors group ${
+                    isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#202020]'
+                  }`}
                 >
-                  <div className="flex items-center justify-center relative w-full h-full">
-                    <span className="group-hover:opacity-0 transition-opacity">{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        handleDeleteRow(row.id);
-                      }}
-                      title="Delete row"
-                      className="absolute inset-0 m-auto w-5 h-5 flex items-center justify-center text-[#666666] hover:text-[#f48771] hover:bg-[#2e2e2e] rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </td>
-                {columns.map((col) => {
-                  const colWidth = columnWidths[col.id] || 160;
-                  return (
-                    <td
-                      key={col.id}
-                      style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
-                      className="p-0 border-r border-[#2b2b2b] relative h-[28px] overflow-hidden"
-                    >
-                      <GridCell
-                        initialValue={String(row[col.id] ?? '')}
-                        rowId={row.id}
-                        colId={col.id}
-                        isDoi={col.type === 'doi' || col.name.toLowerCase().includes('doi')}
-                        onUpdateCell={handleUpdateCell}
-                      />
-                    </td>
-                  );
-                })}
-                {/* Empty cell under '+' column header */}
-                <td 
-                  className="w-[36px] min-w-[36px] max-w-[36px] border-r border-[#2b2b2b] bg-[#1a1a1a]/20 h-[28px]"
-                  style={{ width: 36, minWidth: 36, maxWidth: 36 }} 
-                />
-                {/* Trailing space-absorber body cell */}
-                <td className="h-[28px] border-b border-[#252525]" />
-              </tr>
-            ))}
+                  {/* Left # Index cell with selection affordance - hover delete removed */}
+                  <td 
+                    onClick={(e) => handleToggleSelectRow(row.id, e.shiftKey, e.ctrlKey || e.metaKey)}
+                    title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
+                    className={`w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-mono text-center relative select-none h-[28px] cursor-pointer border-r border-[#2b2b2b] transition-colors ${
+                      isRowSelected 
+                        ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
+                        : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
+                    }`}
+                    style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+                  >
+                    <div className="flex items-center justify-center relative w-full h-full">
+                      {isRowSelected ? (
+                        <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                      ) : (
+                        <span>{idx + 1}</span>
+                      )}
+                    </div>
+                  </td>
+                  {columns.map((col) => {
+                    const colWidth = columnWidths[col.id] || 160;
+                    const isColSelected = selectedColIds.has(col.id);
+
+                    return (
+                      <td
+                        key={col.id}
+                        style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
+                        className={`p-0 border-r border-[#2b2b2b] relative h-[28px] overflow-hidden ${
+                          isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
+                        }`}
+                      >
+                        <GridCell
+                          initialValue={String(row[col.id] ?? '')}
+                          rowId={row.id}
+                          colId={col.id}
+                          isDoi={col.type === 'doi' || col.name.toLowerCase().includes('doi')}
+                          onUpdateCell={handleUpdateCell}
+                        />
+                      </td>
+                    );
+                  })}
+                  {/* Empty cell under '+' column header */}
+                  <td 
+                    className="w-[36px] min-w-[36px] max-w-[36px] border-r border-[#2b2b2b] bg-[#1a1a1a]/20 h-[28px]"
+                    style={{ width: 36, minWidth: 36, maxWidth: 36 }} 
+                  />
+                  {/* Trailing space-absorber body cell */}
+                  <td className="h-[28px] border-b border-[#252525]" />
+                </tr>
+              );
+            })}
 
             {/* Bottom MS Access Style '*' Add New Row */}
             <tr
@@ -549,6 +711,29 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Floating Multi-Selection Action Toolbar */}
+      <GridSelectionToolbar
+        selectedRowIds={selectedRowIds}
+        selectedColIds={selectedColIds}
+        onSplitRow={handleSplitRow}
+        onMergeRows={handleMergeSelectedRows}
+        onOpenMergeColumnsModal={() => setIsMergeModalOpen(true)}
+        onDeleteSelectedRows={handleDeleteSelectedRows}
+        onRenameColumn={handleStartRenameById}
+        onDeleteSelectedColumns={handleDeleteSelectedColumns}
+        onClearSelection={handleClearSelection}
+      />
+
+      {/* Merge Columns Modal */}
+      <MergeColumnsModal
+        isOpen={isMergeModalOpen}
+        selectedColumnIds={Array.from(selectedColIds)}
+        columns={columns}
+        rows={rows}
+        onClose={() => setIsMergeModalOpen(false)}
+        onConfirm={handleConfirmMergeColumns}
+      />
     </div>
   );
 };
