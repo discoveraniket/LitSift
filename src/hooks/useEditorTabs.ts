@@ -1,0 +1,321 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { EditorTab, WorkspaceFolder, WorkspaceFile } from '../types/layout';
+import { readTextFileHandle } from '../services/fileSystemService';
+import { saveWorkspaceSession, loadWorkspaceSession } from '../utils/sessionManager';
+import { getPaperFileBase, ReaderViewFormat } from '../utils/paperReaderUtils';
+import { type ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
+import { useWorkbenchLayout } from './useWorkbenchLayout';
+import { 
+  findFirstWorkspacePdf, 
+  findExistingPaperTab, 
+  restoreTabsFromSession 
+} from '../utils/editorTabUtils';
+
+export interface UseEditorTabsOptions {
+  workspaceFolder: WorkspaceFolder | null;
+  layout: ReturnType<typeof useWorkbenchLayout>;
+}
+
+export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions) {
+  const [openTabs, setOpenTabs] = useState<EditorTab[]>([{ id: 'welcome', title: 'Welcome' }]);
+  const [activeTabId, setActiveTabId] = useState<string>('welcome');
+  const [activePaperContext, setActivePaperContext] = useState<ActivePaperContext | null>(null);
+  const isRestoredRef = useRef(false);
+
+  // Helper to open default content when no prior user tabs are open
+  const openDefaultWorkspaceContent = (files: WorkspaceFile[]) => {
+    const firstPdf = findFirstWorkspacePdf(files);
+    if (firstPdf && firstPdf.handle && firstPdf.handle.kind === 'file') {
+      const tabId = firstPdf.path || firstPdf.name;
+      const targetBase = getPaperFileBase(firstPdf.path || firstPdf.name);
+      setOpenTabs([{
+        id: tabId,
+        title: firstPdf.name,
+        path: firstPdf.path || firstPdf.name,
+        handle: firstPdf.handle as FileSystemFileHandle,
+        content: '',
+      }]);
+      setActiveTabId(tabId);
+      layout.setIsPrimarySidebarOpen(true);
+      layout.setActiveActivityItem('explorer');
+
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: { tabId, fileBase: targetBase, format: 'pdf' as ReaderViewFormat },
+          })
+        );
+      }, 50);
+    } else {
+      layout.setIsPrimarySidebarOpen(true);
+      layout.setActiveActivityItem('explorer');
+      setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+      setActiveTabId('search-import');
+    }
+  };
+
+  // Open Tab Handler
+  const handleOpenTab = (tabId: string, title: string) => {
+    const isPdf = title.toLowerCase().endsWith('.pdf') || tabId.toLowerCase().endsWith('.pdf');
+    const isMd = title.toLowerCase().endsWith('.md') || tabId.toLowerCase().endsWith('.md');
+
+    if (isPdf || isMd) {
+      const targetBase = getPaperFileBase(tabId || title);
+      const existingTab = findExistingPaperTab(openTabs, tabId || title);
+
+      if (existingTab) {
+        setActiveTabId(existingTab.id);
+        const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
+          })
+        );
+        return;
+      }
+    }
+
+    if (!openTabs.find((t) => t.id === tabId)) {
+      setOpenTabs((prev) => [...prev, { id: tabId, title }]);
+    }
+    setActiveTabId(tabId);
+  };
+
+  // Open Settings Tab Handler
+  const handleOpenSettings = () => {
+    if (!openTabs.find((t) => t.id === 'settings')) {
+      setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
+    }
+    setActiveTabId('settings');
+    layout.setIsSecondaryMaximized(false);
+  };
+
+  // Close Tab Handler
+  const handleCloseTab = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const remaining = openTabs.filter((t) => t.id !== id);
+    setOpenTabs(remaining);
+    if (activeTabId === id) {
+      if (remaining.length > 0) {
+        setActiveTabId(remaining[remaining.length - 1].id);
+      } else {
+        if (workspaceFolder) {
+          setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
+          setActiveTabId('search-import');
+        } else {
+          setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
+          setActiveTabId('welcome');
+        }
+      }
+    }
+  };
+
+  // New File Handler
+  const handleNewFile = () => {
+    const newId = `untitled-${Date.now()}`;
+    setOpenTabs((prev) => [...prev.filter((t) => t.id !== 'welcome'), { id: newId, title: 'Untitled-1' }]);
+    setActiveTabId(newId);
+  };
+
+  // Open File from Workspace
+  const handleOpenFile = async (file: WorkspaceFile) => {
+    if (file.isDir || !file.handle || file.handle.kind !== 'file') return;
+    const fileHandle = file.handle as FileSystemFileHandle;
+
+    try {
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
+      const isMd = file.name.toLowerCase().endsWith('.md');
+      const isPaperDoc = isPdf || isMd;
+
+      if (isPaperDoc) {
+        const targetBase = getPaperFileBase(file.path || file.name);
+        const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+        const existingTab = findExistingPaperTab(openTabs, file.path || file.name);
+
+        if (existingTab) {
+          let contentToUse = existingTab.content;
+          if (isMd && !contentToUse) {
+            try {
+              contentToUse = await readTextFileHandle(fileHandle);
+            } catch (readErr) {
+              console.warn('Could not read markdown content:', readErr);
+            }
+          }
+
+          setOpenTabs((prev) =>
+            prev.map((t) => (t.id === existingTab.id ? { ...t, handle: fileHandle, content: contentToUse || t.content } : t))
+          );
+          setActiveTabId(existingTab.id);
+
+          window.dispatchEvent(
+            new CustomEvent('litsift-set-paper-format', {
+              detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
+            })
+          );
+          return;
+        }
+      }
+
+      let content = '';
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        content = await readTextFileHandle(fileHandle);
+      }
+
+      const tabId = file.path || file.name;
+      if (!openTabs.find((t) => t.id === tabId)) {
+        setOpenTabs((prev) => [
+          ...prev.filter((t) => t.id !== 'welcome'),
+          { id: tabId, title: file.name, content, path: file.path || file.name, handle: fileHandle },
+        ]);
+      }
+      setActiveTabId(tabId);
+
+      if (isPaperDoc) {
+        const targetBase = getPaperFileBase(file.path || file.name);
+        const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
+        window.dispatchEvent(
+          new CustomEvent('litsift-set-paper-format', {
+            detail: { tabId, fileBase: targetBase, format: targetFormat },
+          })
+        );
+      }
+    } catch (e) {
+      console.error('Error opening file:', e);
+    }
+  };
+
+  // Cascade Rename Sync
+  const handleRenameFileCascade = (oldIdentifier: string, newPdfName: string) => {
+    const oldBase = getPaperFileBase(oldIdentifier);
+    const newBase = getPaperFileBase(newPdfName);
+
+    setOpenTabs((prev) =>
+      prev.map((tab) => {
+        if (getPaperFileBase(tab.path || tab.title) === oldBase) {
+          const isPdf = tab.title.toLowerCase().endsWith('.pdf');
+          const updatedTitle = isPdf ? `${newBase}.pdf` : `${newBase}.md`;
+          const updatedPath = isPdf ? `${newBase}.pdf` : `markdown/${newBase}.md`;
+          return { ...tab, id: updatedPath, title: updatedTitle, path: updatedPath };
+        }
+        return tab;
+      })
+    );
+
+    setActiveTabId((prev) => {
+      if (getPaperFileBase(prev) === oldBase) {
+        const isPdf = prev.toLowerCase().endsWith('.pdf');
+        return isPdf ? `${newBase}.pdf` : `markdown/${newBase}.md`;
+      }
+      return prev;
+    });
+  };
+
+  // Restores saved tabs and layout for a workspace from localStorage
+  const applyWorkspaceSession = async (
+    workspaceId: string,
+    files: WorkspaceFile[],
+    isFreshOpen = false
+  ) => {
+    const savedSession = loadWorkspaceSession(workspaceId);
+    if (savedSession) {
+      if (savedSession.activeActivityItem) layout.setActiveActivityItem(savedSession.activeActivityItem);
+      if (typeof savedSession.isPrimarySidebarOpen === 'boolean') layout.setIsPrimarySidebarOpen(savedSession.isPrimarySidebarOpen);
+      if (savedSession.primaryWidth) layout.setPrimaryWidth(savedSession.primaryWidth);
+      if (typeof savedSession.isSecondarySidebarOpen === 'boolean') layout.setIsSecondarySidebarOpen(savedSession.isSecondarySidebarOpen);
+      if (savedSession.secondaryWidth) layout.setSecondaryWidth(savedSession.secondaryWidth);
+      if (typeof savedSession.isBottomPanelOpen === 'boolean') layout.setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
+      if (savedSession.panelHeight) layout.setPanelHeight(savedSession.panelHeight);
+      if (typeof savedSession.isBottomPanelMaximized === 'boolean') layout.setIsBottomPanelMaximized(savedSession.isBottomPanelMaximized);
+      if (typeof savedSession.isSecondaryMaximized === 'boolean') layout.setIsSecondaryMaximized(savedSession.isSecondaryMaximized);
+      if (typeof savedSession.isActivityBarVisible === 'boolean') layout.setIsActivityBarVisible(savedSession.isActivityBarVisible);
+
+      const restoredTabs = await restoreTabsFromSession(savedSession.openTabs || [], files);
+      const onlySearchImport = restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
+      const firstPdf = findFirstWorkspacePdf(files);
+
+      if ((restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) && firstPdf) {
+        openDefaultWorkspaceContent(files);
+      } else if (restoredTabs.length > 0) {
+        setOpenTabs(restoredTabs);
+        const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
+        setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
+      } else {
+        openDefaultWorkspaceContent(files);
+      }
+    } else {
+      openDefaultWorkspaceContent(files);
+    }
+
+    isRestoredRef.current = true;
+  };
+
+  // Debounced auto-save workspace session
+  useEffect(() => {
+    if (!workspaceFolder?.id || !isRestoredRef.current) return;
+
+    const timer = setTimeout(() => {
+      const tabsToSave = openTabs
+        .filter((t) => t.id !== 'welcome')
+        .map((t) => ({ id: t.id, title: t.title, path: t.path }));
+
+      saveWorkspaceSession({
+        workspaceId: workspaceFolder.id!,
+        openTabs: tabsToSave,
+        activeTabId,
+        activeActivityItem: layout.activeActivityItem,
+        isPrimarySidebarOpen: layout.isPrimarySidebarOpen,
+        primaryWidth: layout.primaryWidth,
+        isSecondarySidebarOpen: layout.isSecondarySidebarOpen,
+        secondaryWidth: layout.secondaryWidth,
+        isBottomPanelOpen: layout.isBottomPanelOpen,
+        panelHeight: layout.panelHeight,
+        isBottomPanelMaximized: layout.isBottomPanelMaximized,
+        isSecondaryMaximized: layout.isSecondaryMaximized,
+        isActivityBarVisible: layout.isActivityBarVisible,
+        updatedAt: Date.now(),
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    workspaceFolder?.id,
+    openTabs,
+    activeTabId,
+    layout.activeActivityItem,
+    layout.isPrimarySidebarOpen,
+    layout.primaryWidth,
+    layout.isSecondarySidebarOpen,
+    layout.secondaryWidth,
+    layout.isBottomPanelOpen,
+    layout.panelHeight,
+    layout.isBottomPanelMaximized,
+    layout.isSecondaryMaximized,
+    layout.isActivityBarVisible,
+  ]);
+
+  // Global Event Listener for Opening Settings Tab
+  useEffect(() => {
+    const handleOpenSettingsEvent = () => handleOpenSettings();
+    window.addEventListener('litsift_open_settings', handleOpenSettingsEvent);
+    return () => {
+      window.removeEventListener('litsift_open_settings', handleOpenSettingsEvent);
+    };
+  }, []);
+
+  return {
+    openTabs,
+    setOpenTabs,
+    activeTabId,
+    setActiveTabId,
+    activePaperContext,
+    setActivePaperContext,
+    handleOpenTab,
+    handleCloseTab,
+    handleNewFile,
+    handleOpenFile,
+    handleOpenSettings,
+    handleRenameFileCascade,
+    openDefaultWorkspaceContent,
+    applyWorkspaceSession,
+  };
+}

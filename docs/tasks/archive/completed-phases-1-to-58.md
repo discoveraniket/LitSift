@@ -383,26 +383,10 @@
 - [x] Task 57.1: Update `gridClearTool` in `src/agent/tools/gridTools.ts` with `standaloneTable?: boolean` (default false) prepending only `Article DOI` when false, and pure standalone columns when true.
 - [x] Task 57.2: Update `gridInsertRowsTool` in `src/agent/tools/gridTools.ts` to respect standalone tables (populate DOI only if DOI column exists, and never force-inject metadata columns into standalone tables).
 - [x] Task 57.3: Verify complete build (`tsc -b && vite build`) and deliver updated test checklist.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+## Phase 58: Workbench Architecture & Monolithic App.tsx Modularization
+- [x] Task 58.1: Create src/hooks/useWorkbenchLayout.ts extracting panel states, resizer mouse drag listeners, VS Code keyboard shortcuts, and debounced layout auto-save.
+- [x] Task 58.2: Create src/hooks/useWorkspaceManager.ts extracting workspace folder state, File System Access API directory picker, Dexie sync, and paper cascade renaming.
+- [x] Task 58.3: Create src/hooks/useEditorTabs.ts and src/utils/editorTabUtils.ts extracting editor tabs, paper deduplication format switching, and session rehydration.
+- [x] Task 58.4: Create src/components/layout/WorkbenchTiles.tsx isolating the 3-tile floating layout container and drag sashes.
+- [x] Task 58.5: Refactor src/App.tsx into a lightweight orchestrator (109 lines) composing the extracted hooks and components.
+- [x] Task 58.6: Verify complete build (	sc -b && vite build) and perform Phase Compaction Ceremony & Git commit.

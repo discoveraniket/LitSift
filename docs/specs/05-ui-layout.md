@@ -20,3 +20,11 @@ Managed via `src/utils/typographyManager.ts`:
   - Comfortable: `18px`
   - Expanded: `20px`
 - **Rule**: CSS `zoom` is strictly prohibited to avoid viewport coordinate distortion and sash drag misalignments. All components use `rem`-based font classes.
+
+## 4. Workbench Modular Architecture
+To keep source files under the 250-line clean architecture guardrail, the workbench shell is decomposed into focused hooks and presentation containers:
+- `useWorkbenchLayout.ts`: Encapsulates panel visibility, mouse drag resizing math, layout keyboard shortcuts (`Ctrl+B`, `Ctrl+J`), and debounced local persistence.
+- `useWorkspaceManager.ts`: Encapsulates File System Access API handles, folder scanning, manifest I/O, Dexie database registration, and paper cascade renaming.
+- `useEditorTabs.ts`: Encapsulates tab lifecycle, paper deduplication format switching (`MD` vs `PDF`), and workspace session rehydration.
+- `WorkbenchTiles.tsx`: Presentation component housing the 3-tile floating layout and resizer sashes.
+- `App.tsx`: High-level orchestrator (<120 lines) coordinating the hooks and rendering top-level shell panels.

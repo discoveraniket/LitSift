@@ -1,0 +1,149 @@
+import React from 'react';
+import { ActivityBar } from './ActivityBar';
+import { PrimarySideBar } from './PrimarySideBar';
+import { EditorArea } from './EditorArea';
+import { SecondarySideBar } from './SecondarySideBar';
+import { useWorkbenchLayout } from '../../hooks/useWorkbenchLayout';
+import { useWorkspaceManager } from '../../hooks/useWorkspaceManager';
+import { useEditorTabs } from '../../hooks/useEditorTabs';
+
+export interface WorkbenchTilesProps {
+  layout: ReturnType<typeof useWorkbenchLayout>;
+  workspace: ReturnType<typeof useWorkspaceManager>;
+  tabs: ReturnType<typeof useEditorTabs>;
+}
+
+export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ layout, workspace, tabs }) => {
+  if (layout.isBottomPanelMaximized) {
+    return null;
+  }
+
+  return (
+    <div className={`flex-1 flex overflow-hidden p-1 ${layout.isBottomPanelOpen ? 'pb-0' : ''} relative bg-[#1f1f1f] min-h-0`}>
+      {/* TILE 1: UNIFIED LEFT TILE (ACTIVITY BAR + PRIMARY SIDE BAR) */}
+      {layout.isActivityBarVisible && (
+        <div 
+          style={{ width: layout.isPrimarySidebarOpen ? `${48 + layout.primaryWidth}px` : '48px' }}
+          className="h-full flex-shrink-0 rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-row relative transition-[width] duration-150 ease-out"
+        >
+          <ActivityBar
+            activeItem={layout.activeActivityItem}
+            onSelectItem={layout.handleSelectActivityItem}
+            onOpenSettings={tabs.handleOpenSettings}
+          />
+          {layout.isPrimarySidebarOpen && (
+            <div className="flex-1 h-full min-w-0 flex flex-col relative overflow-hidden">
+              <PrimarySideBar
+                activeView={layout.activeActivityItem}
+                width={layout.primaryWidth}
+                workspaceFolder={workspace.workspaceFolder}
+                onOpenFolderClick={workspace.handleOpenFolderClick}
+                onNewFolderClick={workspace.handleNewFolderClick}
+                onCloseFolder={workspace.handleCloseFolder}
+                onOpenTab={tabs.handleOpenTab}
+                onRenameWorkspace={workspace.handleRenameWorkspace}
+                onRefreshFolder={workspace.handleRefreshFolder}
+                onOpenFile={tabs.handleOpenFile}
+                onRenameFile={workspace.handleRenameFile}
+                onResizeStart={(e) => {
+                  e.preventDefault();
+                  layout.isDraggingPrimary.current = true;
+                  document.body.classList.add('cursor-col-resize');
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* LEFT RESIZER SASH (IN THIN INTER-TILE GAP WITH 3 VERTICAL DOTS) */}
+      {layout.isActivityBarVisible && layout.isPrimarySidebarOpen && (
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            layout.isDraggingPrimary.current = true;
+            document.body.classList.add('cursor-col-resize');
+          }}
+          className="w-[4px] h-full cursor-col-resize hover:bg-[#0078d4] active:bg-[#0078d4] transition-colors z-20 flex-shrink-0 flex items-center justify-center group"
+          title="Resize Side Bar"
+        >
+          <div className="flex flex-col items-center space-y-[3px] group-hover:opacity-0 transition-opacity pointer-events-none select-none">
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+          </div>
+        </div>
+      )}
+
+      {/* TILE 2: CENTER TILE (EDITOR AREA ONLY) */}
+      {!layout.isSecondaryMaximized && (
+        <div className="flex-1 flex flex-col h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden relative min-w-0">
+          <div className="flex-1 overflow-hidden min-h-0">
+            <EditorArea
+              openTabs={tabs.openTabs}
+              activeTabId={tabs.activeTabId}
+              onSelectTab={(id) => tabs.setActiveTabId(id)}
+              onCloseTab={tabs.handleCloseTab}
+              onOpenFolder={workspace.handleOpenFolderClick}
+              onNewFolder={workspace.handleNewFolderClick}
+              onNewFile={tabs.handleNewFile}
+              workspaceDirHandle={workspace.workspaceFolder?.handle}
+              onRefreshFolder={workspace.handleRefreshFolder}
+              onOpenSettings={tabs.handleOpenSettings}
+              onActivePaperChange={tabs.setActivePaperContext}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* RIGHT RESIZER SASH (IN THIN INTER-TILE GAP WITH 3 VERTICAL DOTS) */}
+      {!layout.isSecondaryMaximized && layout.isSecondarySidebarOpen && (
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            layout.isDraggingSecondary.current = true;
+            document.body.classList.add('cursor-col-resize');
+          }}
+          onDoubleClick={() => {
+            const leftTileWidth = layout.isActivityBarVisible ? (layout.isPrimarySidebarOpen ? 48 + layout.primaryWidth : 48) : 0;
+            const halfWidth = Math.round((window.innerWidth - leftTileWidth) * 0.5);
+            layout.setSecondaryWidth((prev) => (prev > 380 ? 320 : Math.max(480, halfWidth)));
+          }}
+          className="w-[4px] h-full cursor-col-resize hover:bg-[#0078d4] active:bg-[#0078d4] transition-colors z-20 flex-shrink-0 flex items-center justify-center group"
+          title="Resize Secondary Side Bar (Double-click to toggle 50% width)"
+        >
+          <div className="flex flex-col items-center space-y-[3px] group-hover:opacity-0 transition-opacity pointer-events-none select-none">
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+            <span className="w-[2px] h-[2px] rounded-full bg-[#666666]" />
+          </div>
+        </div>
+      )}
+
+      {/* TILE 3: RIGHT TILE (AUXILIARY BAR / CHAT) */}
+      {layout.isSecondarySidebarOpen && (
+        <div 
+          style={layout.isSecondaryMaximized ? undefined : { width: `${layout.secondaryWidth}px` }}
+          className={`h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative transition-all duration-150 ease-out ${
+            layout.isSecondaryMaximized ? 'flex-1 min-w-0' : 'flex-shrink-0'
+          }`}
+        >
+          <SecondarySideBar
+            width={layout.secondaryWidth}
+            isMaximized={layout.isSecondaryMaximized}
+            onToggleMaximize={() => layout.setIsSecondaryMaximized(!layout.isSecondaryMaximized)}
+            onClose={() => layout.setIsSecondarySidebarOpen(false)}
+            workspaceDirHandle={workspace.workspaceFolder?.handle}
+            activePaperContext={tabs.activePaperContext}
+            onRefreshFolder={workspace.handleRefreshFolder}
+            onResizeStart={(e) => {
+              e.preventDefault();
+              layout.isDraggingSecondary.current = true;
+              document.body.classList.add('cursor-col-resize');
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
