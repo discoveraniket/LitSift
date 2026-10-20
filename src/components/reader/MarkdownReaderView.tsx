@@ -275,8 +275,8 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
         </header>
 
         {/* Pure Distraction-Free Reading Canvas */}
-        <div className="leading-[1.75] text-[#d4d4d8] text-[15.5px]">
-          <MarkdownAndLatexRenderer content={bodyMarkdown} className="text-[15.5px]" />
+        <div className="leading-[1.75] text-[#d4d4d8] text-base">
+          <MarkdownAndLatexRenderer content={bodyMarkdown} className="text-base" />
         </div>
       </div>
     </article>

@@ -360,6 +360,12 @@
 - [x] Task 53.5: Add the "Global Interface Typography" control section to `SettingsPage.tsx` with font size scaling (`Compact (90%)`, `Default (100%)`, `Comfortable (110%)`, `Expanded (120%)`) and typography style (`Modern Sans`, `Inter UI`, `Academic Serif`, `Monospace Code`) selectors.
 - [x] Task 53.6: Verify complete build (`tsc -b && vite build`) and test live switching of global font family and interface font scaling across the entire workbench and paper reader.
 
+## Phase 54: Non-Destructive Global Font Size Scaling & Viewport Preservation
+- [x] Task 54.1: Update `src/utils/typographyManager.ts` to completely eliminate CSS `zoom` (`zoom = ''`) and apply root `fontSize` scaling (`14px` for Compact, `16px` for Default, `18px` for Comfortable, `20px` for Expanded).
+- [x] Task 54.2: Refactor `src/components/reader/MarkdownReaderView.tsx` and `src/utils/markdownRenderer.tsx` from hardcoded pixel sizes (`text-[15.5px]`, `text-[14px]`, `text-[17px]`) to `rem`-based typography classes (`text-base`, `text-sm`, `text-lg`) so scientific paper text scales with the global font size.
+- [x] Task 54.3: Update `src/components/settings/SettingsPage.tsx` typography controls to display baseline font sizes (`Compact (14px)`, `Default (16px)`, `Comfortable (18px)`, `Expanded (20px)`) and preview text dynamically without layout distortion.
+- [x] Task 54.4: Verify complete build (`tsc -b && vite build`) and test that switching between Compact, Default, Comfortable, and Expanded scales font sizes cleanly while keeping the workbench full-screen with 0 viewport shrink or overflow.
+
 
 
 

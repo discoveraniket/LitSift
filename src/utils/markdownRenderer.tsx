@@ -107,7 +107,7 @@ function renderTextAndMath(text: string) {
             id={headingId}
             data-section-slug={headingId}
             key={`h4-${i}`}
-            className="font-semibold text-[#8dc5fe] text-[14px] tracking-tight mt-6 mb-2 flex items-center scroll-mt-6"
+            className="font-semibold text-[#8dc5fe] text-sm tracking-tight mt-6 mb-2 flex items-center scroll-mt-6"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]/70 mr-2 shrink-0 select-none" />
             <span>{renderInlineFormatting(rawTitle)}</span>
@@ -124,7 +124,7 @@ function renderTextAndMath(text: string) {
             id={headingId}
             data-section-slug={headingId}
             key={`h3-${i}`}
-            className="text-[17px] font-bold text-white tracking-tight mt-8 mb-3.5 pl-3 py-1 border-l-[3px] border-[#58a6ff] bg-gradient-to-r from-[#58a6ff]/10 via-[#58a6ff]/[0.02] to-transparent rounded-r scroll-mt-6"
+            className="text-lg font-bold text-white tracking-tight mt-8 mb-3.5 pl-3 py-1 border-l-[3px] border-[#58a6ff] bg-gradient-to-r from-[#58a6ff]/10 via-[#58a6ff]/[0.02] to-transparent rounded-r scroll-mt-6"
           >
             {renderInlineFormatting(rawTitle)}
           </h3>
@@ -228,7 +228,7 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
 
   return (
     <div key={key} className="my-4 overflow-x-auto rounded-lg border border-[#2b2b2b] bg-[#171717] shadow-sm">
-      <table className="w-full text-left text-[12px] border-collapse font-sans">
+      <table className="w-full text-left text-xs border-collapse font-sans">
         <thead className="bg-[#202020] border-b border-[#2b2b2b] text-[#cccccc] font-semibold">
           <tr>
             {headers.map((h, hIdx) => (

@@ -236,10 +236,10 @@ export const SettingsPage: React.FC = () => {
               <div>
                 <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
                   <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
-                  <span>Interface Scaling / Font Size</span>
+                  <span>Global Font Size</span>
                 </div>
                 <p className="text-[11px] text-[#858585] leading-relaxed">
-                  Proportionally scale fonts and interface elements across the entire workbench.
+                  Adjust baseline typography scale across the entire workbench and reading canvas.
                 </p>
               </div>
 
@@ -252,9 +252,10 @@ export const SettingsPage: React.FC = () => {
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="90% compact scaling"
+                  title="Compact baseline font size (14px)"
                 >
-                  Compact
+                  <div className="font-medium">Compact</div>
+                  <div className="text-[10px] text-[#777777] font-mono">14px</div>
                 </button>
                 <button
                   type="button"
@@ -264,9 +265,10 @@ export const SettingsPage: React.FC = () => {
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="100% standard baseline"
+                  title="Default baseline font size (16px)"
                 >
-                  Default
+                  <div className="font-medium">Default</div>
+                  <div className="text-[10px] text-[#777777] font-mono">16px</div>
                 </button>
                 <button
                   type="button"
@@ -276,9 +278,10 @@ export const SettingsPage: React.FC = () => {
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="110% comfortable scale"
+                  title="Comfortable baseline font size (18px)"
                 >
-                  Comfortable
+                  <div className="font-medium">Comfortable</div>
+                  <div className="text-[10px] text-[#777777] font-mono">18px</div>
                 </button>
                 <button
                   type="button"
@@ -288,9 +291,10 @@ export const SettingsPage: React.FC = () => {
                       ? 'bg-[#383838] text-white font-medium shadow-xs'
                       : 'text-[#858585] hover:text-[#cccccc]'
                   }`}
-                  title="120% expanded scale"
+                  title="Expanded baseline font size (20px)"
                 >
-                  Expanded
+                  <div className="font-medium">Expanded</div>
+                  <div className="text-[10px] text-[#777777] font-mono">20px</div>
                 </button>
               </div>
             </div>
@@ -372,8 +376,8 @@ export const SettingsPage: React.FC = () => {
                   : globalTypography.fontFamily === 'inter'
                   ? 'Inter UI'
                   : 'Modern Sans'}{' '}
-                • Scale:{' '}
-                {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.label || '100%'} ({Math.round(FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.zoom * 100)}%)
+                • Font Size:{' '}
+                {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.label || 'Default'} ({FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize || '16px'})
               </span>
             </div>
 

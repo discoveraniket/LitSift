@@ -18,11 +18,14 @@ export const FONT_FAMILY_STACKS: Record<GlobalFontFamily, string> = {
   mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
 };
 
-export const FONT_SIZE_SCALES: Record<GlobalFontSizeScale, { zoom: number; label: string; desc: string }> = {
-  small: { zoom: 0.9, label: 'Compact', desc: '90% scaling for dense displays' },
-  medium: { zoom: 1.0, label: 'Default', desc: '100% standard baseline' },
-  large: { zoom: 1.1, label: 'Comfortable', desc: '110% enhanced readability' },
-  xlarge: { zoom: 1.2, label: 'Expanded', desc: '120% high-res & accessibility scale' },
+export const FONT_SIZE_SCALES: Record<
+  GlobalFontSizeScale,
+  { rootFontSize: string; scaleFactor: number; zoom: number; label: string; desc: string }
+> = {
+  small: { rootFontSize: '14px', scaleFactor: 0.875, zoom: 0.875, label: 'Compact', desc: 'Compact font scaling (14px baseline)' },
+  medium: { rootFontSize: '16px', scaleFactor: 1.0, zoom: 1.0, label: 'Default', desc: 'Standard baseline (16px baseline)' },
+  large: { rootFontSize: '18px', scaleFactor: 1.125, zoom: 1.125, label: 'Comfortable', desc: 'Comfortable font scaling (18px baseline)' },
+  xlarge: { rootFontSize: '20px', scaleFactor: 1.25, zoom: 1.25, label: 'Expanded', desc: 'Expanded font scaling (20px baseline)' },
 };
 
 export const DEFAULT_GLOBAL_TYPOGRAPHY: GlobalTypographyPreferences = {
@@ -62,11 +65,14 @@ export function applyGlobalTypography(prefs?: GlobalTypographyPreferences): void
 
   if (typeof document !== 'undefined') {
     document.documentElement.style.setProperty('--litsift-global-font-family', fontStack);
+    document.documentElement.style.setProperty('--litsift-font-scale', String(scale.scaleFactor));
     if (document.body) {
       document.body.style.fontFamily = fontStack;
     }
-    // Set zoom on documentElement to proportionally scale all workbench elements
-    (document.documentElement.style as unknown as { zoom: string }).zoom = String(scale.zoom);
+    // Completely clear any legacy zoom styling that shrinks/overflows full-viewport SPA bounds
+    (document.documentElement.style as unknown as { zoom: string }).zoom = '';
+    // Set root font size so all rem-based typography scales non-destructively
+    document.documentElement.style.fontSize = scale.rootFontSize;
   }
 }
 
