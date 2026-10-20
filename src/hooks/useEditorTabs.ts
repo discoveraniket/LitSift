@@ -91,23 +91,53 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   };
 
   // Close Tab Handler
-  const handleCloseTab = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const remaining = openTabs.filter((t) => t.id !== id);
-    setOpenTabs(remaining);
-    if (activeTabId === id) {
-      if (remaining.length > 0) {
-        setActiveTabId(remaining[remaining.length - 1].id);
-      } else {
+  const handleCloseTab = (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setOpenTabs((prev) => {
+      const remaining = prev.filter((t) => t.id !== id);
+      if (remaining.length === 0) {
         if (workspaceFolder) {
-          setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
           setActiveTabId('search-import');
+          return [{ id: 'search-import', title: 'Search & Import' }];
         } else {
-          setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
           setActiveTabId('welcome');
+          return [{ id: 'welcome', title: 'Welcome' }];
         }
       }
-    }
+      setActiveTabId((currentActive) => {
+        return currentActive === id ? remaining[remaining.length - 1].id : currentActive;
+      });
+      return remaining;
+    });
+  };
+
+  // Close all open tabs associated with a paper identity
+  const closeTabsForPaper = (fileBase: string) => {
+    setOpenTabs((prev) => {
+      const remaining = prev.filter((t) => {
+        if (t.id === 'welcome' || t.id === 'search-import' || t.id === 'settings' || t.id === 'data-grid') {
+          return true;
+        }
+        return getPaperFileBase(t.path || t.title) !== fileBase;
+      });
+
+      if (remaining.length === 0) {
+        if (workspaceFolder) {
+          setActiveTabId('search-import');
+          return [{ id: 'search-import', title: 'Search & Import' }];
+        } else {
+          setActiveTabId('welcome');
+          return [{ id: 'welcome', title: 'Welcome' }];
+        }
+      }
+
+      setActiveTabId((currentActive) => {
+        const stillOpen = remaining.some((t) => t.id === currentActive);
+        return stillOpen ? currentActive : remaining[remaining.length - 1].id;
+      });
+
+      return remaining;
+    });
   };
 
   // New File Handler
@@ -311,6 +341,7 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
     setActivePaperContext,
     handleOpenTab,
     handleCloseTab,
+    closeTabsForPaper,
     handleNewFile,
     handleOpenFile,
     handleOpenSettings,

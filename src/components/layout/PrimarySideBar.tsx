@@ -219,6 +219,26 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     return () => window.removeEventListener('litsift-set-paper-format', handlePaperFormatChanged);
   }, [unifiedItems, expandedFile, loadTocForPaper]);
 
+  // Clean up TOC and collapse state if paper was deleted
+  useEffect(() => {
+    const handlePaperDeleted = (e: Event) => {
+      const customEvent = e as CustomEvent<{ fileBase: string }>;
+      const fileBase = customEvent.detail?.fileBase;
+      if (fileBase) {
+        setExpandedFile((prev) => (prev === fileBase ? null : prev));
+        setTocMap((prev) => {
+          const next = { ...prev };
+          delete next[`${fileBase}:md`];
+          delete next[`${fileBase}:pdf`];
+          return next;
+        });
+      }
+      onRefreshFolder?.();
+    };
+    window.addEventListener('litsift-paper-deleted', handlePaperDeleted);
+    return () => window.removeEventListener('litsift-paper-deleted', handlePaperDeleted);
+  }, [onRefreshFolder]);
+
   const handleItemClick = async (item: UnifiedPaperItem) => {
     if (item.isOther) {
       if (item.rawFile) {

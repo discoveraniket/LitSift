@@ -55,6 +55,7 @@ interface EditorAreaProps {
   onRefreshFolder?: () => void;
   onOpenSettings?: () => void;
   onActivePaperChange?: (context: ActivePaperContext | null) => void;
+  onCloseTabsForPaper?: (fileBase: string) => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -69,6 +70,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onRefreshFolder,
   onOpenSettings,
   onActivePaperChange,
+  onCloseTabsForPaper,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
@@ -117,11 +119,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const handleConfirmDeletePaper = async (options: { removeFromGrid: boolean }) => {
     if (!workspaceDirHandle || !activeTab) return;
     const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+    const targetPath = activeTab.path || activeTab.title;
 
     // 1. Cascade delete files from disk and manifest
-    const res = await deletePaperWithCascade(workspaceDirHandle, fileBase);
-    if (!res.success && res.error) {
-      throw new Error(res.error);
+    const res = await deletePaperWithCascade(workspaceDirHandle, targetPath);
+    if (!res.success) {
+      throw new Error(res.error || `Failed to delete files for "${activeTab.title}" from disk.`);
     }
 
     // 2. Optionally prune matching rows from Data Grid
@@ -158,18 +161,28 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       }
     }
 
-    // 3. Close open tabs matching this paper
-    const matchingTabs = openTabs.filter(
-      (t) => getPaperFileBase(t.path || t.title) === fileBase
-    );
-    for (const t of matchingTabs) {
-      onCloseTab(t.id, { stopPropagation: () => {} } as React.MouseEvent);
+    // 3. Atomically close all open tabs matching this paper identity
+    if (onCloseTabsForPaper) {
+      onCloseTabsForPaper(fileBase);
+    } else {
+      const matchingTabs = openTabs.filter(
+        (t) => getPaperFileBase(t.path || t.title) === fileBase
+      );
+      for (const t of matchingTabs) {
+        onCloseTab(t.id, { stopPropagation: () => {} } as React.MouseEvent);
+      }
     }
 
     // 4. Refresh folder in sidebar
     if (onRefreshFolder) {
       await onRefreshFolder();
     }
+
+    window.dispatchEvent(
+      new CustomEvent('litsift-paper-deleted', {
+        detail: { fileBase },
+      })
+    );
 
     agentLogger.info('Workspace', `Deleted paper "${fileBase}" from workspace folder.`);
   };

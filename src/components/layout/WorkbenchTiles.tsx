@@ -91,6 +91,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ layout, workspac
               onRefreshFolder={workspace.handleRefreshFolder}
               onOpenSettings={tabs.handleOpenSettings}
               onActivePaperChange={tabs.setActivePaperContext}
+              onCloseTabsForPaper={tabs.closeTabsForPaper}
             />
           </div>
         </div>
