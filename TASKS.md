@@ -352,6 +352,14 @@
 - [ ] Task 52.2: Register grid tools in `src/agent/tools/registry.ts` and verify tool definitions exposure across both `FrontierDenseStrategy` and `LocalIterativeStrategy`.
 - [ ] Task 52.3: Verify complete build (`tsc -b && vite build`) and test tabular extraction workflows in chat (e.g., asking agent to extract experimental parameters from active paper into the grid).
 
+## Phase 53: Unified Global Typography & Interface Scaling
+- [x] Task 53.1: Define `GlobalTypographyPreferences` interface and storage helpers in `src/utils/typographyManager.ts` with `'litsift_global_typography'` persistence and `'litsift_global_typography_changed'` event dispatching.
+- [x] Task 53.2: Implement `applyGlobalTypography()` setting `--litsift-global-font-family`, root zoom (`document.documentElement.style.zoom`), and wire synchronous boot initialization in `src/main.tsx`.
+- [x] Task 53.3: Update `src/index.css` to bind `--litsift-global-font-family` to `body` and `.font-sans` classes.
+- [x] Task 53.4: Remove paper-specific font family and font size controls from `SettingsPage.tsx` and refactor `MarkdownReaderView.tsx` to inherit global typography directly, retaining only column width under paper reader layout.
+- [x] Task 53.5: Add the "Global Interface Typography" control section to `SettingsPage.tsx` with font size scaling (`Compact (90%)`, `Default (100%)`, `Comfortable (110%)`, `Expanded (120%)`) and typography style (`Modern Sans`, `Inter UI`, `Academic Serif`, `Monospace Code`) selectors.
+- [x] Task 53.6: Verify complete build (`tsc -b && vite build`) and test live switching of global font family and interface font scaling across the entire workbench and paper reader.
+
 
 
 

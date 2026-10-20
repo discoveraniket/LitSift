@@ -35,20 +35,22 @@ import {
   PRESET_ENDPOINTS,
 } from '../../services/openAiCompatibleService';
 import { getEnvGeminiApiKey } from '../../services/geminiService';
+import {
+  getStoredGlobalTypography,
+  saveStoredGlobalTypography,
+  GlobalTypographyPreferences,
+  DEFAULT_GLOBAL_TYPOGRAPHY,
+  GLOBAL_TYPOGRAPHY_CHANGE_EVENT,
+  FONT_SIZE_SCALES,
+} from '../../utils/typographyManager';
 
-export type FontSize = 'small' | 'medium' | 'large';
-export type FontFamily = 'sans' | 'serif';
 export type ColumnWidth = 'normal' | 'wide';
 
 export interface ReaderPreferences {
-  fontSize: FontSize;
-  fontFamily: FontFamily;
   columnWidth: ColumnWidth;
 }
 
 export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
-  fontSize: 'medium',
-  fontFamily: 'sans',
   columnWidth: 'normal',
 };
 
@@ -77,6 +79,7 @@ export function saveStoredReaderPreferences(prefs: ReaderPreferences): void {
 
 export const SettingsPage: React.FC = () => {
   const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
+  const [globalTypography, setGlobalTypography] = useState<GlobalTypographyPreferences>(getStoredGlobalTypography);
   const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null);
   const [localEndpoint, setLocalEndpoint] = useState(getLocalEndpointUrl);
   const [openRouterKey, setOpenRouterKey] = useState(getOpenRouterApiKey);
@@ -149,9 +152,14 @@ export const SettingsPage: React.FC = () => {
     const handleStorageChange = () => {
       setPrefs(getStoredReaderPreferences());
     };
+    const handleGlobalTypographyChange = () => {
+      setGlobalTypography(getStoredGlobalTypography());
+    };
     window.addEventListener(SETTINGS_CHANGE_EVENT, handleStorageChange);
+    window.addEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleGlobalTypographyChange);
     return () => {
       window.removeEventListener(SETTINGS_CHANGE_EVENT, handleStorageChange);
+      window.removeEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleGlobalTypographyChange);
     };
   }, []);
 
@@ -161,9 +169,20 @@ export const SettingsPage: React.FC = () => {
     saveStoredReaderPreferences(updated);
   };
 
+  const updateGlobalTypography = <K extends keyof GlobalTypographyPreferences>(
+    key: K,
+    value: GlobalTypographyPreferences[K]
+  ) => {
+    const updated = { ...globalTypography, [key]: value };
+    setGlobalTypography(updated);
+    saveStoredGlobalTypography(updated);
+  };
+
   const handleReset = () => {
     setPrefs(DEFAULT_READER_PREFERENCES);
     saveStoredReaderPreferences(DEFAULT_READER_PREFERENCES);
+    setGlobalTypography(DEFAULT_GLOBAL_TYPOGRAPHY);
+    saveStoredGlobalTypography(DEFAULT_GLOBAL_TYPOGRAPHY);
     setCopiedFeedback('Preferences reset to default');
     setTimeout(() => setCopiedFeedback(null), 2000);
   };
@@ -202,8 +221,175 @@ export const SettingsPage: React.FC = () => {
           </div>
         )}
 
-        {/* Section 1: Scientific Paper Reader */}
+        {/* Section 1: Global Interface Typography */}
         <section className="space-y-6">
+          <div className="flex items-center space-x-2">
+            <Type className="w-4 h-4 text-[#58a6ff]" />
+            <h2 className="text-sm font-semibold text-white uppercase tracking-wider font-mono">
+              Global Interface Typography
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Control: Interface Font Size Scaling */}
+            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
+                  <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
+                  <span>Interface Scaling / Font Size</span>
+                </div>
+                <p className="text-[11px] text-[#858585] leading-relaxed">
+                  Proportionally scale fonts and interface elements across the entire workbench.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 p-1 bg-[#252526] rounded-md border border-[#333333]">
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontSizeScale', 'small')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontSizeScale === 'small'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="90% compact scaling"
+                >
+                  Compact
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontSizeScale', 'medium')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontSizeScale === 'medium'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="100% standard baseline"
+                >
+                  Default
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontSizeScale', 'large')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontSizeScale === 'large'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="110% comfortable scale"
+                >
+                  Comfortable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontSizeScale', 'xlarge')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontSizeScale === 'xlarge'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="120% expanded scale"
+                >
+                  Expanded
+                </button>
+              </div>
+            </div>
+
+            {/* Control: Global Typography Style */}
+            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
+                  <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
+                  <span>Workbench Font Family</span>
+                </div>
+                <p className="text-[11px] text-[#858585] leading-relaxed">
+                  Choose the primary typeface family for the entire application.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 p-1 bg-[#252526] rounded-md border border-[#333333]">
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontFamily', 'sans')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontFamily === 'sans'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="System default sans-serif font"
+                >
+                  Modern Sans
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontFamily', 'inter')}
+                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                    globalTypography.fontFamily === 'inter'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="Inter clean UI font"
+                >
+                  Inter UI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontFamily', 'serif')}
+                  className={`py-1 text-center rounded text-xs font-serif transition-colors cursor-pointer ${
+                    globalTypography.fontFamily === 'serif'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="Academic serif typography"
+                >
+                  Academic Serif
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGlobalTypography('fontFamily', 'mono')}
+                  className={`py-1 text-center rounded text-xs font-mono transition-colors cursor-pointer ${
+                    globalTypography.fontFamily === 'mono'
+                      ? 'bg-[#383838] text-white font-medium shadow-xs'
+                      : 'text-[#858585] hover:text-[#cccccc]'
+                  }`}
+                  title="Monospace code typography"
+                >
+                  Mono Code
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Live Global Typography Preview Card */}
+          <div className="p-5 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3 select-text">
+            <div className="flex items-center justify-between text-xs text-[#858585] border-b border-[#2b2b2b] pb-2">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#58a6ff]">Live Workbench Preview</span>
+              <span className="text-[11px]">
+                {globalTypography.fontFamily === 'serif'
+                  ? 'Academic Serif'
+                  : globalTypography.fontFamily === 'mono'
+                  ? 'Monospace Code'
+                  : globalTypography.fontFamily === 'inter'
+                  ? 'Inter UI'
+                  : 'Modern Sans'}{' '}
+                • Scale:{' '}
+                {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.label || '100%'} ({Math.round(FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.zoom * 100)}%)
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-base font-semibold text-white tracking-tight">
+                Quantitative Literature Synthesis & Computational Biology
+              </h3>
+              <p className="text-xs text-[#a0a0a0] leading-relaxed">
+                The LitSift2 workbench coordinates multi-turn reasoning, continuous PDF rendering, and interactive matrix extraction. Mathematical relationships like <code className="text-[#79c0ff] bg-[#27272a] px-1 py-0.5 rounded text-[0.85em] font-mono">E = mc²</code> render natively alongside formatted markdown pipe tables, providing optimal cognitive flow across all workspace panels.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2: Scientific Paper Reader */}
+        <section className="space-y-6 pt-4 border-t border-[#2b2b2b]">
           <div className="flex items-center space-x-2">
             <BookOpen className="w-4 h-4 text-[#58a6ff]" />
             <h2 className="text-sm font-semibold text-white uppercase tracking-wider font-mono">
@@ -211,103 +397,16 @@ export const SettingsPage: React.FC = () => {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Control: Font Size */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
-                  <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
-                  <span>Font Size</span>
-                </div>
-                <p className="text-[11px] text-[#858585] leading-relaxed">
-                  Adjust body text scaling for reading comfort.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#252526] rounded-md border border-[#333333]">
-                <button
-                  type="button"
-                  onClick={() => updatePreference('fontSize', 'small')}
-                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
-                    prefs.fontSize === 'small'
-                      ? 'bg-[#383838] text-white font-medium shadow-xs'
-                      : 'text-[#858585] hover:text-[#cccccc]'
-                  }`}
-                >
-                  Small
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updatePreference('fontSize', 'medium')}
-                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
-                    prefs.fontSize === 'medium'
-                      ? 'bg-[#383838] text-white font-medium shadow-xs'
-                      : 'text-[#858585] hover:text-[#cccccc]'
-                  }`}
-                >
-                  Medium
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updatePreference('fontSize', 'large')}
-                  className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
-                    prefs.fontSize === 'large'
-                      ? 'bg-[#383838] text-white font-medium shadow-xs'
-                      : 'text-[#858585] hover:text-[#cccccc]'
-                  }`}
-                >
-                  Large
-                </button>
-              </div>
-            </div>
-
-            {/* Control: Font Family */}
-            <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
-                  <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
-                  <span>Typography Style</span>
-                </div>
-                <p className="text-[11px] text-[#858585] leading-relaxed">
-                  Switch between modern sans-serif and academic serif.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#252526] rounded-md border border-[#333333]">
-                <button
-                  type="button"
-                  onClick={() => updatePreference('fontFamily', 'sans')}
-                  className={`py-1 text-center rounded text-xs font-sans transition-colors cursor-pointer ${
-                    prefs.fontFamily === 'sans'
-                      ? 'bg-[#383838] text-white font-medium shadow-xs'
-                      : 'text-[#858585] hover:text-[#cccccc]'
-                  }`}
-                >
-                  Modern Sans
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updatePreference('fontFamily', 'serif')}
-                  className={`py-1 text-center rounded text-xs font-serif transition-colors cursor-pointer ${
-                    prefs.fontFamily === 'serif'
-                      ? 'bg-[#383838] text-white font-medium shadow-xs'
-                      : 'text-[#858585] hover:text-[#cccccc]'
-                  }`}
-                >
-                  Academic Serif
-                </button>
-              </div>
-            </div>
-
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Control: Column Width */}
             <div className="p-4 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] flex flex-col justify-between space-y-3">
               <div>
                 <div className="flex items-center space-x-2 text-xs font-medium text-white mb-1">
                   <Columns className="w-3.5 h-3.5 text-[#58a6ff]" />
-                  <span>Reading Column</span>
+                  <span>Reading Column Width</span>
                 </div>
                 <p className="text-[11px] text-[#858585] leading-relaxed">
-                  Constrain text width to optimize reading speed.
+                  Constrain text width to optimize reading speed and line length in Markdown reading view.
                 </p>
               </div>
 
@@ -337,41 +436,9 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </div>
-
-          {/* Live Typography Preview Card */}
-          <div className="p-5 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] space-y-3 select-text">
-            <div className="flex items-center justify-between text-xs text-[#858585] border-b border-[#2b2b2b] pb-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#58a6ff]">Live Preview</span>
-              <span className="text-[11px]">
-                {prefs.fontFamily === 'serif' ? 'Academic Serif' : 'Modern Sans'} •{' '}
-                {prefs.fontSize === 'small' ? '14px' : prefs.fontSize === 'large' ? '17.5px' : '15.5px'} •{' '}
-                {prefs.columnWidth === 'wide' ? 'Wide Column' : 'Standard Column'}
-              </span>
-            </div>
-
-            <div
-              className={`leading-relaxed text-[#d4d4d8] ${
-                prefs.fontFamily === 'serif' ? 'font-serif' : 'font-sans'
-              } ${
-                prefs.fontSize === 'small'
-                  ? 'text-[14px]'
-                  : prefs.fontSize === 'large'
-                  ? 'text-[17.5px]'
-                  : 'text-[15.5px]'
-              }`}
-            >
-              <h3 className="font-bold text-white text-base mb-1 tracking-tight">
-                Abstract
-              </h3>
-              <p>
-                Scientific literature screening requires high-density text readability and distraction-free visual presentation. 
-                Mathematical expressions like <code className="text-[#79c0ff] bg-[#27272a] px-1 py-0.5 rounded text-[0.85em] font-mono">E = mc²</code> render natively alongside formatted markdown pipe tables, providing optimal cognitive flow during systematic reviews.
-              </p>
-            </div>
-          </div>
         </section>
 
-        {/* Section 2: Storage & Open Access Engine */}
+        {/* Section 3: Storage & Open Access Engine */}
         <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
           <div className="flex items-center space-x-2">
             <HardDrive className="w-4 h-4 text-[#3fb950]" />
@@ -410,7 +477,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Section 3: Dual-Pipeline AI Model Configuration */}
+        {/* Section 4: Dual-Pipeline AI Model Configuration */}
         <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
           <div className="flex items-center space-x-2">
             <Cpu className="w-4 h-4 text-[#58a6ff]" />

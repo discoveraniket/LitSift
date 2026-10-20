@@ -225,6 +225,17 @@ LitSift2 is a modern, high-performance research literature screening and synthes
     - **Reactive Real-Time UI Synchronization**: All grid mutations dispatch `'litsift-grid-state-changed'` via `gridStateService`, immediately rendering updates across the bottom contextual Data Grid and main Data Grid workspace without page refresh.
     - **Adherence to Best Practices**: Flat schemas, negative guidance in descriptions, constructive self-healing errors on missing column/row IDs, and token budgeting.
 
+- **Story 39: Unified Global Typography & Interface Scaling**
+  - As a researcher working across different displays, lighting conditions, or accessibility requirements,
+  - I want a single, unified global typography setting for both font family and font size scaling that applies everywhere across the entire application—including the scientific paper reader, sidebars, data grids, and chat panels,
+  - Replacing disjointed per-reader font controls with one clean, coherent global typography preference.
+  - Acceptance Criteria:
+    - **Single Unified Model**: Define `GlobalTypographyPreferences` (`fontFamily`: `'sans'` | `'inter'` | `'serif'` | `'mono'`, `fontSizeScale`: `'small'` | `'medium'` | `'large'` | `'xlarge'`) persisted in `localStorage` (`'litsift_global_typography'`).
+    - **Retire Paper-Specific Font Duplication**: Remove redundant `fontSize` and `fontFamily` controls from the paper reader section in `SettingsPage.tsx` and refactor `MarkdownReaderView.tsx` to naturally inherit the global typography. Retain only reading column width (`columnWidth`: `'normal'` | `'wide'`) under reader layout.
+    - **Instant Cross-Workbench Scaling**: Dynamically update `--litsift-global-font-family` CSS variable and root zoom/font scaling (`document.documentElement.style.zoom`) so the entire UI scales cleanly and proportionally without visual clipping.
+    - **Zero-Flicker Initialization**: Synchronously apply stored global typography preferences before main app render.
+    - **Settings Page Controls**: Provide an intuitive "Global Interface Typography" card section in `SettingsPage.tsx` with responsive pill selectors for font size scaling and typography styles, supporting reset to defaults.
+
 ---
 
 ## 4. Explicit Out-of-Scope (MVP)

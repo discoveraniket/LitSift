@@ -160,15 +160,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
     }, 3000);
   };
 
-  const textSizeClass =
-    prefs.fontSize === 'small' ? 'text-[14px]' : prefs.fontSize === 'large' ? 'text-[17.5px]' : 'text-[15.5px]';
-
   return (
     <article
       ref={articleRef}
-      className={`h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] ${
-        prefs.fontFamily === 'serif' ? 'font-serif' : 'font-sans'
-      }`}
+      className="h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] font-sans"
     >
       <div
         className={`${
@@ -280,8 +275,8 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
         </header>
 
         {/* Pure Distraction-Free Reading Canvas */}
-        <div className={`leading-[1.75] text-[#d4d4d8] ${textSizeClass}`}>
-          <MarkdownAndLatexRenderer content={bodyMarkdown} className={textSizeClass} />
+        <div className="leading-[1.75] text-[#d4d4d8] text-[15.5px]">
+          <MarkdownAndLatexRenderer content={bodyMarkdown} className="text-[15.5px]" />
         </div>
       </div>
     </article>
