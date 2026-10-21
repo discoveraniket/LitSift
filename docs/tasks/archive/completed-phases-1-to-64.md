@@ -430,3 +430,10 @@
 - [x] Task 64.3: Add subtle provenance affordance icon and click-to-navigate in `GridCell.tsx`, `BottomPanelDataGrid.tsx`, and `DataGridTable.tsx`.
 - [x] Task 64.4: Implement scroll-to-target and sentence pulse highlighting in `MarkdownReaderView.tsx` and `PdfReaderView.tsx` / `PdfPageItem.tsx`.
 - [x] Task 64.5: Verify with automated test scripts and production build (`tsc -b && vite build`).
+
+## Phase 65: Human-Agent Collaborative Artifacts & In-App File/Folder Management
+- [x] Task 65.1: Implement filesystem operations in `src/services/fileSystemService.ts` (`createWorkspaceFile`, `createWorkspaceFolder`, `deleteWorkspaceFileOrFolder`, `renameWorkspaceFile`) with `.txt` default for user creation and `.md` default for agent creation.
+- [x] Task 65.2: Add minimalist right-click context menu in `PrimarySideBar.tsx` for Explorer items (`New File`, `New Folder`, `Rename`, `Delete`) without cluttering header.
+- [x] Task 65.3: Build `WorkspaceDocumentEditor.tsx` in `src/components/editor/` with Live Edit / Preview single-button toggle, Split View inside `...` menu, Ctrl+S & debounced auto-save, and dirty indicator (`●`).
+- [x] Task 65.4: Implement agent collaborative tools in `src/agent/tools/workspaceTools.ts` (`workspace_create_file`, `workspace_write_file`, `workspace_append_file`, `workspace_create_folder`, `workspace_delete_file`) with real-time UI synchronization.
+- [x] Task 65.5: Wire `WorkspaceDocumentEditor` into `EditorArea.tsx`, verify human-agent co-authoring end-to-end, and run production build (`tsc -b && vite build`).

@@ -21,7 +21,7 @@ Researchers and AI agents co-author project documents (synthesis reports, screen
 5. **Real-time Event Synchronization**: Whenever a file or folder is created or modified by user or agent, dispatches `litsift-workspace-file-changed` to automatically refresh the Explorer tree and update any open editor tabs.
 
 ## 4. Agent Tool Catalog
-1. `workspace_create_file`: Creates a new file at `path` with `initialContent` (defaults to `.txt` if no extension).
+1. `workspace_create_file`: Creates a new file at `path` with `initialContent` (defaults to `.md` for agent creation if no extension).
 2. `workspace_write_file`: Overwrites or replaces content of an existing file.
 3. `workspace_append_file`: Appends content or new sections to an existing file.
 4. `workspace_create_folder`: Creates a new subfolder in the workspace.
