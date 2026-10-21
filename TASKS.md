@@ -10,16 +10,17 @@ All foundation, workspace storage, reader, data grid, agent pipeline, typography
 
 ---
 
-## Current Phase: Phase 65 — Advanced Corpus Export & Citation Formats
+## Current Phase: Phase 65 — Human-Agent Collaborative Artifacts & In-App File/Folder Management
 
-Goal: Enable bulk BibTeX, RIS, and CSV export of selected corpus papers and extracted table columns.
+Goal: Enable creating, editing, and collaboratively co-authoring project documents, notes, and artifacts with minimalist UI right-click context actions and an in-app document editor.
 
-- [ ] Task 65.1: Implement bibliographic export utility (`src/utils/citationExporter.ts`) for BibTeX (`.bib`) and Research Information Systems (`.ris`) formats from corpus metadata.
-- [ ] Task 65.2: Add bulk export dialog / action in `PrimarySideBar.tsx` and `PaperSearchCanvas.tsx` for selected papers.
-- [ ] Task 65.3: Enhance DataGrid export to support combined CSV + Citation metadata bundles.
-- [ ] Task 65.4: Verify export fidelity with reference managers (Zotero, Mendeley) and run production build (`tsc -b && vite build`).
+- [ ] Task 65.1: Implement filesystem operations in `src/services/fileSystemService.ts` (`createWorkspaceFile`, `createWorkspaceFolder`, `deleteWorkspaceFileOrFolder`, `renameWorkspaceFile`) with `.txt` default extension.
+- [ ] Task 65.2: Add minimalist right-click context menu in `PrimarySideBar.tsx` for Explorer items (`New File`, `New Folder`, `Rename`, `Delete`) without cluttering header.
+- [ ] Task 65.3: Build `WorkspaceDocumentEditor.tsx` in `src/components/editor/` with Live Edit / Preview single-button toggle, Split View inside `...` menu, Ctrl+S & debounced auto-save, and dirty indicator (`●`).
+- [ ] Task 65.4: Implement agent collaborative tools in `src/agent/tools/workspaceTools.ts` (`workspace_create_file`, `workspace_write_file`, `workspace_append_file`, `workspace_create_folder`, `workspace_delete_file`) with real-time UI synchronization.
+- [ ] Task 65.5: Wire `WorkspaceDocumentEditor` into `EditorArea.tsx`, verify human-agent co-authoring end-to-end, and run production build (`tsc -b && vite build`).
 
 ---
 
-## Next Phase: Phase 66 — Human-Agent Collaborative Artifacts & Workspace File Creation
-- Goal: Enable creating, editing, and collaboratively modifying documents, notes, and artifacts directly inside the workbench UI.
+## Next Phase: Phase 66 — Advanced Corpus Export & Citation Formats
+- Goal: Enable bulk BibTeX, RIS, and CSV export of selected corpus papers and extracted table columns.

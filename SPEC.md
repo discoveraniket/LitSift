@@ -32,6 +32,7 @@ Detailed functional specifications and invariant models are modularized by domai
 3. [`docs/specs/03-data-grid.md`](docs/specs/03-data-grid.md): TanStack Table v8 bottom panel grid, cell editing, column management.
 4. [`docs/specs/04-agent-pipeline.md`](docs/specs/04-agent-pipeline.md): LLM provider abstraction, NVIDIA NIM proxy, streaming telemetry, tool registry.
 5. [`docs/specs/05-ui-layout.md`](docs/specs/05-ui-layout.md): VS Code dark theme, full-width bottom panel, non-destructive font scaling.
+6. [`docs/specs/06-collaborative-artifacts.md`](docs/specs/06-collaborative-artifacts.md): In-app file/folder lifecycle, right-click context actions, editable document canvas, human-agent co-authoring.
 
 ---
 

@@ -53,4 +53,19 @@ This document captures upcoming feature concepts for LitSift2. These points are 
 
 ---
 
-## 6. editable artifects and files. where human and agent can collaborate. user cant not create a file or folder from inside app ui. he have to do it from os level
+## 6. Human-Agent Collaborative Artifacts & In-App File/Folder Management
+* **Core Need**: Researchers need to create, organize, and edit project documents (synthesis reports, screening criteria, protocols, notes) directly in the UI, and collaborate with the AI agent to co-author them without switching to OS file explorers or external editors.
+* **Refined Concept**:
+  - **Minimalist Explorer Context Actions**:
+    - Right-click context menu on Explorer folder tree with "New File", "New Folder", "Rename", and "Delete".
+    - Avoids visual clutter in the sidebar header bar.
+    - Default file extension: `.txt` (unless explicitly specified, e.g. `synthesis.md`).
+  - **Document Editor Canvas**:
+    - Replaces static read-only code display with an authentic, dark in-app editor.
+    - Single toggle button in tab action bar to switch between **Live Edit** and **Rendered Preview**.
+    - **Split View** option tucked cleanly inside the right `...` (More Actions) menu to prevent header clutter.
+    - Auto-save + <kbd>Ctrl+S</kbd> to disk via File System Access API with dirty indicator (`●`).
+  - **Human-Agent Co-Authoring & Tooling**:
+    - Dedicated agent tools: `workspace_create_file`, `workspace_write_file`, `workspace_append_file`, `workspace_create_folder`, `workspace_delete_file`.
+    - Live synchronization: when the agent creates or edits a file, the editor tab and Explorer tree update immediately.
+    - Fluid co-authoring loop: human writes draft $\to$ agent refines or appends literature findings $\to$ human reviews and continues editing.
