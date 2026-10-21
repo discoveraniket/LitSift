@@ -12,6 +12,7 @@ import {
   Cpu,
   Database,
   Code,
+  Eye,
   ExternalLink,
   Check,
   Globe,
@@ -25,6 +26,7 @@ import { SettingsPage } from '../settings/SettingsPage';
 import { DataGridWorkspace } from '../grid/DataGridWorkspace';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 import { PaperReaderContainer } from '../reader/PaperReaderContainer';
+import { WorkspaceDocumentEditor, DocumentViewMode } from '../editor/WorkspaceDocumentEditor';
 import { 
   ReaderViewFormat, 
   AvailableFormats, 
@@ -56,6 +58,8 @@ interface EditorAreaProps {
   onOpenSettings?: () => void;
   onActivePaperChange?: (context: ActivePaperContext | null) => void;
   onCloseTabsForPaper?: (fileBase: string) => void;
+  onTabDirtyChange?: (tabId: string, isDirty: boolean) => void;
+  onTabContentSave?: (tabId: string, newContent: string) => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -71,21 +75,26 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onOpenSettings,
   onActivePaperChange,
   onCloseTabsForPaper,
+  onTabDirtyChange,
+  onTabContentSave,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
   const isSearchActive = activeTabId === 'search-import';
   const isSettingsActive = activeTabId === 'settings';
   const isDataGridActive = activeTabId === 'data-grid';
-  const isPaperDoc = Boolean(
-    activeTab &&
-    (activeTab.title.toLowerCase().endsWith('.md') ||
-     activeTab.title.toLowerCase().endsWith('.pdf') ||
-     (activeTab.path && (activeTab.path.toLowerCase().endsWith('.md') || activeTab.path.toLowerCase().endsWith('.pdf'))))
-  );
-
   const [paperFormatMap, setPaperFormatMap] = useState<Record<string, ReaderViewFormat>>({});
   const [paperInfoMap, setPaperInfoMap] = useState<Record<string, { availableFormats: AvailableFormats; metadata: PaperMetadata }>>({});
+  const [docViewModeMap, setDocViewModeMap] = useState<Record<string, DocumentViewMode>>({});
+  const currentDocViewMode: DocumentViewMode = (activeTab && docViewModeMap[activeTab.id]) || 'edit';
+
+  const isPaperDoc = Boolean(
+    activeTab &&
+    (activeTab.title.toLowerCase().endsWith('.pdf') ||
+     activeTab.path?.startsWith('markdown/') ||
+     activeTab.path?.startsWith('papers/') ||
+     Boolean(paperInfoMap[activeTab.id]?.availableFormats.hasPdf))
+  );
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
@@ -307,7 +316,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
       {/* Editor Tab Bar */}
       <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
-        <div className="flex items-center h-full overflow-x-auto overflow-y-hidden">
+        <div className="flex items-center h-full overflow-x-auto overflow-y-hidden px-1">
           {openTabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isWelcome = tab.id === 'welcome';
@@ -335,13 +344,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     key={tab.id}
                     onClick={() => onSelectTab(tab.id)}
                     style={{
-                      marginRight: isActive ? 8 : 0,
-                      marginLeft: isActive && !isFirst ? 8 : 0,
+                      marginRight: isActive ? 8 : 2,
+                      marginLeft: isActive ? (isFirst ? 0 : 8) : 2,
                     }}
-                    className={`h-full flex items-center px-3.5 cursor-pointer group text-xs transition-colors relative flex-shrink-0 ${
+                    className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
                       isActive
-                        ? `bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-[8px]' : 'rounded-tl-[10px]'}`
-                        : 'bg-transparent text-[#969696] hover:text-[#cccccc] hover:bg-[#323233]'
+                        ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-[8px]' : 'rounded-tl-[10px]'}`
+                        : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
                     }`}
                   >
                     {isWelcome ? (
@@ -366,9 +375,18 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       {tabDisplayTitle}
                     </span>
 
+                {tab.isDirty && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-white/75 mr-1 flex-shrink-0 group-hover:hidden"
+                    title="Unsaved changes"
+                  />
+                )}
+
                 <button
                   onClick={(e) => onCloseTab(tab.id, e)}
-                  className="opacity-70 group-hover:opacity-100 hover:bg-[#383838] hover:text-white rounded p-0.5 transition-all ml-1"
+                  className={`opacity-70 group-hover:opacity-100 hover:bg-white/15 hover:text-white rounded p-0.5 transition-all ml-0.5 ${
+                    tab.isDirty ? 'hidden group-hover:block' : ''
+                  }`}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -452,10 +470,33 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             </button>
           )}
 
-          <button title="Split Editor Right" className="p-1 hover:text-white hover:bg-[#333333] rounded transition-colors">
-            <Split className="w-3.5 h-3.5" />
-          </button>
-          
+          {/* Single button to switch between Live Edit and Rendered Preview */}
+          {!isPaperDoc && activeTab && (
+            <button
+              type="button"
+              onClick={() => {
+                setDocViewModeMap((prev) => ({
+                  ...prev,
+                  [activeTab.id]: currentDocViewMode === 'preview' ? 'edit' : 'preview',
+                }));
+              }}
+              title={currentDocViewMode === 'preview' ? 'Switch to Live Edit' : 'Switch to Rendered Preview'}
+              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[#cccccc]"
+            >
+              {currentDocViewMode === 'preview' ? (
+                <>
+                  <Code className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span className="text-[11px] font-medium">Edit</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span className="text-[11px] font-medium">Preview</span>
+                </>
+              )}
+            </button>
+          )}
+
           <button 
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             title="More Actions & Formats" 
@@ -469,6 +510,32 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {/* Dropdown Menu for More Actions */}
           {isMoreMenuOpen && (
             <div className="absolute right-2 top-8 w-60 bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
+              {/* Split View option inside (...) menu */}
+              {!isPaperDoc && activeTab && (
+                <>
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Editor View
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      setDocViewModeMap((prev) => ({
+                        ...prev,
+                        [activeTab.id]: currentDocViewMode === 'split' ? 'edit' : 'split',
+                      }));
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <Split className="w-3.5 h-3.5 text-[#858585]" />
+                      <span>Split View (Side-by-Side)</span>
+                    </div>
+                    {currentDocViewMode === 'split' && <Check className="w-3.5 h-3.5 text-[#38bdf8]" />}
+                  </button>
+                  <div className="border-b border-[#3c3c3c] my-1" />
+                </>
+              )}
               {isPaperDoc && activeTab && (
                 <>
                   <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
@@ -727,35 +794,20 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onPaperInfoLoaded={(info) => handlePaperInfoLoaded(activeTab.id, info)}
             onRefreshWorkspace={onRefreshFolder}
           />
-        ) : (
-          /* Editor Canvas with line numbers or rendered document */
-          <div className="flex font-mono text-xs text-[#d4d4d4] p-3 leading-6 h-full">
-            {/* Gutter / Line Numbers */}
-            <div className="w-12 text-right pr-4 text-[#858585] select-none border-r border-[#2b2b2b] flex flex-col flex-shrink-0">
-              {Array.from({
-                length: Math.max(30, (activeTab?.content || '').split('\n').length),
-              }).map((_, i) => (
-                <div key={i}>{i + 1}</div>
-              ))}
-            </div>
-
-            {/* Code / Markdown Document Area */}
-            <div className="flex-1 pl-4 flex flex-col overflow-y-auto font-mono text-xs whitespace-pre-wrap select-text text-[#d4d4d4]">
-              {activeTab?.content ? (
-                <div>{activeTab.content}</div>
-              ) : (
-                <div className="flex flex-col text-[#9cdcfe]">
-                  <div className="text-[#6a9955]">// File: {activeTab?.title}</div>
-                  <div>&nbsp;</div>
-                  <div><span className="text-[#569cd6]">export default function</span> <span className="text-[#dcdcaa]">WorkspaceModule</span>() &#123;</div>
-                  <div className="pl-4 text-[#ce9178]">&quot;use strict&quot;;</div>
-                  <div className="pl-4"><span className="text-[#c586c0]">return</span> <span className="text-[#4ec9b0]">null</span>;</div>
-                  <div>&#125;</div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        ) : activeTab ? (
+          <WorkspaceDocumentEditor
+            key={activeTab.id}
+            tabId={activeTab.id}
+            filePath={activeTab.path || activeTab.title}
+            fileName={activeTab.title}
+            initialContent={activeTab.content || ''}
+            fileHandle={activeTab.handle}
+            workspaceDirHandle={workspaceDirHandle}
+            viewMode={currentDocViewMode}
+            onDirtyChange={onTabDirtyChange}
+            onContentSave={onTabContentSave}
+          />
+        ) : null}
 
         {/* Delete Paper Confirmation Modal */}
         {isPaperDoc && activeTab && (
