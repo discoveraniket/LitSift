@@ -92,6 +92,16 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ layout, workspac
               onOpenSettings={tabs.handleOpenSettings}
               onActivePaperChange={tabs.setActivePaperContext}
               onCloseTabsForPaper={tabs.closeTabsForPaper}
+              onTabDirtyChange={(tabId, isDirty) => {
+                tabs.setOpenTabs((prev) =>
+                  prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t))
+                );
+              }}
+              onTabContentSave={(tabId, newContent) => {
+                tabs.setOpenTabs((prev) =>
+                  prev.map((t) => (t.id === tabId ? { ...t, content: newContent, isDirty: false } : t))
+                );
+              }}
             />
           </div>
         </div>

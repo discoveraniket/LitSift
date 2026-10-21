@@ -655,6 +655,7 @@ export interface WorkspaceFileChangeDetail {
   action: 'create' | 'write' | 'delete' | 'rename';
   path: string;
   isDir?: boolean;
+  source?: string;
 }
 
 export function notifyWorkspaceFileChanged(detail: WorkspaceFileChangeDetail): void {
