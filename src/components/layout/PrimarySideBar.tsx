@@ -12,6 +12,7 @@ import {
   Table,
   Check,
   FileSearch,
+  Folder,
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
@@ -23,6 +24,20 @@ import {
   getPaperFileBase,
   ReaderViewFormat,
 } from '../../utils/paperReaderUtils';
+import {
+  ExplorerContextMenu,
+  ContextMenuPosition,
+  WorkspaceClipboard,
+} from './ExplorerContextMenu';
+import {
+  createWorkspaceFile,
+  createWorkspaceFolder,
+  deleteWorkspaceFileOrFolder,
+  readBlobFileHandle,
+  deletePaperWithCascade,
+  WORKSPACE_FILE_CHANGED_EVENT,
+} from '../../services/fileSystemService';
+import { DeletePaperModal } from '../reader/DeletePaperModal';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -64,6 +79,23 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
   const [loadingTocFile, setLoadingTocFile] = useState<string | null>(null);
   const [paperActiveFormats, setPaperActiveFormats] = useState<Record<string, ReaderViewFormat>>({});
+
+  // Context Menu, Clipboard & Inline Creation State
+  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+  const [clipboard, setClipboard] = useState<WorkspaceClipboard | null>(null);
+  const [cutItemKey, setCutItemKey] = useState<string | null>(null);
+  const [creatingItem, setCreatingItem] = useState<{ type: 'file' | 'folder'; parentDirPath: string } | null>(null);
+  const [newItemDraft, setNewItemDraft] = useState<string>('');
+  const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(null);
+
+  // Re-sync file tree on file system mutations
+  useEffect(() => {
+    const handleWsFileChange = () => {
+      onRefreshFolder?.();
+    };
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
+    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
+  }, [onRefreshFolder]);
 
   // Memoize unified paper items to eliminate duplicate file rows
   const unifiedItems = useMemo(() => {
@@ -328,6 +360,188 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     setEditingFileKey(null);
   };
 
+  const handleContextMenu = (e: React.MouseEvent, item: UnifiedPaperItem | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    let parentDir = '';
+    if (item) {
+      const rawPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || '';
+      if (item.rawFile?.isDir) {
+        parentDir = rawPath || item.title;
+      } else {
+        const parts = rawPath.replace(/\\/g, '/').split('/');
+        parts.pop();
+        parentDir = parts.join('/');
+      }
+    }
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      targetItem: item,
+      parentDirPath: parentDir,
+    });
+  };
+
+  const handleStartCreate = (type: 'file' | 'folder', parentDirPath: string) => {
+    setCreatingItem({ type, parentDirPath });
+    setNewItemDraft('');
+  };
+
+  const handleSaveCreate = async () => {
+    const trimmed = newItemDraft.trim();
+    if (!trimmed || !workspaceFolder?.handle) {
+      setCreatingItem(null);
+      setNewItemDraft('');
+      return;
+    }
+
+    try {
+      const targetPath = creatingItem?.parentDirPath ? `${creatingItem.parentDirPath}/${trimmed}` : trimmed;
+      if (creatingItem?.type === 'file') {
+        const res = await createWorkspaceFile(workspaceFolder.handle, targetPath, '', { defaultExtension: '.txt' });
+        if (res.handle && onOpenFile) {
+          onOpenFile({ name: res.name, path: res.relativePath, handle: res.handle });
+        }
+      } else {
+        await createWorkspaceFolder(workspaceFolder.handle, targetPath);
+      }
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to create file/folder:', err);
+    } finally {
+      setCreatingItem(null);
+      setNewItemDraft('');
+    }
+  };
+
+  const handleCut = (item: UnifiedPaperItem) => {
+    const targetFile = item.rawFile || item.pdfFile || item.mdFile;
+    if (!targetFile) return;
+    setClipboard({ operation: 'cut', item, file: targetFile });
+    setCutItemKey(item.fileBase || item.id);
+  };
+
+  const handleCopy = (item: UnifiedPaperItem) => {
+    const targetFile = item.rawFile || item.pdfFile || item.mdFile;
+    if (!targetFile) return;
+    setClipboard({ operation: 'copy', item, file: targetFile });
+    setCutItemKey(null);
+  };
+
+  const handlePaste = async (targetParentDirPath: string) => {
+    if (!clipboard || !workspaceFolder?.handle) return;
+    const srcFile = clipboard.file;
+    if (!srcFile.handle || srcFile.handle.kind !== 'file') return;
+
+    try {
+      const srcName = srcFile.name;
+      const targetPath = targetParentDirPath ? `${targetParentDirPath}/${srcName}` : srcName;
+
+      const fileData = await readBlobFileHandle(srcFile.handle as FileSystemFileHandle);
+      const content = await fileData.text();
+      await createWorkspaceFile(workspaceFolder.handle, targetPath, content);
+
+      if (clipboard.operation === 'cut') {
+        await deleteWorkspaceFileOrFolder(workspaceFolder.handle, srcFile.path || srcFile.name);
+        setClipboard(null);
+        setCutItemKey(null);
+      }
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to paste item:', err);
+    }
+  };
+
+  const handleStartRenameItem = (item: UnifiedPaperItem) => {
+    setEditingFileKey(item.fileBase);
+    setFileRenameDraft(item.title);
+  };
+
+  const handleDuplicate = async (item: UnifiedPaperItem) => {
+    if (!workspaceFolder?.handle) return;
+    const targetFile = item.rawFile || item.mdFile || item.pdfFile;
+    if (!targetFile || !targetFile.handle || targetFile.handle.kind !== 'file') return;
+
+    try {
+      const name = targetFile.name;
+      const dotIdx = name.lastIndexOf('.');
+      const baseName = dotIdx !== -1 ? name.slice(0, dotIdx) : name;
+      const ext = dotIdx !== -1 ? name.slice(dotIdx) : '';
+      const newName = `${baseName}_copy${ext}`;
+
+      const rawPath = targetFile.path || targetFile.name;
+      const parts = rawPath.replace(/\\/g, '/').split('/');
+      parts.pop();
+      const parentDir = parts.join('/');
+      const destPath = parentDir ? `${parentDir}/${newName}` : newName;
+
+      const file = await readBlobFileHandle(targetFile.handle as FileSystemFileHandle);
+      const text = await file.text();
+      await createWorkspaceFile(workspaceFolder.handle, destPath, text);
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to duplicate file:', err);
+    }
+  };
+
+  const handleDeleteItem = async (item: UnifiedPaperItem) => {
+    if (!workspaceFolder?.handle) return;
+    if (!item.isOther) {
+      setPaperToDelete(item);
+    } else {
+      const targetPath = item.rawFile?.path || item.title;
+      const isConfirmed = window.confirm(`Permanently delete "${item.title}" from disk?`);
+      if (isConfirmed) {
+        try {
+          await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath);
+          onRefreshFolder?.();
+        } catch (err) {
+          console.error('Failed to delete file/folder:', err);
+        }
+      }
+    }
+  };
+
+  const handleCopyPath = (item: UnifiedPaperItem) => {
+    const targetPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || item.title;
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(targetPath);
+    }
+  };
+
+  const handleAskAgent = (item: UnifiedPaperItem) => {
+    const targetPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || item.title;
+    window.dispatchEvent(
+      new CustomEvent('litsift-ask-agent-file', {
+        detail: {
+          fileName: item.title,
+          path: targetPath,
+          isPaper: !item.isOther,
+        },
+      })
+    );
+  };
+
+  const handleConfirmDeletePaper = async (options: { removeFromGrid: boolean } = { removeFromGrid: true }) => {
+    if (!workspaceFolder?.handle || !paperToDelete) return;
+    try {
+      const targetPath = paperToDelete.pdfFile?.path || paperToDelete.mdFile?.path || paperToDelete.title;
+      await deletePaperWithCascade(workspaceFolder.handle, targetPath);
+      window.dispatchEvent(
+        new CustomEvent('litsift-paper-deleted', {
+          detail: { fileBase: paperToDelete.fileBase, removeFromGrid: options.removeFromGrid },
+        })
+      );
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to delete paper:', err);
+    } finally {
+      setPaperToDelete(null);
+    }
+  };
+
   const handleStartRename = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (workspaceFolder) {
@@ -454,7 +668,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             ) : (
               /* Case B: Folder Is Opened */
               <div>
-                <div className="flex items-center justify-between px-2 py-1 text-[#cccccc] font-bold text-[11px] hover:bg-[#2a2d2e] select-none uppercase tracking-wide group">
+                <div 
+                  onContextMenu={(e) => handleContextMenu(e, null)}
+                  className="flex items-center justify-between px-2 py-1 text-[#cccccc] font-bold text-[11px] hover:bg-[#2a2d2e] select-none uppercase tracking-wide group"
+                >
                   {isEditingName ? (
                     <div className="flex items-center space-x-1 flex-1 py-0.5" onClick={(e) => e.stopPropagation()}>
                       <input
@@ -529,10 +746,58 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 </div>
 
                 {isWorkspaceFolderOpen && (
-                  <div className="pl-3 pr-2 space-y-0.5">
-                    {unifiedItems.length === 0 ? (
+                  <div 
+                    onContextMenu={(e) => handleContextMenu(e, null)}
+                    className="pl-3 pr-2 space-y-0.5 min-h-[40px]"
+                  >
+                    {/* Inline Creation Input */}
+                    {creatingItem && (
+                      <div 
+                        className="flex items-center px-2 py-1 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {creatingItem.type === 'file' ? (
+                          <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                        ) : (
+                          <Folder className="w-3.5 h-3.5 mr-2 text-[#e5c07b] flex-shrink-0" />
+                        )}
+                        <input
+                          type="text"
+                          autoFocus
+                          value={newItemDraft}
+                          placeholder={creatingItem.type === 'file' ? 'filename.txt' : 'folder_name'}
+                          onChange={(e) => setNewItemDraft(e.target.value)}
+                          onKeyDown={async (e) => {
+                            if (e.key === 'Enter') {
+                              await handleSaveCreate();
+                            } else if (e.key === 'Escape') {
+                              setCreatingItem(null);
+                              setNewItemDraft('');
+                            }
+                          }}
+                          onBlur={async () => {
+                            if (newItemDraft.trim()) {
+                              await handleSaveCreate();
+                            } else {
+                              setCreatingItem(null);
+                              setNewItemDraft('');
+                            }
+                          }}
+                          className="bg-transparent border-0 text-xs text-white focus:outline-none flex-1 min-w-0"
+                        />
+                        <button
+                          onClick={handleSaveCreate}
+                          className="text-[#38bdf8] hover:text-white p-0.5"
+                          title="Create"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {unifiedItems.length === 0 && !creatingItem ? (
                       <div className="pl-4 py-2 text-[11px] text-[#858585] italic">
-                        Folder is empty
+                        Folder is empty. Right-click to create files or folders.
                       </div>
                     ) : (
                       unifiedItems.map((item) => {
@@ -548,13 +813,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                         const isLoadingThisToc = loadingTocFile === formatKey;
                         const isEditingThisItem = editingFileKey === item.fileBase;
                         const isPaper = !item.isOther;
+                        const isCut = cutItemKey === item.fileBase || cutItemKey === item.id;
 
                         return (
                           <div key={item.id} className="flex flex-col">
                             <div 
                               onClick={() => !isEditingThisItem && handleItemClick(item)}
+                              onContextMenu={(e) => handleContextMenu(e, item)}
                               className={`flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group transition-colors ${
                                 isExpanded ? 'bg-[#252526]/80 text-white' : ''
+                              } ${
+                                isCut ? 'opacity-40' : ''
                               }`}
                             >
                               {isPaper && !isEditingThisItem && (
@@ -824,6 +1093,36 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* Explorer Right-Click Context Menu */}
+      {contextMenu && (
+        <ExplorerContextMenu
+          position={contextMenu}
+          clipboard={clipboard}
+          onClose={() => setContextMenu(null)}
+          onNewFile={(parentDir) => handleStartCreate('file', parentDir)}
+          onNewFolder={(parentDir) => handleStartCreate('folder', parentDir)}
+          onCut={handleCut}
+          onCopy={handleCopy}
+          onPaste={handlePaste}
+          onRename={handleStartRenameItem}
+          onDuplicate={handleDuplicate}
+          onDelete={handleDeleteItem}
+          onCopyPath={handleCopyPath}
+          onAskAgent={handleAskAgent}
+        />
+      )}
+
+      {/* Delete Paper Cascade Confirmation Modal */}
+      {paperToDelete && (
+        <DeletePaperModal
+          isOpen={true}
+          paperTitle={paperToDelete.title}
+          paperFileBase={paperToDelete.fileBase}
+          onClose={() => setPaperToDelete(null)}
+          onConfirmDelete={handleConfirmDeletePaper}
+        />
       )}
     </div>
   );
