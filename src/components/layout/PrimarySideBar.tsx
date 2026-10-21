@@ -629,7 +629,14 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       </div>
 
       {/* Side Bar Body */}
-      <div className="flex-1 overflow-y-auto text-xs py-1">
+      <div 
+        className="flex-1 overflow-y-auto text-xs py-1"
+        onContextMenu={(e) => {
+          if (activeView === 'explorer' && workspaceFolder) {
+            handleContextMenu(e, null);
+          }
+        }}
+      >
         {activeView === 'explorer' && (
           <>
             {/* Case A: No Folder Opened */}
