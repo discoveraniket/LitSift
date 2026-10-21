@@ -15,7 +15,7 @@ Researchers and AI agents co-author project documents (synthesis reports, screen
 
 ## 3. Invariants & Rules
 1. **Minimal UI Clutter**: Explorer header retains only workspace title, rename, and refresh. New File and New Folder actions live exclusively in the right-click context menu.
-2. **Default Extension**: When creating a new file without an extension, default to `.txt`. If the user or agent specifies an extension (e.g., `synthesis.md`, `criteria.json`), honor the explicit extension.
+2. **Default Extension**: When creating a new file without an extension, human user creation defaults to `.txt`, while AI agent creation defaults to `.md` (structured markdown). If the user or agent specifies an explicit extension (e.g., `synthesis.md`, `criteria.json`, `data.csv`), honor the explicit extension.
 3. **Safe File Handling**: Agent and user cannot delete root workspace directories or the hidden `.litsift/` internal directory through general file tools. Academic paper deletion continues to follow the cascade deletion modal.
 4. **Non-Destructive Co-Authoring**: The agent can read existing user notes and append findings or write new synthesis files without overwriting unrelated user files.
 5. **Real-time Event Synchronization**: Whenever a file or folder is created or modified by user or agent, dispatches `litsift-workspace-file-changed` to automatically refresh the Explorer tree and update any open editor tabs.

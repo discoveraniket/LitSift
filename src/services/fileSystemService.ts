@@ -644,3 +644,220 @@ export async function deletePaperWithCascade(
     };
   }
 }
+
+/* ========================================================================= */
+/* Phase 65: In-App Collaborative File & Folder Operations                    */
+/* ========================================================================= */
+
+export const WORKSPACE_FILE_CHANGED_EVENT = 'litsift-workspace-file-changed';
+
+export interface WorkspaceFileChangeDetail {
+  action: 'create' | 'write' | 'delete' | 'rename';
+  path: string;
+  isDir?: boolean;
+}
+
+export function notifyWorkspaceFileChanged(detail: WorkspaceFileChangeDetail): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(WORKSPACE_FILE_CHANGED_EVENT, { detail }));
+  }
+}
+
+/**
+ * Resolves or creates a nested sub-directory path relative to root directory handle.
+ */
+export async function resolveDirectoryPath(
+  rootDirHandle: FileSystemDirectoryHandle,
+  relativeDir: string,
+  create = false
+): Promise<FileSystemDirectoryHandle> {
+  const normalized = relativeDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!normalized) return rootDirHandle;
+
+  const parts = normalized.split('/').filter(Boolean);
+  let currentDir = rootDirHandle;
+
+  for (const part of parts) {
+    currentDir = await currentDir.getDirectoryHandle(part, { create });
+  }
+
+  return currentDir;
+}
+
+export interface CreateWorkspaceFileOptions {
+  defaultExtension?: '.txt' | '.md' | string;
+  overwrite?: boolean;
+}
+
+/**
+ * Creates a new file on disk within the workspace folder.
+ * Defaults to `.txt` for human creation unless an extension is provided, or `.md` if requested by agent.
+ */
+export async function createWorkspaceFile(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  relativePath: string,
+  content = '',
+  options?: CreateWorkspaceFileOptions
+): Promise<{
+  handle: FileSystemFileHandle;
+  relativePath: string;
+  name: string;
+}> {
+  await verifyHandlePermission(workspaceDirHandle, true, false);
+
+  let cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
+  if (!cleanPath) {
+    throw new Error('File path cannot be empty.');
+  }
+
+  // Ensure default extension if none provided
+  const lastSlash = cleanPath.lastIndexOf('/');
+  const rawFileName = lastSlash === -1 ? cleanPath : cleanPath.slice(lastSlash + 1);
+  const dirPart = lastSlash === -1 ? '' : cleanPath.slice(0, lastSlash);
+
+  let finalFileName = rawFileName;
+  if (!finalFileName.includes('.')) {
+    const ext = options?.defaultExtension || '.txt';
+    finalFileName = `${finalFileName}${ext.startsWith('.') ? ext : `.${ext}`}`;
+  }
+
+  const finalRelativePath = dirPart ? `${dirPart}/${finalFileName}` : finalFileName;
+  const targetDir = await resolveDirectoryPath(workspaceDirHandle, dirPart, true);
+
+  const fileHandle = await targetDir.getFileHandle(finalFileName, { create: true });
+
+  // Write initial content
+  if (content !== undefined) {
+    await writeWorkspaceFileContent(fileHandle, content);
+  }
+
+  notifyWorkspaceFileChanged({
+    action: 'create',
+    path: finalRelativePath,
+    isDir: false,
+  });
+
+  return {
+    handle: fileHandle,
+    relativePath: finalRelativePath,
+    name: finalFileName,
+  };
+}
+
+/**
+ * Creates a new directory on disk within the workspace folder.
+ */
+export async function createWorkspaceFolder(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  relativeDirPath: string
+): Promise<{
+  handle: FileSystemDirectoryHandle;
+  relativePath: string;
+  name: string;
+}> {
+  await verifyHandlePermission(workspaceDirHandle, true, false);
+
+  const cleanPath = relativeDirPath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  if (!cleanPath) {
+    throw new Error('Folder path cannot be empty.');
+  }
+
+  const parts = cleanPath.split('/').filter(Boolean);
+  const folderName = parts[parts.length - 1];
+
+  const handle = await resolveDirectoryPath(workspaceDirHandle, cleanPath, true);
+
+  notifyWorkspaceFileChanged({
+    action: 'create',
+    path: cleanPath,
+    isDir: true,
+  });
+
+  return {
+    handle,
+    relativePath: cleanPath,
+    name: folderName,
+  };
+}
+
+/**
+ * Writes text or markdown content to a FileSystemFileHandle.
+ */
+export async function writeWorkspaceFileContent(
+  fileHandle: FileSystemFileHandle,
+  content: string
+): Promise<void> {
+  const writable = await (fileHandle as any).createWritable();
+  await writable.write(content);
+  await writable.close();
+}
+
+/**
+ * Deletes a file or directory from the workspace.
+ * Safeguards: blocks root, `.litsift`, `litsift.json`, `.git`.
+ */
+export async function deleteWorkspaceFileOrFolder(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  relativePath: string,
+  options?: { recursive?: boolean }
+): Promise<boolean> {
+  await verifyHandlePermission(workspaceDirHandle, true, false);
+
+  const cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  if (!cleanPath) {
+    throw new Error('Cannot delete root workspace directory.');
+  }
+
+  const lower = cleanPath.toLowerCase();
+  if (lower === 'litsift.json' || lower.startsWith('.litsift') || lower.startsWith('.git')) {
+    throw new Error(`Deletion of protected system file "${cleanPath}" is forbidden.`);
+  }
+
+  const parts = cleanPath.split('/').filter(Boolean);
+  const targetName = parts.pop()!;
+  const parentDirPath = parts.join('/');
+
+  const parentDir = await resolveDirectoryPath(workspaceDirHandle, parentDirPath, false);
+  await (parentDir as any).removeEntry(targetName, { recursive: options?.recursive ?? true });
+
+  notifyWorkspaceFileChanged({
+    action: 'delete',
+    path: cleanPath,
+  });
+
+  return true;
+}
+
+/**
+ * Renames a non-paper workspace file or folder.
+ */
+export async function renameWorkspaceFileOrFolder(
+  workspaceDirHandle: FileSystemDirectoryHandle,
+  oldRelativePath: string,
+  newName: string
+): Promise<FileSystemFileHandle | FileSystemDirectoryHandle> {
+  await verifyHandlePermission(workspaceDirHandle, true, false);
+
+  const cleanOldPath = oldRelativePath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  const cleanNewName = newName.trim();
+
+  if (!cleanOldPath || !cleanNewName) {
+    throw new Error('Invalid path or new name provided.');
+  }
+
+  const parts = cleanOldPath.split('/').filter(Boolean);
+  const oldName = parts.pop()!;
+  const parentDirPath = parts.join('/');
+
+  const parentDir = await resolveDirectoryPath(workspaceDirHandle, parentDirPath, false);
+  const updatedHandle = await renameFileHandle(parentDir, oldName, cleanNewName);
+
+  const newRelativePath = parentDirPath ? `${parentDirPath}/${cleanNewName}` : cleanNewName;
+
+  notifyWorkspaceFileChanged({
+    action: 'rename',
+    path: newRelativePath,
+  });
+
+  return updatedHandle;
+}
