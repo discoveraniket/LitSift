@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AgentTurn } from '../../types/chat';
-import { ToolExecutionBadge } from './ToolExecutionBadge';
+import { ToolGroupDisclosure } from './ToolGroupDisclosure';
 import { ReasoningDisclosure } from './ReasoningDisclosure';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import { FollowUpChipsGroup } from './FollowUpChipsGroup';
@@ -28,13 +28,12 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
 
   return (
     <div className="group/turn flex flex-col py-2.5 transition-colors relative text-xs leading-relaxed font-sans">
-      {/* 1. Tool Execution Badge */}
+      {/* 1. Tool Group Disclosure (Collapsible & Minimalist, matching ReasoningDisclosure) */}
       {turn.toolSteps && turn.toolSteps.length > 0 && (
-        <div className="space-y-1">
-          {turn.toolSteps.map((tool) => (
-            <ToolExecutionBadge key={tool.id} tool={tool} />
-          ))}
-        </div>
+        <ToolGroupDisclosure
+          toolSteps={turn.toolSteps}
+          isStreaming={turn.status === 'streaming'}
+        />
       )}
 
       {/* 2. Reasoning Disclosure */}
