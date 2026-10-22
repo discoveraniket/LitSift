@@ -192,6 +192,8 @@ export async function runAgentLoop(
   const loopStartTime = performance.now();
   let firstTokenTimeMs: number | undefined;
   let cumulativeOutputTokens = 0;
+  let cumulativeActiveGenMs = 0;
+  let cumulativeReasoningTokens = 0;
   let latestContextTokens: number | undefined;
   let latestCachedTokens: number | undefined;
   let latestMetrics: PerformanceMetrics | undefined;
@@ -199,16 +201,18 @@ export async function runAgentLoop(
   const computeAggregatedMetrics = (): PerformanceMetrics => {
     const overallTotalTimeMs = Math.round(performance.now() - loopStartTime);
     const ttftMs = firstTokenTimeMs ?? latestMetrics?.ttftMs ?? overallTotalTimeMs;
-    const totalSec = overallTotalTimeMs / 1000;
+    const activeGenSec = cumulativeActiveGenMs > 50 ? cumulativeActiveGenMs / 1000 : overallTotalTimeMs / 1000;
     const tokensPerSec =
-      cumulativeOutputTokens > 0 && totalSec > 0.05
-        ? Math.round((cumulativeOutputTokens / totalSec) * 10) / 10
+      cumulativeOutputTokens > 0 && activeGenSec > 0.05
+        ? Math.round((cumulativeOutputTokens / activeGenSec) * 10) / 10
         : latestMetrics?.tokensPerSec;
 
     return {
       ttftMs,
       totalTimeMs: overallTotalTimeMs,
       tokensPerSec,
+      activeGenMs: cumulativeActiveGenMs,
+      reasoningTokens: cumulativeReasoningTokens > 0 ? cumulativeReasoningTokens : undefined,
       contextTokens: latestContextTokens ?? latestMetrics?.contextTokens,
       cachedTokens: latestCachedTokens ?? latestMetrics?.cachedTokens,
       outputTokens: cumulativeOutputTokens > 0 ? cumulativeOutputTokens : latestMetrics?.outputTokens,
@@ -359,6 +363,15 @@ export async function runAgentLoop(
       if (stepResponse.metrics.cachedTokens !== undefined) {
         latestCachedTokens = stepResponse.metrics.cachedTokens;
       }
+      if (stepResponse.metrics.reasoningTokens) {
+        cumulativeReasoningTokens += stepResponse.metrics.reasoningTokens;
+      }
+      const stepGenMs = stepResponse.metrics.activeGenMs ?? (
+        stepResponse.metrics.totalTimeMs && stepResponse.metrics.ttftMs !== undefined
+          ? Math.max(0, stepResponse.metrics.totalTimeMs - stepResponse.metrics.ttftMs)
+          : stepResponse.metrics.totalTimeMs || 0
+      );
+      cumulativeActiveGenMs += stepGenMs;
     }
 
     // Flush any remaining content that wasn't dispatched during chunk streaming
@@ -448,14 +461,59 @@ export async function runAgentLoop(
         invocation: toolCall as ToolCallInvocation,
       });
 
+      let subAgentThinkingStarted = false;
       const startTime = performance.now();
       const execResult = await executeToolCall(
         toolCall.id,
         toolCall.name,
         toolCall.args,
-        options.context
+        {
+          ...options.context,
+          model: options.model,
+          apiKey: options.apiKey,
+          endpointUrl: options.endpointUrl,
+          signal: options.signal,
+          onThinking: (chunk: string) => {
+            if (!subAgentThinkingStarted) {
+              subAgentThinkingStarted = true;
+              accumulatedThinking += (accumulatedThinking ? '\n\n' : '') + ':::subagent\n';
+            }
+            accumulatedThinking += chunk;
+            options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
+          },
+        }
       );
+      if (subAgentThinkingStarted) {
+        accumulatedThinking += '\n:::\n';
+        options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
+      }
       const elapsed = Math.round(performance.now() - startTime);
+
+      // Roll up sub-agent execution metrics into the turn's aggregated performance
+      if (execResult.result && typeof execResult.result === 'object') {
+        const resObj = execResult.result as Record<string, unknown>;
+        if (resObj.metrics && typeof resObj.metrics === 'object') {
+          const m = resObj.metrics as PerformanceMetrics;
+          if (m.outputTokens) {
+            cumulativeOutputTokens += m.outputTokens;
+          }
+          if (m.contextTokens && (!latestContextTokens || m.contextTokens > latestContextTokens)) {
+            latestContextTokens = m.contextTokens;
+          }
+          if (m.cachedTokens) {
+            latestCachedTokens = (latestCachedTokens || 0) + m.cachedTokens;
+          }
+          if (m.reasoningTokens) {
+            cumulativeReasoningTokens += m.reasoningTokens;
+          }
+          const subGenMs = m.activeGenMs ?? (
+            m.totalTimeMs && m.ttftMs !== undefined
+              ? Math.max(0, m.totalTimeMs - m.ttftMs)
+              : m.totalTimeMs || elapsed
+          );
+          cumulativeActiveGenMs += subGenMs;
+        }
+      }
 
       toolStep.status = execResult.success ? 'completed' : 'error';
       toolStep.durationText = `${elapsed}ms`;

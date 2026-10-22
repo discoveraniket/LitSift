@@ -23,7 +23,8 @@ Operational Directives:
   const toolNames = tools.map((t) => t.name).join(', ');
   return `${base}
 - Batch Execution: Minimize unnecessary roundtrips. When multiple tools or actions are required, execute them in parallel or batch where appropriate.
-- Active Tools Available: [${toolNames}]. Only invoke tools that are explicitly defined in the function declaration schema.`;
+- Active Tools Available: [${toolNames}]. Only invoke tools that are explicitly defined in the function declaration schema.
+- Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly.`;
 }
 
 export const FRONTIER_DENSE_SYSTEM_PROMPT = buildFrontierSystemPrompt([]);

@@ -5,6 +5,9 @@ export interface PerformanceMetrics {
   ttftMs?: number;        // Time To First Token in ms
   totalTimeMs?: number;   // Total generation duration in ms
   tokensPerSec?: number;  // Generation speed in tokens/sec
+  activeGenMs?: number;   // Cumulative pure token generation duration excluding network/prefill
+  reasoningTokens?: number; // Thinking / reasoning tokens generated
+  prefillTokensPerSec?: number; // Context prefill throughput
   contextTokens?: number; // Input prompt context size estimation
   cachedTokens?: number;  // Prompt tokens served from cache
   outputTokens?: number;  // Generated output token count estimation

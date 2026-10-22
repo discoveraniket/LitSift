@@ -20,6 +20,16 @@ import {
   isMetadataColumn,
 } from '../../utils/gridOperations';
 import type { ProvenanceAnchor } from '../../services/provenanceService';
+import {
+  loadSchemaContract,
+  saveSchemaContract,
+  clearSchemaContract,
+  inferContractFromColumns,
+  describeContract,
+} from '../../services/schemaContractService';
+import { runExtractionSubAgent } from '../extractionSubAgent';
+import { readOrCreateWorkspaceManifest, readTextFileHandle } from '../../services/fileSystemService';
+import { getPaperFileBase } from '../../utils/paperReaderUtils';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -245,7 +255,7 @@ export const gridInsertRowsTool: AgentTool = {
   definition: {
     name: 'grid_insert_rows',
     description:
-      'Inserts one or more observation rows into the active data grid. Provenance metadata (Article DOI and Paper Title) is automatically attached. Each observation row MUST include provenance citation grounding (section, pageNumber, and exact supporting quote from the document). If exact reference is not possible, state the reason in quote (e.g. "Calculated from Table 2 ratio").',
+      'Inserts one or more observation rows into the active data grid. NOTE: For structured paper-to-table data extraction, ALWAYS prefer using extract_structured_rows instead. Use grid_insert_rows only for user-directed manual row additions or ad-hoc entries. Provenance metadata (Article DOI and Paper Title) is automatically attached. Each observation row MUST include provenance citation grounding (section, pageNumber, and exact supporting quote from the document). If exact reference is not possible, state the reason in quote (e.g. "Calculated from Table 2 ratio").',
     parameters: {
       type: 'object',
       properties: {
@@ -308,9 +318,23 @@ export const gridInsertRowsTool: AgentTool = {
   execute: async (args, context) => {
     try {
       const state = loadActiveGridState();
-      const inputRows = Array.isArray(args.rows) ? args.rows : [];
+      let inputRows = args.rows;
 
-      if (inputRows.length === 0) {
+      // Defensive parsing for models that stringify JSON array arguments
+      if (typeof inputRows === 'string') {
+        try {
+          inputRows = JSON.parse(inputRows);
+        } catch {
+          // Keep as string if parsing fails
+        }
+      }
+
+      // If model passed a single observation object instead of an array, wrap it
+      if (inputRows && typeof inputRows === 'object' && !Array.isArray(inputRows)) {
+        inputRows = [inputRows];
+      }
+
+      if (!Array.isArray(inputRows) || inputRows.length === 0) {
         return {
           success: false,
           error: 'Missing or empty parameter "rows". Please provide an array of observation objects to insert.',
@@ -1267,7 +1291,210 @@ export const gridDeleteColumnsTool: AgentTool = {
 };
 
 /**
- * All 11 Data Grid & Tabular Extraction tools for registration.
+ * 12. extract_structured_rows
+ * Delegates multi-row structured extraction to the Extraction Sub-Agent.
+ * Infers row structure automatically from grid column order (left-to-right
+ * primacy convention). No domain-specific configuration required.
+ */
+export const extractStructuredRowsTool: AgentTool = {
+  definition: {
+    name: 'extract_structured_rows',
+    description:
+      'PRIMARY TOOL for extracting multi-row structured data from a research paper into the active grid using the Schema Contract inferred from column order. ' +
+      'Handles one-to-many row relationships (e.g. one entity tested against multiple conditions), ' +
+      'noise filtering (only rows with actual reported data), and entity vs. interaction column scoping. ' +
+      'ALWAYS invoke this tool directly whenever asked to extract paper data or populate the grid table, rather than reading sections and inserting manually.',
+    parameters: {
+      type: 'object',
+      properties: {
+        paperId: {
+          type: 'string',
+          description: 'Paper ID, DOI, or title to extract from. Defaults to the active paper if omitted.',
+        },
+        resetContract: {
+          type: 'boolean',
+          description:
+            'Set true to re-infer the row structure from the current column layout, ignoring any previously saved contract. ' +
+            'Use this when columns have been reordered, added, or removed since the last extraction.',
+        },
+      },
+      required: [],
+    },
+  },
+  execute: async (args, context) => {
+    try {
+      // 1. Load grid schema (preserves left-to-right column order)
+      const gridState = loadActiveGridState();
+
+      if (gridState.columns.length === 0) {
+        return {
+          success: false,
+          error: 'The active grid has no columns defined. Please add columns to the grid before extracting data.',
+        };
+      }
+
+      // 2. Resolve or infer Schema Contract
+      const shouldReset = Boolean(args.resetContract);
+      if (shouldReset) clearSchemaContract();
+
+      let contract = loadSchemaContract();
+      if (!contract) {
+        contract = inferContractFromColumns(gridState.columns);
+        // Contract will be saved after successful extraction
+      }
+
+      if (contract.allColumns.length === 0) {
+        return {
+          success: false,
+          error: 'No extractable columns found in the grid (all columns are metadata). Please add data columns first.',
+        };
+      }
+
+      // 3. Load paper text
+      const handle = context?.workspaceDirHandle;
+      if (!handle) {
+        return {
+          success: false,
+          error: 'No active workspace directory is open. Please open a workspace folder first.',
+        };
+      }
+
+      // Resolve paper from paperId arg or active paper context
+      const rawPaperId = typeof args.paperId === 'string' ? args.paperId.trim() : '';
+      const activeCtx = context?.activePaperContext;
+
+      let paperDoi = '';
+      let paperTitle = '';
+      let paperBase = '';
+      let paperText = '';
+
+      try {
+        const manifest = await readOrCreateWorkspaceManifest(handle);
+        const papers = Object.values(manifest.papers || {});
+        const queryLower = rawPaperId.toLowerCase();
+
+        let resolved = rawPaperId
+          ? papers.find(
+              (p) =>
+                (p.doi && p.doi.toLowerCase() === queryLower) ||
+                (p.title && p.title.toLowerCase().includes(queryLower)) ||
+                (p.id && p.id.toLowerCase() === queryLower)
+            )
+          : undefined;
+
+        // Active tab fallback
+        if (!resolved && activeCtx) {
+          resolved = papers.find(
+            (p) =>
+              (activeCtx.doi && p.doi && p.doi.toLowerCase() === activeCtx.doi.toLowerCase()) ||
+              (activeCtx.fileBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeCtx.fileBase.toLowerCase())
+          );
+        }
+
+        if (!resolved && !rawPaperId && activeCtx?.fileBase) {
+          // Synthetic entry for a paper open but not yet in manifest
+          paperDoi = activeCtx.doi || '';
+          paperTitle = activeCtx.title || activeCtx.fileBase;
+        } else if (resolved) {
+          paperDoi = resolved.doi || '';
+          paperTitle = resolved.title || resolved.id;
+        } else {
+          const candidates = papers.map((p) => p.title || p.id).slice(0, 5);
+          return {
+            success: false,
+            error: `Paper "${rawPaperId || '(active)'}" was not found in the workspace.${candidates.length > 0 ? ` Available: [${candidates.join(', ')}]` : ''}`,
+          };
+        }
+
+        // Load markdown text (try .litsift/llm/ first, then markdown/, then papers/)
+        paperBase = resolved
+          ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
+          : (activeCtx?.fileBase || '');
+
+        // Attempt to load .litsift/llm/{base}.llm.txt
+        try {
+          const litsiftDir = await handle.getDirectoryHandle('.litsift');
+          const llmDir = await litsiftDir.getDirectoryHandle('llm');
+          const fh = await llmDir.getFileHandle(`${paperBase}.llm.txt`);
+          paperText = await readTextFileHandle(fh);
+        } catch {
+          // Fallback to markdown/
+          try {
+            const mdDir = await handle.getDirectoryHandle('markdown');
+            const fh = await mdDir.getFileHandle(`${paperBase}.md`);
+            paperText = await readTextFileHandle(fh);
+          } catch {
+            // Fallback to papers/
+            try {
+              const papersDir = await handle.getDirectoryHandle('papers');
+              const fh = await papersDir.getFileHandle(`${paperBase}.md`);
+              paperText = await readTextFileHandle(fh);
+            } catch {
+              return {
+                success: false,
+                error: `Could not load text for paper "${paperTitle}". Ensure the paper has been processed and its markdown file exists in the workspace.`,
+              };
+            }
+          }
+        }
+      } catch (err: unknown) {
+        return {
+          success: false,
+          error: `Failed to load paper: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+
+      if (!paperText || paperText.trim().length < 100) {
+        return {
+          success: false,
+          error: `The paper text for "${paperTitle}" appears to be empty or too short. Please ensure the paper has been fully processed.`,
+        };
+      }
+
+      // 4. Run the extraction sub-agent
+      const result = await runExtractionSubAgent({
+        paperText,
+        paperDoi,
+        paperTitle,
+        paperFileBase: paperBase,
+        contract,
+        apiKey: (args._apiKey as string | undefined) || (context?.apiKey as string | undefined),
+        endpointUrl: (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined),
+        model: (args._model as string | undefined) || (context?.model as string | undefined),
+        signal: context?.signal as AbortSignal | undefined,
+        onThinking: context?.onThinking as ((delta: string) => void) | undefined,
+      });
+
+      // 5. Save contract on success (persist for future papers)
+      if (result.success) {
+        saveSchemaContract(contract);
+      }
+
+      // 6. Return structured summary for the orchestrator to narrate
+      return {
+        success: result.success,
+        rowKeyDescription: result.rowKeyDescription,
+        contractInferred: describeContract(contract),
+        entityLevelColumns: contract.entityLevelColumns,
+        interactionLevelColumns: contract.interactionLevelColumns,
+        insertedCount: result.insertedCount,
+        skippedDuplicates: result.skippedCount,
+        retries: result.retries,
+        paper: { doi: paperDoi, title: paperTitle },
+        metrics: result.metrics,
+        ...(result.errorSummary ? { errorSummary: result.errorSummary } : {}),
+      };
+    } catch (err: unknown) {
+      return {
+        success: false,
+        error: `Extraction failed: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  },
+};
+
+/**
+ * All 12 Data Grid & Tabular Extraction tools for registration.
  */
 export const GRID_TOOLS: AgentTool[] = [
   gridGetSchemaTool,
@@ -1281,4 +1508,5 @@ export const GRID_TOOLS: AgentTool[] = [
   gridMergeRowsTool,
   gridMergeColumnsTool,
   gridDeleteColumnsTool,
+  extractStructuredRowsTool,
 ];

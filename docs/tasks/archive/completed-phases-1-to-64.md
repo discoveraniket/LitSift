@@ -437,3 +437,10 @@
 - [x] Task 65.3: Build `WorkspaceDocumentEditor.tsx` in `src/components/editor/` with Live Edit / Preview single-button toggle, Split View inside `...` menu, Ctrl+S & debounced auto-save, and dirty indicator (`●`).
 - [x] Task 65.4: Implement agent collaborative tools in `src/agent/tools/workspaceTools.ts` (`workspace_create_file`, `workspace_write_file`, `workspace_append_file`, `workspace_create_folder`, `workspace_delete_file`) with real-time UI synchronization.
 - [x] Task 65.5: Wire `WorkspaceDocumentEditor` into `EditorArea.tsx`, verify human-agent co-authoring end-to-end, and run production build (`tsc -b && vite build`).
+
+## Phase 65.1: Citation Grounding, Unified Turn Metrics & Extraction Priority
+- [x] Task 65.1.1: Implement Unified Turn Performance Metrics: capture sub-agent token metrics in `src/agent/extractionSubAgent.ts`, forward via `src/agent/tools/gridTools.ts`, and roll up into `cumulativeOutputTokens` / `cumulativeActiveGenMs` in `src/agent/loop/agentLoop.ts`.
+- [x] Task 65.1.2: Enforce agent tool priority for `extract_structured_rows` in `LocalIterativeStrategy.ts` and `FrontierDenseStrategy.ts`, and add defensive JSON string parsing in `grid_insert_rows` (`gridTools.ts`).
+- [x] Task 65.1.3: Fix Document Provenance Tab Navigation: populate `fileBase` in `extractionSubAgent.ts` and enhance `useEditorTabs.ts` to auto-open target tabs via manifest DOI lookup when not yet open.
+- [x] Task 65.1.4: Fix line-level scrolling and span highlighting: replace `tokenJaccard` with `tokenOverlap` in `PdfReaderView.tsx`, eliminate stopword false matches, and fix element bounding box positioning in `MarkdownReaderView.tsx`.
+- [x] Task 65.1.5: Run type checks (`npx tsc -b --noEmit`) and production build (`npm run build`) to verify zero regressions.

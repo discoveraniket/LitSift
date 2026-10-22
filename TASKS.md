@@ -1,12 +1,12 @@
 # LitSift2 Implementation Checklist
 
-> **Historical Archive**: All completed Phases 1–65 (298 tasks) are archived in [`docs/tasks/archive/completed-phases-1-to-64.md`](docs/tasks/archive/completed-phases-1-to-64.md).  
+> **Historical Archive**: All completed Phases 1–65.1 (303 tasks) are archived in [`docs/tasks/archive/completed-phases-1-to-64.md`](docs/tasks/archive/completed-phases-1-to-64.md).  
 > **Upcoming Roadmap**: Long-term items are tracked in [`docs/tasks/backlog.md`](docs/tasks/backlog.md).
 
 ---
 
-## Current Status: Milestone Complete (Phases 1–65)
-All foundation, workspace storage, reader, data grid, agent pipeline, typography systems, UI navigation (`ui_navigate`), DOI-only extraction architecture, modular workbench architecture (`App.tsx` refactoring), universal data grid Undo/Redo transaction stack, workspace paper deletion with cascade cleanup, advanced grid structural operations (selection, row splitting, column merging with modal, bulleted row merging), dedicated agent structural grid tools, real-time Agent Mutation Highlighting & Visual Diffs (subtle cell/row/column visual cues, hover tooltips showing previous values, and floating Accept/Reject buttons), Document Provenance Highlighting & Bi-directional Navigation (mandatory evidence citations, Option A hidden storage, compass navigation affordance, and 4-tier pulse-highlighting across Markdown and PDF readers), and Human-Agent Collaborative Artifacts & In-App File/Folder Management (minimalist right-click context menu, human `.txt` and agent `.md` defaults, `WorkspaceDocumentEditor` with Live/Preview toggle and Split View in `...` menu, debounced auto-save with `●` dirty tracking, and complete agent workspace file manipulation suite) are fully implemented and verified.
+## Current Status: Milestone Complete (Phases 1–65.1)
+All foundation, storage, reader, grid, agent loop, typography, provenance grounding, collaborative artifacts, Citation Grounding (line-level scrolling & highlighting across PDF/Markdown), Unified Turn Performance Metrics (sub-agent token aggregation without $t/s$ drop), and Agent Extraction Priority (`extract_structured_rows`) are fully implemented and verified.
 
 ---
 

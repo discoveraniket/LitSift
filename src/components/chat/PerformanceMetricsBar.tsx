@@ -87,7 +87,7 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ me
     metrics.ttftMs !== undefined ? `TTFT: ${metrics.ttftMs}ms` : null,
     metrics.totalTimeMs !== undefined ? `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s` : null,
     metrics.contextTokens !== undefined ? `${(metrics.cachedTokens ?? 0).toLocaleString()} cached` : null,
-    metrics.outputTokens !== undefined ? `Output: ${metrics.outputTokens.toLocaleString()} tokens` : null,
+    metrics.outputTokens !== undefined ? `Output: ${metrics.outputTokens.toLocaleString()} tokens${metrics.reasoningTokens ? ` (${metrics.reasoningTokens} reasoning)` : ''}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

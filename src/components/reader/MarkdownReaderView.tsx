@@ -292,8 +292,8 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
           if (!text) continue;
           const lowerText = text.toLowerCase();
 
-          // Substring match
-          if (lowerText.includes(cleanQuote) || cleanQuote.includes(lowerText)) {
+          // Substring match: only match if element contains quote, or if element text is substantial enough
+          if (lowerText.includes(cleanQuote) || (lowerText.length >= 25 && cleanQuote.includes(lowerText))) {
             bestElement = el as HTMLElement;
             bestScore = 1.0;
             break;
@@ -302,7 +302,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
           // Token overlap
           if (targetTokens.length > 0) {
             const elTokens = tokenize(text);
-            const score = tokenJaccard(targetTokens, elTokens);
+            const jaccard = tokenJaccard(targetTokens, elTokens);
+            const overlap = tokenOverlap(targetTokens, elTokens);
+            const score = Math.max(jaccard, overlap);
             if (score > bestScore && score >= 0.35) {
               bestScore = score;
               bestElement = el as HTMLElement;
@@ -333,20 +335,25 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
             (CSS as any).highlights.set('provenance-keyword', new (window as any).Highlight(kwRange));
           }
 
-          // Render Double Flash Glowing Box overlays
-          const containerRect = article.getBoundingClientRect();
-          const rects = kwRange.getClientRects();
-          for (let i = 0; i < rects.length; i++) {
-            const r = rects[i];
-            if (r.width === 0 || r.height === 0) continue;
-            const box = document.createElement('div');
-            box.className = 'litsift-provenance-flash-box';
-            box.style.left = `${r.left - containerRect.left + article.scrollLeft - 3}px`;
-            box.style.top = `${r.top - containerRect.top + article.scrollTop - 2}px`;
-            box.style.width = `${r.width + 6}px`;
-            box.style.height = `${r.height + 4}px`;
-            article.appendChild(box);
-          }
+          // Render Double Flash Glowing Box overlays after smooth scroll settles
+          setTimeout(() => {
+            if (!articleRef.current) return;
+            const articleEl = articleRef.current;
+            const containerRect = articleEl.getBoundingClientRect();
+            const rects = kwRange?.getClientRects();
+            if (!rects || rects.length === 0) return;
+            for (let i = 0; i < rects.length; i++) {
+              const r = rects[i];
+              if (r.width === 0 || r.height === 0) continue;
+              const box = document.createElement('div');
+              box.className = 'litsift-provenance-flash-box';
+              box.style.left = `${r.left - containerRect.left + articleEl.scrollLeft - 3}px`;
+              box.style.top = `${r.top - containerRect.top + articleEl.scrollTop - 2}px`;
+              box.style.width = `${r.width + 6}px`;
+              box.style.height = `${r.height + 4}px`;
+              articleEl.appendChild(box);
+            }
+          }, 350);
           return;
         }
 

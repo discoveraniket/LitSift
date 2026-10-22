@@ -11,7 +11,7 @@ import {
   ProvenanceNavigateEventDetail,
   normalizeText,
   tokenize,
-  tokenJaccard,
+  tokenOverlap,
 } from '../../services/provenanceService';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -391,7 +391,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               targetPage = p;
               break;
             }
-            if (tokens.length >= 3 && tokenJaccard(tokens, tokenize(pageStr)) > 0.4) {
+            if (tokens.length >= 3 && tokenOverlap(tokens, tokenize(pageStr)) >= 0.55) {
               targetPage = p;
               break;
             }
@@ -447,22 +447,54 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             return;
           }
 
-          // TIER 2: If keyword not possible, underline sentence spans (persistent until next cell)
-          const targetTokens = tokenize(quoteText);
+          // TIER 2: Underline sentence spans (persistent until next cell)
+          const targetTokens = tokenize(quoteText).filter((t) => t.length > 2);
           const cleanQuote = normalizeText(quoteText).toLowerCase();
-          const sentenceSpans: HTMLElement[] = [];
+          let sentenceSpans: HTMLElement[] = [];
 
+          // 1. Try finding contiguous spans where quote appears
+          let runningText = '';
+          const spanMappings: { span: HTMLElement; start: number; end: number }[] = [];
           for (const span of spans) {
-            const spanText = (span.textContent || '').trim().toLowerCase();
-            if (!spanText) continue;
+            const st = (span.textContent || '').trim();
+            if (st) {
+              const start = runningText.length;
+              runningText += (runningText ? ' ' : '') + st;
+              spanMappings.push({ span, start, end: runningText.length });
+            }
+          }
 
-            if (cleanQuote && (cleanQuote.includes(spanText) || spanText.includes(cleanQuote))) {
-              sentenceSpans.push(span);
-            } else if (targetTokens.length > 0) {
-              const spanTokens = tokenize(spanText);
-              if (spanTokens.some((t) => targetTokens.includes(t) && t.length > 2)) {
-                sentenceSpans.push(span);
+          const normRunning = normalizeText(runningText).toLowerCase();
+          const matchIdx = normRunning.indexOf(cleanQuote);
+          if (matchIdx !== -1) {
+            const matchEnd = matchIdx + cleanQuote.length;
+            sentenceSpans = spanMappings
+              .filter((m) => m.end >= matchIdx && m.start <= matchEnd)
+              .map((m) => m.span);
+          }
+
+          // 2. Fallback: find cluster of spans with the highest density of quote tokens
+          if (sentenceSpans.length === 0 && targetTokens.length >= 3) {
+            let bestWindow: HTMLElement[] = [];
+            let bestTokenMatches = 0;
+
+            for (let i = 0; i < spans.length; i++) {
+              const windowSpans: HTMLElement[] = [];
+              let combinedWindowText = '';
+              for (let j = i; j < Math.min(i + 6, spans.length); j++) {
+                windowSpans.push(spans[j]);
+                combinedWindowText += ' ' + (spans[j].textContent || '');
+                const windowTokens = tokenize(combinedWindowText);
+                const matched = targetTokens.filter((t) => windowTokens.includes(t)).length;
+                if (matched > bestTokenMatches && matched >= Math.min(3, targetTokens.length)) {
+                  bestTokenMatches = matched;
+                  bestWindow = [...windowSpans];
+                }
               }
+            }
+
+            if (bestTokenMatches >= 3 && bestWindow.length > 0) {
+              sentenceSpans = bestWindow;
             }
           }
 
@@ -477,8 +509,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             textLayerDiv.classList.add('litsift-provenance-para-box');
             textLayerDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
-        } else if (attempt < 5) {
-          setTimeout(() => tryHighlightSpans(attempt + 1), 200);
+        } else if (attempt < 15) {
+          setTimeout(() => tryHighlightSpans(attempt + 1), 250);
         }
       };
 

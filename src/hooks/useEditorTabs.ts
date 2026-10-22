@@ -13,6 +13,7 @@ import {
 import {
   PROVENANCE_NAVIGATE_EVENT,
   ProvenanceNavigateEventDetail,
+  provenanceService,
 } from '../services/provenanceService';
 
 export interface UseEditorTabsOptions {
@@ -343,7 +344,7 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       const anchor = customEvent.detail?.anchor;
       if (!anchor) return;
 
-      const targetTab = openTabs.find((t) => {
+      let targetTab = openTabs.find((t) => {
         const base = getPaperFileBase(t.path || t.title);
         if (anchor.fileBase && base.toLowerCase() === anchor.fileBase.toLowerCase()) return true;
         if (
@@ -355,6 +356,42 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         }
         return false;
       });
+
+      // If paper tab is not currently open, auto-open from workspace files
+      if (!targetTab && workspaceFolder?.files && anchor.fileBase) {
+        const cleanBase = anchor.fileBase.toLowerCase();
+        const matchedFile = workspaceFolder.files.find((f) => {
+          const fBase = getPaperFileBase(f.path || f.name).toLowerCase();
+          return fBase === cleanBase;
+        });
+
+        if (matchedFile && matchedFile.handle && matchedFile.handle.kind === 'file') {
+          const tabId = matchedFile.path || matchedFile.name;
+          const targetBase = getPaperFileBase(tabId);
+          const newTab: EditorTab = {
+            id: tabId,
+            title: matchedFile.name,
+            path: tabId,
+            handle: matchedFile.handle as FileSystemFileHandle,
+            content: '',
+          };
+          setOpenTabs((prev) => [...prev, newTab]);
+          setActiveTabId(tabId);
+          const targetFormat = (customEvent.detail?.targetFormat === 'pdf' || (anchor.pageNumber && !customEvent.detail?.targetFormat))
+            ? 'pdf'
+            : 'reading';
+
+          setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent('litsift-set-paper-format', {
+                detail: { tabId, fileBase: targetBase, format: targetFormat },
+              })
+            );
+            provenanceService.dispatchNavigateToProvenance(anchor, customEvent.detail?.targetFormat);
+          }, 150);
+          return;
+        }
+      }
 
       if (targetTab) {
         setActiveTabId(targetTab.id);
@@ -379,7 +416,7 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
     return () => {
       window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
     };
-  }, [openTabs]);
+  }, [openTabs, workspaceFolder]);
 
   return {
     openTabs,

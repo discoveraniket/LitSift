@@ -517,6 +517,7 @@ export async function sendChatMessageToOpenAiCompatible(
   let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
+  let apiReasoningTokens: number | undefined;
 
   const fallbackContextTokens = Math.round(
     openAiMessages.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
@@ -552,6 +553,10 @@ export async function sendChatMessageToOpenAiCompatible(
             }
             if (typeof parsed.usage.completion_tokens === 'number') {
               apiOutputTokens = parsed.usage.completion_tokens;
+            }
+            const reasoning = parsed.usage.completion_tokens_details?.reasoning_tokens;
+            if (typeof reasoning === 'number') {
+              apiReasoningTokens = reasoning;
             }
             if (typeof parsed.usage.total_tokens === 'number') {
               apiTotalTokens = parsed.usage.total_tokens;
@@ -616,6 +621,8 @@ export async function sendChatMessageToOpenAiCompatible(
     metrics: {
       ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
+      activeGenMs: Math.round(activeGenSec * 1000),
+      reasoningTokens: apiReasoningTokens,
       tokensPerSec: finalTokensPerSecond,
       contextTokens: finalContextTokens,
       cachedTokens: apiCachedTokens,
@@ -758,6 +765,7 @@ export async function sendOpenAiCompatibleWithTools(
   let apiCachedTokens: number | undefined;
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
+  let apiReasoningTokens: number | undefined;
 
   const fallbackContextTokens = Math.round(
     messagesPayload.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
@@ -800,6 +808,10 @@ export async function sendOpenAiCompatibleWithTools(
             }
             if (typeof parsed.usage.completion_tokens === 'number') {
               apiOutputTokens = parsed.usage.completion_tokens;
+            }
+            const reasoning = parsed.usage.completion_tokens_details?.reasoning_tokens;
+            if (typeof reasoning === 'number') {
+              apiReasoningTokens = reasoning;
             }
             if (typeof parsed.usage.total_tokens === 'number') {
               apiTotalTokens = parsed.usage.total_tokens;
@@ -936,6 +948,8 @@ export async function sendOpenAiCompatibleWithTools(
     metrics: {
       ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
+      activeGenMs: Math.round(activeGenSec * 1000),
+      reasoningTokens: apiReasoningTokens,
       tokensPerSec: finalTokensPerSecond,
       contextTokens: finalContextTokens,
       cachedTokens: apiCachedTokens,

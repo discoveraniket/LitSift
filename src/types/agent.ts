@@ -1,7 +1,8 @@
 /**
  * Core agent domain types for the LitSift2 Agentic Engine.
  * Provides strict typing for the Tool System, ReAct Agent Loop events,
- * and the Dual-Pipeline Model Tiering Strategy.
+ * the Dual-Pipeline Model Tiering Strategy, and the Schema Contract
+ * for structured multi-row extraction.
  */
 
 import type { ToolStep, PerformanceMetrics } from './chat';
@@ -99,3 +100,32 @@ export type AgentLoopEvent =
   | { type: 'follow_ups'; chips: string[] }
   | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted'; metrics?: PerformanceMetrics }
   | { type: 'error'; error: string };
+
+/**
+ * Inferred structural contract for multi-row extraction.
+ * Derived automatically from grid column order — never user-configured directly.
+ *
+ * Lifecycle:
+ *  - Created by inferContractFromColumns() in schemaContractService.ts
+ *  - Persisted to localStorage after first successful extraction
+ *  - Reused for subsequent papers without re-inference
+ *  - Invalidated explicitly via resetContract flag on extract_structured_rows tool
+ */
+export interface ExtractionSchemaContract {
+  /** Column names (in order) that together uniquely identify one row.
+   *  Inferred from the leftmost non-metadata identifier-type columns. */
+  rowKey: string[];
+
+  /** All non-metadata column names in left-to-right grid order. */
+  allColumns: string[];
+
+  /** Column names belonging to the top-level entity — repeated across
+   *  interaction rows. Inferred as attribute/descriptor columns between
+   *  the primary and secondary identifier columns. */
+  entityLevelColumns: string[];
+
+  /** Column names specific to each row-key combination — the "interaction"
+   *  or measurement layer. Inferred as columns to the right of the last
+   *  identifier column. */
+  interactionLevelColumns: string[];
+}

@@ -150,9 +150,12 @@ class ProvenanceService {
       if (normalizedQuote) {
         // Disambiguate with prefix/suffix if present
         if (prefix || suffix) {
-          const pattern = `${prefix ? prefix + '.*?' : ''}${normalizedQuote}${suffix ? '.*?' + suffix : ''}`;
+          const escPfx = prefix ? prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '.*?' : '';
+          const escQte = normalizedQuote.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const escSfx = suffix ? '.*?' + suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+          const pattern = `${escPfx}${escQte}${escSfx}`;
           try {
-            const regex = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            const regex = new RegExp(pattern, 'i');
             const match = regex.exec(normalizedDoc);
             if (match) {
               return {

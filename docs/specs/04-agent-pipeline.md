@@ -24,6 +24,7 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 | `grid_update_cell` | Grid | Modify specific field values for a paper |
 | `grid_delete_rows` | Grid | Remove specific row records |
 | `grid_clear` | Grid | Reset or clear tabular rows safely |
+| `extract_structured_rows` | Grid / Extraction | Multi-row structured paper extraction with column-inferred Schema Contract |
 | `ui_navigate` | Workbench | Switch workbench views, open bottom panel tabs (grid/output), or toggle sidebars |
 
 ## 4. UI Navigation & Reactive Feedback
@@ -31,3 +32,15 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 - **Auto-Reveal On Insertion**: When data insertion tools (`grid_insert_rows`, `grid_clear`) run, the workbench automatically reveals the bottom panel and focuses the Data Grid tab.
 - **Universal Bottom Data Grid**: The bottom panel's Data Grid tab is accessible regardless of whether a paper reader is currently active, defaulting to displaying all corpus rows if no paper filter is active.
 - **Provenance Control (Option 3)**: `grid_clear` accepts `standaloneTable?: boolean` (defaults to `false`). By default (`standaloneTable: false`), `Article DOI` is automatically prepended if not already present. `Paper Title` is never forced. When `standaloneTable: true`, a pure standalone table is generated. `grid_insert_rows` respects existing columns and never force-injects metadata columns into standalone tables.
+
+## 5. Schema-Guided Structured Extraction Pipeline
+- **Dedicated Extraction Sub-Agent (`src/agent/extractionSubAgent.ts`)**: An isolated, focused execution unit performing single-pass structured extraction without conversational baggage or tool roundtrips.
+- **Left-to-Right Column Primacy Heuristic (`src/services/schemaContractService.ts`)**: Domain-agnostic inference engine that inspects user-defined grid column ordering to automatically separate entity identifiers (`rowKey`), entity-level descriptive properties, and interaction-level measurement columns.
+- **Noise Filtering & Validation**: Deterministic post-validation requiring non-empty `rowKey` identifiers and non-empty interaction values before insertion. Extracted rows without measured data are pruned as background noise.
+- **Provenance Citation Grounding**: Verbatim sentence evidence (`_evidence`) is mandated per extracted row for downstream document highlighting and compass scrolling, falling back to constructive explanation if absent.
+- **Self-Healing Retries**: Up to 2 automated localized retries with appended validation tracebacks for local open-weight model robustness.
+
+## 6. Telemetry & Turn Performance Aggregation
+- **Unified Turn Performance**: Sub-agent token generation (`outputTokens`, `contextTokens`, `reasoningTokens`) and active generation time roll up directly into the orchestrator turn metrics in `agentLoop.ts`.
+- **Pure Generation Throughput**: Generation speed is computed against cumulative active generation time ($\text{tokensPerSec} = \text{cumulativeOutputTokens} / \text{activeGenSec}$), preventing TTFT/network prefill latency or sub-agent execution gaps from collapsing displayed throughput.
+- **Defensive Parameter Coercion**: Tools accepting structured arrays (`grid_insert_rows`) automatically parse JSON strings passed by LLMs and wrap single objects into array singletons.
