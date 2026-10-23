@@ -306,11 +306,24 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   }, [activeTab?.id]);
 
   const handlePaperInfoLoaded = useCallback((tabId: string, info: { availableFormats: AvailableFormats; metadata: PaperMetadata }) => {
-    setPaperInfoMap((prev) => ({
+    setPaperInfoMap((prev) => {
+      const current = prev[tabId];
+      if (
+        current &&
+        current.availableFormats.hasPdf === info.availableFormats.hasPdf &&
+        current.availableFormats.hasMarkdown === info.availableFormats.hasMarkdown &&
+        current.metadata === info.metadata
+      ) return prev;
+      return ({
       ...prev,
       [tabId]: info,
-    }));
+      });
+    });
   }, []);
+
+  const handleActivePaperInfoLoaded = useCallback((info: { availableFormats: AvailableFormats; metadata: PaperMetadata; title: string }) => {
+    if (activeTab) handlePaperInfoLoaded(activeTab.id, info);
+  }, [activeTab?.id, handlePaperInfoLoaded]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
@@ -791,7 +804,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             fileHandle={activeTab.handle}
             activeFormat={currentFormat}
             onFormatChange={handleSetFormat}
-            onPaperInfoLoaded={(info) => handlePaperInfoLoaded(activeTab.id, info)}
+            onPaperInfoLoaded={handleActivePaperInfoLoaded}
             onRefreshWorkspace={onRefreshFolder}
           />
         ) : activeTab ? (
