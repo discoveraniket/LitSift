@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TitleBar } from './components/layout/TitleBar';
 import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
@@ -7,9 +7,19 @@ import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
 import { useEditorTabs } from './hooks/useEditorTabs';
+import { PROVENANCE_PREVIEW_EVENT, type ProvenanceAnchor, type ProvenancePreviewEventDetail } from './services/provenanceService';
 
 export const App: React.FC = () => {
+  const [evidencePreview, setEvidencePreview] = useState<ProvenanceAnchor | null>(null);
   const tabsRef = useRef<ReturnType<typeof useEditorTabs> | null>(null);
+
+  useEffect(() => {
+    const handlePreview = (event: Event) => {
+      setEvidencePreview((event as CustomEvent<ProvenancePreviewEventDetail>).detail.anchor);
+    };
+    window.addEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
+    return () => window.removeEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
+  }, []);
 
   const layout = useWorkbenchLayout({
     onOpenTab: (tabId, title) => tabsRef.current?.handleOpenTab(tabId, title),
@@ -51,7 +61,14 @@ export const App: React.FC = () => {
       />
 
       {/* 2. 3-TILE FLOATING WORKBENCH BODY */}
-      <WorkbenchTiles layout={layout} workspace={workspace} tabs={tabs} />
+      <WorkbenchTiles 
+        layout={layout} 
+        workspace={workspace} 
+        tabs={tabs} 
+        evidencePreview={evidencePreview}
+        onCloseEvidence={() => setEvidencePreview(null)}
+      />
+
 
       {/* 3. HORIZONTAL RESIZER SASH */}
       {layout.isBottomPanelOpen && !layout.isBottomPanelMaximized && (

@@ -56,6 +56,7 @@ The bottom panel and editor workspace house a high-density, MS Access / Excel-st
 ## 8. Document Provenance & Evidence Grounding
 - **Storage**: Evidence is stored only per cell in hidden `row._provenance = { [colId]: ProvenanceAnchor }` metadata, isolated from visible columns and CSV export. There is no row-level quote or fallback.
 - **Grid affordance**: Cells with their own provenance show a compass on hover; clicking it or Alt-clicking the cell dispatches a navigation request. Missing cell evidence means no evidence affordance.
+- **Evidence preview**: Clicking the existing compass opens a dismissible floating pill centered horizontally near the bottom of the reader area. The quote area is about three lines high and scrolls for longer evidence, while source navigation still runs. Selecting another cell replaces the quote; no additional grid icon is added.
 - **Markdown experiment**: Navigation requires a verbatim evidence quote. The Markdown reader searches rendered article text, maps the match back to DOM text nodes, highlights the quote itself, and scrolls it into view. It uses a direct normalized quote match only; no sentence expansion, fuzzy match, or location fallback. Empty or missing quotes do not navigate.
 - **PDF behavior**: PDF navigation remains unchanged and continues to use its current page and quote search behavior.
 - **Row operations**: Splitting a row copies metadata only and gives new blank data cells no evidence. Merging or editing cell values must not retain evidence that no longer corresponds to the value.

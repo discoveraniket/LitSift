@@ -6,17 +6,33 @@ import { SecondarySideBar } from './SecondarySideBar';
 import { useWorkbenchLayout } from '../../hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from '../../hooks/useWorkspaceManager';
 import { useEditorTabs } from '../../hooks/useEditorTabs';
+import { type ProvenanceAnchor } from '../../services/provenanceService';
+import { CellEvidenceViewer } from '../reader/CellEvidenceViewer';
 
 export interface WorkbenchTilesProps {
   layout: ReturnType<typeof useWorkbenchLayout>;
   workspace: ReturnType<typeof useWorkspaceManager>;
   tabs: ReturnType<typeof useEditorTabs>;
+  evidencePreview?: ProvenanceAnchor | null;
+  onCloseEvidence?: () => void;
 }
 
-export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ layout, workspace, tabs }) => {
+export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ 
+  layout, 
+  workspace, 
+  tabs,
+  evidencePreview,
+  onCloseEvidence,
+}) => {
   if (layout.isBottomPanelMaximized) {
     return null;
   }
+
+  const activeTab = tabs.openTabs.find((t) => t.id === tabs.activeTabId);
+  const isPdfActive = Boolean(
+    activeTab?.title?.toLowerCase().endsWith('.pdf') ||
+    activeTab?.path?.toLowerCase().endsWith('.pdf')
+  );
 
   return (
     <div className={`flex-1 flex overflow-hidden p-1 ${layout.isBottomPanelOpen ? 'pb-0' : ''} relative bg-[#1f1f1f] min-h-0`}>
@@ -104,6 +120,15 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ layout, workspac
               }}
             />
           </div>
+
+          {/* Floated dismissible cell evidence viewer centered along bottom of reader area */}
+          {evidencePreview && (
+            <CellEvidenceViewer
+              evidence={evidencePreview}
+              onClose={() => onCloseEvidence?.()}
+              isPdfActive={isPdfActive}
+            />
+          )}
         </div>
       )}
 

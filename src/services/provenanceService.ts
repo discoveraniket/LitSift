@@ -23,6 +23,11 @@ export interface ProvenanceNavigateEventDetail {
 }
 
 export const PROVENANCE_NAVIGATE_EVENT = 'litsift-provenance-navigate';
+export const PROVENANCE_PREVIEW_EVENT = 'litsift-provenance-preview';
+
+export interface ProvenancePreviewEventDetail {
+  anchor: ProvenanceAnchor;
+}
 
 /**
  * Normalizes text for robust matching across OCR artifacts, ligatures, and line breaks.
@@ -62,6 +67,11 @@ class ProvenanceService {
           anchor,
           targetFormat,
         },
+      })
+    );
+    window.dispatchEvent(
+      new CustomEvent<ProvenancePreviewEventDetail>(PROVENANCE_PREVIEW_EVENT, {
+        detail: { anchor },
       })
     );
   }
