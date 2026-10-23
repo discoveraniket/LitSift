@@ -63,12 +63,17 @@ function createRangeFromOffsets(article: HTMLElement, startChar: number, endChar
 }
 
 function normalizeForQuoteSearch(text: string): { text: string; starts: number[]; ends: number[] } {
+  // Pre-strip leading/trailing punctuation & quotes for robust matching
+  const trimmed = text
+    .replace(/^[\s"'.,;:!?()[\]{}]+/, '')
+    .replace(/[\s"'.,;:!?()[\]{}]+$/, '');
+
   let normalized = '';
   const starts: number[] = [];
   const ends: number[] = [];
   let sourceOffset = 0;
 
-  for (const character of text) {
+  for (const character of trimmed) {
     const sourceStart = sourceOffset;
     sourceOffset += character.length;
     const folded = character.normalize('NFKD').toLocaleLowerCase();
