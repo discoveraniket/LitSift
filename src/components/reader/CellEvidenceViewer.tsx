@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Minus } from 'lucide-react';
 import { type ProvenanceAnchor } from '../../services/provenanceService';
 
 export interface CellEvidenceViewerProps {
@@ -13,6 +13,11 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
   onClose,
   isPdfActive = false,
 }) => {
+  const pillRef = useRef<HTMLDivElement>(null);
+  const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [copied, setCopied] = useState(false);
   const quoteText = typeof evidence.quote === 'string' 
     ? evidence.quote 
     : (evidence.quote?.exact || '');
@@ -26,6 +31,39 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !pillRef.current?.contains(event.target)) onClose();
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
+  }, [onClose]);
+
+  useEffect(() => () => {
+    if (expandTimerRef.current) clearTimeout(expandTimerRef.current);
+  }, []);
+
+  const expand = () => {
+    if (expanded) return;
+    setWide(true);
+    expandTimerRef.current = setTimeout(() => setExpanded(true), 180);
+  };
+
+  const minimize = () => {
+    setExpanded(false);
+    setWide(false);
+  };
+
+  const copyQuote = async () => {
+    try {
+      await navigator.clipboard.writeText(quoteText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch (error) {
+      console.warn('Could not copy evidence quote:', error);
+    }
+  };
+
   if (!quoteText) return null;
 
   // Stacks cleanly above the PDF pill (bottom-16) when PDF controls are visible,
@@ -37,25 +75,33 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
       className={`absolute ${positionClass} left-1/2 -translate-x-1/2 z-30 max-w-xl w-[90%] flex justify-center pointer-events-none transition-[bottom] duration-200`}
       aria-live="polite"
     >
-      <div className="pointer-events-auto relative flex items-center gap-2.5 rounded-2xl sm:rounded-full bg-[#1e1e20]/90 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[#cccccc] transition-all duration-200 select-none animate-in fade-in slide-in-from-bottom-2">
+      <div
+        ref={pillRef}
+        onClick={!expanded ? expand : undefined}
+        className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[#1e1e20]/95 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[#cccccc] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        aria-label={expanded ? 'Evidence quote' : 'Expand evidence quote'}
+        onKeyDown={(event) => { if (!expanded && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); expand(); } }}
+      >
         {/* Verbatim quote text */}
-        <blockquote className="flex-1 max-h-[4.5em] overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200">
+        <blockquote className={`min-w-0 overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200 ${expanded ? 'w-[min(76vw,42rem)] max-h-[45vh] whitespace-pre-wrap' : 'max-w-[min(70vw,30rem)] h-5 truncate whitespace-nowrap'}`}>
           &ldquo;{quoteText}&rdquo;
         </blockquote>
 
-        {/* Minimal hairline divider matching PDF pill */}
-        <div className="h-3.5 w-[1px] bg-[#38383a] flex-shrink-0" />
+        <button type="button" onClick={(event) => { event.stopPropagation(); void copyQuote(); }} aria-label="Copy evidence quote" title="Copy quote" className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-all flex-shrink-0">{copied ? <Check className="w-3.5 h-3.5 text-[#4ec9b0]" /> : <Copy className="w-3.5 h-3.5" />}</button>
 
-        {/* Close button matching PDF pill icon buttons */}
-        <button
+        {/* Minimize control shown only while expanded */}
+        {expanded && <button
           type="button"
-          onClick={onClose}
-          aria-label="Dismiss evidence quote (Esc)"
-          title="Dismiss (Esc)"
+          onClick={(event) => { event.stopPropagation(); minimize(); }}
+          aria-label="Minimize evidence quote"
+          title="Minimize"
           className="p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-colors cursor-pointer flex-shrink-0"
         >
-          <X className="w-3.5 h-3.5" />
-        </button>
+          <Minus className="w-3.5 h-3.5" />
+        </button>}
       </div>
     </div>
   );

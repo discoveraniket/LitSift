@@ -9,5 +9,7 @@
 - [ ] Store each cell's quote in its own provenance anchor and remove row-level quote provenance/fallbacks from grid extraction, insertion, and readers.
 - [ ] Preserve, clear, or discard cell evidence consistently when grid rows/cells are split, merged, or edited.
 - [x] Verify type checking and production build; inspect extraction output and per-cell navigation behavior.
-- [x] Show the selected cell's quote in a dismissible, scrollable three-line pill centered along the bottom of the reader area; preserve source navigation.
+- [x] Update the evidence pill: collapsed one-line truncated preview by default; click expands horizontally then vertically to show the full quote; provide a subtle minimize control.
+- [x] Dismiss the pill on outside click. On hover, reveal a copy-quote control; verify copy feedback and keyboard/accessibility behavior.
+
 
