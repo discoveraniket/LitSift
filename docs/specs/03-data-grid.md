@@ -54,8 +54,7 @@ The bottom panel and editor workspace house a high-density, MS Access / Excel-st
   - `↩` (**Reject**): Reverts changes in one click via `gridHistoryManager.undo()` and clears highlights.
 
 ## 8. Document Provenance & Evidence Grounding
-- **Mandatory Provenance Grounding**: Agent extractions via `grid_insert_rows` mandate citation grounding (`section`, `pageNumber`, and verbatim `quote`).
-- **Storage Architecture (Option A)**: Stored in hidden `row._provenance = { [colId]: ProvenanceAnchor, _row: ProvenanceAnchor }` bag, completely isolated from visible table columns and CSV export.
-- **Bi-directional Navigation & Affordance**: Cells with provenance render a subtle teal compass icon (`<Compass />`) with click or `Alt+Click` to smooth-scroll the reader to the exact target section or page.
-- **4-Tier Fallback Resolution**: `src/services/provenanceService.ts` resolves evidence via Tier 1 (Exact / prefix-suffix match), Tier 2 (Fuzzy Token Jaccard / Overlap > 0.40), Tier 3 (Cell value keyword fallback), and Tier 4 (Structural section/page anchor).
-- **Pulse Highlighting**: Highlights matching sentences or spans in Markdown (`MarkdownReaderView.tsx`) and PDF Text Layer (`PdfReaderView.tsx` / `PdfPageItem.tsx`) with a smooth 3.5s teal pulse animation (`.litsift-provenance-pulse`).
+- **Storage**: Provenance remains in hidden `row._provenance = { [colId]: ProvenanceAnchor, _row: ProvenanceAnchor }` metadata, isolated from visible columns and CSV export.
+- **Grid affordance**: Cells with provenance show a compass on hover; clicking it or Alt-clicking the cell dispatches a navigation request.
+- **Markdown experiment**: Navigation requires a verbatim evidence quote. The Markdown reader searches rendered article text, maps the match back to DOM text nodes, highlights the quote itself, and scrolls it into view. It uses a direct normalized quote match only; no sentence expansion, fuzzy match, or location fallback. Empty or missing quotes do not navigate.
+- **PDF behavior**: PDF navigation remains unchanged and continues to use its current page and quote search behavior.

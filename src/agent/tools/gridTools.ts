@@ -255,7 +255,7 @@ export const gridInsertRowsTool: AgentTool = {
   definition: {
     name: 'grid_insert_rows',
     description:
-      'Inserts one or more observation rows into the active data grid. NOTE: For structured paper-to-table data extraction, ALWAYS prefer using extract_structured_rows instead. Use grid_insert_rows only for user-directed manual row additions or ad-hoc entries. Provenance metadata (Article DOI and Paper Title) is automatically attached. Each observation row MUST include provenance citation grounding (section, pageNumber, and exact supporting quote from the document). If exact reference is not possible, state the reason in quote (e.g. "Calculated from Table 2 ratio").',
+      'Inserts one or more observation rows into the active data grid. NOTE: For structured paper-to-table data extraction, ALWAYS prefer using extract_structured_rows instead. Use grid_insert_rows only for user-directed manual row additions or ad-hoc entries. Provenance metadata (Article DOI and Paper Title) is automatically attached. Provide the exact verbatim supporting quote for each row; never paraphrase or invent a quote. Omit rows without direct textual support.',
     parameters: {
       type: 'object',
       properties: {
@@ -272,7 +272,7 @@ export const gridInsertRowsTool: AgentTool = {
               provenance: {
                 type: 'object',
                 description:
-                  'Mandatory citation grounding for the extracted data. Must provide the section name, page number, and exact quote from the document supporting the findings. If exact reference is not possible, state the reason in quote.',
+                  'Verbatim supporting quote from the document. Do not paraphrase or invent evidence.',
                 properties: {
                   section: {
                     type: 'string',
@@ -285,7 +285,7 @@ export const gridInsertRowsTool: AgentTool = {
                   quote: {
                     type: 'string',
                     description:
-                      'Exact verbatim sentence from the paper supporting the extraction. If exact quote is impossible, state why.',
+                      'Required verbatim quote copied from the paper that supports the extracted data.',
                   },
                   prefix: {
                     type: 'string',
@@ -461,11 +461,7 @@ export const gridInsertRowsTool: AgentTool = {
             section: typeof provObj.section === 'string' ? provObj.section.trim() : undefined,
             pageNumber: typeof provObj.pageNumber === 'number' ? provObj.pageNumber : undefined,
             quote: anchorQuote
-              ? {
-                  exact: anchorQuote,
-                  prefix: typeof provObj.prefix === 'string' ? provObj.prefix.trim() : undefined,
-                  suffix: typeof provObj.suffix === 'string' ? provObj.suffix.trim() : undefined,
-                }
+              ? { exact: anchorQuote }
               : undefined,
           };
 

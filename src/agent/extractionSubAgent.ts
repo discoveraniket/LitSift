@@ -83,13 +83,13 @@ Schema:
 - A unique row is identified by: ${rowKeyStr}
 - Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
 - Values not found in the document must be an empty string "". Never omit a column key.
-- _evidence must be the shortest verbatim quote from the document that supports this row. If no direct quote is possible, write "Not provided due to <reason>".
+- _evidence must be a verbatim quote copied exactly from the document that supports this row's values. Do not paraphrase or invent a quote. If no direct quote supports a row, omit that row.
 
 Output format — a JSON array, one object per unique ${rowKeyStr} combination with actual data:
 [
   {
     "data": { "<column name>": "<extracted value or empty string>" },
-    "_evidence": "<verbatim quote or fallback reason>"
+    "_evidence": "<required verbatim supporting quote from document>"
   }
 ]
 
@@ -140,7 +140,7 @@ function validateExtractedRows(
     const evidence = typeof row._evidence === 'string' ? row._evidence.trim() : '';
     if (!evidence) {
       errors.push(
-        `${rowLabel}: Missing "_evidence". Provide a verbatim quote or write "Not provided due to <reason>".`
+        `${rowLabel}: Missing "_evidence". Provide a verbatim supporting quote; omit rows without direct supporting text.`
       );
       // Don't return — continue validating other fields
     }
@@ -186,7 +186,7 @@ function validateExtractedRows(
       data: Object.fromEntries(
         Object.entries(data).map(([k, v]) => [k, v !== null && v !== undefined ? String(v) : ''])
       ),
-      _evidence: evidence || 'Not provided',
+      _evidence: evidence,
     });
   });
 

@@ -10,8 +10,6 @@ import {
   PROVENANCE_NAVIGATE_EVENT,
   ProvenanceNavigateEventDetail,
   normalizeText,
-  tokenize,
-  tokenOverlap,
 } from '../../services/provenanceService';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -360,7 +358,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [scrollToPage]);
 
-  // Listen to provenance evidence navigation and pulse highlight in PDF
+  // Listen to provenance evidence navigation - PDF support deferred for basic case
   useEffect(() => {
     const handleProvenanceNavigate = async (e: Event) => {
       const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
@@ -368,16 +366,14 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       if (!anchor) return;
       if (targetFormat === 'markdown') return; // Targeted specifically for Markdown
 
-      const quoteText =
-        typeof anchor.quote === 'string'
-          ? anchor.quote
-          : anchor.quote?.exact || anchor.cellValue || '';
-
       let targetPage = anchor.pageNumber;
 
-      // Tier 2/3 Search across PDF pages if pageNumber was omitted
-      if (!targetPage && pdfDocRef.current && quoteText.trim()) {
-        const tokens = tokenize(quoteText);
+      // Search across PDF pages if pageNumber was omitted
+      if (!targetPage && pdfDocRef.current && anchor.quote) {
+        const quoteText =
+          typeof anchor.quote === 'string'
+            ? anchor.quote
+            : anchor.quote?.exact || '';
         const normTarget = normalizeText(quoteText).toLowerCase();
 
         for (let p = 1; p <= numPages; p++) {
@@ -391,10 +387,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               targetPage = p;
               break;
             }
-            if (tokens.length >= 3 && tokenOverlap(tokens, tokenize(pageStr)) >= 0.55) {
-              targetPage = p;
-              break;
-            }
           } catch {
             // Ignore page inspection error
           }
@@ -403,118 +395,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
       if (!targetPage) return;
 
-      // Scroll to target page
+      // Scroll to target page (PDF highlighting deferred for basic case)
       scrollToPage(targetPage);
-
-      // Attempt to highlight spans on the target page
-      const tryHighlightSpans = (attempt = 0) => {
-        const container = containerRef.current;
-        if (!container) return;
-
-        const pageEl = container.querySelector(`[data-page-number="${targetPage}"]`);
-        const textLayerDiv = pageEl?.querySelector('.textLayer') as HTMLElement | null;
-        const spans = textLayerDiv ? Array.from(textLayerDiv.querySelectorAll('span')) : [];
-
-        if (spans.length > 0) {
-          // Clear old highlights in the PDF container
-          container.querySelectorAll('.litsift-provenance-flash-box').forEach((el) => {
-            el.classList.remove('litsift-provenance-flash-box');
-          });
-          container.querySelectorAll('.litsift-provenance-sentence-underline').forEach((el) => {
-            el.classList.remove('litsift-provenance-sentence-underline');
-          });
-          container.querySelectorAll('.litsift-provenance-para-box').forEach((el) => {
-            el.classList.remove('litsift-provenance-para-box');
-          });
-          container.querySelectorAll('.litsift-provenance-pulse').forEach((el) => {
-            el.classList.remove('litsift-provenance-pulse');
-          });
-
-          // TIER 1: Exact keyword match -> Double flash glowing box on span
-          const keyword = (anchor.cellValue || '').trim();
-          let kwSpans: HTMLElement[] = [];
-          if (keyword) {
-            const cleanKw = normalizeText(keyword).toLowerCase();
-            kwSpans = spans.filter((s) => {
-              const txt = normalizeText(s.textContent || '').toLowerCase();
-              return txt.includes(cleanKw) || (cleanKw.length > 2 && cleanKw.includes(txt));
-            });
-          }
-
-          if (kwSpans.length > 0) {
-            kwSpans.forEach((s) => s.classList.add('litsift-provenance-flash-box'));
-            kwSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return;
-          }
-
-          // TIER 2: Underline sentence spans (persistent until next cell)
-          const targetTokens = tokenize(quoteText).filter((t) => t.length > 2);
-          const cleanQuote = normalizeText(quoteText).toLowerCase();
-          let sentenceSpans: HTMLElement[] = [];
-
-          // 1. Try finding contiguous spans where quote appears
-          let runningText = '';
-          const spanMappings: { span: HTMLElement; start: number; end: number }[] = [];
-          for (const span of spans) {
-            const st = (span.textContent || '').trim();
-            if (st) {
-              const start = runningText.length;
-              runningText += (runningText ? ' ' : '') + st;
-              spanMappings.push({ span, start, end: runningText.length });
-            }
-          }
-
-          const normRunning = normalizeText(runningText).toLowerCase();
-          const matchIdx = normRunning.indexOf(cleanQuote);
-          if (matchIdx !== -1) {
-            const matchEnd = matchIdx + cleanQuote.length;
-            sentenceSpans = spanMappings
-              .filter((m) => m.end >= matchIdx && m.start <= matchEnd)
-              .map((m) => m.span);
-          }
-
-          // 2. Fallback: find cluster of spans with the highest density of quote tokens
-          if (sentenceSpans.length === 0 && targetTokens.length >= 3) {
-            let bestWindow: HTMLElement[] = [];
-            let bestTokenMatches = 0;
-
-            for (let i = 0; i < spans.length; i++) {
-              const windowSpans: HTMLElement[] = [];
-              let combinedWindowText = '';
-              for (let j = i; j < Math.min(i + 6, spans.length); j++) {
-                windowSpans.push(spans[j]);
-                combinedWindowText += ' ' + (spans[j].textContent || '');
-                const windowTokens = tokenize(combinedWindowText);
-                const matched = targetTokens.filter((t) => windowTokens.includes(t)).length;
-                if (matched > bestTokenMatches && matched >= Math.min(3, targetTokens.length)) {
-                  bestTokenMatches = matched;
-                  bestWindow = [...windowSpans];
-                }
-              }
-            }
-
-            if (bestTokenMatches >= 3 && bestWindow.length > 0) {
-              sentenceSpans = bestWindow;
-            }
-          }
-
-          if (sentenceSpans.length > 0) {
-            sentenceSpans.forEach((span) => span.classList.add('litsift-provenance-sentence-underline'));
-            sentenceSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return;
-          }
-
-          // TIER 3: If both fail, box the text layer container (persistent until next cell)
-          if (textLayerDiv) {
-            textLayerDiv.classList.add('litsift-provenance-para-box');
-            textLayerDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        } else if (attempt < 15) {
-          setTimeout(() => tryHighlightSpans(attempt + 1), 250);
-        }
-      };
-
-      tryHighlightSpans();
     };
 
     window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);

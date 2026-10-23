@@ -10,15 +10,18 @@ All foundation, storage, reader, grid, agent loop, typography, provenance ground
 
 ---
 
+> **Active experiment:** Markdown grid-cell navigation uses only an LLM-provided verbatim quote, matched against the rendered Markdown and highlighted directly. This supersedes earlier Markdown sentence-expansion and fallback behavior during the experiment; PDF behavior is unchanged.
+
 ## Current Phase: Phase 66 — Advanced Corpus Export & Citation Formats
 
 Goal: Enable bulk BibTeX, RIS, CSV, and Markdown export of selected corpus papers and extracted table columns.
 
-- [ ] Task 66.1: Implement bibliographic export generator in `src/services/citationExportService.ts` producing BibTeX (`@article{...}`) and RIS format from paper metadata and manifest.
-- [ ] Task 66.2: Implement tabular grid exporter in `src/services/gridExportService.ts` supporting CSV, TSV, and Markdown table output with column/row selection filtering.
-- [ ] Task 66.3: Add Export modal and toolbar dropdown in `BottomPanelDataGrid.tsx` with format selection (BibTeX, RIS, CSV, Markdown) and direct download / clipboard copy.
-- [ ] Task 66.4: Implement agent export tool `workspace_export_corpus` in `src/agent/tools/exportTools.ts` enabling agent-guided synthesis exports.
-- [ ] Task 66.5: Verify export formats against academic standards, run end-to-end tests, and confirm production build (`tsc -b && vite build`).
+- [ ] Task 66.1: Replace Markdown grid-cell navigation with the quote-only provenance experiment: require verbatim evidence, resolve and highlight the quote itself in rendered Markdown, and verify matching and failure cases. Keep PDF navigation unchanged.
+- [ ] Task 66.2: Implement bibliographic export generator in `src/services/citationExportService.ts` producing BibTeX (`@article{...}`) and RIS format from paper metadata and manifest.
+- [ ] Task 66.3: Implement tabular grid exporter in `src/services/gridExportService.ts` supporting CSV, TSV, and Markdown table output with column/row selection filtering.
+- [ ] Task 66.4: Add Export modal and toolbar dropdown in `BottomPanelDataGrid.tsx` with format selection (BibTeX, RIS, CSV, Markdown) and direct download / clipboard copy.
+- [ ] Task 66.5: Implement agent export tool `workspace_export_corpus` in `src/agent/tools/exportTools.ts` enabling agent-guided synthesis exports.
+- [ ] Task 66.6: Verify export formats against academic standards, run end-to-end tests, and confirm production build (`tsc -b && vite build`).
 
 ---
 

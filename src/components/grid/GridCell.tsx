@@ -180,9 +180,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             provenanceService.dispatchNavigateToProvenance(provenance);
           }}
           className="absolute right-1 bottom-1 p-0.5 rounded text-[#4ec9b0] bg-[#181818]/90 border border-[#4ec9b0]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[#4ec9b0] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
-          title={`Evidence: ${provenance.section ? `Section "${provenance.section}" ` : ''}${
-            provenance.pageNumber ? `(p. ${provenance.pageNumber}) ` : ''
-          }• Click or Alt+Click to jump`}
+          title="Jump to verbatim evidence quote"
         >
           <Compass className="w-3 h-3" />
         </button>
