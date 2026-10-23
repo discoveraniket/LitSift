@@ -258,13 +258,34 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
         return;
       }
 
-      // Apply CSS Custom Highlight
+      // Apply CSS Custom Highlight for the quote
       if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
         (CSS as any).highlights.set('provenance-quote', new (window as any).Highlight(range));
       }
 
-      // Scroll the matched quote into view.
-      range.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // Stage 2: Pulse-highlight the cell value within the matched quote
+            const cellValue = anchor.cellValue || '';
+            if (cellValue) {
+              const matchedQuoteText = articleText.slice(quoteOffsets.start, quoteOffsets.end);
+              const cellOffsets = findQuoteOffsets(matchedQuoteText, cellValue);
+              if (cellOffsets) {
+                const absoluteStart = quoteOffsets.start + cellOffsets.start;
+                const absoluteEnd = quoteOffsets.start + cellOffsets.end;
+                const cellRange = createRangeFromOffsets(article, absoluteStart, absoluteEnd);
+                if (cellRange) {
+                  (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));
+                  // Pulse for 1.5s then fade out
+                  setTimeout(() => {
+                    if (typeof window !== 'undefined' && 'highlights' in CSS) {
+                      (CSS as any).highlights.delete('provenance-cell');
+                    }
+                  }, 1500);
+                }
+              }
+            }
+
+            // Scroll the matched quote into view.
+            range.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
     window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
