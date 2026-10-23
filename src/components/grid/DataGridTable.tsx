@@ -466,7 +466,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
             col.id.toLowerCase().includes('doi') ||
             col.name.toLowerCase().includes('doi');
           const rowOriginal = info.row.original;
-          const cellProvenance = (rowOriginal._provenance as any)?.[col.id] || (rowOriginal._provenance as any)?._row;
+          const cellProvenance = (rowOriginal._provenance as any)?.[col.id];
 
           return (
             <GridCell

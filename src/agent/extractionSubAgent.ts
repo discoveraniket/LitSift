@@ -38,7 +38,7 @@ import { agentLogger } from './telemetry/logger';
 
 interface RawExtractedRow {
   data: Record<string, string>;
-  _evidence: string;
+  _evidence: Record<string, string>;
 }
 
 export interface ExtractionSubAgentResult {
@@ -83,13 +83,13 @@ Schema:
 - A unique row is identified by: ${rowKeyStr}
 - Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
 - Values not found in the document must be an empty string "". Never omit a column key.
-- _evidence must be a verbatim quote copied exactly from the document that supports this row's values. Do not paraphrase or invent a quote. If no direct quote supports a row, omit that row.
+- _evidence must be an object keyed by exact column name. For each non-empty data value, provide a verbatim document quote that supports that specific cell. Empty values do not need evidence. Do not paraphrase or invent quotes.
 
 Output format — a JSON array, one object per unique ${rowKeyStr} combination with actual data:
 [
   {
     "data": { "<column name>": "<extracted value or empty string>" },
-    "_evidence": "<required verbatim supporting quote from document>"
+    "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
   }
 ]
 
@@ -137,10 +137,13 @@ function validateExtractedRows(
     const data = row.data as Record<string, unknown>;
 
     // 2. _evidence must be present and non-empty
-    const evidence = typeof row._evidence === 'string' ? row._evidence.trim() : '';
-    if (!evidence) {
+    const rawEvidence = row._evidence;
+    const evidence = rawEvidence && typeof rawEvidence === 'object' && !Array.isArray(rawEvidence)
+      ? Object.fromEntries(Object.entries(rawEvidence).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : '']))
+      : {};
+    if (!Object.keys(evidence).length) {
       errors.push(
-        `${rowLabel}: Missing "_evidence". Provide a verbatim supporting quote; omit rows without direct supporting text.`
+        `${rowLabel}: Missing cell-level "_evidence" object. Provide quotes keyed by column name.`
       );
       // Don't return — continue validating other fields
     }
@@ -328,19 +331,18 @@ function insertValidatedRows(
     }
 
     // Attach provenance anchor (_evidence → quote)
-    const anchor: ProvenanceAnchor = {
+    const baseAnchor: ProvenanceAnchor = {
       doi: paperDoi || undefined,
       fileBase: paperFileBase || undefined,
-      quote: extracted._evidence
-        ? { exact: extracted._evidence }
-        : undefined,
     };
 
-    const rowProvenance: Record<string, ProvenanceAnchor> = { _row: anchor };
+    const rowProvenance: Record<string, ProvenanceAnchor> = {};
     for (const col of columns) {
       if (!col.isMetadata && row[col.id]) {
+        const quote = extracted._evidence[col.name];
         rowProvenance[col.id] = {
-          ...anchor,
+          ...baseAnchor,
+          quote: quote ? { exact: quote } : undefined,
           cellValue: String(row[col.id]),
           columnName: col.name,
         };

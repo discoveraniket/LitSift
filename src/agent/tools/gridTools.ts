@@ -448,7 +448,7 @@ export const gridInsertRowsTool: AgentTool = {
           }
         }
 
-        // Option A: Attach provenance citation bag to row._provenance
+        // Attach provenance only to cells with their own evidence quote.
         if (provObj) {
           const anchorQuote =
             typeof provObj.quote === 'string'
@@ -465,12 +465,10 @@ export const gridInsertRowsTool: AgentTool = {
               : undefined,
           };
 
-          const rowProvenance: Record<string, ProvenanceAnchor> = {
-            _row: anchor,
-          };
+          const rowProvenance: Record<string, ProvenanceAnchor> = {};
 
           for (const col of columns) {
-            if (!col.isMetadata && row[col.id]) {
+            if (!col.isMetadata && row[col.id] && anchor.quote) {
               rowProvenance[col.id] = {
                 ...anchor,
                 cellValue: String(row[col.id]),
@@ -599,10 +597,14 @@ export const gridUpdateCellTool: AgentTool = {
 
       const updatedRows = [...state.rows];
       const previousValue = updatedRows[rowIndex][targetCol.id];
-      updatedRows[rowIndex] = {
+      const updatedRow = {
         ...updatedRows[rowIndex],
         [targetCol.id]: newVal,
       };
+      const provenance = { ...((updatedRow._provenance as Record<string, ProvenanceAnchor> | undefined) || {}) };
+      delete provenance[targetCol.id];
+      updatedRow._provenance = provenance;
+      updatedRows[rowIndex] = updatedRow;
 
       const newState: ActiveGridState = {
         ...state,

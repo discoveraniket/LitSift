@@ -37,7 +37,7 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 - **Dedicated Extraction Sub-Agent (`src/agent/extractionSubAgent.ts`)**: An isolated, focused execution unit performing single-pass structured extraction without conversational baggage or tool roundtrips.
 - **Left-to-Right Column Primacy Heuristic (`src/services/schemaContractService.ts`)**: Domain-agnostic inference engine that inspects user-defined grid column ordering to automatically separate entity identifiers (`rowKey`), entity-level descriptive properties, and interaction-level measurement columns.
 - **Noise Filtering & Validation**: Deterministic post-validation requiring non-empty `rowKey` identifiers and non-empty interaction values before insertion. Extracted rows without measured data are pruned as background noise.
-- **Provenance Citation Grounding**: Verbatim sentence evidence (`_evidence`) is mandated per extracted row for downstream document highlighting and compass scrolling, falling back to constructive explanation if absent.
+- **Per-Cell Evidence Experiment**: `extract_structured_rows` asks the model for `_evidence` keyed by column name, with a quote for each populated value. Validation stays lightweight to observe model behavior and does not enforce exact quote-to-document matching. Each quote is stored only on its corresponding cell; row-level evidence is not used.
 - **Self-Healing Retries**: Up to 2 automated localized retries with appended validation tracebacks for local open-weight model robustness.
 
 ## 6. Telemetry & Turn Performance Aggregation
