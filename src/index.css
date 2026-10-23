@@ -93,24 +93,10 @@ body {
   border-radius: 2px;
 }
 
-/* Pulse highlight for cell value within the matched quote */
-@keyframes pulse-highlight {
-  0% {
-    background-color: rgba(78, 201, 176, 0.45);
-    color: #0d1117;
-  }
-  50% {
-    background-color: rgba(78, 201, 176, 0.65);
-    color: #0d1117;
-  }
-  100% {
-    background-color: transparent;
-    color: inherit;
-  }
-}
-
+/* Direct styling is more reliable than animations on CSS Custom Highlight ranges. */
 ::highlight(provenance-cell) {
-  animation: pulse-highlight 1.5s ease-out forwards;
+  background-color: rgba(78, 201, 176, 0.8);
+  color: #0d1117;
   border-radius: 2px;
 }
 

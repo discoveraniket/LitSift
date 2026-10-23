@@ -216,11 +216,12 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
 
   // Experimental Markdown navigation: find and highlight only the verbatim quote.
   useEffect(() => {
+    let cellHighlightTimeout: ReturnType<typeof setTimeout> | null = null;
     const handleProvenanceNavigate = (e: Event) => {
-      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
-      const { anchor, targetFormat } = customEvent.detail || {};
-      if (!anchor) return;
-      if (targetFormat === 'pdf') return; // Targeted specifically for PDF
+          const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+          const { anchor, targetFormat } = customEvent.detail || {};
+          if (!anchor) return;
+          if (targetFormat === 'pdf') return; // Targeted specifically for PDF
 
       const article = articleRef.current;
       if (!article) return;
@@ -228,7 +229,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
       // Clean up previous highlights
       if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
         (CSS as any).highlights.delete('provenance-quote');
+        (CSS as any).highlights.delete('provenance-cell');
       }
+      if (cellHighlightTimeout) clearTimeout(cellHighlightTimeout);
 
       const quoteText =
         typeof anchor.quote === 'string'
@@ -274,12 +277,12 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
                 const cellRange = createRangeFromOffsets(article, absoluteStart, absoluteEnd);
                 if (cellRange) {
                   (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));
-                  // Pulse for 1.5s then fade out
-                  setTimeout(() => {
+                  // Pulse for 2.5s then fade out
+                  cellHighlightTimeout = setTimeout(() => {
                     if (typeof window !== 'undefined' && 'highlights' in CSS) {
                       (CSS as any).highlights.delete('provenance-cell');
                     }
-                  }, 1500);
+                  }, 2500);
                 }
               }
             }
@@ -289,7 +292,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
     };
 
     window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
-    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    return () => {
+      window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+      if (cellHighlightTimeout) clearTimeout(cellHighlightTimeout);
+    };
   }, []);
 
   const isCorresponding = (authorName: string): boolean => {
