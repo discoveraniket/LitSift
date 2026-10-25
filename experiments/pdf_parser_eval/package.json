@@ -1,0 +1,8 @@
+{
+  "name": "litsift-pdf-parser-eval",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pdfjs-dist": "6.4.299"
+  }
+}

@@ -21,6 +21,8 @@ When a workspace folder is opened, LitSift2 organizes paper assets into three sy
 ## 3. Key Behaviors & Rules
 - **Canonical Paper Identity**: Papers are anchored by `paperId` (or sanitized DOI/hash) inside `.litsift/`. Moving or renaming PDFs never breaks database relationships.
 - **Root PDF Auto-Registration**: Dropping a PDF into the root directory automatically registers it; the system generates companion markdown and `.litsift/` records.
+- **Derived LLM Context**: Publisher/JATS ingestion keeps its existing semantic context. For locally PDF-extracted Markdown, create `.litsift/llm/{paperId}.llm.txt` on first user LLM-view or agent-context request, then reuse it until its Markdown or PDF source changes.
+- **Canonical LLM Path**: Resolve the artifact through the manifest `llmPath`; support file-base naming as a legacy fallback and persist the canonical path for generated artifacts.
 - **Local Persistence (Dexie.js v4)**: IndexedDB handles workspace metadata, table schema, and session cache.
 - **Session State**: Open tabs, active document, bottom panel height, and sidebar widths persist across page reloads in `localStorage` / IndexedDB.
 

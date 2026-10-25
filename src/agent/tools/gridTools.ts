@@ -30,6 +30,8 @@ import {
 import { runExtractionSubAgent } from '../extractionSubAgent';
 import { readOrCreateWorkspaceManifest, readTextFileHandle } from '../../services/fileSystemService';
 import { getPaperFileBase } from '../../utils/paperReaderUtils';
+import { parsePaperMarkdown } from '../../utils/paperReaderUtils';
+import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -1365,6 +1367,7 @@ export const extractStructuredRowsTool: AgentTool = {
       let paperTitle = '';
       let paperBase = '';
       let paperText = '';
+      let llmContextError: string | null = null;
 
       try {
         const manifest = await readOrCreateWorkspaceManifest(handle);
@@ -1404,18 +1407,16 @@ export const extractStructuredRowsTool: AgentTool = {
           };
         }
 
-        // Load markdown text (try .litsift/llm/ first, then markdown/, then papers/)
+        // Load canonical LLM context, generating it lazily for locally extracted PDFs.
         paperBase = resolved
           ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
           : (activeCtx?.fileBase || '');
 
-        // Attempt to load .litsift/llm/{base}.llm.txt
+        // Ensure both direct agent reads and grid extraction share the same context artifact.
         try {
-          const litsiftDir = await handle.getDirectoryHandle('.litsift');
-          const llmDir = await litsiftDir.getDirectoryHandle('llm');
-          const fh = await llmDir.getFileHandle(`${paperBase}.llm.txt`);
-          paperText = await readTextFileHandle(fh);
-        } catch {
+          paperText = await ensureLocalPdfLlmContext(handle, paperBase, resolved);
+        } catch (error) {
+          llmContextError = error instanceof Error ? error.message : String(error);
           // Fallback to markdown/
           try {
             const mdDir = await handle.getDirectoryHandle('markdown');
@@ -1439,6 +1440,13 @@ export const extractStructuredRowsTool: AgentTool = {
         return {
           success: false,
           error: `Failed to load paper: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+
+      if (llmContextError && parsePaperMarkdown(paperText).metadata.isOfflineConverted) {
+        return {
+          success: false,
+          error: `Could not prepare local PDF LLM context: ${llmContextError}. Check that the PDF and companion Markdown are available, then retry extraction.`,
         };
       }
 

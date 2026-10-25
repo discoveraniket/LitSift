@@ -13,7 +13,13 @@ import { agentLogger } from '../../agent/telemetry/logger';
 import { resolveSingleIdentifier } from '../../services/openAccessService';
 import { parseJatsToDocument } from '../../services/jatsParser';
 import { generateHumanMarkdown } from '../../services/paperFormatService';
-import { extractDoiFromPdf, extractMarkdownFromPdf } from '../../utils/pdfMarkdownExtractor';
+import { extractDoiFromPdf } from '../../utils/pdfMarkdownExtractor';
+import { 
+  parsePdfWithHelper, 
+  checkHelperStatus, 
+  launchHelper, 
+  HelperOfflineError 
+} from '../../services/pdfHelperClient';
 import { 
   readOrCreateWorkspaceManifest, 
   saveWorkspaceManifest, 
@@ -34,6 +40,7 @@ type AcquisitionStage =
   | 'scanning'
   | 'querying-online'
   | 'confirm-offline'
+  | 'helper-offline'
   | 'converting-offline'
   | 'importing-online'
   | 'error';
@@ -142,20 +149,29 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
             }
             const doc = parseJatsToDocument(resolved, xmlText);
             const markdown = generateHumanMarkdown(doc);
+            const hasAbstract = Boolean(doc.abstract.trim() || doc.abstractSections.length > 0);
+            const isAbstractOnly = doc.bodySections.length === 0 && hasAbstract;
 
             if (markdown && markdown.trim()) {
-              setStage('importing-online');
-              setStatusMessage('Found Open Access full text! Importing publisher Markdown...');
-              agentLogger.info('OpenAccess', `Retrieved publisher Open Access Markdown for ${fileBase} (${markdown.length} bytes)`);
+              if (doc.bodySections.length === 0 && !hasAbstract) {
+                agentLogger.warn('OpenAccess', `Resolved DOI has neither full text nor abstract: ${doi}`);
+              } else {
+                const onlineMarkdown = isAbstractOnly
+                  ? markdown.replace(/^---\n/, '---\nisAbstractOnly: true\n')
+                  : markdown;
+                setStage('importing-online');
+                setStatusMessage(isAbstractOnly ? 'Found an online abstract. Opening it in the reader...' : 'Found Open Access full text! Importing publisher Markdown...');
+                agentLogger.info('OpenAccess', `Retrieved ${isAbstractOnly ? 'abstract' : 'publisher Open Access Markdown'} for ${fileBase} (${onlineMarkdown.length} bytes)`);
 
-              // Save to markdown/{fileBase}.md
-              if (workspaceDirHandle) {
-                await saveMarkdownToWorkspace(workspaceDirHandle, fileBase, markdown, false, doi, resolved.title);
+                // Save to markdown/{fileBase}.md
+                if (workspaceDirHandle) {
+                  await saveMarkdownToWorkspace(workspaceDirHandle, fileBase, onlineMarkdown, false, doi, resolved.title);
+                }
+
+                onMarkdownAcquired(onlineMarkdown, false);
+                onClose();
+                return;
               }
-
-              onMarkdownAcquired(markdown, false);
-              onClose();
-              return;
             } else {
               agentLogger.warn('OpenAccess', `No Open Access full-text found online for DOI: ${doi}`);
             }
@@ -232,6 +248,19 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
     }
   };
 
+  // Auto-detect when helper comes online while on helper-offline stage
+  useEffect(() => {
+    if (stage !== 'helper-offline') return;
+    const interval = setInterval(async () => {
+      const ready = await checkHelperStatus(800);
+      if (ready) {
+        clearInterval(interval);
+        void handleProceedOffline();
+      }
+    }, 1500);
+    return () => clearInterval(interval);
+  }, [stage]);
+
   const handleProceedOffline = async () => {
     let buffer = pdfArrayBuffer;
     if (!buffer && workspaceDirHandle) {
@@ -256,14 +285,18 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
     }
 
     setStage('converting-offline');
-    setStatusMessage('Extracting text and section headings directly from PDF...');
+    setStatusMessage('Checking local PyMuPDF4LLM helper connection...');
+    const isHelperReady = await checkHelperStatus(1000);
+    if (!isHelperReady) {
+      setStage('helper-offline');
+      return;
+    }
+
+    setStatusMessage('Extracting clean Markdown and structured tables via PyMuPDF4LLM...');
     agentLogger.info('MarkdownAcquisition', `User confirmed offline PDF-to-Markdown conversion for "${fileBase}"`);
 
     try {
-      const loadingTask = pdfjsLib.getDocument({ data: buffer.slice(0) });
-      const pdfDoc = await loadingTask.promise;
-
-      const result = await extractMarkdownFromPdf(pdfDoc, fileBase);
+      const result = await parsePdfWithHelper(buffer);
       agentLogger.info('MarkdownAcquisition', `Offline conversion completed: ${result.pageCount} pages parsed`);
 
       if (workspaceDirHandle) {
@@ -272,14 +305,18 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
           fileBase,
           result.markdown,
           true,
-          result.doi || detectedDoi || undefined,
-          result.title
+          detectedDoi || undefined,
+          result.title || fileBase
         );
       }
 
       onMarkdownAcquired(result.markdown, true);
       onClose();
     } catch (err) {
+      if (err instanceof HelperOfflineError) {
+        setStage('helper-offline');
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       agentLogger.error('MarkdownAcquisition', `Offline conversion failed: ${msg}`);
       setErrorMessage(msg);
@@ -398,6 +435,59 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Convert from PDF</span>
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Helper Offline State with 1-Click Launch */}
+          {stage === 'helper-offline' && (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-md bg-[#2c2417] border border-[#d29922]/40 space-y-2">
+                <div className="flex items-start space-x-2 text-[#d29922]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="font-semibold text-xs text-[#f0883e]">
+                      Local PyMuPDF Parser Helper is Offline
+                    </span>
+                    <p className="text-[11.5px] text-[#cccccc] leading-relaxed">
+                      LitSift requires the local Python helper to extract high-fidelity Markdown, two-column layouts, and tables from your PDF.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-md bg-[#161b22] border border-[#30363d] space-y-2">
+                <div className="flex items-center space-x-2 text-[#58a6ff]">
+                  <Cpu className="w-4 h-4 shrink-0" />
+                  <span className="font-medium text-xs text-[#e6edf3]">
+                    Launch via 1-Click
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#8b949e] leading-relaxed">
+                  Click below to launch the local helper. The app will auto-detect the connection and continue conversion once started.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-[#333333]">
+                <button
+                  type="button"
+                  onClick={handleDeclineOffline}
+                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      launchHelper();
+                    }}
+                    className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#238636] hover:bg-[#2ea043] text-white transition-colors cursor-pointer flex items-center space-x-1.5 shadow-sm"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>🚀 Launch Parser (1-Click)</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

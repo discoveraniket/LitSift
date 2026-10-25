@@ -15,6 +15,7 @@ import {
   getPaperFileBase,
 } from '../../utils/paperReaderUtils';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
+import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
 
 /**
  * Helper to resolve a paper from an explicit identifier or fallback to the active editor tab.
@@ -595,16 +596,19 @@ export const paperReadFullContextTool: AgentTool = {
     let fullText = '';
     let sourceFormat: 'llm_semantic_xml' | 'markdown' = 'llm_semantic_xml';
 
-    // Try reading .litsift/llm/{base}.llm.txt
+    // Reuse or lazily generate the canonical LLM context.
     try {
-      const litsiftDir = await handle.getDirectoryHandle('.litsift');
-      const llmDir = await litsiftDir.getDirectoryHandle('llm');
-      const fileHandle = await llmDir.getFileHandle(`${base}.llm.txt`);
-      fullText = await readTextFileHandle(fileHandle);
-    } catch {
+      fullText = await ensureLocalPdfLlmContext(handle, base, paper);
+    } catch (contextError) {
       // Fallback to markdown file
       try {
         const { text } = await loadPaperMarkdownText(handle, paper, base);
+        if (parsePaperMarkdown(text).metadata.isOfflineConverted) {
+          return {
+            success: false,
+            error: `Could not prepare local PDF LLM context: ${contextError instanceof Error ? contextError.message : String(contextError)}. Check that the PDF and companion Markdown are available, then retry.`,
+          };
+        }
         fullText = text;
         sourceFormat = 'markdown';
       } catch (err: unknown) {

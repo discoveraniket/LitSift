@@ -44,3 +44,7 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 - **Unified Turn Performance**: Sub-agent token generation (`outputTokens`, `contextTokens`, `reasoningTokens`) and active generation time roll up directly into the orchestrator turn metrics in `agentLoop.ts`.
 - **Pure Generation Throughput**: Generation speed is computed against cumulative active generation time ($\text{tokensPerSec} = \text{cumulativeOutputTokens} / \text{activeGenSec}$), preventing TTFT/network prefill latency or sub-agent execution gaps from collapsing displayed throughput.
 - **Defensive Parameter Coercion**: Tools accepting structured arrays (`grid_insert_rows`) automatically parse JSON strings passed by LLMs and wrap single objects into array singletons.
+
+## 7. Local PDF LLM Context
+- A shared lazy context service supplies both `paper_read_full_context` and structured grid extraction. It resolves `llmPath` from the canonical manifest entry, generates only for locally PDF-extracted Markdown when needed, and refreshes stale output.
+- Preserve inline citation markers as attribution cues; omit the References and Acknowledgements sections from the default context. Targeted section/search tools remain available alongside full-context requests.

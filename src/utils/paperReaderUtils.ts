@@ -20,6 +20,7 @@ export interface PaperMetadata {
   publisherUrl?: string;
   oaUrl?: string;
   isOfflineConverted?: boolean;
+  isAbstractOnly?: boolean;
   conversionSource?: string;
 }
 
@@ -81,6 +82,8 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
         metadata.isOpenAccess = val === 'true';
       } else if (key === 'isOfflineConverted') {
         metadata.isOfflineConverted = val === 'true';
+      } else if (key === 'isAbstractOnly') {
+        metadata.isAbstractOnly = val === 'true';
       } else if (key === 'conversionSource') {
         metadata.conversionSource = val;
       } else if (key === 'authors') {
@@ -140,6 +143,20 @@ export interface AvailableFormats {
   hasPdf: boolean;
   hasLlm: boolean;
   hasJson: boolean;
+}
+
+async function workspacePathExists(root: FileSystemDirectoryHandle, relativePath: string): Promise<boolean> {
+  try {
+    const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    const fileName = parts.pop();
+    if (!fileName) return false;
+    let directory = root;
+    for (const part of parts) directory = await directory.getDirectoryHandle(part);
+    await directory.getFileHandle(fileName);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -215,7 +232,26 @@ export async function detectAvailableFormats(
       await llmDir.getFileHandle(`${fileBase}.llm.txt`);
       hasLlm = true;
     } catch {
-      // not found
+      // Resolve canonical paperId-based LLM paths from the workspace manifest.
+      try {
+        const manifestFile = await (await workspaceDirHandle.getFileHandle('litsift.json')).getFile();
+        const manifest = JSON.parse(await manifestFile.text()) as {
+          papers?: Record<string, { id?: string; pdfPath?: string; llmPath?: string }>;
+        };
+        const paperEntry = Object.values(manifest.papers || {}).find(
+          (paper) => paper.pdfPath && getPaperFileBase(paper.pdfPath).toLocaleLowerCase() === fileBase.toLocaleLowerCase()
+        );
+        const candidates = [paperEntry?.llmPath, paperEntry?.id ? `.litsift/llm/${paperEntry.id}.llm.txt` : undefined]
+          .filter((path): path is string => Boolean(path));
+        for (const path of candidates) {
+          if (await workspacePathExists(workspaceDirHandle, path)) {
+            hasLlm = true;
+            break;
+          }
+        }
+      } catch {
+        // Manifest or canonical context path is unavailable.
+      }
     }
     try {
       const dataDir = await litsiftDir.getDirectoryHandle('data');

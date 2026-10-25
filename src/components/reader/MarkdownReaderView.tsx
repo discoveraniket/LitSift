@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BookOpen, Mail, Check, RefreshCw, Cpu } from 'lucide-react';
+import { BookOpen, Mail, Check, RefreshCw, Cpu, Loader2, AlertCircle, Sparkles } from 'lucide-react';
+import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import { 
@@ -125,14 +126,63 @@ function findQuoteOffsets(documentText: string, quote: string): { start: number;
 interface MarkdownReaderViewProps {
   parsed: ParsedMarkdownFile;
   onRefetch?: () => Promise<boolean>;
+  onTryPdfExtraction?: () => void;
+  isExtractingPdfText?: boolean;
+  pdfExtractionError?: string | null;
 }
 
-export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, onRefetch }) => {
+export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
+  parsed,
+  onRefetch,
+  onTryPdfExtraction,
+  isExtractingPdfText = false,
+  pdfExtractionError,
+}) => {
   const { metadata, bodyMarkdown } = parsed;
   const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
   const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
+  const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
+  const [isLaunchingHelper, setIsLaunchingHelper] = useState<boolean>(false);
+
+  // Probe local helper availability when article is abstract-only
+  useEffect(() => {
+    if (!metadata.isAbstractOnly) return;
+    let isCancelled = false;
+    checkHelperStatus(800)
+      .then((online) => {
+        if (!isCancelled) setIsHelperOnline(online);
+      })
+      .catch(() => {
+        if (!isCancelled) setIsHelperOnline(false);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [metadata.isAbstractOnly]);
+
+  const handleLaunchHelperAndRetry = () => {
+    setIsLaunchingHelper(true);
+    launchHelper();
+
+    let attempts = 0;
+    const maxAttempts = 8;
+    const interval = setInterval(async () => {
+      attempts++;
+      const ready = await checkHelperStatus(800);
+      if (ready) {
+        clearInterval(interval);
+        setIsLaunchingHelper(false);
+        setIsHelperOnline(true);
+        onTryPdfExtraction?.();
+      } else if (attempts >= maxAttempts) {
+        clearInterval(interval);
+        setIsLaunchingHelper(false);
+        setIsHelperOnline(false);
+      }
+    }, 1500);
+  };
 
   // Read preferences from localStorage and listen to live changes from SettingsPage
   const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
@@ -449,6 +499,34 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
               </span>
             )}
 
+            {metadata.isAbstractOnly && onTryPdfExtraction && (
+              <div className="inline-flex items-center space-x-1.5">
+                <button
+                  type="button"
+                  onClick={onTryPdfExtraction}
+                  disabled={isExtractingPdfText || isLaunchingHelper}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#252526] hover:bg-[#2e2e30] border border-[#3c3c3c] text-[#8b949e] hover:text-[#cccccc] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                  title="Try extracting the full text from the local PDF while keeping this online abstract"
+                >
+                  {isExtractingPdfText ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Cpu className="w-2.5 h-2.5" />}
+                  <span>{isExtractingPdfText ? 'Extracting PDF...' : 'Try PDF extraction'}</span>
+                </button>
+
+                {(isHelperOnline === false || pdfExtractionError) && (
+                  <button
+                    type="button"
+                    onClick={handleLaunchHelperAndRetry}
+                    disabled={isLaunchingHelper || isExtractingPdfText}
+                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#238636] hover:bg-[#2ea043] border border-[#2ea043] text-white text-[10px] font-mono transition-colors cursor-pointer shadow-sm disabled:opacity-60"
+                    title="Launch local PyMuPDF4LLM helper via 1-click"
+                  >
+                    {isLaunchingHelper ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Sparkles className="w-2.5 h-2.5" />}
+                    <span>{isLaunchingHelper ? 'Launching helper...' : '🚀 Launch Parser (1-Click)'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {onRefetch && (
               <button
                 type="button"
@@ -470,6 +548,43 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({ parsed, 
               </button>
             )}
           </div>
+          {pdfExtractionError && metadata.isAbstractOnly && (
+            <div className="mt-2.5 p-3 rounded-md bg-[#2c2417] border border-[#d29922]/40 text-[#c9d1d9] space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center space-x-2 text-[#f0883e]">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span className="font-semibold text-xs">PDF Extraction Needs Local Helper</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLaunchHelperAndRetry}
+                    disabled={isLaunchingHelper || isExtractingPdfText}
+                    className="px-2.5 py-1 rounded bg-[#238636] hover:bg-[#2ea043] text-white font-medium text-[11px] flex items-center space-x-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+                    title="Launch local PyMuPDF4LLM helper via 1-click"
+                  >
+                    {isLaunchingHelper ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    <span>{isLaunchingHelper ? 'Launching helper...' : '🚀 Launch Parser (1-Click)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onTryPdfExtraction}
+                    disabled={isExtractingPdfText || isLaunchingHelper}
+                    className="px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Retry
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11.5px] text-[#ff7b72] leading-relaxed">
+                PDF extraction failed: {pdfExtractionError}
+              </p>
+              <div className="text-[10px] text-[#8b949e] border-t border-[#3c3c3c]/60 pt-1.5 flex flex-wrap items-center justify-between gap-1">
+                <span>1-Click launch triggers <code className="text-[#58a6ff]">litsift://start-helper</code>. LitSift will auto-connect once running.</span>
+                <span>Terminal fallback: run <code className="text-[#e3b341]">scripts\start_helper.bat</code></span>
+              </div>
+            </div>
+          )}
         </header>
 
         {/* Pure Distraction-Free Reading Canvas */}
