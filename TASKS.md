@@ -1,12 +1,12 @@
 # LitSift2 Implementation Checklist
 
-## Current Task: Dynamic Meta-Tooling for Local Models
+## Current Task: Chat-Level Model Thinking Effort Control
 
-- [x] Task 1: Create `src/agent/tools/metaTools.ts` defining `TOOL_SUITES`, suite metadata, and the `load_tool_suite` meta-tool; register in `src/agent/tools/registry.ts`.
-- [x] Task 2: Add `litsift_meta_tooling_enabled` preferences in `src/services/modelConfigService.ts` and add the "Agent Strategy & Token Economy" toggle in `src/components/settings/UnifiedModelSettings.tsx`.
-- [x] Task 3: Update `src/agent/strategies/LocalIterativeStrategy.ts` to selectively expose only `load_tool_suite` when meta-tooling is active, with concise suite descriptions in system prompt.
-- [x] Task 4: Enhance `src/agent/loop/agentLoop.ts` to dynamically bind requested tool suite schemas into `currentExposedTools` when `load_tool_suite` is executed during the multi-turn ReAct loop.
-- [x] Task 5: Verify build (`tsc -b && vite build`) and validate token context reduction on local models vs. direct full-tool exposure on Gemini frontier models.
+- [x] Task 1: Define `ThinkingEffort` type (`'off' | 'low' | 'med' | 'high'`) and `localStorage` persistence in `src/services/modelConfigService.ts`.
+- [x] Task 2: Create `ThinkingEffortPopover.tsx` in `src/components/chat/` with subtle pill button and popover options (`Off`, `Low (1k)`, `Med (2k)`, `High (8k)`).
+- [x] Task 3: Integrate `ThinkingEffortPopover` into `src/components/chat/ChatPromptInput.tsx` and thread `thinkingEffort` through `ChatContainer.tsx`, `useChat.ts`, and `useAgent.ts`.
+- [x] Task 4: Update `sendOpenAiCompatibleWithTools` in `src/services/openAiCompatibleService.ts` to attach `chat_template_kwargs.enable_thinking` and `reasoning_budget` for NVIDIA NIM / Nemotron, and update `sendGeminiWithTools` in `src/services/geminiService.ts` for Gemini thinking config.
+- [x] Task 5: Verify build (`tsc -b && vite build`) and test effort level switching across NIM and Gemini endpoints.
 
 ## Next Task: Per-Cell Evidence Quotes
 

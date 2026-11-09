@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, SlidersHorizontal, ArrowUp, Square } from 'lucide-react';
+import { Plus, SlidersHorizontal, ArrowUp, Square, Brain } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
+import { ThinkingEffortPopover } from './ThinkingEffortPopover';
+import { ThinkingEffort } from '../../types/chat';
 
 interface ChatPromptInputProps {
   value: string;
@@ -10,6 +12,8 @@ interface ChatPromptInputProps {
   selectedModelId?: string;
   selectedModelName?: string;
   onSelectModel?: (modelId: string) => void;
+  thinkingEffort?: ThinkingEffort;
+  onChangeThinkingEffort?: (effort: ThinkingEffort) => void;
   disabled?: boolean;
   isLoading?: boolean;
   placeholder?: string;
@@ -23,12 +27,29 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   selectedModelId,
   selectedModelName = 'Gemini 3.1 Flash Lite',
   onSelectModel,
+  thinkingEffort = 'med',
+  onChangeThinkingEffort,
   disabled = false,
   isLoading = false,
   placeholder = 'Ask LitSift Agent a research question, hypothesis, or methodology query...',
 }) => {
   const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false);
+  const [isThinkingPopoverOpen, setIsThinkingPopoverOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const getEffortLabel = (effort: ThinkingEffort): string => {
+    switch (effort) {
+      case 'off':
+        return 'Thinking: Off';
+      case 'low':
+        return 'Thinking: 1k';
+      case 'high':
+        return 'Thinking: 8k';
+      case 'med':
+      default:
+        return 'Thinking: 2k';
+    }
+  };
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -123,7 +144,35 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 </button>
               </div>
 
-              {/* 3. Configure Parameters */}
+              {/* 3. Thinking Effort Selector */}
+              <div className="relative">
+                {isThinkingPopoverOpen && (
+                  <ThinkingEffortPopover
+                    value={thinkingEffort}
+                    onChange={(effort) => {
+                      onChangeThinkingEffort?.(effort);
+                      setIsThinkingPopoverOpen(false);
+                    }}
+                    onClose={() => setIsThinkingPopoverOpen(false)}
+                  />
+                )}
+
+                <button 
+                  type="button"
+                  onClick={() => setIsThinkingPopoverOpen((prev) => !prev)}
+                  title={`Thinking Effort: ${getEffortLabel(thinkingEffort)} (Click to configure reasoning budget)`}
+                  className={`flex items-center space-x-1 text-xs transition-colors cursor-pointer font-normal rounded px-1.5 py-0.5 ${
+                    isThinkingPopoverOpen
+                      ? 'bg-[#2b2b2b] text-white'
+                      : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b]'
+                  }`}
+                >
+                  <Brain className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[#666666]' : 'text-[#58a6ff]'}`} />
+                  <span>{getEffortLabel(thinkingEffort)}</span>
+                </button>
+              </div>
+
+              {/* 4. Configure Parameters */}
               <button 
                 type="button"
                 title="Configure Parameters"

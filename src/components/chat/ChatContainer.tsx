@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
-import { ChatMessage, TimelineTurn } from '../../types/chat';
-import { getAllAvailableModels } from '../../services/openAiCompatibleService';
+import { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
+import {
+  getAllAvailableModels,
+  getStoredThinkingEffort,
+  setStoredThinkingEffort,
+  THINKING_EFFORT_CHANGE_EVENT,
+} from '../../services/openAiCompatibleService';
 import { ChatHeader } from './ChatHeader';
 import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
@@ -37,8 +42,27 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort>(getStoredThinkingEffort);
   const chatHook = useChat();
-  const agentHook = useAgent({ context: toolContext });
+  const agentHook = useAgent({ context: toolContext, thinkingEffort });
+
+  useEffect(() => {
+    const handleEffortChange = (e: Event) => {
+      const custom = e as CustomEvent<ThinkingEffort>;
+      if (custom.detail) {
+        setThinkingEffort(custom.detail);
+      } else {
+        setThinkingEffort(getStoredThinkingEffort());
+      }
+    };
+    window.addEventListener(THINKING_EFFORT_CHANGE_EVENT, handleEffortChange);
+    return () => window.removeEventListener(THINKING_EFFORT_CHANGE_EVENT, handleEffortChange);
+  }, []);
+
+  const handleEffortChange = (newEffort: ThinkingEffort) => {
+    setThinkingEffort(newEffort);
+    setStoredThinkingEffort(newEffort);
+  };
 
   const messages = externalMessages ?? chatHook.messages;
   const isLoading = externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
@@ -50,7 +74,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     if (onSendMessage) {
       onSendMessage(text);
     } else {
-      chatHook.sendAgentMessage(text, agentHook.executeAgentTurn);
+      chatHook.sendAgentMessage(text, agentHook.executeAgentTurn, thinkingEffort);
     }
     setInputPrompt('');
   };
@@ -147,6 +171,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         selectedModelId={currentModelId}
         selectedModelName={modelLabel}
         onSelectModel={handleSelectModel}
+        thinkingEffort={thinkingEffort}
+        onChangeThinkingEffort={handleEffortChange}
       />
     </div>
   );

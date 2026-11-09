@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
+import { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
 import { sendChatMessageToGemini, DEFAULT_MODEL } from '../services/geminiService';
 import { getAllAvailableModels, touchModelUsage } from '../services/modelConfigService';
 
@@ -245,8 +245,10 @@ export function useChat() {
         userPrompt: string,
         currentMessages: (ChatMessage | TimelineTurn)[],
         modelId: string,
-        onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void
-      ) => Promise<void>
+        onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
+        thinkingEffort?: ThinkingEffort
+      ) => Promise<void>,
+      thinkingEffort?: ThinkingEffort
     ) => {
       const trimmed = content.trim();
       if (!trimmed || isLoading) return;
@@ -316,7 +318,8 @@ export function useChat() {
                   : s
               )
             );
-          }
+          },
+          thinkingEffort
         );
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);

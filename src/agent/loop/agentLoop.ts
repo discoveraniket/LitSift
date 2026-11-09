@@ -11,7 +11,7 @@ import {
   AgentPipelineStrategy,
   ModelProviderType,
 } from '../../types/agent';
-import { ToolStep, PerformanceMetrics } from '../../types/chat';
+import { ToolStep, PerformanceMetrics, ThinkingEffort } from '../../types/chat';
 import {
   getRegisteredToolDefinitions,
   executeToolCall,
@@ -43,6 +43,7 @@ export interface RunAgentLoopOptions {
   systemInstruction?: string;
   strategy?: AgentPipelineStrategy;
   context?: ToolExecutionContext;
+  thinkingEffort?: ThinkingEffort;
   onEvent: (event: AgentLoopEvent) => void;
 }
 
@@ -299,6 +300,7 @@ export async function runAgentLoop(
           apiKey: options.apiKey,
           model: options.model,
           signal: options.signal,
+          thinkingEffort: options.thinkingEffort,
           onChunk: handleStreamChunk,
         });
       } else {
@@ -312,6 +314,7 @@ export async function runAgentLoop(
           endpointUrl: effectiveEndpointUrl,
           model: options.model,
           signal: options.signal,
+          thinkingEffort: options.thinkingEffort,
           onChunk: handleStreamChunk,
         });
 

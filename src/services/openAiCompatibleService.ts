@@ -4,7 +4,7 @@
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
 
-import { ChatMessage, PerformanceMetrics, SavedModelPreset } from '../types/chat';
+import { ChatMessage, PerformanceMetrics, SavedModelPreset, ThinkingEffort } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import {
@@ -32,6 +32,9 @@ import {
   saveModelPreset,
   deleteModelPreset,
   getAllAvailableModels,
+  getStoredThinkingEffort,
+  setStoredThinkingEffort,
+  THINKING_EFFORT_CHANGE_EVENT,
 } from './modelConfigService';
 
 export {
@@ -43,6 +46,7 @@ export {
   ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY,
   MODEL_CONFIG_CHANGE_EVENT,
   SAVED_MODELS_CHANGE_EVENT,
+  THINKING_EFFORT_CHANGE_EVENT,
   PRESET_ENDPOINTS,
   getLocalEndpointUrl,
   setLocalEndpointUrl,
@@ -59,8 +63,11 @@ export {
   saveModelPreset,
   deleteModelPreset,
   getAllAvailableModels,
+  getStoredThinkingEffort,
+  setStoredThinkingEffort,
 };
 export type { SavedModelPreset };
+export type { ThinkingEffort } from '../types/chat';
 
 export function getActiveCustomModelId(): string {
   try {
@@ -191,6 +198,7 @@ export interface SendOpenAiMessageOptions {
   systemInstruction?: string;
   signal?: AbortSignal;
   temperature?: number;
+  thinkingEffort?: ThinkingEffort;
   onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
 }
 
@@ -203,6 +211,7 @@ export interface SendOpenAiWithToolsOptions {
   model?: string;
   signal?: AbortSignal;
   temperature?: number;
+  thinkingEffort?: ThinkingEffort;
   onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
 }
 
@@ -312,13 +321,32 @@ export async function sendChatMessageToOpenAiCompatible(
     }
   }
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     model: options.model || 'llama3.2',
     messages: openAiMessages,
     stream: true,
     stream_options: { include_usage: true },
     temperature: options.temperature ?? 0.7,
   };
+
+  const effort = options.thinkingEffort || getStoredThinkingEffort();
+  const isNvidia = url.includes('api.nvidia.com') || url.includes('/api/nvidia');
+  const isNemotron = (options.model || '').toLowerCase().includes('nemotron');
+
+  if (isNvidia || isNemotron) {
+    if (effort === 'off') {
+      payload.chat_template_kwargs = { enable_thinking: false };
+    } else {
+      const budgetMap: Record<string, number> = { low: 1024, med: 2048, high: 8192 };
+      payload.chat_template_kwargs = { enable_thinking: true };
+      payload.reasoning_budget = budgetMap[effort] || 2048;
+    }
+  } else if (effort !== 'off') {
+    const effortMap: Record<string, string> = { low: 'low', med: 'medium', high: 'high' };
+    if (effortMap[effort]) {
+      payload.reasoning_effort = effortMap[effort];
+    }
+  }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -556,9 +584,45 @@ export async function sendOpenAiCompatibleWithTools(
     requestPayload.tool_choice = 'auto';
   }
 
+  // Model Thinking Effort Regulation (NVIDIA NIM, Nemotron, OpenAI o-series)
+  const effort = options.thinkingEffort || getStoredThinkingEffort();
+  const isNvidia = url.includes('api.nvidia.com') || url.includes('/api/nvidia');
+  const isNemotron = model.toLowerCase().includes('nemotron');
+
+  if (isNvidia || isNemotron) {
+    if (effort === 'off') {
+      requestPayload.chat_template_kwargs = {
+        enable_thinking: false,
+      };
+    } else {
+      const budgetMap: Record<string, number> = {
+        low: 1024,
+        med: 2048,
+        high: 8192,
+      };
+      requestPayload.chat_template_kwargs = {
+        enable_thinking: true,
+      };
+      requestPayload.reasoning_budget = budgetMap[effort] || 2048;
+    }
+  } else {
+    // OpenAI standard reasoning_effort (e.g. o1, o3-mini) or OpenRouter thinking
+    if (effort !== 'off') {
+      const effortMap: Record<string, string> = {
+        low: 'low',
+        med: 'medium',
+        high: 'high',
+      };
+      if (effortMap[effort]) {
+        requestPayload.reasoning_effort = effortMap[effort];
+      }
+    }
+  }
+
   agentLogger.api('openAiCompatibleService', `Sending request to OpenAI-compatible endpoint (${url}, model: ${model})`, {
     messageCount: messagesPayload.length,
     toolsProvided: options.tools?.map((t) => t.name),
+    thinkingEffort: effort,
   });
 
   const headers: Record<string, string> = {

@@ -1,5 +1,6 @@
 export type MessageRole = 'user' | 'assistant' | 'system';
 export type MessageStatus = 'idle' | 'sending' | 'executing' | 'streaming' | 'complete' | 'error';
+export type ThinkingEffort = 'off' | 'low' | 'med' | 'high';
 
 export interface PerformanceMetrics {
   ttftMs?: number;        // Time To First Token in ms

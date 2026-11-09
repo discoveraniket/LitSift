@@ -3,7 +3,7 @@
  * Manages API keys, endpoint configurations, and custom model presets.
  */
 
-import { AIModelOption, SavedModelPreset, QUICK_MODELS } from '../types/chat';
+import { AIModelOption, SavedModelPreset, QUICK_MODELS, ThinkingEffort } from '../types/chat';
 import { ModelProviderType, ModelTier } from '../types/agent';
 
 export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
@@ -17,9 +17,11 @@ export const ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY = 'litsift_active_custom_model_i
 export const DELETED_MODELS_STORAGE_KEY = 'litsift_deleted_model_ids_v1';
 export const MODEL_LAST_USED_STORAGE_KEY = 'litsift_model_last_used_timestamps_v1';
 export const META_TOOLING_STORAGE_KEY = 'litsift_meta_tooling_enabled';
+export const THINKING_EFFORT_STORAGE_KEY = 'litsift_thinking_effort_v1';
 
 export const MODEL_CONFIG_CHANGE_EVENT = 'litsift_model_config_changed';
 export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
+export const THINKING_EFFORT_CHANGE_EVENT = 'litsift_thinking_effort_changed';
 
 export const PRESET_ENDPOINTS = {
   local: 'http://localhost:11434/v1',
@@ -119,6 +121,26 @@ export function setStoredMetaToolingEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(META_TOOLING_STORAGE_KEY, String(enabled));
     window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+/* --- Model Thinking Effort Regulation --- */
+export function getStoredThinkingEffort(): ThinkingEffort {
+  try {
+    const val = localStorage.getItem(THINKING_EFFORT_STORAGE_KEY) as ThinkingEffort;
+    if (val === 'off' || val === 'low' || val === 'med' || val === 'high') {
+      return val;
+    }
+    return 'med';
+  } catch {
+    return 'med';
+  }
+}
+
+export function setStoredThinkingEffort(effort: ThinkingEffort): void {
+  try {
+    localStorage.setItem(THINKING_EFFORT_STORAGE_KEY, effort);
+    window.dispatchEvent(new CustomEvent(THINKING_EFFORT_CHANGE_EVENT, { detail: effort }));
   } catch {}
 }
 

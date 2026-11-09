@@ -5,14 +5,16 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { TimelineTurn, ChatMessage } from '../types/chat';
+import { TimelineTurn, ChatMessage, ThinkingEffort } from '../types/chat';
 import { runAgentLoop } from '../agent/loop/agentLoop';
 import { GeminiContentMessage } from '../services/geminiService';
 import { ToolExecutionContext } from '../agent/tools/registry';
+import { getStoredThinkingEffort } from '../services/modelConfigService';
 
 export interface UseAgentOptions {
   context?: ToolExecutionContext;
   systemInstruction?: string;
+  thinkingEffort?: ThinkingEffort;
 }
 
 export function useAgent(options: UseAgentOptions = {}) {
@@ -33,7 +35,8 @@ export function useAgent(options: UseAgentOptions = {}) {
       userPrompt: string,
       currentMessages: (ChatMessage | TimelineTurn)[],
       modelId: string,
-      onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void
+      onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
+      thinkingEffort?: ThinkingEffort
     ) => {
       setIsAgentExecuting(true);
       const controller = new AbortController();
@@ -50,6 +53,7 @@ export function useAgent(options: UseAgentOptions = {}) {
         await runAgentLoop(history, userPrompt, {
           model: modelId,
           signal: controller.signal,
+          thinkingEffort: thinkingEffort ?? optionsRef.current.thinkingEffort ?? getStoredThinkingEffort(),
           systemInstruction: optionsRef.current.systemInstruction,
           context: optionsRef.current.context,
           onEvent: (event) => {

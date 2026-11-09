@@ -1,4 +1,4 @@
-import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics } from '../types/chat';
+import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics, ThinkingEffort } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import {
@@ -6,6 +6,7 @@ import {
   getEnvGeminiApiKey,
   getStoredGeminiApiKey,
   setStoredGeminiApiKey,
+  getStoredThinkingEffort,
 } from './modelConfigService';
 
 export {
@@ -33,6 +34,7 @@ export interface SendMessageOptions {
   model?: string;
   systemInstruction?: string;
   signal?: AbortSignal;
+  thinkingEffort?: ThinkingEffort;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
 
@@ -65,6 +67,7 @@ export interface SendGeminiWithToolsOptions {
   apiKey?: string;
   model?: string;
   signal?: AbortSignal;
+  thinkingEffort?: ThinkingEffort;
   activeCanvas?: any;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
@@ -131,15 +134,26 @@ export async function sendChatMessageToGemini(
       parts: [{ text: m.content }],
     }));
 
+  const effort = options.thinkingEffort || getStoredThinkingEffort();
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.7,
+    maxOutputTokens: 2048,
+  };
+
+  if (effort === 'off') {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  } else if (effort === 'low') {
+    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+  } else if (effort === 'high') {
+    generationConfig.thinkingConfig = { thinkingBudget: 8192 };
+  }
+
   const payload = {
     system_instruction: {
       parts: [{ text: options.systemInstruction || DEFAULT_SYSTEM_PROMPT }],
     },
     contents,
-    generationConfig: {
-      temperature: 0.7,
-      maxOutputTokens: 2048,
-    },
+    generationConfig,
   };
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
@@ -324,15 +338,27 @@ export async function sendGeminiWithTools(
   // Use neutral baseline system prompt unless caller provided a custom instruction
   const systemText = options.systemInstruction || DEFAULT_SYSTEM_PROMPT;
 
+  const effort = options.thinkingEffort || getStoredThinkingEffort();
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.6,
+    maxOutputTokens: 2048,
+  };
+
+  // Configure thinking budget for reasoning Gemini models
+  if (effort === 'off') {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  } else if (effort === 'low') {
+    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+  } else if (effort === 'high') {
+    generationConfig.thinkingConfig = { thinkingBudget: 8192 };
+  }
+
   const payload: Record<string, unknown> = {
     system_instruction: {
       parts: [{ text: systemText }],
     },
     contents: options.messages,
-    generationConfig: {
-      temperature: 0.6,
-      maxOutputTokens: 2048,
-    },
+    generationConfig,
   };
 
   if (toolsPayload) {
@@ -342,6 +368,7 @@ export async function sendGeminiWithTools(
   agentLogger.api('geminiService', `Sending request to Gemini (${model})`, {
     messageCount: options.messages.length,
     toolsProvided: options.tools?.map((t) => t.name),
+    thinkingEffort: effort,
   });
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
