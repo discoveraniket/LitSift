@@ -40,14 +40,14 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   const getEffortLabel = (effort: ThinkingEffort): string => {
     switch (effort) {
       case 'off':
-        return 'Thinking: Off';
+        return 'Off';
       case 'low':
-        return 'Thinking: 1k';
+        return '1k';
       case 'high':
-        return 'Thinking: 8k';
+        return '8k';
       case 'med':
       default:
-        return 'Thinking: 2k';
+        return '2k';
     }
   };
 
