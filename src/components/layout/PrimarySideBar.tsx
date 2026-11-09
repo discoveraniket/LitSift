@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -69,9 +69,21 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onRenameFile,
 }) => {
   const [isNoFolderOpen, setIsNoFolderOpen] = useState(true);
-  const [isWorkspaceFolderOpen, setIsWorkspaceFolderOpen] = useState(true);
   const [isOutlineOpen, setIsOutlineOpen] = useState(false);
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
+  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+  const headerMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isHeaderMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setIsHeaderMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isHeaderMenuOpen]);
 
   // Inline Table of Contents state
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
@@ -542,8 +554,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
   };
 
-  const handleStartRename = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleStartRename = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     if (workspaceFolder) {
       setNameDraft(workspaceFolder.name);
       setIsEditingName(true);
@@ -561,7 +573,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const getHeaderTitle = () => {
     switch (activeView) {
       case 'explorer':
-        return workspaceFolder ? `Explorer: ${workspaceFolder.name}` : 'Explorer';
+        return workspaceFolder ? workspaceFolder.name : 'Explorer';
       case 'paper-search':
         return 'Paper Search';
       case 'search':
@@ -610,21 +622,94 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   return (
     <div className="w-full h-full bg-[#181818] flex flex-col select-none relative z-10 font-sans">
       {/* Side Bar Header (Borderless) */}
-      <div className="h-[35px] px-4 flex items-center justify-between text-[11px] font-semibold text-[#cccccc]">
-        <span className="truncate">{getHeaderTitle()}</span>
-        <div className="flex items-center space-x-0.5">
+      <div className="h-[35px] px-3 flex items-center justify-between text-[11px] font-semibold text-[#cccccc] relative">
+        {activeView === 'explorer' && workspaceFolder && isEditingName ? (
+          <div className="flex items-center space-x-1 flex-1 py-0.5 mr-2" onClick={(e) => e.stopPropagation()}>
+            <input
+              type="text"
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveRename();
+                if (e.key === 'Escape') setIsEditingName(false);
+              }}
+              onBlur={handleSaveRename}
+              className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
+            />
+            <button
+              onClick={handleSaveRename}
+              className="text-[#38bdf8] hover:text-white p-0.5 cursor-pointer"
+              title="Save name"
+            >
+              <Check className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <span
+            className="truncate select-none tracking-wide text-[#cccccc] hover:text-white transition-colors cursor-pointer font-semibold"
+            onDoubleClick={activeView === 'explorer' && workspaceFolder ? () => handleStartRename() : undefined}
+            title={activeView === 'explorer' && workspaceFolder ? 'Double-click to rename workspace' : undefined}
+          >
+            {activeView === 'explorer' && workspaceFolder ? workspaceFolder.name : getHeaderTitle()}
+          </span>
+        )}
+
+        <div className="flex items-center space-x-0.5 relative">
           {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
             <button
               onClick={() => onRefreshFolder()}
               title="Refresh Explorer"
-              className="text-[#858585] hover:text-white p-1 rounded transition-colors"
+              className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
           )}
-          <button className="text-[#858585] hover:text-white p-1 rounded">
-            <MoreHorizontal className="w-4 h-4" />
-          </button>
+
+          {activeView === 'explorer' && workspaceFolder ? (
+            <div className="relative" ref={headerMenuRef}>
+              <button
+                onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
+                title="More Actions"
+                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {isHeaderMenuOpen && (
+                <div className="absolute right-0 top-full mt-1 w-44 bg-[#252526] border border-[#3c3c3c] rounded shadow-xl py-1 z-50 text-xs text-[#cccccc]">
+                  {onRenameWorkspace && (
+                    <button
+                      onClick={(e) => {
+                        setIsHeaderMenuOpen(false);
+                        handleStartRename(e);
+                      }}
+                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                      <span>Rename</span>
+                    </button>
+                  )}
+                  {onCloseFolder && (
+                    <button
+                      onClick={() => {
+                        setIsHeaderMenuOpen(false);
+                        onCloseFolder();
+                      }}
+                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                      <span>Close</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <button className="text-[#858585] hover:text-white p-1 rounded">
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -674,95 +759,16 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               </div>
             ) : (
               /* Case B: Folder Is Opened */
-              <div>
-                <div 
-                  onContextMenu={(e) => handleContextMenu(e, null)}
-                  className="flex items-center justify-between px-2 py-1 text-[#cccccc] font-bold text-[11px] hover:bg-[#2a2d2e] select-none uppercase tracking-wide group"
-                >
-                  {isEditingName ? (
-                    <div className="flex items-center space-x-1 flex-1 py-0.5" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="text"
-                        autoFocus
-                        value={nameDraft}
-                        onChange={(e) => setNameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveRename();
-                          if (e.key === 'Escape') setIsEditingName(false);
-                        }}
-                        onBlur={handleSaveRename}
-                        className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
-                      />
-                      <button
-                        onClick={handleSaveRename}
-                        className="text-[#38bdf8] hover:text-white p-0.5"
-                        title="Save name"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div 
-                      onClick={() => setIsWorkspaceFolderOpen(!isWorkspaceFolderOpen)}
-                      onDoubleClick={handleStartRename}
-                      className="flex items-center cursor-pointer flex-1 truncate"
-                      title="Double-click to rename workspace"
-                    >
-                      {isWorkspaceFolderOpen ? (
-                        <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585] flex-shrink-0" />
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585] flex-shrink-0" />
-                      )}
-                      <span className="truncate">{workspaceFolder.name}</span>
-                    </div>
-                  )}
-
-                  {/* Actions Header */}
-                  {!isEditingName && (
-                    <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {onRenameWorkspace && (
-                        <button 
-                          onClick={handleStartRename}
-                          title="Rename Workspace"
-                          className="hover:text-white p-0.5 rounded text-[#858585]"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                      )}
-                      {onRefreshFolder && (
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRefreshFolder();
-                          }}
-                          title="Refresh Folder"
-                          className="hover:text-white p-0.5 rounded text-[#858585]"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                        </button>
-                      )}
-                      <button 
-                        onClick={onCloseFolder}
-                        title="Close Workspace"
-                        className="hover:text-white p-0.5 rounded text-[#858585]"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {isWorkspaceFolderOpen && (
+              <div 
+                onContextMenu={(e) => handleContextMenu(e, null)}
+                className="px-2 space-y-0.5 min-h-[40px]"
+              >
+                {/* Inline Creation Input */}
+                {creatingItem && (
                   <div 
-                    onContextMenu={(e) => handleContextMenu(e, null)}
-                    className="pl-3 pr-2 space-y-0.5 min-h-[40px]"
+                    className="flex items-center px-2 py-1 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Inline Creation Input */}
-                    {creatingItem && (
-                      <div 
-                        className="flex items-center px-2 py-1 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
-                        onClick={(e) => e.stopPropagation()}
-                      >
                         {creatingItem.type === 'file' ? (
                           <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                         ) : (
@@ -942,8 +948,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                         );
                       })
                     )}
-                  </div>
-                )}
               </div>
             )}
           </>
