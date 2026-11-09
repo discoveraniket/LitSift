@@ -4,7 +4,9 @@
 LitSift2 incorporates an autonomous AI research partner capable of reading paper corpora, inspecting schemas, extracting structured data, and modifying the active data grid.
 
 ## 2. Multi-Provider Architecture
-- **Provider Support**: OpenAI-compatible endpoints, custom user presets, and NVIDIA NIM (`https://integrate.api.nvidia.com`).
+- **Provider Support**: Google Gemini (native Google AI API with in-app API key and env fallback) and OpenAI-compatible endpoints (Ollama, LM Studio, vLLM, OpenRouter, and NVIDIA NIM `https://integrate.api.nvidia.com`).
+- **Dynamic Model Catalog & Custom Presets**: Arbitrary Gemini models (e.g. `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash`) or OpenAI-compatible models can be added, customized, and activated directly via the Workbench Settings UI.
+- **Provider Resolution**: Dispatches requests based on explicit model provider registration (`provider: 'gemini' | 'openai-compatible'`) and tier (`frontier | local`), ensuring correct routing and authentication.
 - **Vite Dev Proxy**: Requests to `https://integrate.api.nvidia.com` route via `/api/nvidia` in development to bypass CORS restrictions seamlessly.
 - **Streaming & Telemetry**: Token-by-token streaming of reasoning thoughts and answers with real-time token/s latency telemetry.
 - **Execution Kill Switch**: Immediate user abort (`AbortController`) to stop running agent queries cleanly without state corruption.

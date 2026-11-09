@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Check, Settings } from 'lucide-react';
 import { AIModelOption } from '../../types/chat';
-import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT } from '../../services/openAiCompatibleService';
+import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT, MODEL_CONFIG_CHANGE_EVENT } from '../../services/modelConfigService';
 
 interface ModelSelectorPopoverProps {
   selectedModelId: string;
@@ -23,7 +23,11 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
       setAvailableModels(getAllAvailableModels());
     };
     window.addEventListener(SAVED_MODELS_CHANGE_EVENT, handleSavedChange);
-    return () => window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handleSavedChange);
+    window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, handleSavedChange);
+    return () => {
+      window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handleSavedChange);
+      window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, handleSavedChange);
+    };
   }, []);
 
   // Outside click & Escape listener
@@ -58,6 +62,16 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
 
   const renderModelItem = (model: AIModelOption) => {
     const isSelected = selectedModelId === model.id;
+    const isGemini = model.provider === 'gemini';
+    const providerTag = isGemini
+      ? 'Gemini'
+      : model.endpointUrl?.includes('nvidia')
+      ? 'NIM'
+      : model.endpointUrl?.includes('openrouter')
+      ? 'OpenRouter'
+      : model.endpointUrl?.includes('11434') || model.endpointUrl?.includes('localhost')
+      ? 'Ollama'
+      : 'Local';
 
     return (
       <button
@@ -67,16 +81,21 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           onSelectModel(model.id);
           onClose();
         }}
-        className={`w-full flex items-center px-2 py-1.5 rounded text-left transition-colors cursor-pointer text-xs ${
+        className={`w-full flex items-center justify-between px-2 py-1.5 rounded text-left transition-colors cursor-pointer text-xs ${
           isSelected
             ? 'bg-[#2a2d2e] text-white font-medium'
             : 'text-[#cccccc] hover:bg-[#2a2d2e] hover:text-white'
         }`}
       >
-        <span className="w-4 flex items-center justify-center flex-shrink-0 mr-2 text-white">
-          {isSelected && <Check className="w-3.5 h-3.5" />}
+        <div className="flex items-center min-w-0 flex-1 mr-2">
+          <span className="w-4 flex items-center justify-center flex-shrink-0 mr-1 text-white">
+            {isSelected && <Check className="w-3.5 h-3.5" />}
+          </span>
+          <span className="truncate">{model.name}</span>
+        </div>
+        <span className="text-[10px] font-mono text-[#777777] flex-shrink-0">
+          {providerTag}
         </span>
-        <span className="truncate flex-1">{model.name}</span>
       </button>
     );
   };

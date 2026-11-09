@@ -1,6 +1,19 @@
 import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
+import {
+  getGeminiApiKey,
+  getEnvGeminiApiKey,
+  getStoredGeminiApiKey,
+  setStoredGeminiApiKey,
+} from './modelConfigService';
+
+export {
+  getGeminiApiKey,
+  getEnvGeminiApiKey,
+  getStoredGeminiApiKey,
+  setStoredGeminiApiKey,
+};
 
 export const DEFAULT_SYSTEM_PROMPT = `You are a helpful assistant.
 
@@ -69,17 +82,7 @@ export interface GeminiWithToolsResult {
   metrics?: PerformanceMetrics;
 }
 
-export const getEnvGeminiApiKey = (): string => {
-  return (
-    (import.meta.env.VITE_GEMINI_API_KEY as string) ||
-    (import.meta.env.GEMINI_API_KEY as string) ||
-    ''
-  );
-};
 
-export const getGeminiApiKey = (): string => {
-  return getEnvGeminiApiKey();
-};
 
 export const DEFAULT_MODEL = DEFAULT_MODEL_ID;
 

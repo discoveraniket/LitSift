@@ -4,181 +4,68 @@
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
 
-import { ChatMessage, PerformanceMetrics, AIModelOption, QUICK_MODELS } from '../types/chat';
+import { ChatMessage, PerformanceMetrics, SavedModelPreset } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
+import {
+  DEFAULT_LOCAL_ENDPOINT,
+  LOCAL_ENDPOINT_STORAGE_KEY,
+  OPENROUTER_API_KEY_STORAGE_KEY,
+  GENERIC_ENDPOINT_API_KEY_STORAGE_KEY,
+  SAVED_MODEL_PRESETS_STORAGE_KEY,
+  ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY,
+  MODEL_CONFIG_CHANGE_EVENT,
+  SAVED_MODELS_CHANGE_EVENT,
+  PRESET_ENDPOINTS,
+  getLocalEndpointUrl,
+  setLocalEndpointUrl,
+  getEnvOpenRouterApiKey,
+  getStoredOpenRouterApiKey,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getEnvNvidiaApiKey,
+  getEnvGenericEndpointApiKey,
+  getStoredGenericEndpointApiKey,
+  getGenericEndpointApiKey,
+  setGenericEndpointApiKey,
+  getSavedModelPresets,
+  saveModelPreset,
+  deleteModelPreset,
+  getAllAvailableModels,
+} from './modelConfigService';
 
-export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
-
-export const LOCAL_ENDPOINT_STORAGE_KEY = 'litsift_local_endpoint_url';
-export const OPENROUTER_API_KEY_STORAGE_KEY = 'litsift_openrouter_api_key';
-export const GENERIC_ENDPOINT_API_KEY_STORAGE_KEY = 'litsift_generic_endpoint_api_key';
-
-export const PRESET_ENDPOINTS = {
-  local: 'http://localhost:11434/v1',
-  nvidia: 'https://integrate.api.nvidia.com/v1',
-  openrouter: 'https://openrouter.ai/api/v1',
-} as const;
-
-export function getLocalEndpointUrl(): string {
-  try {
-    const stored = localStorage.getItem(LOCAL_ENDPOINT_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) {
-      return stored.trim();
-    }
-  } catch {
-    // fallback
-  }
-  return (import.meta.env.VITE_LOCAL_ENDPOINT_URL as string) || DEFAULT_LOCAL_ENDPOINT;
-}
-
-export function setLocalEndpointUrl(url: string): void {
-  try {
-    localStorage.setItem(LOCAL_ENDPOINT_STORAGE_KEY, url.trim());
-  } catch (err) {
-    console.warn('Failed to store local endpoint URL', err);
-  }
-}
-
-export function getEnvOpenRouterApiKey(): string {
-  return (
-    (import.meta.env.VITE_OPENROUTER_API_KEY as string) ||
-    (import.meta.env.OPENROUTER_API_KEY as string) ||
-    ''
-  );
-}
-
-export function getOpenRouterApiKey(): string {
-  try {
-    const stored = localStorage.getItem(OPENROUTER_API_KEY_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) {
-      return stored.trim();
-    }
-  } catch {
-    // fallback
-  }
-  return getEnvOpenRouterApiKey();
-}
-
-export function setOpenRouterApiKey(key: string): void {
-  try {
-    localStorage.setItem(OPENROUTER_API_KEY_STORAGE_KEY, key.trim());
-  } catch (err) {
-    console.warn('Failed to store OpenRouter API key', err);
-  }
-}
-
-export function getEnvNvidiaApiKey(): string {
-  return (
-    (import.meta.env.VITE_NVIDIA_API_KEY as string) ||
-    (import.meta.env.NVIDIA_API_KEY as string) ||
-    ''
-  );
-}
-
-export function getEnvGenericEndpointApiKey(): string {
-  return (
-    (import.meta.env.VITE_GENERIC_ENDPOINT_API_KEY as string) ||
-    (import.meta.env.GENERIC_ENDPOINT_API_KEY as string) ||
-    getEnvNvidiaApiKey() ||
-    ''
-  );
-}
-
-export function getGenericEndpointApiKey(): string {
-  try {
-    const stored = localStorage.getItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) {
-      return stored.trim();
-    }
-  } catch {
-    // fallback
-  }
-  return getEnvGenericEndpointApiKey();
-}
-
-export function setGenericEndpointApiKey(key: string): void {
-  try {
-    localStorage.setItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY, key.trim());
-  } catch (err) {
-    console.warn('Failed to store generic endpoint API key', err);
-  }
-}
-
-export interface SavedModelPreset {
-  id: string;
-  name: string;
-  modelId: string;
-  endpointUrl?: string;
-  tier?: 'local' | 'frontier';
-  createdAt: number;
-}
-
-export const SAVED_MODEL_PRESETS_STORAGE_KEY = 'litsift_saved_model_presets_v1';
-export const ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY = 'litsift_active_custom_model_id_v1';
-export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
-
-export function getSavedModelPresets(): SavedModelPreset[] {
-  try {
-    const raw = localStorage.getItem(SAVED_MODEL_PRESETS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (err) {
-    console.warn('Failed to load saved model presets', err);
-  }
-  return [];
-}
-
-export function saveModelPreset(preset: {
-  id?: string;
-  name: string;
-  modelId: string;
-  endpointUrl?: string;
-  tier?: 'local' | 'frontier';
-}): SavedModelPreset {
-  const existing = getSavedModelPresets();
-  const id = preset.id || `preset-${Date.now()}`;
-  const newPreset: SavedModelPreset = {
-    id,
-    name: preset.name.trim() || preset.modelId.trim(),
-    modelId: preset.modelId.trim(),
-    endpointUrl: preset.endpointUrl?.trim(),
-    tier: preset.tier || 'local',
-    createdAt: Date.now(),
-  };
-
-  const filtered = existing.filter((p) => p.id !== id && p.modelId !== newPreset.modelId);
-  const updated = [...filtered, newPreset];
-
-  try {
-    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
-  } catch (err) {
-    console.warn('Failed to persist model preset', err);
-  }
-
-  return newPreset;
-}
-
-export function deleteModelPreset(id: string): void {
-  const existing = getSavedModelPresets();
-  const updated = existing.filter((p) => p.id !== id);
-  try {
-    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
-  } catch (err) {
-    console.warn('Failed to delete model preset', err);
-  }
-}
+export {
+  DEFAULT_LOCAL_ENDPOINT,
+  LOCAL_ENDPOINT_STORAGE_KEY,
+  OPENROUTER_API_KEY_STORAGE_KEY,
+  GENERIC_ENDPOINT_API_KEY_STORAGE_KEY,
+  SAVED_MODEL_PRESETS_STORAGE_KEY,
+  ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY,
+  MODEL_CONFIG_CHANGE_EVENT,
+  SAVED_MODELS_CHANGE_EVENT,
+  PRESET_ENDPOINTS,
+  getLocalEndpointUrl,
+  setLocalEndpointUrl,
+  getEnvOpenRouterApiKey,
+  getStoredOpenRouterApiKey,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getEnvNvidiaApiKey,
+  getEnvGenericEndpointApiKey,
+  getStoredGenericEndpointApiKey,
+  getGenericEndpointApiKey,
+  setGenericEndpointApiKey,
+  getSavedModelPresets,
+  saveModelPreset,
+  deleteModelPreset,
+  getAllAvailableModels,
+};
+export type { SavedModelPreset };
 
 export function getActiveCustomModelId(): string {
   try {
     const stored = localStorage.getItem(ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) {
-      return stored.trim();
-    }
+    if (stored && stored.trim().length > 0) return stored.trim();
   } catch {
     // fallback
   }
@@ -191,29 +78,6 @@ export function setActiveCustomModelId(modelId: string): void {
   } catch (err) {
     console.warn('Failed to store active custom model ID', err);
   }
-}
-
-export function getAllAvailableModels(): AIModelOption[] {
-  const customPresets = getSavedModelPresets();
-  const customOptions: AIModelOption[] = customPresets.map((preset) => ({
-    id: preset.modelId,
-    name: preset.name,
-    tier: preset.tier || 'local',
-    provider: 'openai-compatible',
-    endpointUrl: preset.endpointUrl || getLocalEndpointUrl(),
-    description: `Custom model: ${preset.modelId}`,
-  }));
-
-  const combined = [...QUICK_MODELS];
-  for (const c of customOptions) {
-    const idx = combined.findIndex((m) => m.id === c.id);
-    if (idx >= 0) {
-      combined[idx] = c;
-    } else {
-      combined.push(c);
-    }
-  }
-  return combined;
 }
 
 export function resolveApiKeyForEndpoint(url: string, explicitKey?: string): string {

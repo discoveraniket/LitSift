@@ -102,6 +102,21 @@ export interface AIModelOption {
   contextWindow?: number;
   tag?: string;
   endpointUrl?: string;
+  lastUsedAt?: number;
+}
+
+export interface SavedModelPreset {
+  id: string;
+  name: string;
+  modelId: string;
+  provider: ModelProviderType;
+  tier: ModelTier;
+  endpointUrl?: string;
+  apiKey?: string;
+  description?: string;
+  contextWindow?: number;
+  lastUsedAt?: number;
+  createdAt: number;
 }
 
 export const DEFAULT_MODEL_ID = 'gemini-3.1-flash-lite';
@@ -115,6 +130,22 @@ export const QUICK_MODELS: AIModelOption[] = [
     isDefault: true,
     description: 'Frontier cloud model (1M+ context window, native Google AI)',
     contextWindow: 1_000_000,
+  },
+  {
+    id: 'gemini-2.5-flash',
+    name: 'Gemini 2.5 Flash',
+    tier: 'frontier',
+    provider: 'gemini',
+    description: 'High-speed reasoning & multimodal analysis (Google AI)',
+    contextWindow: 1_000_000,
+  },
+  {
+    id: 'gemini-2.5-pro',
+    name: 'Gemini 2.5 Pro',
+    tier: 'frontier',
+    provider: 'gemini',
+    description: 'Deep analytical frontier reasoning (Google AI)',
+    contextWindow: 2_000_000,
   },
   {
     id: 'nvidia/llama-3.1-nemotron-70b-instruct',

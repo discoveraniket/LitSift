@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
 import { sendChatMessageToGemini, DEFAULT_MODEL } from '../services/geminiService';
-import { getAllAvailableModels } from '../services/openAiCompatibleService';
+import { getAllAvailableModels, touchModelUsage } from '../services/modelConfigService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
@@ -82,6 +82,7 @@ export function useChat() {
       const customEvent = e as CustomEvent<string>;
       if (customEvent.detail && getAllAvailableModels().some((m) => m.id === customEvent.detail)) {
         setSelectedModel(customEvent.detail);
+        touchModelUsage(customEvent.detail);
         try {
           localStorage.setItem(MODEL_STORAGE_KEY, customEvent.detail);
         } catch {
@@ -95,6 +96,7 @@ export function useChat() {
 
   const changeSelectedModel = useCallback((modelId: string) => {
     setSelectedModel(modelId);
+    touchModelUsage(modelId);
     try {
       localStorage.setItem(MODEL_STORAGE_KEY, modelId);
     } catch (e) {

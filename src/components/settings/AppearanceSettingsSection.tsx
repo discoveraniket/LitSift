@@ -1,0 +1,183 @@
+import React, { useState, useEffect } from 'react';
+import { Type, Columns } from 'lucide-react';
+import {
+  getStoredGlobalTypography,
+  saveStoredGlobalTypography,
+  GlobalTypographyPreferences,
+  GLOBAL_TYPOGRAPHY_CHANGE_EVENT,
+  FONT_SIZE_SCALES,
+} from '../../utils/typographyManager';
+
+export type ColumnWidth = 'normal' | 'wide';
+
+export interface ReaderPreferences {
+  columnWidth: ColumnWidth;
+}
+
+export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
+  columnWidth: 'normal',
+};
+
+export const SETTINGS_CHANGE_EVENT = 'litsift_reader_preferences_changed';
+
+export function getStoredReaderPreferences(): ReaderPreferences {
+  try {
+    const raw = localStorage.getItem('litsift_reader_preferences');
+    if (raw) return { ...DEFAULT_READER_PREFERENCES, ...JSON.parse(raw) };
+  } catch {
+    // fallback
+  }
+  return DEFAULT_READER_PREFERENCES;
+}
+
+export function saveStoredReaderPreferences(prefs: ReaderPreferences): void {
+  try {
+    localStorage.setItem('litsift_reader_preferences', JSON.stringify(prefs));
+    window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: prefs }));
+  } catch (e) {
+    console.warn('Failed to save reader preferences', e);
+  }
+}
+
+interface AppearanceSettingsSectionProps {
+  onFeedback: (msg: string) => void;
+}
+
+export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({ onFeedback }) => {
+  const [globalTypography, setGlobalTypography] = useState<GlobalTypographyPreferences>(getStoredGlobalTypography);
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
+
+  useEffect(() => {
+    const handleTypo = () => setGlobalTypography(getStoredGlobalTypography());
+    const handleReader = () => setReaderPrefs(getStoredReaderPreferences());
+    window.addEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
+    window.addEventListener(SETTINGS_CHANGE_EVENT, handleReader);
+    return () => {
+      window.removeEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
+      window.removeEventListener(SETTINGS_CHANGE_EVENT, handleReader);
+    };
+  }, []);
+
+  const updateGlobalTypography = <K extends keyof GlobalTypographyPreferences>(
+    key: K,
+    value: GlobalTypographyPreferences[K]
+  ) => {
+    const updated = { ...globalTypography, [key]: value };
+    setGlobalTypography(updated);
+    saveStoredGlobalTypography(updated);
+    onFeedback('Typography settings updated');
+  };
+
+  const updateReaderPref = <K extends keyof ReaderPreferences>(key: K, value: ReaderPreferences[K]) => {
+    const updated = { ...readerPrefs, [key]: value };
+    setReaderPrefs(updated);
+    saveStoredReaderPreferences(updated);
+    onFeedback('Reader column width updated');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center space-x-2 pb-1 border-b border-[#2b2b2b]">
+        <Type className="w-4 h-4 text-[#58a6ff]" />
+        <h2 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
+          Interface & Reading Appearance
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {/* Font Size Scale */}
+        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-white">Global Font Size</span>
+            <span className="text-[10px] font-mono text-[#888888]">
+              {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize || '16px'}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+            {(['small', 'medium', 'large', 'xlarge'] as const).map((scale) => (
+              <button
+                key={scale}
+                type="button"
+                onClick={() => updateGlobalTypography('fontSizeScale', scale)}
+                className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer capitalize ${
+                  globalTypography.fontSizeScale === scale
+                    ? 'bg-[#2b2b2b] text-white font-medium'
+                    : 'text-[#888888] hover:text-[#cccccc]'
+                }`}
+              >
+                {scale === 'small' ? '14px' : scale === 'medium' ? '16px' : scale === 'large' ? '18px' : '20px'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Font Family */}
+        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
+          <span className="text-xs font-medium text-white block">Font Family</span>
+          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+            {(
+              [
+                ['system', 'System'],
+                ['inter', 'Inter'],
+                ['serif', 'Serif'],
+                ['mono', 'Mono'],
+              ] as const
+            ).map(([family, label]) => (
+              <button
+                key={family}
+                type="button"
+                onClick={() => updateGlobalTypography('fontFamily', family)}
+                className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer ${
+                  globalTypography.fontFamily === family
+                    ? 'bg-[#2b2b2b] text-white font-medium'
+                    : 'text-[#888888] hover:text-[#cccccc]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Reading Column Width */}
+        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2 md:col-span-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Columns className="w-3.5 h-3.5 text-[#58a6ff]" />
+              <span className="text-xs font-medium text-white">Reader Column Width</span>
+            </div>
+            <span className="text-[10.5px] font-mono text-[#888888]">
+              {readerPrefs.columnWidth === 'normal' ? '768px' : '1024px'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+            <button
+              type="button"
+              onClick={() => updateReaderPref('columnWidth', 'normal')}
+              className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                readerPrefs.columnWidth === 'normal'
+                  ? 'bg-[#2b2b2b] text-white font-medium'
+                  : 'text-[#888888] hover:text-[#cccccc]'
+              }`}
+            >
+              Normal (768px)
+            </button>
+            <button
+              type="button"
+              onClick={() => updateReaderPref('columnWidth', 'wide')}
+              className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
+                readerPrefs.columnWidth === 'wide'
+                  ? 'bg-[#2b2b2b] text-white font-medium'
+                  : 'text-[#888888] hover:text-[#cccccc]'
+              }`}
+            >
+              Wide (1024px)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AppearanceSettingsSection;

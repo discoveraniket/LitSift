@@ -1,0 +1,249 @@
+/**
+ * Unified Model & Provider Configuration Service.
+ * Manages API keys, endpoint configurations, and custom model presets.
+ */
+
+import { AIModelOption, SavedModelPreset, QUICK_MODELS } from '../types/chat';
+import { ModelProviderType, ModelTier } from '../types/agent';
+
+export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
+
+export const GEMINI_API_KEY_STORAGE_KEY = 'litsift_gemini_api_key';
+export const LOCAL_ENDPOINT_STORAGE_KEY = 'litsift_local_endpoint_url';
+export const OPENROUTER_API_KEY_STORAGE_KEY = 'litsift_openrouter_api_key';
+export const GENERIC_ENDPOINT_API_KEY_STORAGE_KEY = 'litsift_generic_endpoint_api_key';
+export const SAVED_MODEL_PRESETS_STORAGE_KEY = 'litsift_saved_model_presets_v2';
+export const ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY = 'litsift_active_custom_model_id_v1';
+export const DELETED_MODELS_STORAGE_KEY = 'litsift_deleted_model_ids_v1';
+export const MODEL_LAST_USED_STORAGE_KEY = 'litsift_model_last_used_timestamps_v1';
+
+export const MODEL_CONFIG_CHANGE_EVENT = 'litsift_model_config_changed';
+export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
+
+export const PRESET_ENDPOINTS = {
+  local: 'http://localhost:11434/v1',
+  lmstudio: 'http://localhost:1234/v1',
+  nvidia: 'https://integrate.api.nvidia.com/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
+} as const;
+
+/* --- Credentials & Endpoints --- */
+export function getEnvGeminiApiKey(): string {
+  return (import.meta.env.VITE_GEMINI_API_KEY as string) || (import.meta.env.GEMINI_API_KEY as string) || '';
+}
+
+export function getStoredGeminiApiKey(): string {
+  try { return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+}
+
+export function setStoredGeminiApiKey(key: string): void {
+  try {
+    localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, key.trim());
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+export const getGeminiApiKey = (): string => getStoredGeminiApiKey() || getEnvGeminiApiKey();
+
+export function getLocalEndpointUrl(): string {
+  try {
+    const stored = localStorage.getItem(LOCAL_ENDPOINT_STORAGE_KEY);
+    if (stored && stored.trim()) return stored.trim();
+  } catch {}
+  return (import.meta.env.VITE_LOCAL_ENDPOINT_URL as string) || DEFAULT_LOCAL_ENDPOINT;
+}
+
+export function setLocalEndpointUrl(url: string): void {
+  try {
+    localStorage.setItem(LOCAL_ENDPOINT_STORAGE_KEY, url.trim());
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+export function getEnvOpenRouterApiKey(): string {
+  return (import.meta.env.VITE_OPENROUTER_API_KEY as string) || (import.meta.env.OPENROUTER_API_KEY as string) || '';
+}
+
+export function getStoredOpenRouterApiKey(): string {
+  try { return localStorage.getItem(OPENROUTER_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+}
+
+export function setOpenRouterApiKey(key: string): void {
+  try {
+    localStorage.setItem(OPENROUTER_API_KEY_STORAGE_KEY, key.trim());
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+export const getOpenRouterApiKey = (): string => getStoredOpenRouterApiKey() || getEnvOpenRouterApiKey();
+
+export function getEnvNvidiaApiKey(): string {
+  return (import.meta.env.VITE_NVIDIA_API_KEY as string) || (import.meta.env.NVIDIA_API_KEY as string) || '';
+}
+
+export function getEnvGenericEndpointApiKey(): string {
+  return (
+    (import.meta.env.VITE_GENERIC_ENDPOINT_API_KEY as string) ||
+    (import.meta.env.GENERIC_ENDPOINT_API_KEY as string) ||
+    getEnvNvidiaApiKey() ||
+    ''
+  );
+}
+
+export function getStoredGenericEndpointApiKey(): string {
+  try { return localStorage.getItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+}
+
+export function setGenericEndpointApiKey(key: string): void {
+  try {
+    localStorage.setItem(GENERIC_ENDPOINT_API_KEY_STORAGE_KEY, key.trim());
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+export const getGenericEndpointApiKey = (): string => getStoredGenericEndpointApiKey() || getEnvGenericEndpointApiKey();
+
+/* --- Model Usage & Deletion Tracking --- */
+
+export function getDeletedModelIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_MODELS_STORAGE_KEY);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {}
+  return new Set();
+}
+
+export function getModelLastUsedTimestamps(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(MODEL_LAST_USED_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+export function touchModelUsage(modelId: string): void {
+  const timestamps = getModelLastUsedTimestamps();
+  timestamps[modelId] = Date.now();
+  try {
+    localStorage.setItem(MODEL_LAST_USED_STORAGE_KEY, JSON.stringify(timestamps));
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT));
+  } catch {}
+}
+
+/* --- Model Presets & Catalog --- */
+
+export function getSavedModelPresets(): SavedModelPreset[] {
+  try {
+    const raw = localStorage.getItem(SAVED_MODEL_PRESETS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+export function saveModelPreset(preset: {
+  id?: string;
+  name: string;
+  modelId: string;
+  provider: ModelProviderType;
+  tier: ModelTier;
+  endpointUrl?: string;
+  apiKey?: string;
+  description?: string;
+}): SavedModelPreset {
+  const existing = getSavedModelPresets();
+  const id = preset.id || `preset-${Date.now()}`;
+  const newPreset: SavedModelPreset = {
+    id,
+    name: preset.name.trim() || preset.modelId.trim(),
+    modelId: preset.modelId.trim(),
+    provider: preset.provider,
+    tier: preset.tier,
+    endpointUrl: preset.provider === 'openai-compatible' ? preset.endpointUrl?.trim() || getLocalEndpointUrl() : undefined,
+    apiKey: preset.apiKey?.trim(),
+    description: preset.description?.trim() || `Custom ${preset.provider} model: ${preset.modelId}`,
+    createdAt: Date.now(),
+    lastUsedAt: Date.now(),
+  };
+
+  const filtered = existing.filter((p) => p.id !== id && p.modelId !== newPreset.modelId);
+  const updated = [...filtered, newPreset];
+
+  // Remove from deleted list if re-added
+  const deleted = getDeletedModelIds();
+  if (deleted.has(newPreset.modelId)) {
+    deleted.delete(newPreset.modelId);
+    try { localStorage.setItem(DELETED_MODELS_STORAGE_KEY, JSON.stringify(Array.from(deleted))); } catch {}
+  }
+
+  touchModelUsage(newPreset.modelId);
+
+  try {
+    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+
+  return newPreset;
+}
+
+export function deleteModel(modelId: string): void {
+  // Remove from saved custom presets
+  const existing = getSavedModelPresets();
+  const updated = existing.filter((p) => p.modelId !== modelId && p.id !== modelId);
+
+  // Add to deleted set so built-in models can also be deleted
+  const deleted = getDeletedModelIds();
+  deleted.add(modelId);
+
+  try {
+    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(DELETED_MODELS_STORAGE_KEY, JSON.stringify(Array.from(deleted)));
+    window.dispatchEvent(new CustomEvent(SAVED_MODELS_CHANGE_EVENT, { detail: updated }));
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
+
+export function deleteModelPreset(id: string): void {
+  deleteModel(id);
+}
+
+export function getAllAvailableModels(): AIModelOption[] {
+  const deleted = getDeletedModelIds();
+  const timestamps = getModelLastUsedTimestamps();
+  const customPresets = getSavedModelPresets();
+
+  const customOptions: AIModelOption[] = customPresets.map((preset) => ({
+    id: preset.modelId,
+    name: preset.name,
+    tier: preset.tier,
+    provider: preset.provider,
+    endpointUrl: preset.endpointUrl,
+    description: preset.description,
+    lastUsedAt: timestamps[preset.modelId] || preset.lastUsedAt || preset.createdAt,
+  }));
+
+  const combined = [...QUICK_MODELS];
+  for (const c of customOptions) {
+    const idx = combined.findIndex((m) => m.id === c.id);
+    if (idx >= 0) {
+      combined[idx] = c;
+    } else {
+      combined.push(c);
+    }
+  }
+
+  // Filter out deleted models and attach timestamps
+  const available = combined
+    .filter((m) => !deleted.has(m.id))
+    .map((m) => ({
+      ...m,
+      lastUsedAt: timestamps[m.id] ?? m.lastUsedAt ?? 0,
+    }));
+
+  // Sort by lastUsedAt descending: most recently used model is always first at the top
+  return available.sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+}

@@ -68,12 +68,12 @@ function mapToolToIcon(name: string): ToolStep['iconType'] {
  * Resolves the provider API protocol for a given model or endpoint.
  */
 export function resolveProviderForModel(modelId?: string, endpointUrl?: string): ModelProviderType {
-  if (endpointUrl && endpointUrl.trim().length > 0) {
-    return 'openai-compatible';
-  }
   const found = getAllAvailableModels().find((m) => m.id === modelId);
   if (found) {
     return found.provider;
+  }
+  if (endpointUrl && endpointUrl.trim().length > 0) {
+    return 'openai-compatible';
   }
   const lower = (modelId || '').toLowerCase();
   if (
