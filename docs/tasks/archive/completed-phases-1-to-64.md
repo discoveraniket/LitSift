@@ -453,3 +453,9 @@
 - [x] Task 66.4: Enhance `extract_structured_rows` in `src/agent/tools/gridTools.ts` to use `resolvePaperDocumentSource` and automatically synchronize triage status (`done` on $\ge 1$ rows, `review` on 0 rows or failure) via `batchSetPaperStatus`.
 - [x] Task 66.5: Add `triageStatus` filter (`'pending' | 'done' | 'review' | 'deleted'`) and field projection to `workspace_get_manifest` in `src/agent/tools/workspaceTools.ts`.
 - [x] Task 66.6: Verify with type check (`tsc -b`), production build (`vite build`), and end-to-end extraction and triage synchronization.
+
+
+## Phase 67: High-Scale Batch PDF Extraction (100+ Papers)
+- [x] Task 67.1: Update `FrontierDenseStrategy.ts` and `LocalIterativeStrategy.ts`: raise `maxIterations` to 20, exclude `load_tool_suite` from frontier models, and add batch extraction directives to system prompts.
+- [x] Task 67.2: Enhance `extract_structured_rows` in `src/agent/tools/gridTools.ts` to support `allPending: true`, `paperIds: string[]`, `maxPapers: number`, sequential pacing (500ms), abort handling, and aggregate batch summaries.
+- [x] Task 67.3: Verify with type check (`tsc -b`), production build (`vite build`), and end-to-end batch verification.

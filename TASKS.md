@@ -1,11 +1,11 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Multi-Document Autonomous Batch Strategy & Evidence Refinement
+## Current Phase: Advanced Corpus Export & Citation Formats
 
-- [ ] Task 1: Add batch autonomous guidance to Frontier and Local agent strategies for sequential multi-paper screening.
-- [ ] Task 2: Refine evidence popover interactions and copy-quote control for newly extracted rows.
-- [ ] Task 3: Verify end-to-end multi-paper batch extraction with type check (`tsc -b`) and production build (`vite build`).
+- [ ] Task 1: Implement BibTeX, RIS, and CSV export utilities for selected corpus papers and extracted table columns.
+- [ ] Task 2: Add quick-export controls to the Data Grid header and Primary Sidebar context menus.
+- [ ] Task 3: Verify export formatting with automated checks (`tsc -b`) and production build (`vite build`).
 
-## Next Phase: Advanced Corpus Export & Citation Formats
+## Next Phase: Evidence Pill Micro-Interactions
 
-- [ ] Task 1: Bulk BibTeX, RIS, and CSV export of selected corpus papers and extracted table columns.
+- [ ] Task 1: Add horizontal/vertical smooth expansion and copy-quote control to `CellEvidenceViewer.tsx`.

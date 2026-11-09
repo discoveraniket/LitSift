@@ -40,7 +40,7 @@ Operational Directives:
     toolDirectives = `
 - Step-by-Step ReAct: Focus on ONE atomic sub-task at a time. Plan, act, observe the result, then proceed.
 - Active Tools Available: [${toolNames}]. Only invoke tools explicitly declared in the tools schema. Never invent or hallucinate undeclared tools.
-- Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly. Do NOT manually chain \`paper_search_text\` and \`grid_insert_rows\`.
+- Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly. When extracting multiple papers or all pending papers in the workspace, invoke batch mode via \`extract_structured_rows({ allPending: true })\` or \`extract_structured_rows({ paperIds: [...] })\`. Do NOT manually chain \`paper_search_text\` and \`grid_insert_rows\`.
 - Single Tool Invocation: When a tool is needed, invoke the exact tool with precise parameters. Wait for the tool result before taking the next step.
 - Schema Accuracy: Strictly adhere to parameter definitions. Never hallucinate fields or values not specified in the tool schema.
 - Context Economy: Respect memory limits by focusing strictly on the immediate observation and current objective.`;

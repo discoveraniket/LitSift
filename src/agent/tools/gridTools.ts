@@ -28,11 +28,16 @@ import {
   describeContract,
 } from '../../services/schemaContractService';
 import { runExtractionSubAgent } from '../extractionSubAgent';
-import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
+import {
+  readOrCreateWorkspaceManifest,
+  updatePaperInManifest,
+  type ManifestPaperEntry,
+} from '../../services/fileSystemService';
 import { getPaperFileBase } from '../../utils/paperReaderUtils';
 import { resolvePaperDocumentSource } from '../adapters/documentIngestionAdapter';
 import { resolveProviderForModel } from '../loop/agentLoop';
-import { batchSetPaperStatus } from '../../services/paperTriageService';
+import { batchSetPaperStatus, getPaperStatus } from '../../services/paperTriageService';
+import { agentLogger } from '../telemetry/logger';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -1301,16 +1306,29 @@ export const extractStructuredRowsTool: AgentTool = {
   definition: {
     name: 'extract_structured_rows',
     description:
-      'PRIMARY TOOL for extracting multi-row structured data from a research paper into the active grid using the Schema Contract inferred from column order. ' +
-      'Handles one-to-many row relationships (e.g. one entity tested against multiple conditions), ' +
-      'noise filtering (only rows with actual reported data), and entity vs. interaction column scoping. ' +
-      'ALWAYS invoke this tool directly whenever asked to extract paper data or populate the grid table, rather than reading sections and inserting manually.',
+      'PRIMARY TOOL for extracting multi-row structured data from research papers into the active grid using the Schema Contract inferred from column order. ' +
+      'Supports extracting a single paper or batch-extracting multiple papers (or all pending papers via allPending: true) in a single operation. ' +
+      'Handles one-to-many row relationships, noise filtering, and entity vs. interaction column scoping. ' +
+      'ALWAYS invoke this tool directly whenever asked to extract paper data or populate the grid table.',
     parameters: {
       type: 'object',
       properties: {
         paperId: {
           type: 'string',
-          description: 'Paper ID, DOI, or title to extract from. Defaults to the active paper if omitted.',
+          description: 'Single paper ID, DOI, or title to extract from. Defaults to active tab if omitted and not in batch mode.',
+        },
+        paperIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'List of paper IDs, DOIs, or file bases to extract in batch.',
+        },
+        allPending: {
+          type: 'boolean',
+          description: 'Set true to extract ALL papers in the workspace currently in "pending" triage status in a single batch operation.',
+        },
+        maxPapers: {
+          type: 'number',
+          description: 'Optional maximum number of papers to extract in this batch (useful for testing or limiting rate limits).',
         },
         resetContract: {
           type: 'boolean',
@@ -1341,7 +1359,6 @@ export const extractStructuredRowsTool: AgentTool = {
       let contract = loadSchemaContract();
       if (!contract) {
         contract = inferContractFromColumns(gridState.columns);
-        // Contract will be saved after successful extraction
       }
 
       if (contract.allColumns.length === 0) {
@@ -1351,7 +1368,7 @@ export const extractStructuredRowsTool: AgentTool = {
         };
       }
 
-      // 3. Load paper text
+      // 3. Load workspace handle and manifest
       const handle = context?.workspaceDirHandle;
       if (!handle) {
         return {
@@ -1360,21 +1377,65 @@ export const extractStructuredRowsTool: AgentTool = {
         };
       }
 
-      // Resolve paper from paperId arg or active paper context
-      const rawPaperId = typeof args.paperId === 'string' ? args.paperId.trim() : '';
-      const activeCtx = context?.activePaperContext;
+      const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
+      const manifest = await readOrCreateWorkspaceManifest(handle);
+      const allPapers = Object.values(manifest.papers || {});
 
-      let paperDoi = '';
-      let paperTitle = '';
-      let paperBase = '';
+      // 4. Resolve Target Papers
+      interface PaperTarget {
+        id: string;
+        fileBase: string;
+        title: string;
+        doi: string;
+        resolvedEntry?: ManifestPaperEntry;
+      }
 
-      try {
-        const manifest = await readOrCreateWorkspaceManifest(handle);
-        const papers = Object.values(manifest.papers || {});
+      let targets: PaperTarget[] = [];
+
+      if (args.allPending === true) {
+        for (const p of allPapers) {
+          const fileBase = getPaperFileBase(p.pdfPath || p.id);
+          const st = getPaperStatus(workspaceId, fileBase);
+          if (st === 'pending') {
+            targets.push({
+              id: p.id,
+              fileBase,
+              title: p.title || fileBase,
+              doi: p.doi || '',
+              resolvedEntry: p,
+            });
+          }
+        }
+      } else if (Array.isArray(args.paperIds) && args.paperIds.length > 0) {
+        for (const idStr of args.paperIds) {
+          if (typeof idStr !== 'string' || !idStr.trim()) continue;
+          const query = idStr.trim().toLowerCase();
+          const resolved = allPapers.find(
+            (p) =>
+              (p.doi && p.doi.toLowerCase() === query) ||
+              (p.title && p.title.toLowerCase().includes(query)) ||
+              (p.id && p.id.toLowerCase() === query) ||
+              (p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === query)
+          );
+          const fileBase = resolved
+            ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
+            : getPaperFileBase(idStr.trim());
+          targets.push({
+            id: resolved?.id || idStr.trim(),
+            fileBase,
+            title: resolved?.title || fileBase,
+            doi: resolved?.doi || '',
+            resolvedEntry: resolved,
+          });
+        }
+      } else {
+        // Single paper resolution
+        const rawPaperId = typeof args.paperId === 'string' ? args.paperId.trim() : '';
+        const activeCtx = context?.activePaperContext;
         const queryLower = rawPaperId.toLowerCase();
 
         let resolved = rawPaperId
-          ? papers.find(
+          ? allPapers.find(
               (p) =>
                 (p.doi && p.doi.toLowerCase() === queryLower) ||
                 (p.title && p.title.toLowerCase().includes(queryLower)) ||
@@ -1382,113 +1443,214 @@ export const extractStructuredRowsTool: AgentTool = {
             )
           : undefined;
 
-        // Active tab fallback
         if (!resolved && activeCtx) {
-          resolved = papers.find(
+          resolved = allPapers.find(
             (p) =>
               (activeCtx.doi && p.doi && p.doi.toLowerCase() === activeCtx.doi.toLowerCase()) ||
               (activeCtx.fileBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeCtx.fileBase.toLowerCase())
           );
         }
 
-        if (!resolved && !rawPaperId && activeCtx?.fileBase) {
-          // Synthetic entry for a paper open but not yet in manifest
-          paperDoi = activeCtx.doi || '';
-          paperTitle = activeCtx.title || activeCtx.fileBase;
-        } else if (resolved) {
-          paperDoi = resolved.doi || '';
-          paperTitle = resolved.title || resolved.id;
+        if (resolved) {
+          const fileBase = resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id;
+          targets.push({
+            id: resolved.id,
+            fileBase,
+            title: resolved.title || resolved.id,
+            doi: resolved.doi || '',
+            resolvedEntry: resolved,
+          });
+        } else if (!rawPaperId && activeCtx?.fileBase) {
+          targets.push({
+            id: activeCtx.fileBase,
+            fileBase: activeCtx.fileBase,
+            title: activeCtx.title || activeCtx.fileBase,
+            doi: activeCtx.doi || '',
+          });
         } else {
-          const candidates = papers.map((p) => p.title || p.id).slice(0, 5);
+          const candidates = allPapers.map((p) => p.title || p.id).slice(0, 5);
           return {
             success: false,
             error: `Paper "${rawPaperId || '(active)'}" was not found in the workspace.${candidates.length > 0 ? ` Available: [${candidates.join(', ')}]` : ''}`,
           };
         }
+      }
 
-        paperBase = resolved
-          ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
-          : (activeCtx?.fileBase || '');
+      if (typeof args.maxPapers === 'number' && args.maxPapers > 0) {
+        targets = targets.slice(0, args.maxPapers);
+      }
 
-        const model = (args._model as string | undefined) || (context?.model as string | undefined);
-        const endpointUrl = (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined);
-        const provider = resolveProviderForModel(model, endpointUrl);
-
-        // 4. Resolve document source using modular ingestion adapter
-        const resolvedDoc = await resolvePaperDocumentSource({
-          handle,
-          paperBase,
-          resolvedPaper: resolved,
-          provider,
-        });
-
-        if (!resolvedDoc.success || !resolvedDoc.source) {
+      if (targets.length === 0) {
+        if (args.allPending) {
           return {
-            success: false,
-            error: resolvedDoc.error || `Could not resolve document source for "${paperTitle}".`,
+            success: true,
+            batchMode: true,
+            message: 'No pending papers found in workspace. All registered papers are already marked done, review, or deleted.',
+            totalTargets: 0,
+            processedCount: 0,
+            totalRowsInserted: 0,
           };
         }
-
-        // 5. Run the extraction sub-agent
-        const result = await runExtractionSubAgent({
-          documentSource: resolvedDoc.source,
-          paperDoi,
-          paperTitle,
-          paperFileBase: paperBase,
-          contract,
-          apiKey: (args._apiKey as string | undefined) || (context?.apiKey as string | undefined),
-          endpointUrl,
-          model,
-          signal: context?.signal as AbortSignal | undefined,
-          onThinking: context?.onThinking as ((delta: string) => void) | undefined,
-        });
-
-        // 6. Triage Status Synchronization
-        const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
-        let assignedTriageStatus: 'done' | 'review' | undefined;
-
-        if (result.success && result.insertedCount > 0) {
-          assignedTriageStatus = 'done';
-          await batchSetPaperStatus(workspaceId, [paperBase], 'done', handle);
-          context?.onRefreshWorkspace?.();
-        } else if (result.success && result.insertedCount === 0) {
-          // Zero matching rows found in document
-          assignedTriageStatus = 'review';
-          await batchSetPaperStatus(workspaceId, [paperBase], 'review', handle);
-          context?.onRefreshWorkspace?.();
-        } else if (!result.success) {
-          assignedTriageStatus = 'review';
-          await batchSetPaperStatus(workspaceId, [paperBase], 'review', handle);
-          context?.onRefreshWorkspace?.();
-        }
-
-        // 7. Save contract on success (persist for future papers)
-        if (result.success) {
-          saveSchemaContract(contract);
-        }
-
-        // 8. Return structured summary for the orchestrator to narrate
         return {
-          success: result.success,
-          rowKeyDescription: result.rowKeyDescription,
+          success: false,
+          error: 'No target papers found to extract.',
+        };
+      }
+
+      // 5. Execute Extraction Loop over Targets
+      const model = (args._model as string | undefined) || (context?.model as string | undefined);
+      const endpointUrl = (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined);
+      const provider = resolveProviderForModel(model, endpointUrl);
+      const abortSignal = context?.signal as AbortSignal | undefined;
+
+      const batchResults: Array<{
+        paper: string;
+        fileBase: string;
+        insertedCount: number;
+        triageStatus: 'done' | 'review';
+        error?: string;
+      }> = [];
+
+      let totalInserted = 0;
+      let totalSkipped = 0;
+
+      for (let idx = 0; idx < targets.length; idx++) {
+        if (abortSignal?.aborted) {
+          break;
+        }
+
+        const target = targets[idx];
+
+        try {
+          const resolvedDoc = await resolvePaperDocumentSource({
+            handle,
+            paperBase: target.fileBase,
+            resolvedPaper: target.resolvedEntry,
+            provider,
+          });
+
+          if (!resolvedDoc.success || !resolvedDoc.source) {
+            batchResults.push({
+              paper: target.title,
+              fileBase: target.fileBase,
+              insertedCount: 0,
+              triageStatus: 'review',
+              error: resolvedDoc.error || 'Could not resolve document source',
+            });
+            await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
+            context?.onRefreshWorkspace?.();
+            continue;
+          }
+
+          const result = await runExtractionSubAgent({
+            documentSource: resolvedDoc.source,
+            paperDoi: target.doi,
+            paperTitle: target.title,
+            paperFileBase: target.fileBase,
+            contract,
+            apiKey: (args._apiKey as string | undefined) || (context?.apiKey as string | undefined),
+            endpointUrl,
+            model,
+            signal: abortSignal,
+            onThinking: context?.onThinking as ((delta: string) => void) | undefined,
+          });
+
+          if (result.success && result.insertedCount > 0) {
+            totalInserted += result.insertedCount;
+            totalSkipped += result.skippedCount;
+
+            // If a DOI was extracted from the paper and manifest has no DOI, propagate it to manifest
+            if (result.extractedDoi) {
+              target.doi = result.extractedDoi;
+              if (target.resolvedEntry && !target.resolvedEntry.doi) {
+                try {
+                  await updatePaperInManifest(handle, target.resolvedEntry.id, {
+                    doi: result.extractedDoi,
+                  });
+                } catch (manifestErr) {
+                  agentLogger.warn('gridTools', 'Failed to update DOI in manifest:', manifestErr);
+                }
+              }
+              // Also update activePaperContext if this was the active paper
+              if (context?.activePaperContext && context.activePaperContext.fileBase === target.fileBase) {
+                context.activePaperContext.doi = result.extractedDoi;
+              }
+            }
+
+            batchResults.push({
+              paper: target.title,
+              fileBase: target.fileBase,
+              insertedCount: result.insertedCount,
+              triageStatus: 'done',
+            });
+            await batchSetPaperStatus(workspaceId, [target.fileBase], 'done', handle);
+            context?.onRefreshWorkspace?.();
+          } else {
+            batchResults.push({
+              paper: target.title,
+              fileBase: target.fileBase,
+              insertedCount: 0,
+              triageStatus: 'review',
+              error: result.errorSummary || (result.success ? 'No matching rows found in document' : 'Extraction validation failed'),
+            });
+            await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
+            context?.onRefreshWorkspace?.();
+          }
+        } catch (err: unknown) {
+          const errText = err instanceof Error ? err.message : String(err);
+          batchResults.push({
+            paper: target.title,
+            fileBase: target.fileBase,
+            insertedCount: 0,
+            triageStatus: 'review',
+            error: errText,
+          });
+          await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
+          context?.onRefreshWorkspace?.();
+        }
+
+        // Pacing delay between sequential extractions to respect rate limits
+        if (idx < targets.length - 1 && !abortSignal?.aborted) {
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      }
+
+      // Persist schema contract if at least one paper succeeded
+      if (batchResults.some((r) => r.triageStatus === 'done')) {
+        saveSchemaContract(contract);
+      }
+
+      const doneCount = batchResults.filter((r) => r.triageStatus === 'done').length;
+      const reviewCount = batchResults.filter((r) => r.triageStatus === 'review').length;
+      const isBatch = targets.length > 1 || Boolean(args.allPending) || (Array.isArray(args.paperIds) && args.paperIds.length > 0);
+
+      if (!isBatch && batchResults.length === 1) {
+        const single = batchResults[0];
+        return {
+          success: single.triageStatus === 'done',
+          paper: { doi: targets[0].doi, title: targets[0].title, fileBase: targets[0].fileBase },
+          insertedCount: single.insertedCount,
+          triageStatus: single.triageStatus,
           contractInferred: describeContract(contract),
           entityLevelColumns: contract.entityLevelColumns,
           interactionLevelColumns: contract.interactionLevelColumns,
-          insertedCount: result.insertedCount,
-          skippedDuplicates: result.skippedCount,
-          retries: result.retries,
-          paper: { doi: paperDoi, title: paperTitle, fileBase: paperBase },
-          triageStatus: assignedTriageStatus,
-          documentSourceKind: resolvedDoc.source.kind,
-          metrics: result.metrics,
-          ...(result.errorSummary ? { errorSummary: result.errorSummary } : {}),
-        };
-      } catch (err: unknown) {
-        return {
-          success: false,
-          error: `Extraction failed: ${err instanceof Error ? err.message : String(err)}`,
+          ...(single.error ? { errorSummary: single.error } : {}),
         };
       }
+
+      return {
+        success: batchResults.length > 0 && doneCount > 0,
+        batchMode: true,
+        totalTargets: targets.length,
+        processedCount: batchResults.length,
+        doneCount,
+        reviewCount,
+        totalRowsInserted: totalInserted,
+        totalSkippedDuplicates: totalSkipped,
+        abortedEarly: Boolean(abortSignal?.aborted),
+        contractInferred: describeContract(contract),
+        details: batchResults,
+      };
     } catch (err: unknown) {
       return {
         success: false,

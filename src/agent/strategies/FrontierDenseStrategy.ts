@@ -24,14 +24,14 @@ Operational Directives:
   return `${base}
 - Batch Execution: Minimize unnecessary roundtrips. When multiple tools or actions are required, execute them in parallel or batch where appropriate.
 - Active Tools Available: [${toolNames}]. Only invoke tools that are explicitly defined in the function declaration schema.
-- Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly.`;
+- Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly. When extracting multiple papers or all pending papers in the workspace, ALWAYS invoke batch mode via \`extract_structured_rows({ allPending: true })\` or \`extract_structured_rows({ paperIds: [...] })\` rather than looping paper-by-paper.`;
 }
 
 export const FRONTIER_DENSE_SYSTEM_PROMPT = buildFrontierSystemPrompt([]);
 
 export class FrontierDenseStrategy implements AgentPipelineStrategy {
   readonly tier = 'frontier' as const;
-  readonly maxIterations = 3;
+  readonly maxIterations = 20;
   readonly systemPrompt = FRONTIER_DENSE_SYSTEM_PROMPT;
 
   getSystemPrompt(availableTools: ToolDefinition[]): string {
@@ -39,8 +39,8 @@ export class FrontierDenseStrategy implements AgentPipelineStrategy {
   }
 
   filterTools(availableTools: ToolDefinition[]): ToolDefinition[] {
-    // Frontier models can handle full tool definitions and complex schemas
-    return availableTools;
+    // Frontier models have all domain tools exposed upfront; exclude meta-tooling to prevent wasted discovery turns
+    return availableTools.filter((t) => t.name !== 'load_tool_suite');
   }
 
   formatContextPrompt(context: Record<string, unknown>): string {
