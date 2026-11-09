@@ -1,0 +1,175 @@
+/**
+ * Document Ingestion Adapter
+ *
+ * Decoupled, modular adapter for resolving document sources for structured extraction:
+ * - Direct raw PDF base64 ingestion for multimodal frontier models (Google Gemini)
+ *   without creating companion markdown files or polluting the workspace.
+ * - Semantic text / markdown / LLM context ingestion for text-based models (NIM, Ollama, OpenRouter).
+ * - Clear, actionable feedback when local text-only models encounter raw PDFs without pre-extracted text.
+ */
+
+import type { ManifestPaperEntry } from '../../services/fileSystemService';
+
+export type ExtractionDocumentSource =
+  | {
+      kind: 'text';
+      text: string;
+      sourceDescription: string;
+    }
+  | {
+      kind: 'pdf_base64';
+      base64: string;
+      mimeType: 'application/pdf';
+      filename: string;
+      sizeBytes: number;
+    };
+
+export interface ResolveDocumentSourceOptions {
+  handle: FileSystemDirectoryHandle;
+  paperBase: string;
+  resolvedPaper?: ManifestPaperEntry | null;
+  provider: 'gemini' | 'openai-compatible' | string;
+}
+
+export interface ResolveDocumentSourceResult {
+  success: boolean;
+  source?: ExtractionDocumentSource;
+  error?: string;
+}
+
+const MAX_GEMINI_INLINE_PDF_BYTES = 20 * 1024 * 1024; // 20 MB API limit
+
+/**
+ * Fast, chunked ArrayBuffer to Base64 encoder for binary document transfer.
+ */
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const len = bytes.byteLength;
+  const chunkSize = 8192;
+  for (let i = 0; i < len; i += chunkSize) {
+    const chunk = bytes.subarray(i, Math.min(i + chunkSize, len));
+    binary += String.fromCharCode.apply(null, chunk as unknown as number[]);
+  }
+  return btoa(binary);
+}
+
+/**
+ * Traverses relative directory paths on a FileSystemDirectoryHandle.
+ */
+async function readRelativeFile(
+  root: FileSystemDirectoryHandle,
+  relativePath: string
+): Promise<File | null> {
+  try {
+    const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    const fileName = parts.pop();
+    if (!fileName) return null;
+
+    let dir = root;
+    for (const part of parts) {
+      dir = await dir.getDirectoryHandle(part);
+    }
+    const fileHandle = await dir.getFileHandle(fileName);
+    return await fileHandle.getFile();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the appropriate document source for an extraction task based on
+ * available workspace files and the active model provider capabilities.
+ */
+export async function resolvePaperDocumentSource(
+  options: ResolveDocumentSourceOptions
+): Promise<ResolveDocumentSourceResult> {
+  const { handle, paperBase, resolvedPaper, provider } = options;
+  const paperTitle = resolvedPaper?.title || paperBase;
+
+  // 1. Check for pre-existing semantic text contexts (.llm.txt or companion markdown)
+  const textCandidates = [
+    resolvedPaper?.llmPath,
+    `.litsift/llm/${paperBase}.llm.txt`,
+    resolvedPaper?.id ? `.litsift/llm/${resolvedPaper.id}.llm.txt` : undefined,
+    resolvedPaper?.mdPath,
+    `markdown/${paperBase}.md`,
+    `papers/${paperBase}.md`,
+    `${paperBase}.md`,
+  ].filter((p): p is string => Boolean(p));
+
+  for (const path of [...new Set(textCandidates)]) {
+    const file = await readRelativeFile(handle, path);
+    if (file) {
+      try {
+        const text = await file.text();
+        if (text && text.trim().length >= 100) {
+          return {
+            success: true,
+            source: {
+              kind: 'text',
+              text,
+              sourceDescription: path,
+            },
+          };
+        }
+      } catch {
+        // Continue searching other candidates
+      }
+    }
+  }
+
+  // 2. If no text context exists, check if raw PDF exists in workspace
+  const pdfCandidates = [
+    resolvedPaper?.pdfPath,
+    `${paperBase}.pdf`,
+    `papers/${paperBase}.pdf`,
+  ].filter((p): p is string => Boolean(p));
+
+  let pdfFile: File | null = null;
+  for (const path of [...new Set(pdfCandidates)]) {
+    pdfFile = await readRelativeFile(handle, path);
+    if (pdfFile) break;
+  }
+
+  if (pdfFile) {
+    // 3. Provider Capabilities Gate
+    if (provider === 'gemini') {
+      if (pdfFile.size > MAX_GEMINI_INLINE_PDF_BYTES) {
+        return {
+          success: false,
+          error: `PDF file "${pdfFile.name}" (${(pdfFile.size / (1024 * 1024)).toFixed(1)}MB) exceeds the 20MB inline multimodal limit for direct Gemini extraction.`,
+        };
+      }
+
+      const buffer = await pdfFile.arrayBuffer();
+      const base64 = arrayBufferToBase64(buffer);
+
+      // Invariant: Do NOT generate or write markdown files to disk.
+      return {
+        success: true,
+        source: {
+          kind: 'pdf_base64',
+          base64,
+          mimeType: 'application/pdf',
+          filename: pdfFile.name,
+          sizeBytes: pdfFile.size,
+        },
+      };
+    } else {
+      // Local model (NIM, Ollama, OpenRouter) without multimodal PDF support
+      return {
+        success: false,
+        error:
+          `Paper "${paperTitle}" only exists as a raw PDF in the workspace. ` +
+          `The active provider (${provider}) requires text. ` +
+          `Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
+      };
+    }
+  }
+
+  return {
+    success: false,
+    error: `Could not find PDF or text file for paper "${paperTitle}" in the workspace.`,
+  };
+}

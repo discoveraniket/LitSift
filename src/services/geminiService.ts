@@ -52,6 +52,10 @@ export interface GeminiContentPart {
     name: string;
     response: Record<string, unknown>;
   };
+  inlineData?: {
+    mimeType: string;
+    data: string;
+  };
   [key: string]: unknown;
 }
 

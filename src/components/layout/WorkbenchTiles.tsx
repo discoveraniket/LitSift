@@ -170,6 +170,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             onToggleMaximize={() => layout.setIsSecondaryMaximized(!layout.isSecondaryMaximized)}
             onClose={() => layout.setIsSecondarySidebarOpen(false)}
             workspaceDirHandle={workspace.workspaceFolder?.handle}
+            workspaceId={workspace.workspaceFolder?.id}
             activePaperContext={tabs.activePaperContext}
             onRefreshFolder={workspace.handleRefreshFolder}
             onResizeStart={(e) => {

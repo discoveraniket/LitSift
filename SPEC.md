@@ -19,7 +19,9 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 - **Styling**: Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`)
 - **Tabular Engine**: TanStack Table v8 (`@tanstack/react-table`)
 - **Document Viewing**: PDF.js (`pdfjs-dist`) with `IntersectionObserver` virtualization (strictly for visual rendering)
-- **PDF Text & LLM Context Extraction**: PyMuPDF4LLM via a local companion helper (`127.0.0.1:8765`), launched on-demand via a 1-click custom URL protocol (`litsift://start-helper`), with general-purpose text cleanup and page provenance preservation
+- **PDF Text & LLM Context Extraction**: PyMuPDF4LLM via a local companion helper (`127.0.0.1:8765`), launched on-demand via a 1-click custom URL protocol (`litsift://start-helper`), with general-purpose text cleanup and page provenance preservation.
+- **Multimodal Raw PDF Ingestion (Frontier Models)**: Google Gemini models directly ingest root PDFs via `inlineData` Base64 transfer without requiring prior markdown conversion or generating disk artifacts. Root PDFs remain strictly PDF-only unless companion markdown is explicitly requested.
+- **Explorer Triage State Coherence**: Workspace papers are classified into 4 synchronized triage states (`pending`, `done`, `review`, `deleted`). Extraction tools (`extract_structured_rows`) automatically advance papers to `done` upon row insertion (or `review` on empty/failure), updating UI accordions in real time across both frontier and local models.
 - **Abstract-Only Paper Handling**: When online lookup yields an abstract without full text, retain it and offer user-triggered local PDF extraction that adds non-duplicate extracted text.
 - **On-Demand LLM Context**: Locally extracted PDF Markdown remains the human-readable source; generate a separate page-aware semantic LLM context lazily for the reader's LLM view and agent requests.
 - **Math Engine**: KaTeX (`katex`, `@types/katex`)

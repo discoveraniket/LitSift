@@ -10,6 +10,7 @@ interface SecondarySideBarProps {
   onResizeStart?: (e: React.MouseEvent) => void;
   onClose: () => void;
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
+  workspaceId?: string;
   activePaperContext?: ActivePaperContext | null;
   onRefreshFolder?: () => Promise<void> | void;
 }
@@ -21,16 +22,18 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
   onResizeStart: _onResizeStart,
   onClose,
   workspaceDirHandle,
+  workspaceId,
   activePaperContext,
   onRefreshFolder,
 }) => {
   const toolContext: ToolExecutionContext = useMemo(
     () => ({
       workspaceDirHandle,
+      workspaceId,
       activePaperContext,
       onRefreshWorkspace: onRefreshFolder,
     }),
-    [workspaceDirHandle, activePaperContext, onRefreshFolder]
+    [workspaceDirHandle, workspaceId, activePaperContext, onRefreshFolder]
   );
 
   return (

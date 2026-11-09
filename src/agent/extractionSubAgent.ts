@@ -23,6 +23,7 @@ import type { ProvenanceAnchor } from '../services/provenanceService';
 import {
   sendGeminiWithTools,
   type GeminiContentMessage,
+  type GeminiContentPart,
 } from '../services/geminiService';
 import {
   sendOpenAiCompatibleWithTools,
@@ -31,6 +32,7 @@ import {
 } from '../services/openAiCompatibleService';
 import { resolveProviderForModel } from './loop/agentLoop';
 import { agentLogger } from './telemetry/logger';
+import type { ExtractionDocumentSource } from './adapters/documentIngestionAdapter';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,7 +65,7 @@ export interface ExtractionSubAgentResult {
  */
 function buildExtractionPrompt(
   contract: ExtractionSchemaContract,
-  paperText: string,
+  documentSource: ExtractionDocumentSource,
   priorErrors?: string[]
 ): string {
   const rowKeyStr = contract.rowKey.join(' + ');
@@ -74,9 +76,14 @@ function buildExtractionPrompt(
       ? `\nThe previous output had validation errors. Fix only the failing rows and re-output the complete JSON array.\n\nErrors:\n${priorErrors.join('\n')}\n`
       : '';
 
+  const docContext =
+    documentSource.kind === 'pdf_base64'
+      ? 'Document:\n[The complete document is provided as the attached PDF file. Extract data directly from the PDF pages.]'
+      : `Document:\n${documentSource.text}`;
+
   return `You are a structured data extraction engine.
 
-Extract rows from the document below that match the schema. Output ONLY a valid JSON array — no markdown fences, no commentary, no explanation.
+Extract rows from the document that match the schema. Output ONLY a valid JSON array — no markdown fences, no commentary, no explanation.
 ${errorBlock}
 Schema:
 - Columns (in order): ${allColsStr}
@@ -93,8 +100,7 @@ Output format — a JSON array, one object per unique ${rowKeyStr} combination w
   }
 ]
 
-Document:
-${paperText}`;
+${docContext}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -203,6 +209,7 @@ function validateExtractedRows(
 async function callLlmForJson(
   prompt: string,
   options: {
+    pdfBase64?: string;
     apiKey?: string;
     endpointUrl?: string;
     model?: string;
@@ -212,9 +219,20 @@ async function callLlmForJson(
 ): Promise<{ content: string; metrics?: PerformanceMetrics }> {
   const provider = resolveProviderForModel(options.model, options.endpointUrl);
 
+  const parts: GeminiContentPart[] = [];
+  if (options.pdfBase64 && provider === 'gemini') {
+    parts.push({
+      inlineData: {
+        mimeType: 'application/pdf',
+        data: options.pdfBase64,
+      },
+    });
+  }
+  parts.push({ text: prompt });
+
   const userMessage: GeminiContentMessage = {
     role: 'user',
-    parts: [{ text: prompt }],
+    parts,
   };
 
   let lastDispatchedThinkingLength = 0;
@@ -396,7 +414,8 @@ function insertValidatedRows(
 // ---------------------------------------------------------------------------
 
 export async function runExtractionSubAgent(options: {
-  paperText: string;
+  documentSource?: ExtractionDocumentSource;
+  paperText?: string;
   paperDoi: string;
   paperTitle: string;
   paperFileBase?: string;
@@ -407,7 +426,14 @@ export async function runExtractionSubAgent(options: {
   signal?: AbortSignal;
   onThinking?: (delta: string) => void;
 }): Promise<ExtractionSubAgentResult> {
-  const { paperText, paperDoi, paperTitle, paperFileBase, contract } = options;
+  const { paperDoi, paperTitle, paperFileBase, contract } = options;
+
+  const docSource: ExtractionDocumentSource =
+    options.documentSource || {
+      kind: 'text',
+      text: options.paperText || '',
+      sourceDescription: 'legacy paperText parameter',
+    };
 
   const rowKeyDescription =
     contract.rowKey.length > 0
@@ -418,6 +444,7 @@ export async function runExtractionSubAgent(options: {
     rowKey: contract.rowKey,
     allColumns: contract.allColumns.length,
     paperDoi,
+    sourceKind: docSource.kind,
   });
 
   const accumulatedMetrics: PerformanceMetrics = {
@@ -468,13 +495,14 @@ export async function runExtractionSubAgent(options: {
       };
     }
 
-    const prompt = buildExtractionPrompt(contract, paperText, retries > 0 ? priorErrors : undefined);
+    const prompt = buildExtractionPrompt(contract, docSource, retries > 0 ? priorErrors : undefined);
 
     agentLogger.info('extractionSubAgent', `LLM call attempt ${retries + 1}/${MAX_RETRIES + 1}`);
 
     let rawContent: string;
     try {
       const llmResult = await callLlmForJson(prompt, {
+        pdfBase64: docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
         apiKey: options.apiKey,
         endpointUrl: options.endpointUrl,
         model: options.model,

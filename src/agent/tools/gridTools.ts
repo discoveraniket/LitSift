@@ -28,10 +28,11 @@ import {
   describeContract,
 } from '../../services/schemaContractService';
 import { runExtractionSubAgent } from '../extractionSubAgent';
-import { readOrCreateWorkspaceManifest, readTextFileHandle } from '../../services/fileSystemService';
+import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
 import { getPaperFileBase } from '../../utils/paperReaderUtils';
-import { parsePaperMarkdown } from '../../utils/paperReaderUtils';
-import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
+import { resolvePaperDocumentSource } from '../adapters/documentIngestionAdapter';
+import { resolveProviderForModel } from '../loop/agentLoop';
+import { batchSetPaperStatus } from '../../services/paperTriageService';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -1366,8 +1367,6 @@ export const extractStructuredRowsTool: AgentTool = {
       let paperDoi = '';
       let paperTitle = '';
       let paperBase = '';
-      let paperText = '';
-      let llmContextError: string | null = null;
 
       try {
         const manifest = await readOrCreateWorkspaceManifest(handle);
@@ -1407,89 +1406,89 @@ export const extractStructuredRowsTool: AgentTool = {
           };
         }
 
-        // Load canonical LLM context, generating it lazily for locally extracted PDFs.
         paperBase = resolved
           ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
           : (activeCtx?.fileBase || '');
 
-        // Ensure both direct agent reads and grid extraction share the same context artifact.
-        try {
-          paperText = await ensureLocalPdfLlmContext(handle, paperBase, resolved);
-        } catch (error) {
-          llmContextError = error instanceof Error ? error.message : String(error);
-          // Fallback to markdown/
-          try {
-            const mdDir = await handle.getDirectoryHandle('markdown');
-            const fh = await mdDir.getFileHandle(`${paperBase}.md`);
-            paperText = await readTextFileHandle(fh);
-          } catch {
-            // Fallback to papers/
-            try {
-              const papersDir = await handle.getDirectoryHandle('papers');
-              const fh = await papersDir.getFileHandle(`${paperBase}.md`);
-              paperText = await readTextFileHandle(fh);
-            } catch {
-              return {
-                success: false,
-                error: `Could not load text for paper "${paperTitle}". Ensure the paper has been processed and its markdown file exists in the workspace.`,
-              };
-            }
-          }
+        const model = (args._model as string | undefined) || (context?.model as string | undefined);
+        const endpointUrl = (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined);
+        const provider = resolveProviderForModel(model, endpointUrl);
+
+        // 4. Resolve document source using modular ingestion adapter
+        const resolvedDoc = await resolvePaperDocumentSource({
+          handle,
+          paperBase,
+          resolvedPaper: resolved,
+          provider,
+        });
+
+        if (!resolvedDoc.success || !resolvedDoc.source) {
+          return {
+            success: false,
+            error: resolvedDoc.error || `Could not resolve document source for "${paperTitle}".`,
+          };
         }
+
+        // 5. Run the extraction sub-agent
+        const result = await runExtractionSubAgent({
+          documentSource: resolvedDoc.source,
+          paperDoi,
+          paperTitle,
+          paperFileBase: paperBase,
+          contract,
+          apiKey: (args._apiKey as string | undefined) || (context?.apiKey as string | undefined),
+          endpointUrl,
+          model,
+          signal: context?.signal as AbortSignal | undefined,
+          onThinking: context?.onThinking as ((delta: string) => void) | undefined,
+        });
+
+        // 6. Triage Status Synchronization
+        const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
+        let assignedTriageStatus: 'done' | 'review' | undefined;
+
+        if (result.success && result.insertedCount > 0) {
+          assignedTriageStatus = 'done';
+          await batchSetPaperStatus(workspaceId, [paperBase], 'done', handle);
+          context?.onRefreshWorkspace?.();
+        } else if (result.success && result.insertedCount === 0) {
+          // Zero matching rows found in document
+          assignedTriageStatus = 'review';
+          await batchSetPaperStatus(workspaceId, [paperBase], 'review', handle);
+          context?.onRefreshWorkspace?.();
+        } else if (!result.success) {
+          assignedTriageStatus = 'review';
+          await batchSetPaperStatus(workspaceId, [paperBase], 'review', handle);
+          context?.onRefreshWorkspace?.();
+        }
+
+        // 7. Save contract on success (persist for future papers)
+        if (result.success) {
+          saveSchemaContract(contract);
+        }
+
+        // 8. Return structured summary for the orchestrator to narrate
+        return {
+          success: result.success,
+          rowKeyDescription: result.rowKeyDescription,
+          contractInferred: describeContract(contract),
+          entityLevelColumns: contract.entityLevelColumns,
+          interactionLevelColumns: contract.interactionLevelColumns,
+          insertedCount: result.insertedCount,
+          skippedDuplicates: result.skippedCount,
+          retries: result.retries,
+          paper: { doi: paperDoi, title: paperTitle, fileBase: paperBase },
+          triageStatus: assignedTriageStatus,
+          documentSourceKind: resolvedDoc.source.kind,
+          metrics: result.metrics,
+          ...(result.errorSummary ? { errorSummary: result.errorSummary } : {}),
+        };
       } catch (err: unknown) {
         return {
           success: false,
-          error: `Failed to load paper: ${err instanceof Error ? err.message : String(err)}`,
+          error: `Extraction failed: ${err instanceof Error ? err.message : String(err)}`,
         };
       }
-
-      if (llmContextError && parsePaperMarkdown(paperText).metadata.isOfflineConverted) {
-        return {
-          success: false,
-          error: `Could not prepare local PDF LLM context: ${llmContextError}. Check that the PDF and companion Markdown are available, then retry extraction.`,
-        };
-      }
-
-      if (!paperText || paperText.trim().length < 100) {
-        return {
-          success: false,
-          error: `The paper text for "${paperTitle}" appears to be empty or too short. Please ensure the paper has been fully processed.`,
-        };
-      }
-
-      // 4. Run the extraction sub-agent
-      const result = await runExtractionSubAgent({
-        paperText,
-        paperDoi,
-        paperTitle,
-        paperFileBase: paperBase,
-        contract,
-        apiKey: (args._apiKey as string | undefined) || (context?.apiKey as string | undefined),
-        endpointUrl: (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined),
-        model: (args._model as string | undefined) || (context?.model as string | undefined),
-        signal: context?.signal as AbortSignal | undefined,
-        onThinking: context?.onThinking as ((delta: string) => void) | undefined,
-      });
-
-      // 5. Save contract on success (persist for future papers)
-      if (result.success) {
-        saveSchemaContract(contract);
-      }
-
-      // 6. Return structured summary for the orchestrator to narrate
-      return {
-        success: result.success,
-        rowKeyDescription: result.rowKeyDescription,
-        contractInferred: describeContract(contract),
-        entityLevelColumns: contract.entityLevelColumns,
-        interactionLevelColumns: contract.interactionLevelColumns,
-        insertedCount: result.insertedCount,
-        skippedDuplicates: result.skippedCount,
-        retries: result.retries,
-        paper: { doi: paperDoi, title: paperTitle },
-        metrics: result.metrics,
-        ...(result.errorSummary ? { errorSummary: result.errorSummary } : {}),
-      };
     } catch (err: unknown) {
       return {
         success: false,

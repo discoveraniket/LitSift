@@ -8,6 +8,7 @@ import { ToolDefinition, ToolExecutionResult } from '../../types/agent';
 
 export interface ToolExecutionContext {
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
+  workspaceId?: string;
   activePaperContext?: {
     fileBase?: string;
     doi?: string;

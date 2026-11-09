@@ -444,3 +444,12 @@
 - [x] Task 65.1.3: Fix Document Provenance Tab Navigation: populate `fileBase` in `extractionSubAgent.ts` and enhance `useEditorTabs.ts` to auto-open target tabs via manifest DOI lookup when not yet open.
 - [x] Task 65.1.4: Fix line-level scrolling and span highlighting: replace `tokenJaccard` with `tokenOverlap` in `PdfReaderView.tsx`, eliminate stopword false matches, and fix element bounding box positioning in `MarkdownReaderView.tsx`.
 - [x] Task 65.1.5: Run type checks (`npx tsc -b --noEmit`) and production build (`npm run build`) to verify zero regressions.
+
+
+## Phase 66: Modular Autonomous Extraction & Explorer Triage Coherence
+- [x] Task 66.1: Wire `workspaceId` into `ToolExecutionContext`, `SecondarySideBar`, and fix handle resolution in `paperTools.ts`.
+- [x] Task 66.2: Implement modular `DocumentIngestionAdapter` in `src/agent/adapters/documentIngestionAdapter.ts` supporting raw PDF base64 conversion for Gemini and text context for local models without writing markdown files to disk.
+- [x] Task 66.3: Update `src/agent/extractionSubAgent.ts` and `src/services/geminiService.ts` to accept `ExtractionDocumentSource` and send `inlineData` to Gemini multimodally.
+- [x] Task 66.4: Enhance `extract_structured_rows` in `src/agent/tools/gridTools.ts` to use `resolvePaperDocumentSource` and automatically synchronize triage status (`done` on $\ge 1$ rows, `review` on 0 rows or failure) via `batchSetPaperStatus`.
+- [x] Task 66.5: Add `triageStatus` filter (`'pending' | 'done' | 'review' | 'deleted'`) and field projection to `workspace_get_manifest` in `src/agent/tools/workspaceTools.ts`.
+- [x] Task 66.6: Verify with type check (`tsc -b`), production build (`vite build`), and end-to-end extraction and triage synchronization.

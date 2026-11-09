@@ -670,8 +670,8 @@ export const paperUpdateTriageStatusTool: AgentTool = {
     },
   },
   async execute(args, context) {
-    const handle = context?.workspaceDirectoryHandle;
-    const workspaceId = context?.activeTab?.id || 'default_ws';
+    const handle = context?.workspaceDirHandle || context?.workspaceDirectoryHandle;
+    const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
     const paperIds = Array.isArray(args.paperIds) ? (args.paperIds as string[]) : [];
     const status = args.status as PaperTriageStatus;
 
@@ -713,7 +713,7 @@ export const paperGetTriageStatusTool: AgentTool = {
     },
   },
   async execute(args, context) {
-    const workspaceId = context?.activeTab?.id || 'default_ws';
+    const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
     const filter = (typeof args.status === 'string' ? args.status.toLowerCase() : 'all') as string;
     const allStatuses = getAllPaperStatuses(workspaceId);
 

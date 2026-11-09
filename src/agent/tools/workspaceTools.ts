@@ -15,6 +15,8 @@ import {
   deleteWorkspaceFileOrFolder,
   notifyWorkspaceFileChanged,
 } from '../../services/fileSystemService';
+import { getPaperFileBase } from '../../utils/paperReaderUtils';
+import { getPaperStatus, type PaperTriageStatus } from '../../services/paperTriageService';
 
 /**
  * 1. workspace_get_status
@@ -76,10 +78,15 @@ export const workspaceGetManifestTool: AgentTool = {
   definition: {
     name: 'workspace_get_manifest',
     description:
-      'Retrieves the canonical catalog of registered papers from litsift.json, including paper IDs, titles, DOIs, publication years, and file paths. Supports pagination via limit and offset. Do NOT use this tool to read paper text; use paper_read_section or paper_get_metadata instead.',
+      'Retrieves the canonical catalog of registered papers from litsift.json, including paper IDs, titles, DOIs, publication years, file paths, and triage status. Supports filtering by triageStatus ("pending", "done", "review", "deleted") and pagination via limit and offset. Do NOT use this tool to read paper text; use paper_read_section or paper_get_metadata instead.',
     parameters: {
       type: 'object',
       properties: {
+        triageStatus: {
+          type: 'string',
+          enum: ['all', 'pending', 'done', 'review', 'deleted'],
+          description: 'Filter papers by triage status in the workspace (default: "all"). Useful for finding papers waiting for extraction ("pending").',
+        },
         limit: {
           type: 'number',
           description: 'Maximum number of papers to return (default 50).',
@@ -102,28 +109,46 @@ export const workspaceGetManifestTool: AgentTool = {
     }
 
     try {
+      const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
+      const triageFilter = (typeof args.triageStatus === 'string' ? args.triageStatus.toLowerCase() : 'all') as string;
       const limit = typeof args.limit === 'number' ? Math.max(1, Math.min(args.limit, 100)) : 50;
       const offset = typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
 
       const manifest = await readOrCreateWorkspaceManifest(handle);
       const allPapers = Object.values(manifest.papers || {});
-      const sliced = allPapers.slice(offset, offset + limit).map((p) => ({
-        id: p.id,
-        title: p.title || p.pdfPath,
-        doi: p.doi,
-        year: p.year,
-        pdfPath: p.pdfPath,
-        mdPath: p.mdPath,
-        hasMarkdown: Boolean(p.mdPath),
-      }));
+
+      // Enrich papers with triage status and apply filter
+      const enriched = allPapers.map((p) => {
+        const fileBase = getPaperFileBase(p.pdfPath || p.id);
+        const triageStatus: PaperTriageStatus = getPaperStatus(workspaceId, fileBase);
+        return {
+          id: p.id,
+          fileBase,
+          title: p.title || p.pdfPath,
+          doi: p.doi,
+          year: p.year,
+          pdfPath: p.pdfPath,
+          mdPath: p.mdPath,
+          hasMarkdown: Boolean(p.mdPath),
+          triageStatus,
+        };
+      });
+
+      const filtered = triageFilter === 'all'
+        ? enriched
+        : enriched.filter((p) => p.triageStatus === triageFilter);
+
+      const sliced = filtered.slice(offset, offset + limit);
 
       return {
         success: true,
         projectName: manifest.name || handle.name,
         totalPapers: allPapers.length,
+        filteredCount: filtered.length,
+        triageFilter,
         offset,
         limit,
-        hasMore: offset + limit < allPapers.length,
+        hasMore: offset + limit < filtered.length,
         papers: sliced,
       };
     } catch (err: unknown) {
