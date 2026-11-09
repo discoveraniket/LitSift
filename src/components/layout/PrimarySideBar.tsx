@@ -40,6 +40,10 @@ import {
 } from '../../services/fileSystemService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
+import { usePaperTriage } from '../../hooks/usePaperTriage';
+import { TriageAccordionSection } from './triage/TriageAccordionSection';
+import { TriageBatchBar } from './triage/TriageBatchBar';
+import { TriageUndoToast } from './triage/TriageUndoToast';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -71,8 +75,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onRenameFile,
 }) => {
   const [isNoFolderOpen, setIsNoFolderOpen] = useState(true);
-  const [isOutlineOpen, setIsOutlineOpen] = useState(false);
-  const [isTimelineOpen, setIsTimelineOpen] = useState(false);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement>(null);
 
@@ -91,13 +93,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
-  const [loadingTocFile, setLoadingTocFile] = useState<string | null>(null);
   const [paperActiveFormats, setPaperActiveFormats] = useState<Record<string, ReaderViewFormat>>({});
 
   // Context Menu, Clipboard & Inline Creation State
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
   const [clipboard, setClipboard] = useState<WorkspaceClipboard | null>(null);
-  const [cutItemKey, setCutItemKey] = useState<string | null>(null);
+  const [_cutItemKey, setCutItemKey] = useState<string | null>(null);
   const [creatingItem, setCreatingItem] = useState<{ type: 'file' | 'folder'; parentDirPath: string } | null>(null);
   const [newItemDraft, setNewItemDraft] = useState<string>('');
   const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(null);
@@ -117,12 +118,47 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     return groupWorkspaceFilesIntoPapers(workspaceFolder.files);
   }, [workspaceFolder?.files]);
 
-  const getActiveFormatForPaper = useCallback((item: UnifiedPaperItem): ReaderViewFormat => {
-    if (paperActiveFormats[item.fileBase]) {
-      return paperActiveFormats[item.fileBase];
-    }
-    return item.hasMd ? 'reading' : 'pdf';
-  }, [paperActiveFormats]);
+  const triage = usePaperTriage({
+    workspaceId: workspaceFolder?.id,
+    dirHandle: workspaceFolder?.handle,
+    items: unifiedItems,
+    onOpenFile,
+  });
+
+  // Single-key triage hotkeys while reading/navigating
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const selected = Array.from(triage.selectedIds);
+      if (selected.length === 0) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'd') {
+        e.preventDefault();
+        triage.handleMoveToStatus(selected, 'done');
+        if (selected.length === 1) {
+          triage.advanceToNextPending(selected[0]);
+        }
+      } else if (key === 'r') {
+        e.preventDefault();
+        triage.handleMoveToStatus(selected, 'review');
+      } else if (key === 'p') {
+        e.preventDefault();
+        triage.handleMoveToStatus(selected, 'pending');
+      } else if (key === 'delete' || key === 'backspace') {
+        e.preventDefault();
+        triage.handleMoveToStatus(selected, 'deleted');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [triage]);
+
+
 
   // Listen to active section from reader scroll spy
   useEffect(() => {
@@ -200,7 +236,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     if (isPdf) {
       if (item.hasPdf && item.pdfFile?.handle && item.pdfFile.handle.kind === 'file') {
         try {
-          setLoadingTocFile(formatKey);
           const fh = item.pdfFile.handle as FileSystemFileHandle;
           const fileObj = await fh.getFile();
           const buffer = await fileObj.arrayBuffer();
@@ -215,14 +250,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           }));
         } catch (err) {
           console.warn('Could not read PDF outline for paper:', err);
-        } finally {
-          setLoadingTocFile(null);
         }
       }
     } else {
       if (item.hasMd && item.mdFile?.handle && item.mdFile.handle.kind === 'file') {
         try {
-          setLoadingTocFile(formatKey);
           const fh = item.mdFile.handle as FileSystemFileHandle;
           const fileObj = await fh.getFile();
           const text = await fileObj.text();
@@ -235,8 +267,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           }));
         } catch (err) {
           console.warn('Could not read Markdown TOC for paper:', err);
-        } finally {
-          setLoadingTocFile(null);
         }
       }
     }
@@ -333,35 +363,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
   };
 
-  const handleSectionClick = (e: React.MouseEvent, tocItem: TocItem, item: UnifiedPaperItem) => {
-    e.stopPropagation();
-    const currentFmt = getActiveFormatForPaper(item);
-    const isPdfItem = tocItem.pageNumber !== undefined || currentFmt === 'pdf';
 
-    const targetFile = isPdfItem ? (item.pdfFile || item.mdFile) : (item.mdFile || item.pdfFile);
-    if (targetFile) {
-      if (onOpenFile) {
-        onOpenFile(targetFile);
-      } else {
-        onOpenTab(targetFile.path || targetFile.name, targetFile.name);
-      }
-    }
-    setActiveSectionId(tocItem.id);
-
-    if (tocItem.pageNumber !== undefined) {
-      window.dispatchEvent(
-        new CustomEvent('litsift-pdf-jump-page', {
-          detail: { pageNumber: tocItem.pageNumber },
-        })
-      );
-    } else {
-      window.dispatchEvent(
-        new CustomEvent('litsift-scroll-to-section', {
-          detail: { sectionId: tocItem.id },
-        })
-      );
-    }
-  };
 
   const handleSaveItemRename = async (item: UnifiedPaperItem) => {
     const trimmed = fileRenameDraft.trim();
@@ -502,19 +504,27 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
   const handleDeleteItem = async (item: UnifiedPaperItem) => {
     if (!workspaceFolder?.handle) return;
-    if (!item.isOther) {
-      setPaperToDelete(item);
-    } else {
-      const targetPath = item.rawFile?.path || item.title;
-      const isConfirmed = window.confirm(`Permanently delete "${item.title}" from disk?`);
-      if (isConfirmed) {
-        try {
-          await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath);
-          onRefreshFolder?.();
-        } catch (err) {
-          console.error('Failed to delete file/folder:', err);
+    const isAlreadyInDeleted = triage.categorized.deleted.some((p) => p.fileBase === item.fileBase);
+
+    if (isAlreadyInDeleted || item.isOther) {
+      // Hard delete from disk
+      if (!item.isOther) {
+        setPaperToDelete(item);
+      } else {
+        const targetPath = item.rawFile?.path || item.title;
+        const isConfirmed = window.confirm(`Permanently delete "${item.title}" from disk?`);
+        if (isConfirmed) {
+          try {
+            await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath);
+            onRefreshFolder?.();
+          } catch (err) {
+            console.error('Failed to delete file/folder:', err);
+          }
         }
       }
+    } else {
+      // Soft delete to 'deleted' section
+      await triage.handleMoveToStatus([item.fileBase], 'deleted');
     }
   };
 
@@ -739,7 +749,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
       {/* Side Bar Body */}
       <div 
-        className="flex-1 overflow-y-auto text-xs py-1"
+        className="flex-1 min-h-0 flex flex-col text-xs overflow-hidden relative"
         onContextMenu={(e) => {
           if (activeView === 'explorer' && workspaceFolder) {
             handleContextMenu(e, null);
@@ -750,7 +760,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           <>
             {/* Case A: No Folder Opened */}
             {!workspaceFolder ? (
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 p-2 overflow-y-auto flex-1">
                 {/* Accordion: No Folder Opened */}
                 <div 
                   onClick={() => setIsNoFolderOpen(!isNoFolderOpen)}
@@ -782,196 +792,203 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 )}
               </div>
             ) : (
-              /* Case B: Folder Is Opened */
+              /* Case B: Folder Is Opened with 4-Stage Triage */
               <div 
                 onContextMenu={(e) => handleContextMenu(e, null)}
-                className="px-2 space-y-0.5 min-h-[40px]"
+                className="flex-1 min-h-0 flex flex-col overflow-hidden relative"
               >
                 {/* Inline Creation Input */}
                 {creatingItem && (
                   <div 
-                    className="flex items-center px-2 py-1 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
+                    className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
                     onClick={(e) => e.stopPropagation()}
                   >
-                        {creatingItem.type === 'file' ? (
-                          <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
-                        ) : (
-                          <Folder className="w-3.5 h-3.5 mr-2 text-[#e5c07b] flex-shrink-0" />
-                        )}
-                        <input
-                          type="text"
-                          autoFocus
-                          value={newItemDraft}
-                          placeholder={creatingItem.type === 'file' ? 'filename.txt' : 'folder_name'}
-                          onChange={(e) => setNewItemDraft(e.target.value)}
-                          onKeyDown={async (e) => {
-                            if (e.key === 'Enter') {
-                              await handleSaveCreate();
-                            } else if (e.key === 'Escape') {
-                              setCreatingItem(null);
-                              setNewItemDraft('');
-                            }
-                          }}
-                          onBlur={async () => {
-                            if (newItemDraft.trim()) {
-                              await handleSaveCreate();
-                            } else {
-                              setCreatingItem(null);
-                              setNewItemDraft('');
-                            }
-                          }}
-                          className="bg-transparent border-0 text-xs text-white focus:outline-none flex-1 min-w-0"
-                        />
-                        <button
-                          onClick={handleSaveCreate}
-                          className="text-[#38bdf8] hover:text-white p-0.5"
-                          title="Create"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    {unifiedItems.length === 0 && !creatingItem ? (
-                      <div className="pl-4 py-2 text-[11px] text-[#858585] italic">
-                        Folder is empty. Right-click to create files or folders.
-                      </div>
+                    {creatingItem.type === 'file' ? (
+                      <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                     ) : (
-                      unifiedItems.map((item) => {
-                        const isExpanded = expandedFile === item.fileBase;
-                        const currentFormat = getActiveFormatForPaper(item);
-                        const isPdfMode = currentFormat === 'pdf';
-                        const formatKey = `${item.fileBase}:${isPdfMode ? 'pdf' : 'md'}`;
-                        const tocItems =
-                          tocMap[formatKey] ||
-                          (isPdfMode
-                            ? tocMap[`${item.fileBase}:pdf`] || []
-                            : tocMap[`${item.fileBase}:md`] || tocMap[item.fileBase] || []);
-                        const isLoadingThisToc = loadingTocFile === formatKey;
-                        const isEditingThisItem = editingFileKey === item.fileBase;
-                        const isPaper = !item.isOther;
-                        const isCut = cutItemKey === item.fileBase || cutItemKey === item.id;
-
-                        return (
-                          <div key={item.id} className="flex flex-col">
-                            <div 
-                              onClick={() => !isEditingThisItem && handleItemClick(item)}
-                              onContextMenu={(e) => handleContextMenu(e, item)}
-                              className={`flex items-center px-2 py-1 text-[#cccccc] hover:bg-[#2a2d2e] rounded cursor-pointer group transition-colors ${
-                                isExpanded ? 'bg-[#252526]/80 text-white' : ''
-                              } ${
-                                isCut ? 'opacity-40' : ''
-                              }`}
-                            >
-                              {isPaper && !isEditingThisItem && (
-                                <span
-                                  onClick={(e) => handleToggleExpandChevron(e, item)}
-                                  className="w-3.5 h-3.5 flex items-center justify-center mr-0.5 text-[#858585] hover:text-white rounded transition-colors"
-                                  title={isExpanded ? 'Collapse sections' : 'Expand sections'}
-                                >
-                                  {isExpanded ? (
-                                    <ChevronDown className="w-3 h-3 text-[#58a6ff]" />
-                                  ) : (
-                                    <ChevronRight className="w-3 h-3 opacity-60 group-hover:opacity-100" />
-                                  )}
-                                </span>
-                              )}
-                              {renderItemIcon(item)}
-                              
-                              {isEditingThisItem ? (
-                                <div className="flex items-center space-x-1 flex-1 min-w-0 ml-1" onClick={(e) => e.stopPropagation()}>
-                                  <input
-                                    type="text"
-                                    value={fileRenameDraft}
-                                    autoFocus
-                                    onChange={(e) => setFileRenameDraft(e.target.value)}
-                                    onKeyDown={async (e) => {
-                                      if (e.key === 'Enter') {
-                                        await handleSaveItemRename(item);
-                                      }
-                                      if (e.key === 'Escape') setEditingFileKey(null);
-                                    }}
-                                    onBlur={async () => {
-                                      await handleSaveItemRename(item);
-                                    }}
-                                    className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
-                                  />
-                                  <button
-                                    onClick={async (e) => {
-                                      e.stopPropagation();
-                                      await handleSaveItemRename(item);
-                                    }}
-                                    className="text-[#38bdf8] hover:text-white p-0.5"
-                                    title="Save name"
-                                  >
-                                    <Check className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              ) : (
-                                <>
-                                  <span className={`truncate text-xs flex-1 ${isExpanded ? 'font-medium text-white' : 'group-hover:text-white'}`}>
-                                    {item.title}
-                                  </span>
-                                  {onRenameFile && (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingFileKey(item.fileBase);
-                                        setFileRenameDraft(item.title);
-                                      }}
-                                      title={isPaper ? 'Rename paper' : 'Rename file'}
-                                      className="opacity-0 group-hover:opacity-100 hover:text-white p-0.5 rounded text-[#858585] transition-opacity ml-1"
-                                    >
-                                      <Pencil className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-
-                            {/* Inline Collapsible Table of Contents */}
-                            {isExpanded && isPaper && (
-                              <div className="ml-5 mr-1 my-1 pl-2.5 border-l border-[#30363d] space-y-0.5 select-none animate-in fade-in duration-100">
-                                {isLoadingThisToc ? (
-                                  <div className="text-[10px] text-[#7d8590] py-1 italic">
-                                    Loading sections...
-                                  </div>
-                                ) : tocItems.length === 0 ? (
-                                  <div className="text-[10px] text-[#7d8590] py-1 italic">
-                                    {isPdfMode ? 'No document bookmarks' : 'No section headings'}
-                                  </div>
-                                ) : (
-                                  tocItems.map((tocItem) => {
-                                    const isActive = activeSectionId === tocItem.id;
-                                    return (
-                                      <div
-                                        key={tocItem.id}
-                                        onClick={(e) => handleSectionClick(e, tocItem, item)}
-                                        className={`flex items-center text-[11px] py-1 px-1.5 rounded cursor-pointer transition-all ${
-                                          tocItem.level === 3 ? 'pl-3.5 text-[10.5px]' : ''
-                                        } ${
-                                          isActive
-                                            ? 'text-[#e6edf3] font-medium bg-[#58a6ff]/15 border-l-2 border-[#58a6ff]'
-                                            : 'text-[#8b949e] hover:text-[#cccccc] hover:bg-[#252526]'
-                                        }`}
-                                        title={tocItem.title}
-                                      >
-                                        {tocItem.pageNumber !== undefined && (
-                                          <span className="text-[9.5px] font-mono text-[#6e7681] mr-1.5 shrink-0">
-                                            p.{tocItem.pageNumber}
-                                          </span>
-                                        )}
-                                        <span className="truncate">{tocItem.title}</span>
-                                      </div>
-                                    );
-                                  })
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })
+                      <Folder className="w-3.5 h-3.5 mr-2 text-[#e5c07b] flex-shrink-0" />
                     )}
+                    <input
+                      type="text"
+                      autoFocus
+                      value={newItemDraft}
+                      placeholder={creatingItem.type === 'file' ? 'filename.txt' : 'folder_name'}
+                      onChange={(e) => setNewItemDraft(e.target.value)}
+                      onKeyDown={async (e) => {
+                        if (e.key === 'Enter') {
+                          await handleSaveCreate();
+                        } else if (e.key === 'Escape') {
+                          setCreatingItem(null);
+                          setNewItemDraft('');
+                        }
+                      }}
+                      onBlur={async () => {
+                        if (newItemDraft.trim()) {
+                          await handleSaveCreate();
+                        } else {
+                          setCreatingItem(null);
+                          setNewItemDraft('');
+                        }
+                      }}
+                      className="bg-transparent border-0 text-xs text-white focus:outline-none flex-1 min-w-0"
+                    />
+                    <button
+                      onClick={handleSaveCreate}
+                      className="text-[#38bdf8] hover:text-white p-0.5"
+                      title="Create"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* 1. PENDING */}
+                <TriageAccordionSection
+                  status="pending"
+                  label="PENDING"
+                  items={triage.categorized.pending}
+                  filteredItems={triage.filteredItems.pending}
+                  isOpen={triage.activeSection === 'pending'}
+                  onToggle={() => triage.toggleSection('pending')}
+                  onDrop={(e) => triage.handleDropOnSection(e, 'pending')}
+                  selectedIds={triage.selectedIds}
+                  onItemSelect={triage.handleItemSelect}
+                  onItemDoubleClick={handleItemClick}
+                  onContextMenu={handleContextMenu}
+                  onDragStart={triage.handleDragStart}
+                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  expandedFile={expandedFile}
+                  onToggleExpandChevron={handleToggleExpandChevron}
+                  tocMap={tocMap}
+                  activeSectionId={activeSectionId}
+                  onTocItemClick={(tocItem) => {
+                    setActiveSectionId(tocItem.id);
+                    if (tocItem.pageNumber !== undefined) {
+                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                    } else {
+                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                    }
+                  }}
+                  editingFileKey={editingFileKey}
+                  fileRenameDraft={fileRenameDraft}
+                  onRenameDraftChange={setFileRenameDraft}
+                  onSaveRename={handleSaveItemRename}
+                  onCancelRename={() => setEditingFileKey(null)}
+                  renderItemIcon={renderItemIcon}
+                  searchQuery={triage.searchQuery}
+                  onSearchChange={triage.setSearchQuery}
+                />
+
+                {/* 2. DONE */}
+                <TriageAccordionSection
+                  status="done"
+                  label="DONE"
+                  items={triage.categorized.done}
+                  filteredItems={triage.filteredItems.done}
+                  isOpen={triage.activeSection === 'done'}
+                  onToggle={() => triage.toggleSection('done')}
+                  onDrop={(e) => triage.handleDropOnSection(e, 'done')}
+                  selectedIds={triage.selectedIds}
+                  onItemSelect={triage.handleItemSelect}
+                  onItemDoubleClick={handleItemClick}
+                  onContextMenu={handleContextMenu}
+                  onDragStart={triage.handleDragStart}
+                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  expandedFile={expandedFile}
+                  onToggleExpandChevron={handleToggleExpandChevron}
+                  tocMap={tocMap}
+                  activeSectionId={activeSectionId}
+                  onTocItemClick={(tocItem) => {
+                    setActiveSectionId(tocItem.id);
+                    if (tocItem.pageNumber !== undefined) {
+                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                    } else {
+                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                    }
+                  }}
+                  editingFileKey={editingFileKey}
+                  fileRenameDraft={fileRenameDraft}
+                  onRenameDraftChange={setFileRenameDraft}
+                  onSaveRename={handleSaveItemRename}
+                  onCancelRename={() => setEditingFileKey(null)}
+                  renderItemIcon={renderItemIcon}
+                  searchQuery={triage.searchQuery}
+                  onSearchChange={triage.setSearchQuery}
+                />
+
+                {/* 3. REVIEW */}
+                <TriageAccordionSection
+                  status="review"
+                  label="REVIEW"
+                  items={triage.categorized.review}
+                  filteredItems={triage.filteredItems.review}
+                  isOpen={triage.activeSection === 'review'}
+                  onToggle={() => triage.toggleSection('review')}
+                  onDrop={(e) => triage.handleDropOnSection(e, 'review')}
+                  selectedIds={triage.selectedIds}
+                  onItemSelect={triage.handleItemSelect}
+                  onItemDoubleClick={handleItemClick}
+                  onContextMenu={handleContextMenu}
+                  onDragStart={triage.handleDragStart}
+                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  expandedFile={expandedFile}
+                  onToggleExpandChevron={handleToggleExpandChevron}
+                  tocMap={tocMap}
+                  activeSectionId={activeSectionId}
+                  onTocItemClick={(tocItem) => {
+                    setActiveSectionId(tocItem.id);
+                    if (tocItem.pageNumber !== undefined) {
+                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                    } else {
+                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                    }
+                  }}
+                  editingFileKey={editingFileKey}
+                  fileRenameDraft={fileRenameDraft}
+                  onRenameDraftChange={setFileRenameDraft}
+                  onSaveRename={handleSaveItemRename}
+                  onCancelRename={() => setEditingFileKey(null)}
+                  renderItemIcon={renderItemIcon}
+                  searchQuery={triage.searchQuery}
+                  onSearchChange={triage.setSearchQuery}
+                />
+
+                {/* 4. DELETED */}
+                <TriageAccordionSection
+                  status="deleted"
+                  label="DELETED"
+                  items={triage.categorized.deleted}
+                  filteredItems={triage.filteredItems.deleted}
+                  isOpen={triage.activeSection === 'deleted'}
+                  onToggle={() => triage.toggleSection('deleted')}
+                  onDrop={(e) => triage.handleDropOnSection(e, 'deleted')}
+                  selectedIds={triage.selectedIds}
+                  onItemSelect={triage.handleItemSelect}
+                  onItemDoubleClick={handleItemClick}
+                  onContextMenu={handleContextMenu}
+                  onDragStart={triage.handleDragStart}
+                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  expandedFile={expandedFile}
+                  onToggleExpandChevron={handleToggleExpandChevron}
+                  tocMap={tocMap}
+                  activeSectionId={activeSectionId}
+                  onTocItemClick={(tocItem) => {
+                    setActiveSectionId(tocItem.id);
+                    if (tocItem.pageNumber !== undefined) {
+                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                    } else {
+                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                    }
+                  }}
+                  editingFileKey={editingFileKey}
+                  fileRenameDraft={fileRenameDraft}
+                  onRenameDraftChange={setFileRenameDraft}
+                  onSaveRename={handleSaveItemRename}
+                  onCancelRename={() => setEditingFileKey(null)}
+                  renderItemIcon={renderItemIcon}
+                  searchQuery={triage.searchQuery}
+                  onSearchChange={triage.setSearchQuery}
+                />
               </div>
             )}
           </>
@@ -979,7 +996,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
         {/* Paper Search View */}
         {activeView === 'paper-search' && (
-          <div className="p-3 space-y-3">
+          <div className="p-3 space-y-3 overflow-y-auto flex-1">
             <div className="text-[11px] text-[#858585] leading-relaxed">
               Query millions of open access biomedical and scientific papers via Europe PMC & OpenAlex.
             </div>
@@ -1006,7 +1023,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
         {/* Search View */}
         {activeView === 'search' && (
-          <div className="p-3 space-y-2">
+          <div className="p-3 space-y-2 overflow-y-auto flex-1">
             <input 
               type="text" 
               placeholder="Search files..." 
@@ -1018,21 +1035,21 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
         {/* Source Control View */}
         {activeView === 'source-control' && (
-          <div className="p-3 text-[11px] text-[#858585]">
+          <div className="p-3 text-[11px] text-[#858585] overflow-y-auto flex-1">
             No source control providers registered.
           </div>
         )}
 
         {/* Run and Debug View */}
         {activeView === 'run-debug' && (
-          <div className="p-3 text-[11px] text-[#858585]">
+          <div className="p-3 text-[11px] text-[#858585] overflow-y-auto flex-1">
             No debug configurations registered.
           </div>
         )}
 
         {/* Extensions View */}
         {activeView === 'extensions' && (
-          <div className="p-3 space-y-2">
+          <div className="p-3 space-y-2 overflow-y-auto flex-1">
             <input 
               type="text" 
               placeholder="Search Extensions in Marketplace..." 
@@ -1043,91 +1060,20 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         )}
       </div>
 
-      {/* Anchored Bottom Accordions (Outline & Timeline) */}
-      {activeView === 'explorer' && (
-        <div className="flex-shrink-0 border-t border-[#2b2b2b] bg-[#181818] select-none">
-          {/* Outline Accordion */}
-          <div>
-            <div 
-              onClick={() => setIsOutlineOpen(!isOutlineOpen)}
-              className="flex items-center px-3 py-1.5 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
-            >
-              {isOutlineOpen ? (
-                <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-              )}
-              <span>Outline</span>
-            </div>
-            {isOutlineOpen && (
-              <div className="pl-6 pr-2 py-2 text-[11px] text-[#8b949e] max-h-36 overflow-y-auto space-y-0.5">
-                {expandedFile &&
-                ((tocMap[`${expandedFile}:${paperActiveFormats[expandedFile] === 'pdf' ? 'pdf' : 'md'}`] ||
-                  tocMap[expandedFile])?.length) ? (
-                  (tocMap[`${expandedFile}:${paperActiveFormats[expandedFile] === 'pdf' ? 'pdf' : 'md'}`] ||
-                   tocMap[expandedFile])!.map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setActiveSectionId(item.id);
-                        if (item.pageNumber !== undefined) {
-                          window.dispatchEvent(
-                            new CustomEvent('litsift-pdf-jump-page', {
-                              detail: { pageNumber: item.pageNumber },
-                            })
-                          );
-                        } else {
-                          window.dispatchEvent(
-                            new CustomEvent('litsift-scroll-to-section', {
-                              detail: { sectionId: item.id },
-                            })
-                          );
-                        }
-                      }}
-                      className={`py-0.5 px-1 rounded cursor-pointer truncate ${
-                        item.level === 3 ? 'pl-3 text-[10px]' : ''
-                      } ${
-                        activeSectionId === item.id
-                          ? 'text-[#58a6ff] font-medium'
-                          : 'hover:text-[#cccccc]'
-                      }`}
-                      title={item.title}
-                    >
-                      {item.pageNumber !== undefined && (
-                        <span className="text-[9.5px] font-mono text-[#6e7681] mr-1.5 shrink-0">
-                          p.{item.pageNumber}
-                        </span>
-                      )}
-                      {item.title}
-                    </div>
-                  ))
-                ) : (
-                  <span className="italic text-[#6e7681]">No symbols found.</span>
-                )}
-              </div>
-            )}
-          </div>
+      {/* Multi-Selection Floating Action Bar */}
+      <TriageBatchBar
+        selectedCount={triage.selectedIds.size}
+        onMoveToStatus={(status) => triage.handleMoveToStatus(Array.from(triage.selectedIds), status)}
+        onClear={triage.clearSelection}
+      />
 
-          {/* Timeline Accordion */}
-          <div className="border-t border-[#242424]">
-            <div 
-              onClick={() => setIsTimelineOpen(!isTimelineOpen)}
-              className="flex items-center px-3 py-1.5 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
-            >
-              {isTimelineOpen ? (
-                <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-              )}
-              <span>Timeline</span>
-            </div>
-            {isTimelineOpen && (
-              <div className="pl-6 pr-2 py-2 text-[11px] text-[#858585] max-h-36 overflow-y-auto">
-                No timeline history.
-              </div>
-            )}
-          </div>
-        </div>
+      {/* Undo / Redo Toast */}
+      {triage.undoToast && (
+        <TriageUndoToast
+          message={triage.undoToast.message}
+          onUndo={triage.handleUndo}
+          onDismiss={triage.dismissUndoToast}
+        />
       )}
 
       {/* Explorer Right-Click Context Menu */}
@@ -1147,6 +1093,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           onDelete={handleDeleteItem}
           onCopyPath={handleCopyPath}
           onAskAgent={handleAskAgent}
+          currentStatus={
+            contextMenu.targetItem
+              ? triage.categorized.done.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
+                ? 'done'
+                : triage.categorized.review.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
+                ? 'review'
+                : triage.categorized.deleted.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
+                ? 'deleted'
+                : 'pending'
+              : undefined
+          }
+          onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
         />
       )}
 

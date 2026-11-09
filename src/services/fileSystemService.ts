@@ -34,6 +34,8 @@ export interface ManifestPaperEntry {
   updatedAt: number;
 }
 
+export type PaperTriageStatus = 'pending' | 'done' | 'review' | 'deleted';
+
 export interface WorkspaceManifest {
   version: number;
   id: string;
@@ -42,6 +44,7 @@ export interface WorkspaceManifest {
   updatedAt: number;
   description?: string;
   papers?: Record<string, ManifestPaperEntry>;
+  triage?: Record<string, PaperTriageStatus>;
 }
 
 const MANIFEST_FILE_NAME = 'litsift.json';
