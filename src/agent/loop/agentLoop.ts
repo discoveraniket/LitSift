@@ -16,6 +16,8 @@ import {
   getRegisteredToolDefinitions,
   executeToolCall,
   ToolExecutionContext,
+  filterToolsBySuites,
+  ToolSuiteId,
 } from '../tools/registry';
 import {
   sendGeminiWithTools,
@@ -161,10 +163,11 @@ export async function runAgentLoop(
 ): Promise<AgentLoopResult> {
   const strategy = options.strategy || getStrategyForModel(options.model);
   const maxIterations = options.maxIterations ?? strategy.maxIterations;
-  const exposedTools = strategy.filterTools(getRegisteredToolDefinitions());
-  const systemInstruction =
+  const allToolDefinitions = getRegisteredToolDefinitions();
+  const currentExposedTools = [...strategy.filterTools(allToolDefinitions)];
+  let currentSystemInstruction =
     options.systemInstruction ||
-    (strategy.getSystemPrompt ? strategy.getSystemPrompt(exposedTools) : strategy.systemPrompt);
+    (strategy.getSystemPrompt ? strategy.getSystemPrompt(currentExposedTools) : strategy.systemPrompt);
 
   const modelOption = getAllAvailableModels().find((m) => m.id === options.model);
   const endpointUrl = options.endpointUrl || modelOption?.endpointUrl;
@@ -186,7 +189,7 @@ export async function runAgentLoop(
     provider,
     tier: strategy.tier,
     maxIterations,
-    toolsExposedCount: exposedTools.length,
+    toolsExposedCount: currentExposedTools.length,
   });
 
   const loopStartTime = performance.now();
@@ -291,8 +294,8 @@ export async function runAgentLoop(
       if (provider === 'gemini') {
         stepResponse = await sendGeminiWithTools({
           messages: conversationMessages,
-          tools: exposedTools,
-          systemInstruction,
+          tools: currentExposedTools,
+          systemInstruction: currentSystemInstruction,
           apiKey: options.apiKey,
           model: options.model,
           signal: options.signal,
@@ -303,8 +306,8 @@ export async function runAgentLoop(
         const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
         const result = await sendOpenAiCompatibleWithTools({
           messages: openAiMessages,
-          tools: exposedTools,
-          systemInstruction,
+          tools: currentExposedTools,
+          systemInstruction: currentSystemInstruction,
           apiKey: options.apiKey || resolveApiKeyForEndpoint(effectiveEndpointUrl),
           endpointUrl: effectiveEndpointUrl,
           model: options.model,
@@ -534,6 +537,31 @@ export async function runAgentLoop(
           response: execResult.result,
         },
       });
+
+      // Dynamic Tool Discovery: Unbind/expose requested tool suites for subsequent iterations
+      if (toolCall.name === 'load_tool_suite' && execResult.success) {
+        const resData = execResult.result as { loadedSuites?: ToolSuiteId[] };
+        const loadedSuites = resData.loadedSuites || [];
+        if (loadedSuites.length > 0) {
+          const unlockedTools = filterToolsBySuites(loadedSuites, allToolDefinitions);
+          const existingNames = new Set(currentExposedTools.map((t) => t.name));
+          let newlyAddedCount = 0;
+          for (const nt of unlockedTools) {
+            if (!existingNames.has(nt.name)) {
+              currentExposedTools.push(nt);
+              existingNames.add(nt.name);
+              newlyAddedCount++;
+            }
+          }
+          if (strategy.getSystemPrompt) {
+            currentSystemInstruction = strategy.getSystemPrompt(currentExposedTools);
+          }
+          agentLogger.info(
+            'agentLoop',
+            `Unlocked tool suites [${loadedSuites.join(', ')}]. Added ${newlyAddedCount} tools. Total exposed: ${currentExposedTools.length}`
+          );
+        }
+      }
 
       if (options.signal?.aborted) {
         agentLogger.info('agentLoop', 'Tool finished but abort requested; stopping execution chain.');

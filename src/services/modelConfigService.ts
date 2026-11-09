@@ -16,6 +16,7 @@ export const SAVED_MODEL_PRESETS_STORAGE_KEY = 'litsift_saved_model_presets_v2';
 export const ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY = 'litsift_active_custom_model_id_v1';
 export const DELETED_MODELS_STORAGE_KEY = 'litsift_deleted_model_ids_v1';
 export const MODEL_LAST_USED_STORAGE_KEY = 'litsift_model_last_used_timestamps_v1';
+export const META_TOOLING_STORAGE_KEY = 'litsift_meta_tooling_enabled';
 
 export const MODEL_CONFIG_CHANGE_EVENT = 'litsift_model_config_changed';
 export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
@@ -102,6 +103,24 @@ export function setGenericEndpointApiKey(key: string): void {
 }
 
 export const getGenericEndpointApiKey = (): string => getStoredGenericEndpointApiKey() || getEnvGenericEndpointApiKey();
+
+/* --- Dynamic Meta-Tooling Preferences --- */
+export function getStoredMetaToolingEnabled(): boolean {
+  try {
+    const val = localStorage.getItem(META_TOOLING_STORAGE_KEY);
+    if (val === null) return true; // Enabled by default for local/open-weight models
+    return val === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function setStoredMetaToolingEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(META_TOOLING_STORAGE_KEY, String(enabled));
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
+  } catch {}
+}
 
 /* --- Model Usage & Deletion Tracking --- */
 

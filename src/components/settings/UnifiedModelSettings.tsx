@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Layers } from 'lucide-react';
 import {
   saveModelPreset,
   getLocalEndpointUrl,
@@ -13,6 +13,8 @@ import {
   getStoredOpenRouterApiKey,
   getEnvOpenRouterApiKey,
   setOpenRouterApiKey,
+  getStoredMetaToolingEnabled,
+  setStoredMetaToolingEnabled,
 } from '../../services/modelConfigService';
 import { PROVIDERS, ProviderKey } from './providerPresets';
 import { ModelHistoryList } from './ModelHistoryList';
@@ -30,6 +32,17 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   const [geminiKey, setGeminiKey] = useState<string>(getStoredGeminiApiKey);
   const [genericKey, setGenericKey] = useState<string>(getStoredGenericEndpointApiKey);
   const [openRouterKey, setOpenRouterKey] = useState<string>(getStoredOpenRouterApiKey);
+  const [metaToolingEnabled, setMetaToolingEnabled] = useState<boolean>(getStoredMetaToolingEnabled);
+
+  const handleToggleMetaTooling = (checked: boolean) => {
+    setMetaToolingEnabled(checked);
+    setStoredMetaToolingEnabled(checked);
+    onFeedback(
+      checked
+        ? 'Meta-tooling enabled for local models (on-demand suite loading)'
+        : 'Meta-tooling disabled for local models (all tools exposed)'
+    );
+  };
 
   const activeProvider = PROVIDERS.find((p) => p.key === providerKey) || PROVIDERS[0];
   const isCustomModel = selectedModelId === '__custom__' || providerKey === 'custom';
@@ -232,7 +245,44 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         </button>
       </form>
 
-      {/* 2. Past Model History */}
+      {/* 2. Agent Strategy & Token Economy */}
+      <div className="p-4 rounded-lg bg-[#181818] border border-[#2b2b2b] space-y-3">
+        <div className="flex items-center space-x-2 text-xs font-semibold text-white uppercase tracking-wider font-mono">
+          <Layers className="w-3.5 h-3.5 text-[#58a6ff]" />
+          <span>Agent Strategy & Context Economy</span>
+        </div>
+
+        <div className="flex items-start justify-between p-3 rounded-md bg-[#141414] border border-[#282828] space-x-4">
+          <div className="space-y-1">
+            <label
+              htmlFor="meta-tooling-toggle"
+              className="text-xs font-medium text-white cursor-pointer select-none"
+            >
+              Enable Meta-Tooling for Local Models (Ollama, NIM, OpenRouter)
+            </label>
+            <p className="text-[11.5px] text-[#888888] leading-relaxed">
+              Reduces initial prompt size from ~6.6k to ~420 tokens on simple and conversational turns by discovering
+              and loading tool suites (<span className="text-[#cccccc] font-mono">workspace</span>,{' '}
+              <span className="text-[#cccccc] font-mono">paper</span>,{' '}
+              <span className="text-[#cccccc] font-mono">grid</span>,{' '}
+              <span className="text-[#cccccc] font-mono">ui</span>) on-demand. Frontier models (Google Gemini) continue
+              to use direct full-tool execution to optimize RPM and work per request.
+            </p>
+          </div>
+
+          <div className="flex items-center pt-0.5">
+            <input
+              id="meta-tooling-toggle"
+              type="checkbox"
+              checked={metaToolingEnabled}
+              onChange={(e) => handleToggleMetaTooling(e.target.checked)}
+              className="w-4 h-4 rounded bg-[#222222] border-[#444444] text-[#58a6ff] focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#58a6ff]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Past Model History */}
       <ModelHistoryList onFeedback={onFeedback} />
     </div>
   );

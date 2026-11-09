@@ -1,19 +1,12 @@
 # LitSift2 Implementation Checklist
 
-## Current Task: Minimal Settings Page & Multi-Provider AI Architecture
+## Current Task: Dynamic Meta-Tooling for Local Models
 
-- [x] Create `src/services/modelConfigService.ts` for unified provider configurations, API keys, presets, and available models.
-- [x] Update `src/types/chat.ts` to include first-class provider metadata and popular default models.
-- [x] Update `src/services/geminiService.ts` to support user-configured Gemini API keys via `modelConfigService.ts`.
-- [x] Update `src/services/openAiCompatibleService.ts` to integrate cleanly with `modelConfigService.ts`.
-- [x] Update `src/agent/loop/agentLoop.ts` and `src/agent/extractionSubAgent.ts` so `resolveProviderForModel` respects model provider registration.
-- [x] Create `src/components/settings/ModelSettingsSection.tsx` with clean provider cards for Google Gemini, OpenAI-compatible / Local, and API keys.
-- [x] Create `src/components/settings/ModelCatalogSection.tsx` with active model table, quick-add popular chips, and active model toggling.
-- [x] Create `src/components/settings/AddModelModal.tsx` for adding any Gemini or OpenAI-compatible model with custom IDs and endpoints.
-- [x] Create `src/components/settings/AppearanceSettingsSection.tsx` with compact font scaling, typeface, column width, and subtle status info.
-- [x] Refactor `src/components/settings/SettingsPage.tsx` into a minimal tabbed shell (<150 lines) housing the subcomponents.
-- [x] Update `src/components/chat/ModelSelectorPopover.tsx` to display clean provider badges next to models.
-- [x] Verify build (`npm run build`), test adding models, switching active models, and validating UI responsiveness.
+- [x] Task 1: Create `src/agent/tools/metaTools.ts` defining `TOOL_SUITES`, suite metadata, and the `load_tool_suite` meta-tool; register in `src/agent/tools/registry.ts`.
+- [x] Task 2: Add `litsift_meta_tooling_enabled` preferences in `src/services/modelConfigService.ts` and add the "Agent Strategy & Token Economy" toggle in `src/components/settings/UnifiedModelSettings.tsx`.
+- [x] Task 3: Update `src/agent/strategies/LocalIterativeStrategy.ts` to selectively expose only `load_tool_suite` when meta-tooling is active, with concise suite descriptions in system prompt.
+- [x] Task 4: Enhance `src/agent/loop/agentLoop.ts` to dynamically bind requested tool suite schemas into `currentExposedTools` when `load_tool_suite` is executed during the multi-turn ReAct loop.
+- [x] Task 5: Verify build (`tsc -b && vite build`) and validate token context reduction on local models vs. direct full-tool exposure on Gemini frontier models.
 
 ## Next Task: Per-Cell Evidence Quotes
 

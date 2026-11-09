@@ -48,6 +48,7 @@ export interface ToolPropertyDef {
     type: 'string' | 'number' | 'boolean' | 'object';
     properties?: Record<string, unknown>;
     required?: string[];
+    enum?: string[];
   };
   enum?: string[];
   properties?: Record<string, unknown>;

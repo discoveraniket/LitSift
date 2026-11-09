@@ -50,3 +50,9 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 ## 7. Local PDF LLM Context
 - A shared lazy context service supplies both `paper_read_full_context` and structured grid extraction. It resolves `llmPath` from the canonical manifest entry, generates only for locally PDF-extracted Markdown when needed, and refreshes stale output.
 - Preserve inline citation markers as attribution cues; omit the References and Acknowledgements sections from the default context. Targeted section/search tools remain available alongside full-context requests.
+
+## 8. Dynamic Meta-Tooling for Local & Open-Weight Models
+- **Frontier Models Invariance**: Frontier models (Google Gemini Pro/Flash) retain direct full-tool exposure across all 31 tools to minimize multi-turn round-trips and optimize RPM/RPD usage under 1M+ context capacity.
+- **Local Model Meta-Tooling (`load_tool_suite`)**: For local and open-weight models (NVIDIA NIM, Ollama, OpenRouter, LM Studio), tools are partitioned into 4 distinct suites (`workspace`, `paper`, `grid`, `ui`). Local models start with only the lightweight `load_tool_suite` meta-tool, dropping initial prompt context from ~6.6k to ~420 tokens.
+- **On-Demand Dynamic Rebinding**: When the agent invokes `load_tool_suite({ suites: ['paper', 'grid'] })`, `agentLoop.ts` dynamically expands `exposedTools` for subsequent ReAct loop iterations, allowing native function calls against newly unlocked tools.
+- **Settings Toggle**: Configurable in Workbench Settings under `litsift_meta_tooling_enabled` with `localStorage` persistence.
