@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { revealFolderPlugin } from './scripts/viteRevealPlugin';
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -14,6 +15,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       react(),
+      revealFolderPlugin(),
     ],
     envPrefix: ['VITE_', 'GEMINI_', 'OPENROUTER_', 'NVIDIA_', 'GENERIC_'],
     server: {

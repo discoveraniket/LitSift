@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  FolderOpen,
   FilePlus,
   FolderPlus,
   Scissors,
@@ -30,6 +31,7 @@ interface ExplorerContextMenuProps {
   position: ContextMenuPosition;
   clipboard: WorkspaceClipboard | null;
   onClose: () => void;
+  onRevealInExplorer?: (targetItem: UnifiedPaperItem | null) => void;
   onNewFile: (parentDirPath: string) => void;
   onNewFolder: (parentDirPath: string) => void;
   onCut: (item: UnifiedPaperItem) => void;
@@ -46,6 +48,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
   position,
   clipboard,
   onClose,
+  onRevealInExplorer,
   onNewFile,
   onNewFolder,
   onCut,
@@ -92,6 +95,26 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         className="fixed z-50 w-56 bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Reveal in File Explorer */}
+        {onRevealInExplorer && (
+          <>
+            <button
+              onClick={() => {
+                onClose();
+                onRevealInExplorer(targetItem);
+              }}
+              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
+            >
+              <div className="flex items-center space-x-2">
+                <FolderOpen className="w-3.5 h-3.5 text-[#e5c07b]" />
+                <span>Reveal in File Explorer</span>
+              </div>
+              <span className="text-[10px] text-[#858585]">Shift+Alt+R</span>
+            </button>
+            <div className="border-b border-[#3c3c3c] my-1" />
+          </>
+        )}
+
         {/* 1. New File & New Folder */}
         <button
           onClick={() => {

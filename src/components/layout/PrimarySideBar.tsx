@@ -13,6 +13,7 @@ import {
   Check,
   FileSearch,
   Folder,
+  FolderOpen,
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
@@ -38,6 +39,7 @@ import {
   WORKSPACE_FILE_CHANGED_EVENT,
 } from '../../services/fileSystemService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
+import { revealInSystemExplorer } from '../../services/systemExplorerService';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -554,6 +556,16 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
   };
 
+  const handleRevealInExplorer = (item?: UnifiedPaperItem | null) => {
+    if (!workspaceFolder) return;
+    const relPath = item?.rawFile?.path || item?.pdfFile?.path || item?.mdFile?.path;
+    revealInSystemExplorer({
+      folderName: workspaceFolder.name,
+      relativePath: relPath,
+      cachedPath: workspaceFolder.path,
+    });
+  };
+
   const handleStartRename = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (workspaceFolder) {
@@ -688,6 +700,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     >
                       <Pencil className="w-3.5 h-3.5 mr-2 text-[#858585]" />
                       <span>Rename</span>
+                    </button>
+                  )}
+                  {workspaceFolder && (
+                    <button
+                      onClick={() => {
+                        setIsHeaderMenuOpen(false);
+                        handleRevealInExplorer();
+                      }}
+                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 mr-2 text-[#e5c07b]" />
+                      <span>Reveal in File Explorer</span>
                     </button>
                   )}
                   {onCloseFolder && (
@@ -1112,6 +1136,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           position={contextMenu}
           clipboard={clipboard}
           onClose={() => setContextMenu(null)}
+          onRevealInExplorer={handleRevealInExplorer}
           onNewFile={(parentDir) => handleStartCreate('file', parentDir)}
           onNewFolder={(parentDir) => handleStartCreate('folder', parentDir)}
           onCut={handleCut}
