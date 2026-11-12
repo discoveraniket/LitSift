@@ -28,6 +28,8 @@ import {
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
   findPaperInManifestByPdf,
+  WORKSPACE_FILE_CHANGED_EVENT,
+  type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
 
 
@@ -503,14 +505,55 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     };
   }, [activeFormat, workspaceDirHandle, fileBase, fileHandle, isPdf, isMdAcquisitionModalOpen, jsonContent, pdfBlob, handleAutoDownload]);
 
-  // Notify parent of available formats and paper metadata
+  // Load and synchronize canonical paper metadata from workspace manifest (litsift.json)
+  const [manifestMetadata, setManifestMetadata] = useState<{ doi?: string; title?: string }>({});
+
   useEffect(() => {
+    let isCancelled = false;
+    const syncManifestMetadata = async () => {
+      if (!workspaceDirHandle) return;
+      try {
+        const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+        const entry = findPaperInManifestByPdf(manifest, fileBase);
+        if (!isCancelled && entry) {
+          setManifestMetadata((prev) => {
+            if (prev.doi === entry.doi && prev.title === entry.title) return prev;
+            return { doi: entry.doi, title: entry.title };
+          });
+        }
+      } catch {}
+    };
+
+    void syncManifestMetadata();
+
+    const handleFileChanged = (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (detail?.path === 'litsift.json') {
+        void syncManifestMetadata();
+      }
+    };
+
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleFileChanged);
+    return () => {
+      isCancelled = true;
+      window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleFileChanged);
+    };
+  }, [workspaceDirHandle, fileBase]);
+
+  // Notify parent of available formats and paper metadata (merging parsedMd with manifest)
+  useEffect(() => {
+    const effectiveMetadata: PaperMetadata = {
+      ...parsedMd.metadata,
+      doi: parsedMd.metadata.doi || manifestMetadata.doi,
+      title: parsedMd.metadata.title || manifestMetadata.title || fileBase,
+    };
+
     onPaperInfoLoaded?.({
       availableFormats,
-      metadata: parsedMd.metadata,
-      title: parsedMd.metadata.title || fileBase,
+      metadata: effectiveMetadata,
+      title: effectiveMetadata.title || fileBase,
     });
-  }, [availableFormats, parsedMd, fileBase, onPaperInfoLoaded]);
+  }, [availableFormats, parsedMd, manifestMetadata, fileBase, onPaperInfoLoaded]);
 
   // Handle re-fetching article from open access sources
   const handleRefetch = async (): Promise<boolean> => {

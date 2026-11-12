@@ -853,6 +853,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onDrop={(e) => triage.handleDropOnSection(e, 'pending')}
                   selectedIds={triage.selectedIds}
                   onItemSelect={triage.handleItemSelect}
+                  onItemClick={handleItemClick}
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
@@ -890,6 +891,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onDrop={(e) => triage.handleDropOnSection(e, 'done')}
                   selectedIds={triage.selectedIds}
                   onItemSelect={triage.handleItemSelect}
+                  onItemClick={handleItemClick}
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
@@ -927,6 +929,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onDrop={(e) => triage.handleDropOnSection(e, 'review')}
                   selectedIds={triage.selectedIds}
                   onItemSelect={triage.handleItemSelect}
+                  onItemClick={handleItemClick}
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
@@ -964,6 +967,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onDrop={(e) => triage.handleDropOnSection(e, 'deleted')}
                   selectedIds={triage.selectedIds}
                   onItemSelect={triage.handleItemSelect}
+                  onItemClick={handleItemClick}
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}

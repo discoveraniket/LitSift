@@ -17,7 +17,8 @@ interface TriageAccordionSectionProps {
   onDrop: (e: React.DragEvent) => void;
   selectedIds: Set<string>;
   onItemSelect: (e: React.MouseEvent, item: UnifiedPaperItem, list: UnifiedPaperItem[]) => void;
-  onItemDoubleClick: (item: UnifiedPaperItem) => void;
+  onItemClick?: (item: UnifiedPaperItem) => void;
+  onItemDoubleClick?: (item: UnifiedPaperItem) => void;
   onContextMenu: (e: React.MouseEvent, item: UnifiedPaperItem) => void;
   onDragStart: (e: React.DragEvent, item: UnifiedPaperItem) => void;
   onMoveToStatus: (item: UnifiedPaperItem, status: PaperTriageStatus) => void;
@@ -46,6 +47,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
   onDrop,
   selectedIds,
   onItemSelect,
+  onItemClick,
   onItemDoubleClick,
   onContextMenu,
   onDragStart,
@@ -107,7 +109,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
 
                   return (
                     <div key={item.id} className="flex flex-col">
-                      <div onDoubleClick={() => onItemDoubleClick(item)}>
+                      <div onDoubleClick={() => onItemDoubleClick?.(item)}>
                         <TriagePaperRow
                           item={item}
                           status={status}
@@ -118,7 +120,12 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                           onRenameDraftChange={onRenameDraftChange}
                           onSaveRename={() => onSaveRename(item)}
                           onCancelRename={onCancelRename}
-                          onSelect={(e) => onItemSelect(e, item, filteredItems)}
+                          onSelect={(e) => {
+                            onItemSelect(e, item, filteredItems);
+                            if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                              onItemClick?.(item);
+                            }
+                          }}
                           onContextMenu={(e) => onContextMenu(e, item)}
                           onToggleExpandChevron={(e) => onToggleExpandChevron(e, item)}
                           onDragStart={(e) => onDragStart(e, item)}

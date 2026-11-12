@@ -34,6 +34,7 @@ import { resolveProviderForModel } from './loop/agentLoop';
 import { agentLogger } from './telemetry/logger';
 import type { ExtractionDocumentSource } from './adapters/documentIngestionAdapter';
 import { normalizeDoi } from '../services/doiMetadataService';
+import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -562,6 +563,33 @@ export async function runExtractionSubAgent(options: {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       agentLogger.error('extractionSubAgent', `LLM call failed: ${msg}`);
+
+      // If rate limited, sleep and retry without failing immediately
+      // Enforce at least 60 seconds cooldown to allow rolling 1-minute token/request quotas to clear
+      const rateInfo = parseRateLimitDelay(msg, retries, { minCooldownMs: 60000 });
+      if (rateInfo.isRateLimit && retries < MAX_RETRIES) {
+        const delayMs = Math.max(60000, rateInfo.retryAfterMs || 60000);
+        const delaySec = Math.round(delayMs / 1000);
+        options.onThinking?.(`\n[Rate limit encountered (429). Waiting ${delaySec}s for quota window to reset before retrying extraction...]`);
+        agentLogger.warn('extractionSubAgent', `Rate limit hit. Waiting full ${delaySec}s cooldown before retry ${retries + 1}/${MAX_RETRIES}...`);
+        try {
+          await sleepWithSignal(delayMs, options.signal);
+          retries++;
+          continue;
+        } catch {
+          return {
+            success: false,
+            insertedCount: 0,
+            skippedCount: 0,
+            retries,
+            contract,
+            rowKeyDescription,
+            metrics: accumulatedMetrics,
+            errorSummary: 'Extraction aborted during rate limit pause.',
+          };
+        }
+      }
+
       return {
         success: false,
         insertedCount: 0,

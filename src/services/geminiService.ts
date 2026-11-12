@@ -1,6 +1,7 @@
 import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics, ThinkingEffort } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
+import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
 import {
   getGeminiApiKey,
   getEnvGeminiApiKey,
@@ -165,32 +166,55 @@ export async function sendChatMessageToGemini(
   const startTime = performance.now();
   let ttftMs: number | undefined;
 
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: options.signal,
-    });
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw err;
-    }
-    throw new Error(`Network error connecting to Gemini API: ${err instanceof Error ? err.message : String(err)}`);
-  }
+  let response!: Response;
+  const MAX_RATE_LIMIT_RETRIES = 2;
 
-  if (!response.ok) {
-    let errorDetail = '';
+  for (let rateAttempt = 0; rateAttempt <= MAX_RATE_LIMIT_RETRIES; rateAttempt++) {
     try {
-      const errJson = await response.json();
-      errorDetail = errJson.error?.message || response.statusText;
-    } catch {
-      errorDetail = response.statusText;
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: options.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw err;
+      }
+      throw new Error(`Network error connecting to Gemini API: ${err instanceof Error ? err.message : String(err)}`);
     }
-    throw new Error(`Gemini API Error (${response.status}): ${errorDetail}`);
+
+    if (!response.ok) {
+      let errorDetail = '';
+      try {
+        const errJson = await response.json();
+        errorDetail = errJson.error?.message || response.statusText;
+      } catch {
+        errorDetail = response.statusText;
+      }
+
+      if (response.status === 429 && rateAttempt < MAX_RATE_LIMIT_RETRIES) {
+        const rateInfo = parseRateLimitDelay(errorDetail, rateAttempt);
+        const delayMs = rateInfo.retryAfterMs || 15000;
+        const delaySec = Math.round(delayMs / 1000);
+        agentLogger.warn('geminiService', `Gemini rate limit 429 encountered in stream. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
+        
+        options.onChunk?.('', {
+          thinking: `[Rate limit reached on Gemini API. Automatically pausing for ${delaySec}s before retrying...]`,
+          content: '',
+          metrics: { totalTimeMs: Math.round(performance.now() - startTime) },
+        });
+
+        await sleepWithSignal(delayMs, options.signal);
+        continue;
+      }
+
+      throw new Error(`Gemini API Error (${response.status}): ${errorDetail}`);
+    }
+
+    break;
   }
 
   if (!response.body) {
@@ -378,37 +402,62 @@ export async function sendGeminiWithTools(
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
   const startTime = performance.now();
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: options.signal,
-    });
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      agentLogger.warn('geminiService', 'Request aborted by user');
-      throw err;
-    }
-    const errMsg = `Network error calling Gemini: ${err instanceof Error ? err.message : String(err)}`;
-    agentLogger.error('geminiService', errMsg);
-    throw new Error(errMsg);
-  }
+  let response!: Response;
+  const MAX_RATE_LIMIT_RETRIES = 2;
 
-  if (!response.ok) {
-    let errorDetail = '';
+  for (let rateAttempt = 0; rateAttempt <= MAX_RATE_LIMIT_RETRIES; rateAttempt++) {
     try {
-      const errJson = await response.json();
-      errorDetail = errJson.error?.message || response.statusText;
-    } catch {
-      errorDetail = response.statusText;
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: options.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        agentLogger.warn('geminiService', 'Request aborted by user');
+        throw err;
+      }
+      const errMsg = `Network error calling Gemini: ${err instanceof Error ? err.message : String(err)}`;
+      agentLogger.error('geminiService', errMsg);
+      throw new Error(errMsg);
     }
-    const errorMsg = `Gemini API Error (${response.status}): ${errorDetail}`;
-    agentLogger.error('geminiService', errorMsg, { status: response.status, errorDetail });
-    throw new Error(errorMsg);
+
+    if (!response.ok) {
+      let errorDetail = '';
+      try {
+        const errJson = await response.json();
+        errorDetail = errJson.error?.message || response.statusText;
+      } catch {
+        errorDetail = response.statusText;
+      }
+
+      // Check for rate limit / 429 quota exhaustion with automated backoff
+      if (response.status === 429 && rateAttempt < MAX_RATE_LIMIT_RETRIES) {
+        const rateInfo = parseRateLimitDelay(errorDetail, rateAttempt);
+        const delayMs = rateInfo.retryAfterMs || 15000;
+        const delaySec = Math.round(delayMs / 1000);
+        agentLogger.warn('geminiService', `Gemini rate limit 429 encountered. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
+        
+        // Push visual thinking status to UI stream if onChunk is listening
+        options.onChunk?.('', {
+          thinking: `[Rate limit reached on Gemini API. Automatically pausing for ${delaySec}s before retrying request...]`,
+          content: '',
+          metrics: { totalTimeMs: Math.round(performance.now() - startTime) },
+        });
+
+        await sleepWithSignal(delayMs, options.signal);
+        continue;
+      }
+
+      const errorMsg = `Gemini API Error (${response.status}): ${errorDetail}`;
+      agentLogger.error('geminiService', errorMsg, { status: response.status, errorDetail });
+      throw new Error(errorMsg);
+    }
+
+    break;
   }
 
   if (!response.body) {

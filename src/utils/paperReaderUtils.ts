@@ -138,6 +138,26 @@ export function getPaperFileBase(filePath: string): string {
   return filename.replace(/\.(md|pdf|json|txt)$/i, '');
 }
 
+/**
+ * Normalizes a paper title or filename for resilient, format-agnostic matching:
+ * - Strips extensions (.pdf, .md, .txt, .json)
+ * - Normalizes Unicode dashes and hyphens to spaces
+ * - Normalizes Unicode quotes
+ * - Removes punctuation and collapses whitespace
+ * e.g. "broad - spectrum" and "broad-spectrum" produce identical keys.
+ */
+export function normalizePaperKey(str: string): string {
+  if (!str) return '';
+  return str
+    .toLowerCase()
+    .replace(/\.(pdf|md|json|txt)$/i, '')
+    .replace(/[\u2010-\u2015\-_]+/g, ' ')
+    .replace(/[\u2018\u2019\u201C\u201D"']/g, '')
+    .replace(/[^\w\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export interface AvailableFormats {
   hasMarkdown: boolean;
   hasPdf: boolean;

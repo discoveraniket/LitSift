@@ -13,6 +13,7 @@ import {
 import {
   parsePaperMarkdown,
   getPaperFileBase,
+  normalizePaperKey,
 } from '../../utils/paperReaderUtils';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
 import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
@@ -52,13 +53,17 @@ async function resolvePaper(
   if (query) {
     const queryLower = query.toLowerCase();
     const queryBase = getPaperFileBase(query).toLowerCase();
+    const queryKey = normalizePaperKey(query);
 
     const matched = papers.find((p) => {
       if (p.id && p.id.toLowerCase() === queryLower) return true;
       if (p.doi && p.doi.toLowerCase() === queryLower) return true;
-      if (p.title && p.title.toLowerCase().includes(queryLower)) return true;
+      if (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) return true;
       if (p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === queryBase) return true;
       if (p.mdPath && getPaperFileBase(p.mdPath).toLowerCase() === queryBase) return true;
+      if (p.title && normalizePaperKey(p.title) === queryKey) return true;
+      if (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) return true;
+      if (p.title && normalizePaperKey(p.title).includes(queryKey)) return true;
       return false;
     });
 
@@ -68,7 +73,7 @@ async function resolvePaper(
     }
 
     const candidates = papers
-      .map((p) => p.title || p.pdfPath || p.id)
+      .map((p) => `${p.id} ("${p.title || p.pdfPath}")`)
       .filter(Boolean)
       .slice(0, 6);
 
@@ -76,7 +81,7 @@ async function resolvePaper(
       success: false,
       error: `Paper "${query}" was not found in the workspace library.${
         candidates.length > 0
-          ? ` Available papers: [${candidates.map((c) => `"${c}"`).join(', ')}].`
+          ? ` Available paper IDs: [${candidates.join(', ')}].`
           : ' The library has no registered papers yet.'
       }`,
     };
@@ -169,7 +174,10 @@ async function loadPaperMarkdownText(
     return { text, sourcePath: targetFile };
   } catch {}
 
-  throw new Error(`Markdown notes file for "${paper.title || base}" was not found in markdown/ or papers/.`);
+  throw new Error(
+    `Paper "${paper.title || base}" (${paper.id}) only exists as a raw PDF and has no companion Markdown notes file. ` +
+    `For structured tabular data extraction directly from raw PDFs, invoke "extract_structured_rows({ paperId: "${paper.id}" })".`
+  );
 }
 
 /**
@@ -187,7 +195,7 @@ export const paperGetMetadataTool: AgentTool = {
         paperId: {
           type: 'string',
           description:
-            'Optional paper ID, DOI, or title. If omitted, automatically defaults to the active paper currently open in the editor.',
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. If omitted, automatically defaults to the active paper currently open in the editor.',
         },
       },
       required: [],
@@ -260,7 +268,7 @@ export const paperListSectionsTool: AgentTool = {
         paperId: {
           type: 'string',
           description:
-            'Optional paper ID, DOI, or title. If omitted, automatically defaults to the active paper currently open in the editor.',
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. If omitted, automatically defaults to the active paper currently open in the editor.',
         },
       },
       required: [],
@@ -324,7 +332,7 @@ export const paperReadSectionTool: AgentTool = {
         paperId: {
           type: 'string',
           description:
-            'Optional paper ID, DOI, or title. If omitted, defaults to the active paper currently open in the editor.',
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. If omitted, defaults to the active paper currently open in the editor.',
         },
         maxWords: {
           type: 'number',
@@ -465,7 +473,7 @@ export const paperSearchTextTool: AgentTool = {
         paperId: {
           type: 'string',
           description:
-            'Optional paper ID, DOI, or title. If omitted, defaults to the active paper currently open in the editor.',
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. If omitted, defaults to the active paper currently open in the editor.',
         },
         maxMatches: {
           type: 'number',
@@ -572,7 +580,7 @@ export const paperReadFullContextTool: AgentTool = {
         paperId: {
           type: 'string',
           description:
-            'Optional paper ID, DOI, or title. If omitted, defaults to the active paper currently open in the editor.',
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. If omitted, defaults to the active paper currently open in the editor.',
         },
         maxLines: {
           type: 'number',

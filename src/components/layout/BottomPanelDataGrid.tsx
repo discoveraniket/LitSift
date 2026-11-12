@@ -67,7 +67,20 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     const targetBase = (paperContext.fileBase || '').trim().toLowerCase();
 
     return rows.filter((r) => {
-      // 1. Check DOI columns
+      // 1. Check first-class row provenance (_provenance attached to cells)
+      if (r._provenance && typeof r._provenance === 'object') {
+        for (const anchor of Object.values(r._provenance)) {
+          if (!anchor) continue;
+          if (targetBase && anchor.fileBase && anchor.fileBase.trim().toLowerCase() === targetBase) {
+            return true;
+          }
+          if (targetDoi && anchor.doi && anchor.doi.trim().toLowerCase() === targetDoi) {
+            return true;
+          }
+        }
+      }
+
+      // 2. Check DOI columns
       for (const col of columns) {
         const val = String(r[col.id] ?? '').trim().toLowerCase();
         if (!val) continue;

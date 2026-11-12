@@ -9,6 +9,7 @@
  */
 
 import type { ManifestPaperEntry } from '../../services/fileSystemService';
+import { normalizePaperKey } from '../../utils/paperReaderUtils';
 
 export type ExtractionDocumentSource =
   | {
@@ -55,7 +56,8 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 /**
- * Traverses relative directory paths on a FileSystemDirectoryHandle.
+ * Traverses relative directory paths on a FileSystemDirectoryHandle with resilient
+ * filename matching for space/hyphen differences between filesystem and manifest.
  */
 async function readRelativeFile(
   root: FileSystemDirectoryHandle,
@@ -70,8 +72,27 @@ async function readRelativeFile(
     for (const part of parts) {
       dir = await dir.getDirectoryHandle(part);
     }
-    const fileHandle = await dir.getFileHandle(fileName);
-    return await fileHandle.getFile();
+
+    // 1. Try direct exact match first
+    try {
+      const fileHandle = await dir.getFileHandle(fileName);
+      return await fileHandle.getFile();
+    } catch {
+      // Direct lookup failed; fall through to resilient scan
+    }
+
+    // 2. Resilient entry scan fallback (matching normalized key)
+    const targetKey = normalizePaperKey(fileName);
+    const iterableDir = dir as unknown as { entries?: () => AsyncIterable<[string, FileSystemHandle]> };
+    if (typeof iterableDir.entries === 'function') {
+      for await (const [entryName, entryHandle] of iterableDir.entries()) {
+        if (entryHandle.kind === 'file' && normalizePaperKey(entryName) === targetKey) {
+          return await (entryHandle as FileSystemFileHandle).getFile();
+        }
+      }
+    }
+
+    return null;
   } catch {
     return null;
   }

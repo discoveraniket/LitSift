@@ -33,11 +33,12 @@ import {
   updatePaperInManifest,
   type ManifestPaperEntry,
 } from '../../services/fileSystemService';
-import { getPaperFileBase } from '../../utils/paperReaderUtils';
+import { getPaperFileBase, normalizePaperKey } from '../../utils/paperReaderUtils';
 import { resolvePaperDocumentSource } from '../adapters/documentIngestionAdapter';
 import { resolveProviderForModel } from '../loop/agentLoop';
 import { batchSetPaperStatus, getPaperStatus } from '../../services/paperTriageService';
 import { agentLogger } from '../telemetry/logger';
+import { sleepWithSignal } from '../../utils/rateLimitUtils';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -1315,12 +1316,12 @@ export const extractStructuredRowsTool: AgentTool = {
       properties: {
         paperId: {
           type: 'string',
-          description: 'Single paper ID, DOI, or title to extract from. Defaults to active tab if omitted and not in batch mode.',
+          description: 'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. Defaults to active tab if omitted and not in batch mode.',
         },
         paperIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'List of paper IDs, DOIs, or file bases to extract in batch.',
+          description: 'List of canonical paper IDs (e.g. ["paper-xxxx", "paper-yyyy"]) from workspace_get_manifest to extract in batch.',
         },
         allPending: {
           type: 'boolean',
@@ -1409,13 +1410,18 @@ export const extractStructuredRowsTool: AgentTool = {
       } else if (Array.isArray(args.paperIds) && args.paperIds.length > 0) {
         for (const idStr of args.paperIds) {
           if (typeof idStr !== 'string' || !idStr.trim()) continue;
-          const query = idStr.trim().toLowerCase();
+          const query = idStr.trim();
+          const queryLower = query.toLowerCase();
+          const queryKey = normalizePaperKey(query);
+
           const resolved = allPapers.find(
             (p) =>
-              (p.doi && p.doi.toLowerCase() === query) ||
-              (p.title && p.title.toLowerCase().includes(query)) ||
-              (p.id && p.id.toLowerCase() === query) ||
-              (p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === query)
+              (p.id && p.id.toLowerCase() === queryLower) ||
+              (p.doi && p.doi.toLowerCase() === queryLower) ||
+              (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) ||
+              (p.title && normalizePaperKey(p.title) === queryKey) ||
+              (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) ||
+              (p.title && normalizePaperKey(p.title).includes(queryKey))
           );
           const fileBase = resolved
             ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
@@ -1433,13 +1439,17 @@ export const extractStructuredRowsTool: AgentTool = {
         const rawPaperId = typeof args.paperId === 'string' ? args.paperId.trim() : '';
         const activeCtx = context?.activePaperContext;
         const queryLower = rawPaperId.toLowerCase();
+        const queryKey = normalizePaperKey(rawPaperId);
 
         let resolved = rawPaperId
           ? allPapers.find(
               (p) =>
+                (p.id && p.id.toLowerCase() === queryLower) ||
                 (p.doi && p.doi.toLowerCase() === queryLower) ||
-                (p.title && p.title.toLowerCase().includes(queryLower)) ||
-                (p.id && p.id.toLowerCase() === queryLower)
+                (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) ||
+                (p.title && normalizePaperKey(p.title) === queryKey) ||
+                (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) ||
+                (p.title && normalizePaperKey(p.title).includes(queryKey))
             )
           : undefined;
 
@@ -1447,7 +1457,8 @@ export const extractStructuredRowsTool: AgentTool = {
           resolved = allPapers.find(
             (p) =>
               (activeCtx.doi && p.doi && p.doi.toLowerCase() === activeCtx.doi.toLowerCase()) ||
-              (activeCtx.fileBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeCtx.fileBase.toLowerCase())
+              (activeCtx.fileBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeCtx.fileBase.toLowerCase()) ||
+              (activeCtx.fileBase && normalizePaperKey(p.id) === normalizePaperKey(activeCtx.fileBase))
           );
         }
 
@@ -1540,6 +1551,13 @@ export const extractStructuredRowsTool: AgentTool = {
             await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
             context?.onRefreshWorkspace?.();
             continue;
+          }
+
+          // Deliberate pacing delay between main agent LLM tool dispatch and sub-agent LLM call
+          // to separate the main agent turn from the sub-agent's heavy extraction payload and avoid TPM quota burst spikes.
+          if (!abortSignal?.aborted) {
+            agentLogger.info('gridTools', 'Pacing delay (2000ms) before sub-agent extraction LLM call...');
+            await sleepWithSignal(2000, abortSignal);
           }
 
           const result = await runExtractionSubAgent({

@@ -262,6 +262,12 @@ export async function saveWorkspaceManifest(
   manifest.updatedAt = Date.now();
   await writable.write(JSON.stringify(manifest, null, 2));
   await writable.close();
+
+  notifyWorkspaceFileChanged({
+    action: 'write',
+    path: MANIFEST_FILE_NAME,
+    source: 'manifest',
+  });
 }
 
 /**
