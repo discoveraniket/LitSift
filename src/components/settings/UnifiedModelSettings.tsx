@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Layers } from 'lucide-react';
+import { Check, Layers, Cpu } from 'lucide-react';
 import {
   saveModelPreset,
   getLocalEndpointUrl,
@@ -15,6 +15,9 @@ import {
   setOpenRouterApiKey,
   getStoredMetaToolingEnabled,
   setStoredMetaToolingEnabled,
+  getDedicatedExtractionModelConfig,
+  setDedicatedExtractionModelConfig,
+  DedicatedExtractionConfig,
 } from '../../services/modelConfigService';
 import { PROVIDERS, ProviderKey } from './providerPresets';
 import { ModelHistoryList } from './ModelHistoryList';
@@ -33,6 +36,41 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   const [genericKey, setGenericKey] = useState<string>(getStoredGenericEndpointApiKey);
   const [openRouterKey, setOpenRouterKey] = useState<string>(getStoredOpenRouterApiKey);
   const [metaToolingEnabled, setMetaToolingEnabled] = useState<boolean>(getStoredMetaToolingEnabled);
+
+  // Dedicated Extraction Sub-Agent State
+  const [extractionConfig, setExtractionConfig] = useState<DedicatedExtractionConfig>(getDedicatedExtractionModelConfig);
+  const [isExtractionCustom, setIsExtractionCustom] = useState<boolean>(() => {
+    const cfg = getDedicatedExtractionModelConfig();
+    return !['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'].includes(cfg.modelId);
+  });
+  const [extractionCustomModel, setExtractionCustomModel] = useState<string>(() => {
+    const cfg = getDedicatedExtractionModelConfig();
+    return !['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'].includes(cfg.modelId)
+      ? cfg.modelId
+      : '';
+  });
+
+  const handleToggleDedicatedExtraction = (checked: boolean) => {
+    const updated = { ...extractionConfig, enabled: checked };
+    setExtractionConfig(updated);
+    setDedicatedExtractionModelConfig(updated);
+    onFeedback(
+      checked
+        ? `Dedicated extraction enabled using ${updated.modelId}`
+        : 'Dedicated extraction disabled (inheriting main agent model)'
+    );
+  };
+
+  const handleExtractionModelChange = (modelId: string) => {
+    let provider: DedicatedExtractionConfig['provider'] = 'gemini';
+    if (modelId.startsWith('nvidia/') || modelId.startsWith('meta/') || modelId.startsWith('deepseek') || modelId.includes('/')) {
+      provider = 'openai-compatible';
+    }
+    const updated = { ...extractionConfig, modelId, provider };
+    setExtractionConfig(updated);
+    setDedicatedExtractionModelConfig(updated);
+    onFeedback(`Extraction sub-agent model set to ${modelId}`);
+  };
 
   const handleToggleMetaTooling = (checked: boolean) => {
     setMetaToolingEnabled(checked);
@@ -252,6 +290,87 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           <span>Agent Strategy & Context Economy</span>
         </div>
 
+        {/* Dedicated PDF Extraction Sub-Agent Card */}
+        <div className="p-3 rounded-md bg-[#141414] border border-[#282828] space-y-3">
+          <div className="flex items-start justify-between space-x-4">
+            <div className="space-y-1">
+              <div className="flex items-center space-x-2">
+                <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+                <label
+                  htmlFor="dedicated-extraction-toggle"
+                  className="text-xs font-medium text-white cursor-pointer select-none"
+                >
+                  Dedicated PDF Extraction Sub-Agent Model
+                </label>
+              </div>
+              <p className="text-[11.5px] text-[#888888] leading-relaxed">
+                Offload heavy multimodal/tabular PDF extraction to a dedicated high-capacity model (e.g.{' '}
+                <span className="text-[#cccccc] font-mono">gemini-3.5-flash-lite</span> or{' '}
+                <span className="text-[#cccccc] font-mono">gemini-2.5-flash</span>) while your Main Agent runs on a
+                local model (Nemotron, Ollama, LM Studio). Preserves cloud token quotas for extraction while keeping
+                conversational turns fast, free, and private.
+              </p>
+            </div>
+
+            <div className="flex items-center pt-0.5">
+              <input
+                id="dedicated-extraction-toggle"
+                type="checkbox"
+                checked={extractionConfig.enabled}
+                onChange={(e) => handleToggleDedicatedExtraction(e.target.checked)}
+                className="w-4 h-4 rounded bg-[#222222] border-[#444444] text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-emerald-500"
+              />
+            </div>
+          </div>
+
+          {extractionConfig.enabled && (
+            <div className="pt-2 border-t border-[#222222] grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] text-[#888888] font-mono block">Sub-Agent Model:</label>
+                <select
+                  value={isExtractionCustom ? '__custom__' : extractionConfig.modelId}
+                  onChange={(e) => {
+                    if (e.target.value === '__custom__') {
+                      setIsExtractionCustom(true);
+                      const customVal = extractionCustomModel.trim() || 'gemini-3.5-flash-lite';
+                      handleExtractionModelChange(customVal);
+                    } else {
+                      setIsExtractionCustom(false);
+                      handleExtractionModelChange(e.target.value);
+                    }
+                  }}
+                  className="w-full bg-[#1c1c1c] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white outline-none cursor-pointer"
+                >
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Max Free Tier: 500 RPD, 15 RPM)</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Balanced Reasoning & Vision)</option>
+                  <option value="gemini-2.0-flash">Gemini 2.0 Flash (High Throughput 1M TPM)</option>
+                  <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Complex Reasoning)</option>
+                  <option value="__custom__">+ Enter Custom Extraction Model ID...</option>
+                </select>
+              </div>
+
+              {isExtractionCustom && (
+                <div className="space-y-1">
+                  <label className="text-[11px] text-[#888888] font-mono block">Custom Model ID:</label>
+                  <input
+                    type="text"
+                    value={extractionCustomModel || extractionConfig.modelId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setExtractionCustomModel(val);
+                      handleExtractionModelChange(val);
+                    }}
+                    placeholder="e.g. gemini-3.5-flash-lite, gpt-4o, etc."
+                    className="w-full bg-[#1c1c1c] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                    autoFocus
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Meta-Tooling Toggle Card */}
         <div className="flex items-start justify-between p-3 rounded-md bg-[#141414] border border-[#282828] space-x-4">
           <div className="space-y-1">
             <label

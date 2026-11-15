@@ -489,7 +489,12 @@ export async function runExtractionSubAgent(options: {
     allColumns: contract.allColumns.length,
     paperDoi,
     sourceKind: docSource.kind,
+    model: options.model,
   });
+
+  if (options.model) {
+    options.onThinking?.(`\n[Dispatching extraction sub-agent using model: ${options.model}]`);
+  }
 
   const accumulatedMetrics: PerformanceMetrics = {
     outputTokens: 0,

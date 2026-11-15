@@ -18,6 +18,11 @@ export const DELETED_MODELS_STORAGE_KEY = 'litsift_deleted_model_ids_v1';
 export const MODEL_LAST_USED_STORAGE_KEY = 'litsift_model_last_used_timestamps_v1';
 export const META_TOOLING_STORAGE_KEY = 'litsift_meta_tooling_enabled';
 export const THINKING_EFFORT_STORAGE_KEY = 'litsift_thinking_effort_v1';
+export const DEDICATED_EXTRACTION_MODEL_ENABLED_KEY = 'litsift_dedicated_extraction_model_enabled_v1';
+export const DEDICATED_EXTRACTION_MODEL_ID_KEY = 'litsift_dedicated_extraction_model_id_v1';
+export const DEDICATED_EXTRACTION_PROVIDER_KEY = 'litsift_dedicated_extraction_provider_v1';
+export const DEDICATED_EXTRACTION_ENDPOINT_KEY = 'litsift_dedicated_extraction_endpoint_v1';
+export const DEDICATED_EXTRACTION_API_KEY_KEY = 'litsift_dedicated_extraction_api_key_v1';
 
 export const MODEL_CONFIG_CHANGE_EVENT = 'litsift_model_config_changed';
 export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
@@ -141,6 +146,68 @@ export function setStoredThinkingEffort(effort: ThinkingEffort): void {
   try {
     localStorage.setItem(THINKING_EFFORT_STORAGE_KEY, effort);
     window.dispatchEvent(new CustomEvent(THINKING_EFFORT_CHANGE_EVENT, { detail: effort }));
+  } catch {}
+}
+
+/* --- Dedicated PDF Extraction Sub-Agent Configuration --- */
+
+export interface DedicatedExtractionConfig {
+  enabled: boolean;
+  modelId: string;
+  provider: ModelProviderType;
+  endpointUrl?: string;
+  apiKey?: string;
+}
+
+export const DEFAULT_EXTRACTION_MODEL_ID = 'gemini-3.5-flash-lite';
+
+export function getDedicatedExtractionModelConfig(): DedicatedExtractionConfig {
+  try {
+    const enabled = localStorage.getItem(DEDICATED_EXTRACTION_MODEL_ENABLED_KEY) === 'true';
+    const modelId =
+      localStorage.getItem(DEDICATED_EXTRACTION_MODEL_ID_KEY)?.trim() || DEFAULT_EXTRACTION_MODEL_ID;
+    const provider =
+      (localStorage.getItem(DEDICATED_EXTRACTION_PROVIDER_KEY)?.trim() as ModelProviderType) ||
+      'gemini';
+    const endpointUrl =
+      localStorage.getItem(DEDICATED_EXTRACTION_ENDPOINT_KEY)?.trim() || undefined;
+    const apiKey =
+      localStorage.getItem(DEDICATED_EXTRACTION_API_KEY_KEY)?.trim() || undefined;
+
+    return {
+      enabled,
+      modelId,
+      provider,
+      endpointUrl,
+      apiKey,
+    };
+  } catch {
+    return {
+      enabled: false,
+      modelId: DEFAULT_EXTRACTION_MODEL_ID,
+      provider: 'gemini',
+    };
+  }
+}
+
+export function setDedicatedExtractionModelConfig(config: Partial<DedicatedExtractionConfig>): void {
+  try {
+    if (config.enabled !== undefined) {
+      localStorage.setItem(DEDICATED_EXTRACTION_MODEL_ENABLED_KEY, String(config.enabled));
+    }
+    if (config.modelId !== undefined) {
+      localStorage.setItem(DEDICATED_EXTRACTION_MODEL_ID_KEY, config.modelId.trim());
+    }
+    if (config.provider !== undefined) {
+      localStorage.setItem(DEDICATED_EXTRACTION_PROVIDER_KEY, config.provider);
+    }
+    if (config.endpointUrl !== undefined) {
+      localStorage.setItem(DEDICATED_EXTRACTION_ENDPOINT_KEY, config.endpointUrl.trim());
+    }
+    if (config.apiKey !== undefined) {
+      localStorage.setItem(DEDICATED_EXTRACTION_API_KEY_KEY, config.apiKey.trim());
+    }
+    window.dispatchEvent(new CustomEvent(MODEL_CONFIG_CHANGE_EVENT));
   } catch {}
 }
 
