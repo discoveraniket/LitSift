@@ -28,6 +28,26 @@
   background: transparent;
 }
 
+/* Dedicated thin scrollbar utility for compact pills and toolbars */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #3e3e42 transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background: #3e3e42;
+  border-radius: 9999px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #555555;
+}
+
 /* Base styles */
 body {
   margin: 0;
