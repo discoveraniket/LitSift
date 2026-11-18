@@ -50,6 +50,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
   onClearSelection,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const rowCount = selectedRowIds.size;
@@ -61,10 +62,12 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
 
   const cellText = activeCell?.value !== undefined && activeCell?.value !== null ? String(activeCell.value) : '';
 
-  // Keep scrollTop strictly at 0 when text fits within container height to prevent premature vertical line clipping
+  // Check if content exceeds 160px max height; if not, force overflow-hidden so line 1 is never scrolled up
   useEffect(() => {
     if (textareaRef.current) {
-      if (textareaRef.current.scrollHeight <= textareaRef.current.clientHeight + 2) {
+      const overflowing = textareaRef.current.scrollHeight > 164;
+      setIsOverflowing(overflowing);
+      if (!overflowing) {
         textareaRef.current.scrollTop = 0;
       }
     }
@@ -88,43 +91,42 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
     >
       {/* CASE A: Active Cell Inspector / Pinned Idle state (Single Cell Focused & No Batch Selection) */}
       {!hasSelectionOrDiff && (activeCell || isPinned) && (
-        <div className="flex items-start max-w-[min(650px,75vw)]">
-          {/* Editable text area with auto-sizing CSS Grid mirror */}
-          <div className="relative inline-grid grid-cols-1 min-w-[60px] max-w-[min(540px,60vw)]">
-            {/* Invisible auto-sizing mirror: guarantees 100% natural, predictable CSS sizing without JS glitch */}
-            <div 
-              aria-hidden="true"
-              className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-xs font-sans px-1.5 py-1 leading-5 max-h-[160px] overflow-hidden select-none m-0 border-0 box-border"
-            >
-              {cellText ? (cellText.endsWith('\n') ? `${cellText}\u200B` : cellText) : '(select a cell to inspect)'}
-            </div>
-
-            {/* Real editable textarea layered directly on top of the mirror */}
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={cellText}
-              disabled={!activeCell}
-              onChange={(e) => {
-                if (activeCell) {
-                  onUpdateActiveCellValue?.(activeCell.rowId, activeCell.colId, e.target.value);
-                }
-              }}
-              onKeyDown={(e) => {
-                // Enter commits and blurs; Shift+Enter creates a new line
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
-              placeholder={activeCell ? '(empty)' : '(select a cell to inspect)'}
-              title={activeCell ? 'Edit cell content (Enter to confirm, Shift+Enter for new line)' : 'Click any cell to edit'}
-              className="col-start-1 row-start-1 w-full h-full bg-transparent text-xs text-[#e1e1e1] outline-none select-text placeholder-[#555555] font-sans px-1.5 py-1 resize-none leading-5 overflow-y-auto block z-10 m-0 border-0 box-border thin-scrollbar"
-            />
+        <div className="relative inline-grid grid-cols-1 min-w-[70px] max-w-[min(560px,65vw)]">
+          {/* Invisible auto-sizing mirror: sizes the container tightly around text with right-padding reserved for hover icons */}
+          <div 
+            aria-hidden="true"
+            className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-xs font-sans pl-1.5 pr-14 py-1 leading-5 max-h-[160px] overflow-hidden select-none m-0 border-0 box-border"
+          >
+            {cellText ? (cellText.endsWith('\n') ? `${cellText}\u200B` : cellText) : '(select a cell to inspect)'}
           </div>
 
-          {/* Action buttons in their own flex container: hover-only, zero overlap with text or scrollbar */}
-          <div className="flex items-center space-x-0.5 ml-1 pt-0.5 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
+          {/* Real editable textarea layered directly on top of the mirror */}
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={cellText}
+            disabled={!activeCell}
+            onChange={(e) => {
+              if (activeCell) {
+                onUpdateActiveCellValue?.(activeCell.rowId, activeCell.colId, e.target.value);
+              }
+            }}
+            onKeyDown={(e) => {
+              // Enter commits and blurs; Shift+Enter creates a new line
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder={activeCell ? '(empty)' : '(select a cell to inspect)'}
+            title={activeCell ? 'Edit cell content (Enter to confirm, Shift+Enter for new line)' : 'Click any cell to edit'}
+            className={`col-start-1 row-start-1 w-full h-full bg-transparent text-xs text-[#e1e1e1] outline-none select-text placeholder-[#555555] font-sans pl-1.5 pr-14 py-1 resize-none leading-5 block z-10 m-0 border-0 box-border ${
+              isOverflowing ? 'overflow-y-auto thin-scrollbar' : 'overflow-hidden'
+            }`}
+          />
+
+          {/* Action buttons pinned at top-right corner, revealing strictly on mouse hover into reserved space */}
+          <div className="absolute top-1 right-1 flex items-center space-x-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150 z-20">
             {cellText ? (
               <button
                 type="button"
