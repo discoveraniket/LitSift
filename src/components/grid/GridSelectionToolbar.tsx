@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Columns, Split, Trash2, X, Edit2, Merge, Check, RotateCcw, Copy, Compass, Pin } from 'lucide-react';
 import { ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
 
@@ -50,21 +50,10 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
   onClearSelection,
 }) => {
   const [copied, setCopied] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const rowCount = selectedRowIds.size;
   const colCount = selectedColIds.size;
   const hasSelectionOrDiff = rowCount > 0 || colCount > 0 || hasAgentDiff;
-
-  // Auto-resize textarea height as content changes
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      const scrollHeight = textareaRef.current.scrollHeight;
-      // Cap max height to 160px (approx 7-8 lines), min height 24px (1 line)
-      textareaRef.current.style.height = `${Math.min(Math.max(scrollHeight, 24), 160)}px`;
-    }
-  }, [activeCell?.value]);
 
   // Render if there is selection, active cell, or if pinned
   if (!hasSelectionOrDiff && !activeCell && !isPinned) return null;
@@ -72,9 +61,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
   const firstSelectedRowId = rowCount === 1 ? Array.from(selectedRowIds)[0] : null;
   const firstSelectedColId = colCount === 1 ? Array.from(selectedColIds)[0] : null;
 
+  const cellText = activeCell?.value !== undefined && activeCell?.value !== null ? String(activeCell.value) : '';
+
   const handleCopy = () => {
-    if (!activeCell?.value) return;
-    navigator.clipboard.writeText(activeCell.value);
+    if (!cellText) return;
+    navigator.clipboard.writeText(cellText);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -83,15 +74,23 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
     <div
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
-      className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 bg-[#181818] border border-[#2b2b2b] shadow-[0_8px_28px_rgba(0,0,0,0.7)] rounded-lg p-1.5 flex items-start text-xs text-[#cccccc] animate-in fade-in duration-150 select-none group max-w-[90vw]"
+      className="absolute bottom-5 left-1/2 -translate-x-1/2 z-40 bg-[#181818] border border-[#2b2b2b] shadow-[0_8px_28px_rgba(0,0,0,0.7)] rounded-lg px-2 py-1.5 flex items-center text-xs text-[#cccccc] animate-in fade-in duration-150 select-none group max-w-[90vw]"
     >
       {/* CASE A: Active Cell Inspector / Pinned Idle state (Single Cell Focused & No Batch Selection) */}
       {!hasSelectionOrDiff && (activeCell || isPinned) && (
-        <div className="relative flex items-start w-full min-w-[280px] max-w-[min(650px,75vw)]">
+        <div className="relative inline-grid grid-cols-1 min-w-[70px] max-w-[min(580px,65vw)]">
+          {/* Invisible auto-sizing mirror: guarantees 100% natural, predictable CSS sizing without JS glitch */}
+          <span 
+            aria-hidden="true"
+            className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-xs font-sans px-1.5 py-1 leading-5 max-h-[180px] overflow-hidden"
+          >
+            {cellText ? (cellText.endsWith('\n') ? `${cellText}\u200B` : cellText) : '(select a cell to inspect)'}
+          </span>
+
+          {/* Real editable textarea layered directly on top of the mirror */}
           <textarea
-            ref={textareaRef}
             rows={1}
-            value={activeCell?.value ?? ''}
+            value={cellText}
             disabled={!activeCell}
             onChange={(e) => {
               if (activeCell) {
@@ -107,22 +106,22 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             }}
             placeholder={activeCell ? '(empty)' : '(select a cell to inspect)'}
             title={activeCell ? 'Edit cell content (Enter to confirm, Shift+Enter for new line)' : 'Click any cell to edit'}
-            className="bg-transparent text-xs text-[#e1e1e1] outline-none w-full select-text placeholder-[#555555] font-sans pr-20 pl-1 py-0.5 resize-none leading-relaxed overflow-y-auto"
+            className="col-start-1 row-start-1 w-full h-full bg-transparent text-xs text-[#e1e1e1] outline-none select-text placeholder-[#555555] font-sans px-1.5 py-1 resize-none leading-5 overflow-y-auto block z-10 [scrollbar-width:thin] [scrollbar-color:#3e3e42_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-[#3e3e42] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
           />
 
-          {/* Action buttons pinned at top-right corner, revealing on hover/focus */}
-          <div className="absolute top-0 right-0 flex items-center space-x-0.5 bg-[#181818]/90 pl-1 rounded transition-opacity duration-150 opacity-40 group-hover:opacity-100 focus-within:opacity-100">
-            {activeCell?.value ? (
+          {/* Action buttons pinned at top-right corner, revealing strictly on mouse hover */}
+          <div className="absolute top-1 right-1 flex items-center space-x-0.5 bg-[#181818]/95 px-1 py-0.5 rounded transition-all duration-150 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto z-20">
+            {cellText ? (
               <button
                 type="button"
                 onClick={handleCopy}
                 title="Copy cell value"
-                className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                  <Check className="w-3 h-3 text-[#4ec9b0]" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="w-3 h-3" />
                 )}
               </button>
             ) : null}
@@ -132,9 +131,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                 type="button"
                 onClick={() => provenanceService.dispatchNavigateToProvenance(activeCell.provenance!)}
                 title="Jump to verbatim evidence quote"
-                className="w-6 h-6 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                className="w-5 h-5 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
               >
-                <Compass className="w-3.5 h-3.5" />
+                <Compass className="w-3 h-3" />
               </button>
             )}
 
@@ -143,11 +142,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                 type="button"
                 onClick={onTogglePin}
                 title={isPinned ? 'Unpin bottom pill' : 'Pin bottom pill'}
-                className={`w-6 h-6 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
+                className={`w-5 h-5 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
                   isPinned ? 'text-[#4ec9b0] bg-[#4ec9b0]/15' : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
                 }`}
               >
-                <Pin className="w-3.5 h-3.5" />
+                <Pin className="w-3 h-3" />
               </button>
             )}
 
@@ -155,9 +154,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
               type="button"
               onClick={onClearActiveCell || onClearSelection}
               title="Dismiss inspector (Esc)"
-              className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+              className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           </div>
         </div>
@@ -165,7 +164,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
 
       {/* CASE B: Batch Selection / Agent Diff Mode */}
       {hasSelectionOrDiff && (
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-0.5">
           {/* Agent Mutation Review: Minimalist Accept (✓) & Reject (↩) */}
           {hasAgentDiff && (
             <>
@@ -174,9 +173,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={onAcceptAgentDiff}
                   title="Accept Agent Changes"
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3 h-3" />
                 </button>
               )}
 
@@ -185,9 +184,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={onRejectAgentDiff}
                   title="Reject Agent Changes (Undo)"
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#f48771] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#f48771] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3 h-3" />
                 </button>
               )}
             </>
@@ -205,9 +204,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={() => onSplitRow(firstSelectedRowId)}
                   title="Split Row (sub-row with shared metadata)"
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Split className="w-3.5 h-3.5" />
+                  <Split className="w-3 h-3" />
                 </button>
               )}
 
@@ -216,9 +215,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={onMergeRows}
                   title={`Merge ${rowCount} selected rows (keep identical, bullet-separate differences)`}
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Merge className="w-3.5 h-3.5" />
+                  <Merge className="w-3 h-3" />
                 </button>
               )}
 
@@ -227,9 +226,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={onDeleteSelectedRows}
                   title={`Delete ${rowCount} selected row${rowCount > 1 ? 's' : ''}`}
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-[#f48771] hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-[#f48771] hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3 h-3" />
                 </button>
               )}
             </>
@@ -247,9 +246,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={() => onRenameColumn(firstSelectedColId)}
                   title="Rename Column"
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Edit2 className="w-3.5 h-3.5" />
+                  <Edit2 className="w-3 h-3" />
                 </button>
               )}
 
@@ -258,9 +257,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={onOpenMergeColumnsModal}
                   title="Merge Selected Columns"
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Columns className="w-3.5 h-3.5" />
+                  <Columns className="w-3 h-3" />
                 </button>
               )}
 
@@ -269,9 +268,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                   type="button"
                   onClick={() => onDeleteSelectedColumns(Array.from(selectedColIds))}
                   title={`Delete ${colCount} selected column${colCount > 1 ? 's' : ''}`}
-                  className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-[#f48771] hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+                  className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-[#f48771] hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3 h-3" />
                 </button>
               )}
             </>
@@ -282,11 +281,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
               type="button"
               onClick={onTogglePin}
               title={isPinned ? 'Unpin bottom pill' : 'Pin bottom pill'}
-              className={`w-6 h-6 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
+              className={`w-5 h-5 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
                 isPinned ? 'text-[#4ec9b0] bg-[#4ec9b0]/15' : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
               }`}
             >
-              <Pin className="w-3.5 h-3.5" />
+              <Pin className="w-3 h-3" />
             </button>
           )}
 
@@ -295,9 +294,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             type="button"
             onClick={onClearSelection}
             title="Dismiss / Clear selection (Esc)"
-            className="w-6 h-6 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
+            className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3 h-3" />
           </button>
         </div>
       )}
