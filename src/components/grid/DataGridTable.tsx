@@ -111,6 +111,25 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   // Active Cell Inspector state (for Excel-style bottom inspector overlay)
   const [activeCell, setActiveCell] = useState<ActiveCellInfo | null>(null);
 
+  // Bottom Pill Pinned state (persisted across sessions)
+  const [isPillPinned, setIsPillPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('litsift_grid_pill_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleTogglePinPill = useCallback(() => {
+    setIsPillPinned((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('litsift_grid_pill_pinned', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   // Column width & Row height resizing state (persisted across sessions)
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
     try {
@@ -213,6 +232,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     [onUpdateCell]
   );
 
+  const handleSelectCell = useCallback((cellInfo: ActiveCellInfo) => {
+    // Mutual exclusivity: selecting a specific cell clears column and row batch selections
+    setSelectedColIds(new Set());
+    setSelectedRowIds(new Set());
+    setActiveCell(cellInfo);
+  }, []);
+
   // Keyboard shortcut: Escape clears selection & active cell
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -263,6 +289,10 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
 
   const handleToggleSelectCol = useCallback(
     (colId: string, isShift: boolean, isCtrl: boolean) => {
+      // Selecting a column clears active single-cell inspector if not pinned
+      if (!isPillPinned) {
+        setActiveCell(null);
+      }
       const colIdx = columns.findIndex((c) => c.id === colId);
       if (colIdx === -1) return;
 
@@ -497,7 +527,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               colName={col.name}
               isDoi={isDoi}
               onFocusCell={meta.setFocusedColId}
-              onSelectCell={meta.setActiveCell}
+              onSelectCell={meta.handleSelectCell}
               diff={meta.diffState?.updatedCells?.get(`${info.row.original.id}:${col.id}`)}
               paperSuggestions={meta.paperSuggestions}
               provenance={cellProvenance}
@@ -524,6 +554,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     meta: {
       activeCell,
       setActiveCell,
+      handleSelectCell,
       focusedColId,
       setFocusedColId,
       selectedColIds,
@@ -564,7 +595,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         setActiveMenuColId(null);
         if (renamingColId) setRenamingColId(null);
         setFocusedColId(null);
-        setActiveCell(null);
+        if (!isPillPinned) {
+          setActiveCell(null);
+        }
       }}
       className="h-full w-full flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans"
     >
@@ -712,6 +745,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     const isIndex = cell.column.id === '__row_index__';
                     const isPinned = pinnedColIds.has(cell.column.id);
                     const isColSelected = selectedColIds.has(cell.column.id);
+                    const isCellActive = !isIndex && activeCell?.rowId === row.original.id && activeCell?.colId === cell.column.id;
                     const isInsertedRow = isIndex && diffState?.insertedRowIds.has(row.original.id);
                     const colWidth = isIndex ? 44 : (columnWidths[cell.column.id] || 150);
 
@@ -766,7 +800,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                             : ''
                         } ${isInsertedRow ? 'border-l-2 border-l-[#4ec9b0]' : ''} ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
-                        }`}
+                        } ${isCellActive ? 'ring-1 ring-[#007acc] ring-inset bg-[#007acc]/10 z-10' : ''}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         {isIndex && (
@@ -806,6 +840,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         selectedColIds={selectedColIds}
         hasAgentDiff={hasAgentChanges}
         activeCell={activeCell}
+        isPinned={isPillPinned}
+        onTogglePin={handleTogglePinPill}
         onUpdateActiveCellValue={handleUpdateActiveCellValue}
         onClearActiveCell={() => setActiveCell(null)}
         onAcceptAgentDiff={acceptDiff}
