@@ -45,6 +45,7 @@ export interface WorkspaceManifest {
   description?: string;
   papers?: Record<string, ManifestPaperEntry>;
   triage?: Record<string, PaperTriageStatus>;
+  activeExtractionTarget?: string; // Relative path to target tabular file e.g. "phages.csv"
 }
 
 const MANIFEST_FILE_NAME = 'litsift.json';
@@ -267,6 +268,48 @@ export async function saveWorkspaceManifest(
     action: 'write',
     path: MANIFEST_FILE_NAME,
     source: 'manifest',
+  });
+}
+
+/**
+ * Gets the designated extraction target file path from manifest.
+ */
+export function getWorkspaceExtractionTarget(manifest: WorkspaceManifest): string | undefined {
+  return manifest.activeExtractionTarget || undefined;
+}
+
+/**
+ * Sets the designated extraction target file in workspace manifest (litsift.json).
+ */
+export async function setWorkspaceExtractionTarget(
+  dirHandle: FileSystemDirectoryHandle,
+  filePath: string
+): Promise<WorkspaceManifest> {
+  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+  manifest.activeExtractionTarget = filePath;
+  await saveWorkspaceManifest(dirHandle, manifest);
+  return manifest;
+}
+
+/**
+ * Writes delimited table data directly to a file handle in the workspace.
+ */
+export async function writeDelimitedFileHandle(
+  fileHandle: FileSystemFileHandle,
+  content: string
+): Promise<void> {
+  const writable = await (fileHandle as unknown as {
+    createWritable: () => Promise<{
+      write: (data: string) => Promise<void>;
+      close: () => Promise<void>;
+    }>;
+  }).createWritable();
+  await writable.write(content);
+  await writable.close();
+  notifyWorkspaceFileChanged({
+    action: 'write',
+    path: fileHandle.name,
+    source: 'user',
   });
 }
 

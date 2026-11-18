@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { DataGridLaunchpad, ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
-import { parseCsvText } from '../../utils/csvGridParser';
+import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
 import { resolveDoiMetadata, getWorkspacePaperSuggestions, BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
 import { createWorkspaceFile, notifyWorkspaceFileChanged } from '../../services/fileSystemService';
 import { 
@@ -210,34 +210,13 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const handleImportCsv = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = parseCsvText(text);
+      const parsed = parseTabularText(text, file.name);
 
-      if (parsed.headers.length === 0) return;
+      if (parsed.columns.length === 0) return;
 
-      const newCols: GridColumn[] = parsed.headers.map((h, i) => {
-        const lower = h.toLowerCase();
-        const isDoi = lower.includes('doi');
-        const isMetadata = lower.includes('doi') || lower.includes('author') || lower.includes('title') || lower.includes('journal');
-        return {
-          id: `col_${i}_${h.replace(/[^a-zA-Z0-9]/g, '_')}`,
-          name: h,
-          type: isDoi ? 'doi' : 'text',
-          isMetadata,
-          isEssential: isDoi,
-        };
-      });
-
-      const newRows: GridRow[] = parsed.rows.map((rowVals, rIndex) => {
-        const rowObj: GridRow = { id: `row_${rIndex + 1}` };
-        newCols.forEach((col, cIndex) => {
-          rowObj[col.id] = rowVals[cIndex] ?? '';
-        });
-        return rowObj;
-      });
-
-      const titleName = file.name.endsWith('.csv') ? file.name : `${file.name}.csv`;
-      setColumns(newCols);
-      setRows(newRows);
+      const titleName = file.name;
+      setColumns(parsed.columns);
+      setRows(parsed.gridRows);
       setGridTitle(titleName);
       setActiveFilePath(titleName);
     } catch (err) {
@@ -259,16 +238,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       }
 
       // Fallback: parse CSV headers only
-      const parsed = parseCsvText(text);
-      if (parsed.headers.length > 0) {
-        const newCols: GridColumn[] = parsed.headers.map((h, i) => ({
-          id: `col_${i}_${h.replace(/[^a-zA-Z0-9]/g, '_')}`,
-          name: h,
-          type: 'text',
-        }));
-        setColumns(newCols);
+      const parsed = parseTabularText(text, file.name);
+      if (parsed.columns.length > 0) {
+        setColumns(parsed.columns);
         setRows([]);
-        setGridTitle(file.name.endsWith('.csv') ? file.name : `${file.name}.csv`);
+        setGridTitle(file.name);
       }
     } catch (err) {
       console.error('Failed to import schema:', err);
@@ -318,8 +292,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const handleSaveToWorkspace = async () => {
     if (!workspaceDirHandle || columns.length === 0) return;
     try {
-      const csvData = exportToCsv(columns, rows);
-      const fileName = gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`;
+      const isTsv = gridTitle.toLowerCase().endsWith('.tsv');
+      const csvData = isTsv ? exportGridToDelimitedText(columns, rows, '\t') : exportToCsv(columns, rows);
+      const fileName = gridTitle;
       await createWorkspaceFile(workspaceDirHandle, fileName, csvData);
       _onRefreshWorkspace?.();
     } catch (err) {

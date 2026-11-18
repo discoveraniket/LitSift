@@ -11,10 +11,12 @@
   "dependencies": {
     "@tanstack/react-table": "^8.21.3",
     "@types/katex": "^0.16.8",
+    "@types/papaparse": "^5.5.2",
     "dexie": "^4.4.6",
     "dexie-react-hooks": "^4.4.0",
     "katex": "^0.19.0",
     "lucide-react": "^1.16.0",
+    "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.4.299",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

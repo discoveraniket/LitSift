@@ -4,18 +4,23 @@ import {
   Check, 
   Trash2,
   Search,
-  X 
+  X,
+  Target 
 } from 'lucide-react';
 import { 
-  GridColumn, 
-  GridRow,
   loadActiveGridState, 
   saveActiveGridState, 
   subscribeToGridState 
 } from '../../services/gridStateService';
 import { WorkspaceFolder, WorkspaceFile } from '../../types/layout';
-import { readBlobFileHandle, deleteWorkspaceFileOrFolder, createWorkspaceFile } from '../../services/fileSystemService';
-import { parseCsvText } from '../../utils/csvGridParser';
+import { 
+  readBlobFileHandle, 
+  deleteWorkspaceFileOrFolder, 
+  createWorkspaceFile,
+  readOrCreateWorkspaceManifest,
+  setWorkspaceExtractionTarget
+} from '../../services/fileSystemService';
+import { parseTabularText } from '../../utils/csvGridParser';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DataGridSideBarContextMenu, DataGridSideBarContextMenuPosition } from './DataGridSideBarContextMenu';
 
@@ -33,6 +38,27 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
   const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
   const [filterQuery, setFilterQuery] = useState('');
   const [contextMenuPos, setContextMenuPos] = useState<DataGridSideBarContextMenuPosition | null>(null);
+  const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
+
+  const loadTarget = useCallback(async () => {
+    if (workspaceFolder?.handle) {
+      try {
+        const m = await readOrCreateWorkspaceManifest(workspaceFolder.handle);
+        setExtractionTarget(m.activeExtractionTarget || null);
+      } catch (err) {
+        console.warn('Failed to load manifest extraction target:', err);
+      }
+    }
+  }, [workspaceFolder?.handle]);
+
+  useEffect(() => {
+    loadTarget();
+    const handleWorkspaceChange = () => {
+      loadTarget();
+    };
+    window.addEventListener('litsift-workspace-file-changed', handleWorkspaceChange);
+    return () => window.removeEventListener('litsift-workspace-file-changed', handleWorkspaceChange);
+  }, [loadTarget]);
 
   useEffect(() => {
     setGridTitle(loadActiveGridState().title);
@@ -40,6 +66,17 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       setGridTitle(state.title);
     });
   }, []);
+
+  const handleSetExtractionTarget = useCallback(async (file: WorkspaceFile) => {
+    if (!workspaceFolder?.handle) return;
+    try {
+      const cleanName = file.name;
+      await setWorkspaceExtractionTarget(workspaceFolder.handle, cleanName);
+      setExtractionTarget(cleanName);
+    } catch (err) {
+      console.error('Failed to set extraction target:', err);
+    }
+  }, [workspaceFolder?.handle]);
 
   const handleFilterChange = (val: string) => {
     setFilterQuery(val);
@@ -71,31 +108,11 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
     try {
       const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
       const text = await blob.text();
-      const parsed = parseCsvText(text);
-      if (parsed.headers.length === 0) return;
-
-      const newCols: GridColumn[] = parsed.headers.map((h, i) => {
-        const lower = h.toLowerCase();
-        const isDoi = lower.includes('doi');
-        return {
-          id: `col_${i}_${h.replace(/[^a-zA-Z0-9]/g, '_')}`,
-          name: h,
-          type: isDoi ? 'doi' : 'text',
-          isMetadata: isDoi || lower.includes('title') || lower.includes('author'),
-          isEssential: isDoi,
-        };
-      });
-
-      const newRows: GridRow[] = parsed.rows.map((rowVals, rIdx) => {
-        const rObj: GridRow = { id: `row_${rIdx + 1}` };
-        newCols.forEach((col, cIdx) => {
-          rObj[col.id] = rowVals[cIdx] ?? '';
-        });
-        return rObj;
-      });
+      const parsed = parseTabularText(text, file.name);
+      if (parsed.columns.length === 0) return;
 
       saveActiveGridState(
-        { title: file.name, filePath: file.path || file.name, columns: newCols, rows: newRows },
+        { title: file.name, filePath: file.path || file.name, columns: parsed.columns, rows: parsed.gridRows },
         { description: `Load ${file.name}` }
       );
       onOpenTab('data-grid', 'Data Grid');
@@ -243,6 +260,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
         ) : (
           workspaceCsvFiles.map((file) => {
             const isCurrent = file.name === gridTitle;
+            const isTarget = file.name === extractionTarget;
             return (
               <div
                 key={file.path || file.name}
@@ -265,6 +283,28 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                 </div>
 
                 <div className="flex items-center space-x-1 flex-shrink-0">
+                  {/* Icon-only target indicator / selector */}
+                  {isTarget ? (
+                    <span
+                      title="Active Extraction Target for AI Agent"
+                      className="p-0.5 text-[#4ec9b0] flex items-center justify-center cursor-default"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetExtractionTarget(file);
+                      }}
+                      title="Set as AI Agent Extraction Target"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-[#666666] hover:text-[#4ec9b0] transition-opacity cursor-pointer flex items-center justify-center"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   {isCurrent && <Check className="w-3 h-3 text-[#38bdf8]" />}
                   <button
                     onClick={(e) => handleDeleteCsv(e, file)}
@@ -286,6 +326,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           position={contextMenuPos}
           onClose={() => setContextMenuPos(null)}
           onOpenTable={handleLoadWorkspaceCsv}
+          onSetExtractionTarget={handleSetExtractionTarget}
           onRevealInExplorer={handleRevealInExplorer}
           onRenameTable={handleRenameTable}
           onDuplicateTable={handleDuplicateTable}

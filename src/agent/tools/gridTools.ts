@@ -30,9 +30,13 @@ import {
 import { runExtractionSubAgent } from '../extractionSubAgent';
 import {
   readOrCreateWorkspaceManifest,
+  saveWorkspaceManifest,
   updatePaperInManifest,
+  writeDelimitedFileHandle,
   type ManifestPaperEntry,
+  type WorkspaceManifest,
 } from '../../services/fileSystemService';
+import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
 import { getPaperFileBase, normalizePaperKey } from '../../utils/paperReaderUtils';
 import { resolvePaperDocumentSource } from '../adapters/documentIngestionAdapter';
 import { resolveProviderForModel } from '../loop/agentLoop';
@@ -69,16 +73,48 @@ export const gridGetSchemaTool: AgentTool = {
       'Retrieves the active workspace data grid title, total row count, and list of defined columns (column id, name, data type, and isMetadata flag). Essential for understanding what columns exist before querying or inserting data.',
     parameters: {
       type: 'object',
-      properties: {},
+      properties: {
+        targetFilePath: {
+          type: 'string',
+          description: 'Optional relative path to a specific CSV/TSV file in the workspace to inspect instead of the default active grid.',
+        },
+      },
       required: [],
     },
   },
-  execute: async () => {
+  execute: async (args, context) => {
     try {
+      const handle = context?.workspaceDirHandle;
+      if (handle && args?.targetFilePath) {
+        try {
+          const targetPath = String(args.targetFilePath);
+          const fileHandle = await (handle as any).getFileHandle(targetPath);
+          const file = await fileHandle.getFile();
+          const text = await file.text();
+          const parsed = parseTabularText(text, targetPath);
+          return {
+            success: true,
+            title: targetPath,
+            filePath: targetPath,
+            totalColumns: parsed.columns.length,
+            totalRows: parsed.gridRows.length,
+            columns: parsed.columns.map((c) => ({
+              id: c.id,
+              name: c.name,
+              type: c.type,
+              isMetadata: Boolean(c.isMetadata),
+            })),
+          };
+        } catch (fErr) {
+          agentLogger.warn('gridTools', `Could not inspect requested file ${args.targetFilePath}:`, fErr);
+        }
+      }
+
       const state = loadActiveGridState();
       return {
         success: true,
         title: state.title,
+        filePath: state.filePath,
         totalColumns: state.columns.length,
         totalRows: state.rows.length,
         columns: state.columns.map((c) => ({
@@ -1339,6 +1375,10 @@ export const extractStructuredRowsTool: AgentTool = {
           type: 'number',
           description: 'Optional maximum number of papers to extract in this batch (useful for testing or limiting rate limits).',
         },
+        targetFilePath: {
+          type: 'string',
+          description: 'Optional relative path of the target CSV/TSV file in the workspace to extract data into (e.g. "phages.csv"). Use when extracting to a specific table or designating the extraction target.',
+        },
         resetContract: {
           type: 'boolean',
           description:
@@ -1351,17 +1391,85 @@ export const extractStructuredRowsTool: AgentTool = {
   },
   execute: async (args, context) => {
     try {
-      // 1. Load grid schema (preserves left-to-right column order)
+      // 1. Resolve workspace handle and manifest
+      const handle = context?.workspaceDirHandle;
+      let manifest: WorkspaceManifest | null = null;
+      let tabularFiles: string[] = [];
+
+      if (handle) {
+        try {
+          manifest = await readOrCreateWorkspaceManifest(handle);
+          for await (const [name, entry] of (handle as any).entries()) {
+            if (entry.kind === 'file' && (name.toLowerCase().endsWith('.csv') || name.toLowerCase().endsWith('.tsv'))) {
+              tabularFiles.push(name);
+            }
+          }
+        } catch (mErr) {
+          agentLogger.warn('gridTools', 'Could not scan workspace entries:', mErr);
+        }
+      }
+
+      // 2. Resolve Designated Target File (Never arbitrarily guess when multiple spreadsheets exist!)
+      let designatedTarget: string | undefined = undefined;
+
+      if (args.targetFilePath && typeof args.targetFilePath === 'string') {
+        designatedTarget = args.targetFilePath.trim();
+        if (handle && manifest) {
+          manifest.activeExtractionTarget = designatedTarget;
+          await saveWorkspaceManifest(handle, manifest);
+        }
+      } else if (manifest?.activeExtractionTarget && tabularFiles.includes(manifest.activeExtractionTarget)) {
+        designatedTarget = manifest.activeExtractionTarget;
+      } else if (tabularFiles.length === 1) {
+        designatedTarget = tabularFiles[0];
+        if (handle && manifest && manifest.activeExtractionTarget !== designatedTarget) {
+          manifest.activeExtractionTarget = designatedTarget;
+          await saveWorkspaceManifest(handle, manifest);
+        }
+      } else if (tabularFiles.length > 1) {
+        // Multiple tabular files exist and user has not selected a target yet: STOP & ASK THE USER
+        return {
+          success: false,
+          requiresUserTargetSelection: true,
+          availableTabularFiles: tabularFiles,
+          error: `Multiple tabular files found in workspace (${tabularFiles.join(', ')}), but no Extraction Target is designated. Please ask the user which file they would like to extract data into, or pass targetFilePath.`,
+        };
+      }
+
+      // If designated target exists on disk, load its schema so we extract into the correct columns
+      if (handle && designatedTarget) {
+        try {
+          const fileHandle = await (handle as any).getFileHandle(designatedTarget, { create: false });
+          const file = await fileHandle.getFile();
+          const text = await file.text();
+          const parsed = parseTabularText(text, designatedTarget);
+          if (parsed.columns.length > 0) {
+            const currentActive = loadActiveGridState();
+            if (currentActive.filePath !== designatedTarget || currentActive.columns.length === 0) {
+              saveActiveGridState({
+                title: designatedTarget,
+                filePath: designatedTarget,
+                columns: parsed.columns,
+                rows: parsed.gridRows,
+              });
+            }
+          }
+        } catch (loadErr) {
+          agentLogger.warn('gridTools', `Could not load designated target file ${designatedTarget}:`, loadErr);
+        }
+      }
+
+      // 3. Load grid schema (preserves left-to-right column order)
       const gridState = loadActiveGridState();
 
       if (gridState.columns.length === 0) {
         return {
           success: false,
-          error: 'The active grid has no columns defined. Please add columns to the grid before extracting data.',
+          error: 'The active grid has no columns defined. Please add columns or open a CSV with columns before extracting data.',
         };
       }
 
-      // 2. Resolve or infer Schema Contract
+      // 4. Resolve or infer Schema Contract
       const shouldReset = Boolean(args.resetContract);
       if (shouldReset) clearSchemaContract();
 
@@ -1377,8 +1485,6 @@ export const extractStructuredRowsTool: AgentTool = {
         };
       }
 
-      // 3. Load workspace handle and manifest
-      const handle = context?.workspaceDirHandle;
       if (!handle) {
         return {
           success: false,
@@ -1387,8 +1493,10 @@ export const extractStructuredRowsTool: AgentTool = {
       }
 
       const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
-      const manifest = await readOrCreateWorkspaceManifest(handle);
-      const allPapers = Object.values(manifest.papers || {});
+      if (!manifest) {
+        manifest = await readOrCreateWorkspaceManifest(handle);
+      }
+      const allPapers: ManifestPaperEntry[] = Object.values(manifest.papers || {});
 
       // 4. Resolve Target Papers
       interface PaperTarget {
@@ -1659,6 +1767,28 @@ export const extractStructuredRowsTool: AgentTool = {
         // Pacing delay between sequential extractions to respect rate limits
         if (idx < targets.length - 1 && !abortSignal?.aborted) {
           await new Promise((r) => setTimeout(r, 500));
+        }
+      }
+
+      // Auto-persist updated grid back to disk file if new rows were inserted
+      if (handle && totalInserted > 0) {
+        try {
+          const finalState = loadActiveGridState();
+          const targetFilename = designatedTarget || manifest?.activeExtractionTarget || finalState.filePath || finalState.title;
+          if (targetFilename) {
+            const cleanName = targetFilename.split(/[/\\]/).pop() || targetFilename;
+            const fileHandle = await (handle as any).getFileHandle(cleanName, { create: true });
+            const isTsv = cleanName.toLowerCase().endsWith('.tsv');
+            const delimitedText = exportGridToDelimitedText(
+              finalState.columns,
+              finalState.rows,
+              isTsv ? '\t' : ','
+            );
+            await writeDelimitedFileHandle(fileHandle, delimitedText);
+            agentLogger.info('gridTools', `Auto-persisted ${finalState.rows.length} rows to disk file: ${cleanName}`);
+          }
+        } catch (persistErr) {
+          agentLogger.warn('gridTools', 'Failed to auto-persist grid to disk:', persistErr);
         }
       }
 

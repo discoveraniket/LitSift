@@ -7,6 +7,7 @@ import {
   Trash2,
   Plus,
   Files,
+  Target,
 } from 'lucide-react';
 import { WorkspaceFile } from '../../types/layout';
 
@@ -20,6 +21,7 @@ interface DataGridSideBarContextMenuProps {
   position: DataGridSideBarContextMenuPosition;
   onClose: () => void;
   onOpenTable: (file: WorkspaceFile) => void;
+  onSetExtractionTarget?: (file: WorkspaceFile) => void;
   onRevealInExplorer?: (file: WorkspaceFile | null) => void;
   onRenameTable?: (file: WorkspaceFile) => void;
   onDuplicateTable?: (file: WorkspaceFile) => void;
@@ -32,6 +34,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
   position,
   onClose,
   onOpenTable,
+  onSetExtractionTarget,
   onRevealInExplorer,
   onRenameTable,
   onDuplicateTable,
@@ -82,6 +85,19 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
               <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
               <span>Open Table</span>
             </button>
+
+            {onSetExtractionTarget && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onSetExtractionTarget(targetFile);
+                }}
+                className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
+              >
+                <Target className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
+                <span>Set as Extraction Target</span>
+              </button>
+            )}
 
             {onRevealInExplorer && (
               <button

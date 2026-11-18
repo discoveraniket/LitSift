@@ -4,6 +4,7 @@
  */
 
 import { GridColumn, GridRow } from '../services/gridStateService';
+import { exportGridToDelimitedText } from './csvGridParser';
 
 export interface ExtractedPaperFields {
   doi?: string;
@@ -160,22 +161,7 @@ export function exportToRis(columns: GridColumn[], rows: GridRow[]): string {
  * Produces an RFC 4180 compliant CSV string from columns and rows.
  */
 export function exportToCsv(columns: GridColumn[], rows: GridRow[]): string {
-  if (columns.length === 0) return '';
-
-  const escapeCsv = (val: unknown): string => {
-    const s = String(val ?? '');
-    if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-
-  const headerLine = columns.map((c) => escapeCsv(c.name)).join(',');
-  const rowLines = rows.map((r) =>
-    columns.map((c) => escapeCsv(r[c.id] ?? '')).join(',')
-  );
-
-  return [headerLine, ...rowLines].join('\n');
+  return exportGridToDelimitedText(columns, rows, ',');
 }
 
 /**
