@@ -202,3 +202,67 @@ export async function getWorkspacePaperSuggestions(
     return [];
   }
 }
+
+export interface BibliographicFieldDef {
+  key: string;
+  name: string;
+  type: 'text' | 'number';
+  getValue: (meta: ResolvedDoiMetadata) => string | undefined;
+}
+
+export const BIBLIOGRAPHIC_FIELDS: BibliographicFieldDef[] = [
+  {
+    key: 'title',
+    name: 'Paper Title',
+    type: 'text',
+    getValue: (meta) => meta.title,
+  },
+  {
+    key: 'author',
+    name: 'Corresponding Author',
+    type: 'text',
+    getValue: (meta) => meta.correspondingAuthor || meta.authors?.[0],
+  },
+  {
+    key: 'journal',
+    name: 'Journal',
+    type: 'text',
+    getValue: (meta) => meta.journal,
+  },
+  {
+    key: 'year',
+    name: 'Publication Year',
+    type: 'number',
+    getValue: (meta) => (meta.year ? String(meta.year) : undefined),
+  },
+  {
+    key: 'institution',
+    name: 'Author Affiliation',
+    type: 'text',
+    getValue: (meta) => meta.authorInstitution,
+  },
+  {
+    key: 'email',
+    name: 'Author Email',
+    type: 'text',
+    getValue: (meta) => meta.authorEmail,
+  },
+  {
+    key: 'orcid',
+    name: 'Author ORCID',
+    type: 'text',
+    getValue: (meta) => meta.authorOrcid,
+  },
+  {
+    key: 'license',
+    name: 'License',
+    type: 'text',
+    getValue: (meta) => meta.license,
+  },
+  {
+    key: 'pmcid',
+    name: 'PMCID',
+    type: 'text',
+    getValue: (meta) => meta.pmcid,
+  },
+];

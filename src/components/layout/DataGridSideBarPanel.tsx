@@ -76,11 +76,13 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
 
       const newCols: GridColumn[] = parsed.headers.map((h, i) => {
         const lower = h.toLowerCase();
+        const isDoi = lower.includes('doi');
         return {
           id: `col_${i}_${h.replace(/[^a-zA-Z0-9]/g, '_')}`,
           name: h,
-          type: lower.includes('doi') ? 'doi' : 'text',
-          isMetadata: lower.includes('doi') || lower.includes('title') || lower.includes('author'),
+          type: isDoi ? 'doi' : 'text',
+          isMetadata: isDoi || lower.includes('title') || lower.includes('author'),
+          isEssential: isDoi,
         };
       });
 
@@ -93,7 +95,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       });
 
       saveActiveGridState(
-        { title: file.name, columns: newCols, rows: newRows },
+        { title: file.name, filePath: file.path || file.name, columns: newCols, rows: newRows },
         { description: `Load ${file.name}` }
       );
       onOpenTab('data-grid', 'Data Grid');

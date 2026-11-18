@@ -13,6 +13,8 @@ import {
   ArrowRight,
   Columns,
   ClipboardPaste,
+  EyeOff,
+  Lock,
 } from 'lucide-react';
 import { GridColumn, GridRow } from './DataGridWorkspace';
 
@@ -48,6 +50,7 @@ interface GridCanvasContextMenuProps {
   onMoveColumnLeft?: (colId: string) => void;
   onMoveColumnRight?: (colId: string) => void;
   onDeleteColumn?: (colId: string) => void;
+  onToggleColumnVisibility?: (colId: string) => void;
   onOpenMergeColumnsModal?: () => void;
   // Cell actions
   onCopyCell?: (val: string) => void;
@@ -75,6 +78,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
   onMoveColumnLeft,
   onMoveColumnRight,
   onDeleteColumn,
+  onToggleColumnVisibility,
   onOpenMergeColumnsModal,
   onCopyCell,
   onPasteCell,
@@ -335,19 +339,48 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
               </>
             )}
 
-            {onDeleteColumn && (
+            {onToggleColumnVisibility && (
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
                 <button
                   onClick={() => {
                     onClose();
-                    onDeleteColumn(targetCol.id);
+                    onToggleColumnVisibility(targetCol.id);
                   }}
-                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left text-[#f87171]"
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
                 >
-                  <Trash2 className="w-3.5 h-3.5 mr-2" />
-                  <span>Delete Column</span>
+                  <EyeOff className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                  <span>Hide Column</span>
                 </button>
+              </>
+            )}
+
+            {onDeleteColumn && (
+              <>
+                <div className="h-[1px] bg-[#3c3c3c] my-1" />
+                {targetCol.isEssential || targetCol.type === 'doi' || targetCol.id === 'doi' ? (
+                  <div
+                    title="Essential column cannot be deleted. Clear table to remove."
+                    className="w-full flex items-center justify-between px-3 py-1.5 text-left text-[#666666] opacity-50 cursor-not-allowed select-none"
+                  >
+                    <div className="flex items-center">
+                      <Trash2 className="w-3.5 h-3.5 mr-2" />
+                      <span>Delete Column</span>
+                    </div>
+                    <Lock className="w-3 h-3 text-[#d29922]" />
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onDeleteColumn(targetCol.id);
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left text-[#f87171]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-2" />
+                    <span>Delete Column</span>
+                  </button>
+                )}
               </>
             )}
           </>

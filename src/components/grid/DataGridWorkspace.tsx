@@ -1,9 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { DataGridLaunchpad, ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
 import { parseCsvText } from '../../utils/csvGridParser';
-import { resolveDoiMetadata, getWorkspacePaperSuggestions } from '../../services/doiMetadataService';
-import { createWorkspaceFile } from '../../services/fileSystemService';
+import { resolveDoiMetadata, getWorkspacePaperSuggestions, BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
+import { createWorkspaceFile, notifyWorkspaceFileChanged } from '../../services/fileSystemService';
 import { 
   exportToBibTeX, 
   exportToRis, 
@@ -37,14 +37,19 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   onRefreshWorkspace: _onRefreshWorkspace,
 }) => {
   const [gridTitle, setGridTitle] = useState<string>(() => loadActiveGridState().title);
+  const [activeFilePath, setActiveFilePath] = useState<string | undefined>(() => loadActiveGridState().filePath);
   const [columns, setColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
   const [rows, setRows] = useState<GridRow[]>(() => loadActiveGridState().rows);
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(
+    () => loadActiveGridState().columnVisibility || {}
+  );
 
   const [paperSuggestions, setPaperSuggestions] = useState<Array<{ doi: string; title: string; authors?: string[] }>>([]);
   const [globalFilter, setGlobalFilter] = useState('');
 
   const isInternalUpdate = useRef(false);
   const isIncomingUpdate = useRef(false);
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Subscribe to external grid updates (e.g. from bottom panel or undo/redo)
   useEffect(() => {
@@ -52,8 +57,10 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       if (isInternalUpdate.current) return;
       isIncomingUpdate.current = true;
       setGridTitle(state.title);
+      if (state.filePath) setActiveFilePath(state.filePath);
       setColumns(state.columns);
       setRows(state.rows);
+      if (state.columnVisibility) setColumnVisibility(state.columnVisibility);
     });
     return unsubscribe;
   }, []);
@@ -65,12 +72,75 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       return;
     }
     isInternalUpdate.current = true;
-    saveActiveGridState({ title: gridTitle, columns, rows });
+    saveActiveGridState({
+      title: gridTitle,
+      filePath: activeFilePath,
+      columns,
+      rows,
+      columnVisibility,
+    });
     const timer = setTimeout(() => {
       isInternalUpdate.current = false;
     }, 50);
     return () => clearTimeout(timer);
-  }, [gridTitle, columns, rows]);
+  }, [gridTitle, activeFilePath, columns, rows, columnVisibility]);
+
+  // Debounced auto-save directly to workspace CSV file on disk (P1)
+  useEffect(() => {
+    if (!workspaceDirHandle || columns.length === 0) return;
+
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+
+    autoSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const csvContent = exportToCsv(columns, rows);
+        const targetPath =
+          activeFilePath || (gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`);
+        await createWorkspaceFile(workspaceDirHandle, targetPath, csvContent, {
+          overwrite: true,
+        });
+        notifyWorkspaceFileChanged({
+          action: 'write',
+          path: targetPath,
+          isDir: false,
+          source: 'editor',
+        });
+        _onRefreshWorkspace?.();
+      } catch (err) {
+        console.warn('Auto-save grid to disk failed:', err);
+      }
+    }, 800);
+
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [columns, rows, gridTitle, activeFilePath, workspaceDirHandle, _onRefreshWorkspace]);
+
+  // Listen to column visibility and metadata actions from header popover (P3, P4)
+  useEffect(() => {
+    const handleColumnAction = (e: Event) => {
+      const customEvent = e as CustomEvent<{
+        type: 'toggle_visibility' | 'show_all' | 'add_metadata_column';
+        colId?: string;
+        fieldKey?: string;
+      }>;
+      if (!customEvent.detail) return;
+      const { type, colId, fieldKey } = customEvent.detail;
+      if (type === 'toggle_visibility' && colId) {
+        handleToggleColumnVisibility(colId);
+      } else if (type === 'show_all') {
+        handleShowAllColumns();
+      } else if (type === 'add_metadata_column' && fieldKey) {
+        handleAddBibliographicColumn(fieldKey);
+      }
+    };
+    window.addEventListener('litsift-grid-column-action', handleColumnAction);
+    return () => window.removeEventListener('litsift-grid-column-action', handleColumnAction);
+  }, [columns, rows, workspaceDirHandle]);
 
   // Listen to global filter changes from the left sidebar
   useEffect(() => {
@@ -153,6 +223,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
           name: h,
           type: isDoi ? 'doi' : 'text',
           isMetadata,
+          isEssential: isDoi,
         };
       });
 
@@ -164,9 +235,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         return rowObj;
       });
 
+      const titleName = file.name.endsWith('.csv') ? file.name : `${file.name}.csv`;
       setColumns(newCols);
       setRows(newRows);
-      setGridTitle(file.name.endsWith('.csv') ? file.name : `${file.name}.csv`);
+      setGridTitle(titleName);
+      setActiveFilePath(titleName);
     } catch (err) {
       console.error('Failed to import CSV:', err);
     }
@@ -272,7 +345,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const handlePickCorpusFields = () => {
     const defaultCorpusCols: GridColumn[] = [
-      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
+      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true, isEssential: true },
       { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
       { id: 'author', name: 'Corresponding Author', type: 'text', isMetadata: true },
       { id: 'email', name: 'Author Email', type: 'text', isMetadata: true },
@@ -295,72 +368,75 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     setColumns((prev) => [...prev, newCol]);
   };
 
-  const handleUpdateCell = async (rowId: string, colId: string, value: string) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r))
-    );
+  const handleUpdateCell = useCallback(
+    async (rowId: string, colId: string, value: string) => {
+      setRows((prev) =>
+        prev.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r))
+      );
 
-    const targetCol = columns.find((c) => c.id === colId);
-    const isDoiCol =
-      targetCol?.type === 'doi' ||
-      targetCol?.id.toLowerCase().includes('doi') ||
-      targetCol?.name.toLowerCase().includes('doi');
+      const targetCol = columns.find((c) => c.id === colId);
+      const isDoiCol =
+        targetCol?.type === 'doi' ||
+        targetCol?.id.toLowerCase().includes('doi') ||
+        targetCol?.name.toLowerCase().includes('doi');
 
-    if (isDoiCol && value.includes('/') && value.trim().length > 5) {
-      const meta = await resolveDoiMetadata(value, workspaceDirHandle);
-      if (meta) {
-        setRows((prev) =>
-          prev.map((r) => {
-            if (r.id !== rowId) return r;
-            const updated = { ...r };
+      if (isDoiCol && value.includes('/') && value.trim().length > 5) {
+        const meta = await resolveDoiMetadata(value, workspaceDirHandle);
+        if (meta) {
+          setRows((prev) =>
+            prev.map((r) => {
+              if (r.id !== rowId) return r;
+              const updated = { ...r };
 
-            columns.forEach((c) => {
-              const lowerName = c.name.toLowerCase();
-              const lowerId = c.id.toLowerCase();
+              columns.forEach((c) => {
+                const lowerName = c.name.toLowerCase();
+                const lowerId = c.id.toLowerCase();
 
-              if ((lowerName.includes('title') || lowerId.includes('title')) && meta.title && !updated[c.id]) {
-                updated[c.id] = meta.title;
-              }
-              if (
-                (lowerName.includes('corresponding author') || lowerName === 'author' || lowerId.includes('author')) &&
-                !lowerName.includes('email') &&
-                !lowerName.includes('institution') &&
-                !lowerName.includes('orcid') &&
-                meta.correspondingAuthor &&
-                !updated[c.id]
-              ) {
-                updated[c.id] = meta.correspondingAuthor;
-              }
-              if ((lowerName.includes('email') || lowerId.includes('email')) && meta.authorEmail && !updated[c.id]) {
-                updated[c.id] = meta.authorEmail;
-              }
-              if (
-                (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution')) &&
-                meta.authorInstitution &&
-                !updated[c.id]
-              ) {
-                updated[c.id] = meta.authorInstitution;
-              }
-              if ((lowerName.includes('orcid') || lowerId.includes('orcid')) && meta.authorOrcid && !updated[c.id]) {
-                updated[c.id] = meta.authorOrcid;
-              }
-              if ((lowerName.includes('year') || lowerId.includes('year')) && meta.year && !updated[c.id]) {
-                updated[c.id] = String(meta.year);
-              }
-              if ((lowerName.includes('journal') || lowerId.includes('journal')) && meta.journal && !updated[c.id]) {
-                updated[c.id] = meta.journal;
-              }
-              if ((lowerName.includes('license') || lowerId.includes('license')) && meta.license && !updated[c.id]) {
-                updated[c.id] = meta.license;
-              }
-            });
+                if ((lowerName.includes('title') || lowerId.includes('title')) && meta.title && !updated[c.id]) {
+                  updated[c.id] = meta.title;
+                }
+                if (
+                  (lowerName.includes('corresponding author') || lowerName === 'author' || lowerId.includes('author')) &&
+                  !lowerName.includes('email') &&
+                  !lowerName.includes('institution') &&
+                  !lowerName.includes('orcid') &&
+                  meta.correspondingAuthor &&
+                  !updated[c.id]
+                ) {
+                  updated[c.id] = meta.correspondingAuthor;
+                }
+                if ((lowerName.includes('email') || lowerId.includes('email')) && meta.authorEmail && !updated[c.id]) {
+                  updated[c.id] = meta.authorEmail;
+                }
+                if (
+                  (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution')) &&
+                  meta.authorInstitution &&
+                  !updated[c.id]
+                ) {
+                  updated[c.id] = meta.authorInstitution;
+                }
+                if ((lowerName.includes('orcid') || lowerId.includes('orcid')) && meta.authorOrcid && !updated[c.id]) {
+                  updated[c.id] = meta.authorOrcid;
+                }
+                if ((lowerName.includes('year') || lowerId.includes('year')) && meta.year && !updated[c.id]) {
+                  updated[c.id] = String(meta.year);
+                }
+                if ((lowerName.includes('journal') || lowerId.includes('journal')) && meta.journal && !updated[c.id]) {
+                  updated[c.id] = meta.journal;
+                }
+                if ((lowerName.includes('license') || lowerId.includes('license')) && meta.license && !updated[c.id]) {
+                  updated[c.id] = meta.license;
+                }
+              });
 
-            return updated;
-          })
-        );
+              return updated;
+            })
+          );
+        }
       }
-    }
-  };
+    },
+    [columns, workspaceDirHandle]
+  );
 
   const handleAddRow = () => {
     const newRow: GridRow = { id: `row_${Date.now()}` };
@@ -399,7 +475,70 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   };
 
   const handleDeleteColumn = (colId: string) => {
+    const targetCol = columns.find((c) => c.id === colId);
+    if (targetCol?.isEssential || targetCol?.type === 'doi' || targetCol?.id === 'doi') {
+      console.warn(`Prevented deletion of essential column: ${colId}`);
+      return;
+    }
     setColumns((prev) => prev.filter((c) => c.id !== colId));
+  };
+
+  const handleToggleColumnVisibility = (colId: string) => {
+    setColumnVisibility((prev) => {
+      const isCurrentlyVisible = prev[colId] !== false;
+      return { ...prev, [colId]: !isCurrentlyVisible };
+    });
+  };
+
+  const handleShowAllColumns = () => {
+    setColumnVisibility({});
+  };
+
+  const handleAddBibliographicColumn = async (fieldKey: string) => {
+    const fieldDef = BIBLIOGRAPHIC_FIELDS.find((f) => f.key === fieldKey);
+    if (!fieldDef) return;
+
+    // Check if column already exists
+    const existing = columns.find(
+      (c) => c.id === fieldDef.key || c.name.toLowerCase() === fieldDef.name.toLowerCase()
+    );
+    if (existing) {
+      setColumnVisibility((prev) => ({ ...prev, [existing.id]: true }));
+      return;
+    }
+
+    const newCol: GridColumn = {
+      id: fieldDef.key,
+      name: fieldDef.name,
+      type: fieldDef.type,
+      isMetadata: true,
+    };
+
+    setColumns((prev) => [...prev, newCol]);
+    setColumnVisibility((prev) => ({ ...prev, [newCol.id]: true }));
+
+    // Backfill rows asynchronously if they have DOIs
+    const doiCol = columns.find(
+      (c) => c.type === 'doi' || c.id === 'doi' || c.name.toLowerCase().includes('doi')
+    );
+    if (doiCol) {
+      const updatedRows = await Promise.all(
+        rows.map(async (row) => {
+          const rawDoi = row[doiCol.id];
+          if (rawDoi && typeof rawDoi === 'string' && rawDoi.includes('/')) {
+            const meta = await resolveDoiMetadata(rawDoi, workspaceDirHandle);
+            if (meta) {
+              const val = fieldDef.getValue(meta);
+              if (val !== undefined && !row[newCol.id]) {
+                return { ...row, [newCol.id]: val };
+              }
+            }
+          }
+          return row;
+        })
+      );
+      setRows(updatedRows);
+    }
   };
 
   const handleRenameColumn = (colId: string, newName: string) => {
@@ -490,6 +629,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       setColumns([]);
       setRows([]);
       setGridTitle('Untitled Grid.csv');
+      setActiveFilePath(undefined);
+      setColumnVisibility({});
       try {
         localStorage.removeItem('litsift_active_grid');
       } catch {}
@@ -536,6 +677,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
           <DataGridTable
             columns={columns}
             rows={rows}
+            columnVisibility={columnVisibility}
+            onToggleColumnVisibility={handleToggleColumnVisibility}
             globalFilter={globalFilter}
             onGlobalFilterChange={setGlobalFilter}
             paperSuggestions={paperSuggestions}

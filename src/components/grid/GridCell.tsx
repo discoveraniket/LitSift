@@ -7,6 +7,8 @@ interface GridCellProps {
   rowId: string;
   colId: string;
   isDoi: boolean;
+  isExpanded?: boolean;
+  onFocusCell?: (colId: string) => void;
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
   diff?: { oldValue?: string; newValue: string };
   provenance?: ProvenanceAnchor;
@@ -57,6 +59,8 @@ export const GridCell: React.FC<GridCellProps> = ({
   rowId,
   colId,
   isDoi,
+  isExpanded,
+  onFocusCell,
   paperSuggestions,
   diff,
   provenance,
@@ -103,7 +107,11 @@ export const GridCell: React.FC<GridCellProps> = ({
     }, 400);
   };
 
-  const handleBlur = () => {
+  const handleBlur = (e: React.FocusEvent) => {
+    // If focus moves to another element inside this cell (e.g. DOI autocomplete), do not blur
+    if (e.currentTarget && e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) {
+      return;
+    }
     setIsFocused(false);
     commitValue(value);
   };
@@ -124,10 +132,20 @@ export const GridCell: React.FC<GridCellProps> = ({
   };
 
   const handleContainerClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (e.altKey && provenance) {
       e.preventDefault();
-      e.stopPropagation();
       provenanceService.dispatchNavigateToProvenance(provenance);
+      return;
+    }
+    onFocusCell?.(colId);
+    if (!isFocused) {
+      setIsFocused(true);
+      if (bulletItems) {
+        setTimeout(() => textareaRef.current?.focus(), 10);
+      } else {
+        inputRef.current?.focus();
+      }
     }
   };
 
@@ -144,9 +162,13 @@ export const GridCell: React.FC<GridCellProps> = ({
   return (
     <div
       onClick={handleContainerClick}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        onFocusCell?.(colId);
+      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative w-full h-full min-h-[28px] transition-colors ${
+      className={`relative w-full h-full min-h-[28px] select-text transition-colors flex items-stretch ${
         diff && !isFocused
           ? 'border-l-2 border-l-[#4ec9b0]/80 bg-[#4ec9b0]/[0.05]'
           : ''
@@ -189,9 +211,15 @@ export const GridCell: React.FC<GridCellProps> = ({
       {/* 1. Multiline / Bullet-separated view mode (renders clean, distinct bullet items) */}
       {bulletItems && !isFocused && (
         <div
-          onClick={() => {
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            onFocusCell?.(colId);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFocusCell?.(colId);
             setIsFocused(true);
-            setTimeout(() => textareaRef.current?.focus(), 20);
+            setTimeout(() => textareaRef.current?.focus(), 10);
           }}
           className="w-full min-h-[28px] px-2 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors"
           title={value}
@@ -209,11 +237,28 @@ export const GridCell: React.FC<GridCellProps> = ({
 
       {/* 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea) */}
       {bulletItems && isFocused && (
-        <div className="relative w-full h-full p-1">
+        <div 
+          className="relative w-full h-full p-1"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <textarea
             ref={textareaRef}
+            autoFocus
             value={value}
             rows={Math.max(2, Math.min(bulletItems.length, 6))}
+            onFocus={() => {
+              setIsFocused(true);
+              onFocusCell?.(colId);
+            }}
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              onFocusCell?.(colId);
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFocusCell?.(colId);
+            }}
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleTextareaKeyDown}
@@ -222,19 +267,41 @@ export const GridCell: React.FC<GridCellProps> = ({
         </div>
       )}
 
-      {/* 3. Standard single-line cell (view & edit) */}
+      {/* 3. Standard single-line / expanded cell (view & edit) */}
       {!bulletItems && (
-        <div className="relative w-full h-full flex items-center min-h-[28px]">
+        <div 
+          className={`relative w-full h-full flex items-center ${isExpanded ? 'min-h-[34px]' : 'min-h-[28px]'} select-text transition-all`}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            onFocusCell?.(colId);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFocusCell?.(colId);
+            inputRef.current?.focus();
+          }}
+        >
           <input
             ref={inputRef}
             type="text"
             value={value}
-            onFocus={() => setIsFocused(true)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFocusCell?.(colId);
+            }}
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              onFocusCell?.(colId);
+            }}
+            onFocus={() => {
+              setIsFocused(true);
+              onFocusCell?.(colId);
+            }}
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
             placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
-            className={`w-full h-full bg-transparent px-2 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] truncate`}
+            className={`w-full h-full min-h-[28px] bg-transparent px-2 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] select-text`}
             title={value}
           />
 

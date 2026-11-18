@@ -494,7 +494,10 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     <div className="flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans select-none overflow-hidden">
       {/* Table Canvas with MS Access style layout and true horizontal scrolling */}
       <div className="flex-1 overflow-auto relative">
-        <table className="min-w-max w-full border-collapse text-left text-xs table-fixed">
+        <table 
+          onClick={(e) => e.stopPropagation()}
+          className="min-w-max w-full border-collapse text-left text-xs table-fixed"
+        >
           <colgroup>
             <col style={{ width: 36, minWidth: 36, maxWidth: 36 }} />
             {columns.map((col) => (
@@ -679,6 +682,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                     return (
                       <td
                         key={col.id}
+                        onClick={(e) => e.stopPropagation()}
                         style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
                         className={`p-0 border-r border-[#2b2b2b] relative min-h-[28px] align-top ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''

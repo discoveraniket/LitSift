@@ -6,6 +6,7 @@ export interface GridColumn {
   name: string;
   type: 'text' | 'number' | 'select' | 'doi' | 'date';
   isMetadata?: boolean;
+  isEssential?: boolean;
 }
 
 export interface GridRow {
@@ -16,8 +17,10 @@ export interface GridRow {
 
 export interface ActiveGridState {
   title: string;
+  filePath?: string;
   columns: GridColumn[];
   rows: GridRow[];
+  columnVisibility?: Record<string, boolean>;
 }
 
 export const STORAGE_KEY = 'litsift_active_grid';
@@ -30,8 +33,10 @@ export function loadActiveGridState(): ActiveGridState {
       const parsed = JSON.parse(saved);
       return {
         title: parsed.title || 'Untitled Grid.csv',
+        filePath: parsed.filePath || undefined,
         columns: Array.isArray(parsed.columns) ? parsed.columns : [],
         rows: Array.isArray(parsed.rows) ? parsed.rows : [],
+        columnVisibility: parsed.columnVisibility || undefined,
       };
     }
   } catch (err) {

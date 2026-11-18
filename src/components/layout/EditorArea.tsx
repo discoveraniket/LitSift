@@ -24,6 +24,7 @@ import {
   Upload,
   Download,
   Save,
+  Columns3,
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
@@ -48,8 +49,9 @@ import {
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import { deletePaperWithCascade } from '../../services/fileSystemService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
-import { loadActiveGridState, saveActiveGridState, subscribeToGridState } from '../../services/gridStateService';
+import { loadActiveGridState, saveActiveGridState, subscribeToGridState, GridColumn } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
+import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { agentLogger } from '../../agent/telemetry/logger';
 
 import { type ActivePaperContext } from './BottomPanelDataGrid';
@@ -115,10 +117,22 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   );
 
   const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
+  const [gridColumns, setGridColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
+  const [gridColumnVisibility, setGridColumnVisibility] = useState<Record<string, boolean>>(
+    () => loadActiveGridState().columnVisibility || {}
+  );
+  const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
+
   useEffect(() => {
-    setGridTitle(loadActiveGridState().title);
+    const initialState = loadActiveGridState();
+    setGridTitle(initialState.title);
+    setGridColumns(initialState.columns);
+    setGridColumnVisibility(initialState.columnVisibility || {});
+
     return subscribeToGridState((state) => {
       setGridTitle(state.title);
+      setGridColumns(state.columns);
+      setGridColumnVisibility(state.columnVisibility || {});
     });
   }, []);
 
@@ -552,6 +566,52 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {/* Undo / Redo controls when viewing Data Grid */}
           {isDataGridActive && (
             <GridHistoryControls className="mr-1" />
+          )}
+
+          {/* Columns & Visibility Popover when viewing Data Grid (P4 & P3) */}
+          {isDataGridActive && gridColumns.length > 0 && (
+            <div className="relative mr-1">
+              <button
+                onClick={() => setIsColumnsMenuOpen((prev) => !prev)}
+                title="Hidden Columns & Metadata"
+                className={`p-1 rounded transition-colors cursor-pointer ${
+                  isColumnsMenuOpen
+                    ? 'text-white bg-[#383838]'
+                    : 'text-[#858585] hover:text-white hover:bg-[#333333]'
+                }`}
+              >
+                <Columns3 className="w-3.5 h-3.5" />
+              </button>
+
+              {isColumnsMenuOpen && (
+                <ColumnVisibilityPopover
+                  columns={gridColumns}
+                  columnVisibility={gridColumnVisibility}
+                  onToggleColumnVisibility={(colId) => {
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-column-action', {
+                        detail: { type: 'toggle_visibility', colId },
+                      })
+                    );
+                  }}
+                  onShowAllColumns={() => {
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-column-action', {
+                        detail: { type: 'show_all' },
+                      })
+                    );
+                  }}
+                  onAddBibliographicColumn={(fieldKey) => {
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-column-action', {
+                        detail: { type: 'add_metadata_column', fieldKey },
+                      })
+                    );
+                  }}
+                  onClose={() => setIsColumnsMenuOpen(false)}
+                />
+              )}
+            </div>
           )}
 
           <button 
