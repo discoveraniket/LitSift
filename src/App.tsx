@@ -98,7 +98,6 @@ export const App: React.FC = () => {
           onClose={() => layout.setIsBottomPanelOpen(false)}
           activePaperContext={tabs.activePaperContext}
           workspaceDirHandle={workspace.workspaceFolder?.handle}
-          onOpenFullGrid={() => layout.handleSelectActivityItem('data-grid')}
           activeTab={layout.bottomPanelTab}
           onTabChange={layout.setBottomPanelTab}
           onResizeStart={(e) => {
@@ -110,7 +109,10 @@ export const App: React.FC = () => {
       )}
 
       {/* 5. STATUS BAR */}
-      <StatusBar />
+      <StatusBar 
+        folderName={workspace.workspaceFolder?.name}
+        workspaceDirHandle={workspace.workspaceFolder?.handle}
+      />
 
       {/* 6. OPEN / CREATE FOLDER MODAL DIALOG */}
       <FolderModal

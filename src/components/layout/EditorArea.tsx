@@ -49,6 +49,7 @@ import {
 } from '../../utils/sessionManager';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import { deletePaperWithCascade } from '../../services/fileSystemService';
+import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import { loadActiveGridState, saveActiveGridState, subscribeToGridState, GridColumn } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
@@ -1035,7 +1036,23 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
       {!isWelcomeActive && !isSearchActive && !isSettingsActive && !isDataGridActive && activeTab && !isPaperDoc && (
         <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
-          <span className="hover:text-white cursor-pointer">workspace</span>
+          <span 
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent('litsift-workbench-navigate', { detail: { target: 'papers_sidebar' } })
+              );
+              if (workspaceDirHandle?.name) {
+                revealInSystemExplorer({
+                  folderName: workspaceDirHandle.name,
+                  relativePath: activeTab.path || activeTab.title,
+                });
+              }
+            }}
+            className="hover:text-white hover:underline cursor-pointer transition-colors"
+            title="Reveal workspace folder in Explorer"
+          >
+            workspace
+          </span>
           <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
           <span className="text-[#cccccc] font-medium">{activeTab.title}</span>
         </div>

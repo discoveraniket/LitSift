@@ -27,13 +27,11 @@ export interface ActivePaperContext {
 interface BottomPanelDataGridProps {
   paperContext?: ActivePaperContext | null;
   workspaceDirHandle?: FileSystemDirectoryHandle;
-  onOpenFullGrid?: () => void;
 }
 
 export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   paperContext,
   workspaceDirHandle,
-  onOpenFullGrid: _onOpenFullGrid,
 }) => {
   const [gridState, setGridState] = useState<ActiveGridState>(() => loadActiveGridState());
 

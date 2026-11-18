@@ -602,14 +602,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         return 'Paper Search';
       case 'data-grid':
         return workspaceFolder ? workspaceFolder.name : 'Tables';
-      case 'search':
-        return 'Search';
-      case 'source-control':
-        return 'Source Control';
-      case 'run-debug':
-        return 'Run and Debug';
-      case 'extensions':
-        return 'Extensions';
       default:
         return 'Side Bar';
     }
@@ -1049,44 +1041,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             onOpenFile={onOpenFile}
             onRefreshFolder={onRefreshFolder}
           />
-        )}
-
-        {/* Search View */}
-        {activeView === 'search' && (
-          <div className="p-3 space-y-2 overflow-y-auto flex-1">
-            <input 
-              type="text" 
-              placeholder="Search files..." 
-              className="w-full bg-[#252526] border border-[#3c3c3c] focus:border-[#007acc] rounded px-2 py-1 text-xs text-[#cccccc] focus:outline-none"
-            />
-            <div className="text-[11px] text-[#858585] pt-2">No results.</div>
-          </div>
-        )}
-
-        {/* Source Control View */}
-        {activeView === 'source-control' && (
-          <div className="p-3 text-[11px] text-[#858585] overflow-y-auto flex-1">
-            No source control providers registered.
-          </div>
-        )}
-
-        {/* Run and Debug View */}
-        {activeView === 'run-debug' && (
-          <div className="p-3 text-[11px] text-[#858585] overflow-y-auto flex-1">
-            No debug configurations registered.
-          </div>
-        )}
-
-        {/* Extensions View */}
-        {activeView === 'extensions' && (
-          <div className="p-3 space-y-2 overflow-y-auto flex-1">
-            <input 
-              type="text" 
-              placeholder="Search Extensions in Marketplace..." 
-              className="w-full bg-[#252526] border border-[#3c3c3c] focus:border-[#007acc] rounded px-2 py-1 text-xs text-[#cccccc] focus:outline-none"
-            />
-            <div className="text-[11px] text-[#858585] pt-2">No extensions installed.</div>
-          </div>
         )}
       </div>
 

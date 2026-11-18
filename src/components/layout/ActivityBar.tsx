@@ -2,12 +2,8 @@ import React from 'react';
 import { 
   Menu,
   Files, 
-  FileSearch,
-  Table2,
-  Search, 
-  GitFork, 
-  Play,
-  Boxes, 
+  FileSearch, 
+  Table2, 
   User, 
   Settings 
 } from 'lucide-react';
@@ -28,10 +24,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     { id: 'explorer', label: 'Explorer (Ctrl+Shift+E)', icon: <Files className="w-5 h-5" /> },
     { id: 'paper-search', label: 'Paper Search (Open Access)', icon: <FileSearch className="w-5 h-5" /> },
     { id: 'data-grid', label: 'Data Grid (Experimental Matrix)', icon: <Table2 className="w-5 h-5" /> },
-    { id: 'search', label: 'Search in Workspace (Ctrl+Shift+F)', icon: <Search className="w-5 h-5" /> },
-    { id: 'source-control', label: 'Source Control (Ctrl+Shift+G)', icon: <GitFork className="w-5 h-5" /> },
-    { id: 'run-debug', label: 'Run and Debug (Ctrl+Shift+D)', icon: <Play className="w-5 h-5" /> },
-    { id: 'extensions', label: 'Extensions (Ctrl+Shift+X)', icon: <Boxes className="w-5 h-5" /> },
   ];
 
   return (

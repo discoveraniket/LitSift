@@ -22,7 +22,6 @@ interface BottomPanelProps {
   onToggleMaximize: () => void;
   activePaperContext?: ActivePaperContext | null;
   workspaceDirHandle?: FileSystemDirectoryHandle;
-  onOpenFullGrid?: () => void;
   activeTab?: 'output' | 'grid';
   onTabChange?: (tab: 'output' | 'grid') => void;
 }
@@ -35,7 +34,6 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   onToggleMaximize,
   activePaperContext,
   workspaceDirHandle,
-  onOpenFullGrid,
   activeTab: propActiveTab,
   onTabChange,
 }) => {
@@ -280,7 +278,6 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             <BottomPanelDataGrid
               paperContext={activePaperContext}
               workspaceDirHandle={workspaceDirHandle}
-              onOpenFullGrid={onOpenFullGrid}
             />
           ) : (
             <AgentTelemetryConsole filterLevel={filterLevel} />

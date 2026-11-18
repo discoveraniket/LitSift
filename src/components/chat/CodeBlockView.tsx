@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Terminal, AtSign, Copy, Check } from 'lucide-react';
+import { AtSign, Copy, Check } from 'lucide-react';
 
 interface CodeBlockViewProps {
   language?: string;
@@ -20,39 +20,40 @@ export const CodeBlockView: React.FC<CodeBlockViewProps> = ({
 
   return (
     <div className="my-2.5 rounded-lg bg-[#141414] border border-[#262626] overflow-hidden text-xs">
-      {/* Top Utility Bar (Language tag on left, Terminal + @ + Copy on right) */}
+      {/* Top Utility Bar (Language tag on left, Reference (@) + Copy on right) */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-[#181818] border-b border-[#242424] text-[11px] text-[#858585] select-none">
         <span className="font-mono text-[#888888] lowercase">
           {language || 'code'}
         </span>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1.5">
+          {/* Reference in Context (@) button - styled clearly for visibility */}
           <button
             type="button"
-            title="Run in Terminal"
-            className="hover:text-white transition-colors cursor-pointer p-0.5"
+            title="Reference in Context (@) - will be wired in next phase"
+            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10.5px] font-mono text-[#38bdf8] bg-[#222222] hover:bg-[#2c2c2c] border border-[#383838] hover:border-[#58a6ff] hover:text-white transition-all cursor-pointer"
           >
-            <Terminal className="w-3.5 h-3.5" />
+            <AtSign className="w-3 h-3 text-[#38bdf8]" />
+            <span>Reference</span>
           </button>
 
-          <button
-            type="button"
-            title="Reference in Context (@)"
-            className="hover:text-white transition-colors cursor-pointer p-0.5"
-          >
-            <AtSign className="w-3.5 h-3.5" />
-          </button>
-
+          {/* Copy button */}
           <button
             type="button"
             onClick={handleCopy}
             title={copied ? 'Copied!' : 'Copy Code'}
-            className="hover:text-white transition-colors cursor-pointer p-0.5"
+            className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans text-[#cccccc] hover:text-white bg-[#222222] hover:bg-[#2c2c2c] border border-[#383838] transition-all cursor-pointer"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-green-400" />
+              <>
+                <Check className="w-3 h-3 text-emerald-400" />
+                <span className="text-emerald-400">Copied</span>
+              </>
             ) : (
-              <Copy className="w-3.5 h-3.5" />
+              <>
+                <Copy className="w-3 h-3 text-[#888888]" />
+                <span>Copy</span>
+              </>
             )}
           </button>
         </div>

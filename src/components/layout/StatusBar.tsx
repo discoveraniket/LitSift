@@ -1,78 +1,182 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  GitBranch, 
-  RefreshCw, 
-  AlertTriangle, 
-  XCircle, 
-  Bell,
-  Layout
+  Folder, 
+  Target, 
+  Cpu, 
+  Sparkles, 
+  CheckCircle2, 
+  CircleDot
 } from 'lucide-react';
+import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
+import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
+import { MODEL_CONFIG_CHANGE_EVENT, getAllAvailableModels } from '../../services/modelConfigService';
 
-export const StatusBar: React.FC = () => {
+interface StatusBarProps {
+  folderName?: string;
+  workspaceDirHandle?: FileSystemDirectoryHandle;
+}
+
+export const StatusBar: React.FC<StatusBarProps> = ({
+  folderName,
+  workspaceDirHandle,
+}) => {
+  const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
+  const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
+  const [activeModel, setActiveModel] = useState<string>(() => {
+    const modelId = localStorage.getItem('litsift_selected_model') || 'gemini-3.1-flash-lite';
+    const match = getAllAvailableModels().find((m) => m.id === modelId);
+    return match?.name || modelId;
+  });
+
+  // Probe PyMuPDF4LLM local companion helper
+  useEffect(() => {
+    let isMounted = true;
+    const probeHelper = async () => {
+      try {
+        const online = await checkHelperStatus(500);
+        if (isMounted) setIsHelperOnline(online);
+      } catch {
+        if (isMounted) setIsHelperOnline(false);
+      }
+    };
+
+    probeHelper();
+    const interval = setInterval(probeHelper, 12000);
+    window.addEventListener('focus', probeHelper);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', probeHelper);
+    };
+  }, []);
+
+  // Sync active extraction target from workspace manifest
+  useEffect(() => {
+    let isMounted = true;
+    const loadTarget = async () => {
+      if (!workspaceDirHandle) {
+        if (isMounted) setExtractionTarget(null);
+        return;
+      }
+      try {
+        const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+        if (isMounted) {
+          setExtractionTarget(manifest.activeExtractionTarget || null);
+        }
+      } catch {
+        if (isMounted) setExtractionTarget(null);
+      }
+    };
+
+    loadTarget();
+    window.addEventListener('litsift-workspace-file-changed', loadTarget);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('litsift-workspace-file-changed', loadTarget);
+    };
+  }, [workspaceDirHandle]);
+
+  // Sync active model provider configuration
+  useEffect(() => {
+    const handleModelChange = () => {
+      const modelId = localStorage.getItem('litsift_selected_model') || 'gemini-3.1-flash-lite';
+      const match = getAllAvailableModels().find((m) => m.id === modelId);
+      setActiveModel(match?.name || modelId);
+    };
+
+    window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
+    window.addEventListener('litsift_switch_model', handleModelChange);
+    return () => {
+      window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
+      window.removeEventListener('litsift_switch_model', handleModelChange);
+    };
+  }, []);
+
   return (
-    <footer className="h-[22px] bg-[#181818] border-t border-[#2b2b2b] text-[#cccccc] flex items-center justify-between px-2 text-[11px] select-none flex-shrink-0 z-30 font-sans">
-      {/* Left side items */}
-      <div className="flex items-center space-x-1.5 h-full">
-        {/* Remote Indicator (vscode.dev >< Web badge) */}
-        <button 
-          title="Open Remote Window (LitSift2 Web)"
-          className="h-full px-2 hover:bg-[#2a2d2e] flex items-center space-x-1.5 transition-colors cursor-pointer text-[#cccccc] hover:text-white font-medium -ml-2"
+    <footer className="h-[22px] bg-[#181818] border-t border-[#2b2b2b] text-[#858585] flex items-center justify-between px-3 text-[11px] select-none flex-shrink-0 z-30 font-sans">
+      {/* Left: LitSift Workspace & Target Telemetry */}
+      <div className="flex items-center space-x-3 h-full">
+        {/* Workspace Folder Name */}
+        <div 
+          className="flex items-center space-x-1.5 text-[#cccccc] hover:text-white transition-colors cursor-pointer"
+          title={folderName ? `Workspace Folder: ${folderName}` : 'No Workspace Folder Open'}
+          onClick={() => {
+            window.dispatchEvent(
+              new CustomEvent('litsift-workbench-navigate', { detail: { target: 'papers_sidebar' } })
+            );
+          }}
         >
-          {/* Iconic VS Code Remote >< bracket icon */}
-          <svg className="w-3.5 h-3.5 flex-shrink-0 text-[#38bdf8]" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M4.7 3.3L1.4 6.6a2 2 0 0 0 0 2.8l3.3 3.3.7-.7-3.3-3.3a1 1 0 0 1 0-1.4l3.3-3.3-.7-.7zm6.6 0l-.7.7 3.3 3.3a1 1 0 0 1 0 1.4l-3.3 3.3.7.7 3.3-3.3a2 2 0 0 0 0-2.8l-3.3-3.3z"/>
-          </svg>
-          <span className="text-[11px]">Web</span>
-        </button>
+          <Folder className="w-3 h-3 text-[#38bdf8]" />
+          <span className="font-medium truncate max-w-[200px]">
+            {folderName || 'No Folder Open'}
+          </span>
+        </div>
 
-        {/* Git Branch */}
-        <button className="flex items-center space-x-1 hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors">
-          <GitBranch className="w-3 h-3 text-[#858585]" />
-          <span>main</span>
-        </button>
-
-        {/* Sync Status */}
-        <button className="flex items-center space-x-1 hover:bg-[#2a2d2e] hover:text-white px-1 py-0.5 rounded transition-colors" title="Synchronize Changes">
-          <RefreshCw className="w-2.5 h-2.5 text-[#858585]" />
-        </button>
-
-        {/* Problems Diagnostics */}
-        <button className="flex items-center space-x-1 hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors" title="No Problems">
-          <XCircle className="w-3 h-3 text-[#858585]" />
-          <span>0</span>
-          <AlertTriangle className="w-3 h-3 text-[#858585] ml-1" />
-          <span>0</span>
-        </button>
+        {/* Active Extraction Target */}
+        {extractionTarget && (
+          <div 
+            className="flex items-center space-x-1 text-[#4ec9b0] hover:text-[#5eead4] transition-colors cursor-pointer"
+            title={`Active Extraction Target: ${extractionTarget}`}
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent('litsift-workbench-navigate', { detail: { target: 'bottom_data_grid' } })
+              );
+            }}
+          >
+            <Target className="w-3 h-3" />
+            <span className="font-mono text-[10.5px] truncate max-w-[180px]">
+              {extractionTarget}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Right side items */}
-      <div className="flex items-center space-x-2">
-        <span className="hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors cursor-pointer text-[#858585] hover:text-[#cccccc]">
-          Ln 1, Col 1
-        </span>
+      {/* Right: Companion Helper & Active AI Model */}
+      <div className="flex items-center space-x-3 h-full">
+        {/* Local PDF Companion Helper Status */}
+        <div 
+          onClick={() => {
+            if (!isHelperOnline) {
+              launchHelper();
+            }
+          }}
+          className={`flex items-center space-x-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+            isHelperOnline
+              ? 'text-emerald-400 hover:bg-[#222222]'
+              : 'text-[#888888] hover:text-amber-400 hover:bg-[#222222]'
+          }`}
+          title={
+            isHelperOnline
+              ? 'PyMuPDF4LLM Companion Helper: Connected (127.0.0.1:8765)'
+              : 'PyMuPDF4LLM Helper: Standby (Click to 1-Click Launch)'
+          }
+        >
+          {isHelperOnline ? (
+            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+          ) : (
+            <CircleDot className="w-3 h-3 text-amber-500/70" />
+          )}
+          <span className="text-[10.5px]">
+            {isHelperOnline ? 'Helper Online' : 'Helper Standby'}
+          </span>
+        </div>
 
-        <span className="hidden md:inline hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors cursor-pointer text-[#858585] hover:text-[#cccccc]">
-          Spaces: 2
-        </span>
-
-        <span className="hidden md:inline hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors cursor-pointer text-[#858585] hover:text-[#cccccc]">
-          UTF-8
-        </span>
-
-        <span className="hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors cursor-pointer text-[#858585] hover:text-[#cccccc]">
-          TypeScript JSX
-        </span>
-
-        {/* Layout indicator */}
-        <button className="flex items-center space-x-1 hover:bg-[#2a2d2e] hover:text-white px-1.5 py-0.5 rounded transition-colors text-[#858585]" title="Select Keyboard Layout">
-          <Layout className="w-3 h-3" />
-          <span>Layout: us</span>
-        </button>
-
-        {/* Notifications */}
-        <button className="hover:bg-[#2a2d2e] hover:text-white p-1 rounded transition-colors text-[#858585]" title="Notifications">
-          <Bell className="w-3 h-3" />
-        </button>
+        {/* Active AI Model */}
+        <div 
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent('litsift_open_settings'));
+          }}
+          className="flex items-center space-x-1 text-[#858585] hover:text-[#cccccc] transition-colors cursor-pointer font-mono text-[10.5px]"
+          title={`Active Model: ${activeModel} (Click to configure)`}
+        >
+          {activeModel.includes('gemini') ? (
+            <Sparkles className="w-3 h-3 text-[#58a6ff]" />
+          ) : (
+            <Cpu className="w-3 h-3 text-[#e5c07b]" />
+          )}
+          <span className="truncate max-w-[160px]">{activeModel}</span>
+        </div>
       </div>
     </footer>
   );
