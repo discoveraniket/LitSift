@@ -12,14 +12,12 @@ import {
 import { 
   Plus, 
   Trash2, 
-  MoreHorizontal, 
   ArrowUp, 
   ArrowDown, 
   ArrowLeft, 
   ArrowRight, 
   Edit2,
   Filter,
-  GripVertical,
   Check,
   Columns,
   Pin,
@@ -29,7 +27,7 @@ import {
 } from 'lucide-react';
 import { GridColumn, GridRow } from './DataGridWorkspace';
 import { GridCell } from './GridCell';
-import { GridSelectionToolbar } from './GridSelectionToolbar';
+import { GridSelectionToolbar, ActiveCellInfo } from './GridSelectionToolbar';
 import { MergeColumnsModal } from './MergeColumnsModal';
 import { GridCanvasContextMenu, GridCanvasContextMenuPosition } from './GridCanvasContextMenu';
 import { useAgentDiff } from '../../hooks/useAgentDiff';
@@ -108,13 +106,119 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   // Grid canvas context menu state
   const [canvasContextMenuPos, setCanvasContextMenuPos] = useState<GridCanvasContextMenuPosition | null>(null);
 
-  // Keyboard shortcut: Escape clears selection
+  // Active Cell Inspector state (for Excel-style bottom inspector overlay)
+  const [activeCell, setActiveCell] = useState<ActiveCellInfo | null>(null);
+
+  // Column width & Row height resizing state (persisted across sessions)
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('litsift_grid_col_widths');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [rowHeights, setRowHeights] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('litsift_grid_row_heights');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleColResizeStart = useCallback((colId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startX = e.clientX;
+    const startWidth = columnWidths[colId] || 150;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const delta = moveEvent.clientX - startX;
+      const newWidth = Math.max(60, Math.min(800, startWidth + delta));
+      setColumnWidths((prev) => {
+        const next = { ...prev, [colId]: newWidth };
+        try {
+          localStorage.setItem('litsift_grid_col_widths', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }, [columnWidths]);
+
+  const handleRowResizeStart = useCallback((rowId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startY = e.clientY;
+    const startHeight = rowHeights[rowId] || 30;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const delta = moveEvent.clientY - startY;
+      const newHeight = Math.max(24, Math.min(400, startHeight + delta));
+      setRowHeights((prev) => {
+        const next = { ...prev, [rowId]: newHeight };
+        try {
+          localStorage.setItem('litsift_grid_row_heights', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }, [rowHeights]);
+
+  // Listen for reset dimensions event from page [...] menu
+  useEffect(() => {
+    const handleGridAction = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      if (customEvent.detail?.action === 'reset_dimensions') {
+        setColumnWidths({});
+        setRowHeights({});
+        try {
+          localStorage.removeItem('litsift_grid_col_widths');
+          localStorage.removeItem('litsift_grid_row_heights');
+        } catch {}
+      }
+    };
+    window.addEventListener('litsift-grid-action', handleGridAction);
+    return () => window.removeEventListener('litsift-grid-action', handleGridAction);
+  }, []);
+
+  const handleUpdateActiveCellValue = useCallback(
+    (rowId: string, colId: string, value: string) => {
+      setActiveCell((prev) =>
+        prev && prev.rowId === rowId && prev.colId === colId ? { ...prev, value } : prev
+      );
+      onUpdateCell(rowId, colId, value);
+    },
+    [onUpdateCell]
+  );
+
+  // Keyboard shortcut: Escape clears selection & active cell
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelectedRowIds(new Set());
         setSelectedColIds(new Set());
         setFocusedColId(null);
+        setActiveCell(null);
         setIsMergeModalOpen(false);
       }
     };
@@ -258,12 +362,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
             <div 
               onClick={meta.handleToggleSelectAllRows}
               title={isAllSelected ? "Deselect all rows" : "Select all rows"}
-              className="w-full h-full flex items-center justify-center cursor-pointer hover:text-white"
+              className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[#777777] hover:text-[#cccccc] transition-colors"
             >
               {isAllSelected ? (
                 <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
               ) : (
-                <span>#</span>
+                <span className="font-mono text-[11px]">#</span>
               )}
             </div>
           );
@@ -280,7 +384,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 meta.handleToggleSelectRow?.(info.row.original.id, e.shiftKey, e.ctrlKey || e.metaKey);
               }}
               title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
-              className={`flex items-center justify-center w-full h-[30px] font-mono text-[11px] select-none cursor-pointer transition-colors ${
+              className={`flex items-center justify-center w-full h-full font-mono text-[11px] select-none cursor-pointer transition-colors ${
                 isRowSelected 
                   ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
                   : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
@@ -308,97 +412,67 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const isColSelected = meta.selectedColIds?.has(col.id);
           const isPinned = meta.pinnedColIds?.has(col.id);
           const isRenaming = meta.renamingColId === col.id;
-          const isExpanded = meta.focusedColId === col.id || isColSelected;
 
           return (
-            <div className="w-full h-full p-1 flex items-center">
-              <div 
-                onClick={(e) => {
-                  if (isRenaming) return;
-                  meta.handleToggleSelectCol?.(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
-                }}
-                title={
-                  isColSelected
-                    ? `${col.name} (Selected. Click to deselect)`
-                    : `${col.name} (Click to select column, Shift/Ctrl for multi)`
-                }
-                className={`flex items-center justify-between w-full h-[26px] group/header px-2 rounded-md cursor-pointer transition-colors ${
-                  isColSelected
-                    ? 'bg-[#2a2d2e] text-white shadow-sm'
-                    : 'hover:bg-[#282828] text-[#cccccc] hover:text-white'
-                }`}
-              >
-                <div className="flex items-center space-x-1.5 overflow-hidden flex-1">
-                  <GripVertical className="w-3 h-3 text-[#555555] opacity-0 group-hover/header:opacity-100 cursor-grab flex-shrink-0 transition-opacity" />
-
-                  {isRenaming ? (
-                    <input
-                      type="text"
-                      value={meta.renameDraft}
-                      onChange={(e) => meta.setRenameDraft?.(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') meta.handleSaveRename?.(col.id);
-                        if (e.key === 'Escape') meta.setRenamingColId?.(null);
-                      }}
-                      onBlur={() => meta.handleSaveRename?.(col.id)}
-                      autoFocus
-                      onClick={(e) => e.stopPropagation()}
-                      className="bg-[#2a2a2a] text-xs text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
-                    />
-                  ) : (
-                    <span 
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        meta.handleStartRename?.(col);
-                      }}
-                      className={`font-medium text-xs leading-snug transition-all ${
-                        isExpanded ? 'whitespace-normal break-words' : 'truncate'
-                      }`} 
-                      title={`${col.name} (Double-click to rename, drag to reorder)`}
-                    >
-                      {col.name}
-                    </span>
-                  )}
-
-                  {isPinned && (
-                    <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
-                  )}
-
-                  {meta.diffState?.insertedColIds?.has(col.id) && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
-                  )}
-
-                  {isSorted === 'asc' && <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
-                  {isSorted === 'desc' && <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
-                  {filterVal && (
-                    <span title={`Filtered by: "${filterVal}"`} className="flex-shrink-0 flex items-center">
-                      <Filter className="w-3 h-3 text-[#4ec9b0]" />
-                    </span>
-                  )}
-                </div>
-                
-                <div className="relative flex-shrink-0 ml-1">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (meta.activeMenuColId === col.id) {
-                        meta.setActiveMenuColId?.(null);
-                        meta.setColMenuPos?.(null);
-                      } else {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        meta.setActiveMenuColId?.(col.id);
-                        meta.setColMenuPos?.({
-                          top: rect.bottom + 4,
-                          left: Math.max(10, Math.min(rect.right - 192, window.innerWidth - 204)),
-                        });
-                      }
+            <div 
+              onClick={(e) => {
+                if (isRenaming) return;
+                meta.handleToggleSelectCol?.(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
+              }}
+              title={
+                isColSelected
+                  ? `${col.name} (Selected. Click to deselect)`
+                  : `${col.name} (Click to select column, right-click for options)`
+              }
+              className={`flex items-center w-full h-[26px] px-1.5 group/header cursor-pointer transition-colors ${
+                isColSelected
+                  ? 'text-[#4ec9b0]'
+                  : 'hover:bg-[#252526] text-[#999999] hover:text-[#dddddd]'
+              }`}
+            >
+              <div className="flex items-center space-x-1 overflow-hidden w-full min-w-0">
+                {isRenaming ? (
+                  <input
+                    type="text"
+                    value={meta.renameDraft}
+                    onChange={(e) => meta.setRenameDraft?.(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') meta.handleSaveRename?.(col.id);
+                      if (e.key === 'Escape') meta.setRenamingColId?.(null);
                     }}
-                    className="opacity-0 group-hover/header:opacity-100 p-0.5 text-[#858585] hover:text-white rounded hover:bg-[#333333] transition-opacity cursor-pointer"
-                    title="Column options"
+                    onBlur={() => meta.handleSaveRename?.(col.id)}
+                    autoFocus
+                    onClick={(e) => e.stopPropagation()}
+                    className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
+                  />
+                ) : (
+                  <span 
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      meta.handleStartRename?.(col);
+                    }}
+                    className="font-medium text-[11px] leading-none text-left overflow-hidden whitespace-nowrap select-none" 
+                    title={`${col.name} (Double-click to rename, right-click for options)`}
                   >
-                    <MoreHorizontal className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    {col.name}
+                  </span>
+                )}
+
+                {isPinned && (
+                  <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
+                )}
+
+                {meta.diffState?.insertedColIds?.has(col.id) && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
+                )}
+
+                {isSorted === 'asc' && <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
+                {isSorted === 'desc' && <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
+                {filterVal && (
+                  <span title={`Filtered by: "${filterVal}"`} className="flex-shrink-0 flex items-center">
+                    <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -412,16 +486,16 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
             col.name.toLowerCase().includes('doi');
           const rowOriginal = info.row.original;
           const cellProvenance = (rowOriginal._provenance as any)?.[col.id];
-          const isExpanded = meta.focusedColId === col.id || meta.selectedColIds?.has(col.id);
 
           return (
             <GridCell
               initialValue={val}
               rowId={info.row.original.id}
               colId={col.id}
+              colName={col.name}
               isDoi={isDoi}
-              isExpanded={isExpanded}
               onFocusCell={meta.setFocusedColId}
+              onSelectCell={meta.setActiveCell}
               diff={meta.diffState?.updatedCells?.get(`${info.row.original.id}:${col.id}`)}
               paperSuggestions={meta.paperSuggestions}
               provenance={cellProvenance}
@@ -446,6 +520,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       globalFilter: globalFilter ?? '',
     },
     meta: {
+      activeCell,
+      setActiveCell,
       focusedColId,
       setFocusedColId,
       selectedColIds,
@@ -486,24 +562,23 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         setActiveMenuColId(null);
         if (renamingColId) setRenamingColId(null);
         setFocusedColId(null);
+        setActiveCell(null);
       }}
       className="h-full w-full flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans"
     >
       <div className="flex-1 overflow-auto">
         <table 
           onClick={(e) => e.stopPropagation()}
-          className="w-full border-collapse text-left border-spacing-0"
+          className="w-max min-w-full border-collapse text-left border-spacing-0 table-fixed"
         >
           <thead className="sticky top-0 z-20 bg-[#1f1f1f] border-b border-[#2b2b2b] shadow-sm">
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="h-8">
+              <tr key={headerGroup.id} className="h-[26px]">
                 {headerGroup.headers.map((header) => {
                   const isIndex = header.id === '__row_index__';
                   const isPinned = pinnedColIds.has(header.id);
                   const isDragTarget = dragOverColId === header.id && draggedColId !== header.id;
-                  const isExpanded = focusedColId === header.id || selectedColIds.has(header.id);
-                  const colWidth = isIndex ? 44 : (isExpanded ? 280 : 120);
-                  const colMinWidth = isIndex ? 44 : (isExpanded ? 260 : 100);
+                  const colWidth = isIndex ? 44 : (columnWidths[header.id] || 150);
 
                   // Compute left sticky offset: index is at left: 0 (44px wide). Pinned columns stack after index.
                   let stickyLeft: number | undefined = undefined;
@@ -513,8 +588,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     let currentOffset = 44;
                     for (const pId of Array.from(pinnedColIds)) {
                       if (pId === header.id) break;
-                      const isPrevExpanded = focusedColId === pId || selectedColIds.has(pId);
-                      currentOffset += isPrevExpanded ? 280 : 120;
+                      currentOffset += columnWidths[pId] || 150;
                     }
                     stickyLeft = currentOffset;
                   }
@@ -564,20 +638,29 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       }}
                       style={{ 
                         width: colWidth, 
-                        minWidth: colMinWidth,
+                        minWidth: colWidth,
+                        maxWidth: colWidth,
                         left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
                       }}
-                      className={`border-r border-[#2b2b2b] font-normal text-xs text-[#858585] p-0 select-none transition-[width,min-width] duration-150 ease-out ${
+                      className={`relative border-r border-[#2b2b2b] font-normal text-xs text-[#858585] p-0 select-none h-[26px] ${
                         isIndex 
                           ? 'text-center bg-[#1f1f1f] sticky z-30' 
                           : isPinned 
-                          ? 'bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]' 
-                          : 'bg-[#1f1f1f]'
+                          ? 'text-left bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]' 
+                          : 'text-left bg-[#1f1f1f]'
                       } ${isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#232323]' : ''} ${
                         draggedColId === header.id ? 'opacity-40' : ''
                       }`}
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
+                      {!isIndex && (
+                        <div
+                          onMouseDown={(e) => handleColResizeStart(header.id, e)}
+                          onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                          draggable={false}
+                          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize z-20"
+                        />
+                      )}
                     </th>
                   );
                 })}
@@ -585,13 +668,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 {onAddColumn && (
                   <th 
                     style={{ width: 40, minWidth: 40 }}
-                    className="border-r border-[#2b2b2b] p-0 text-center bg-[#1f1f1f] select-none"
+                    className="border-r border-[#2b2b2b] p-0 text-center bg-[#1f1f1f] select-none h-[26px]"
                   >
                     <button
                       type="button"
                       onClick={onAddColumn}
                       title="Add a new column"
-                      className="w-full h-full min-h-[32px] flex items-center justify-center text-[#6e7681] hover:text-[#38bdf8] hover:bg-[#252526] transition-colors cursor-pointer"
+                      className="w-full h-[26px] min-h-[26px] flex items-center justify-center text-[#6e7681] hover:text-[#38bdf8] hover:bg-[#252526] transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -604,6 +687,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           <tbody className="divide-y divide-[#242424]">
             {table.getRowModel().rows.map((row) => {
               const isRowSelected = selectedRowIds.has(row.original.id);
+              const rowHeight = rowHeights[row.original.id] || 30;
 
               return (
                 <tr 
@@ -617,7 +701,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       rowId: row.original.id,
                     });
                   }}
-                  className={`group min-h-[30px] transition-colors ${
+                  style={{ height: `${rowHeight}px` }}
+                  className={`group transition-colors ${
                     isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#232323]'
                   }`}
                 >
@@ -626,9 +711,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     const isPinned = pinnedColIds.has(cell.column.id);
                     const isColSelected = selectedColIds.has(cell.column.id);
                     const isInsertedRow = isIndex && diffState?.insertedRowIds.has(row.original.id);
-                    const isExpanded = focusedColId === cell.column.id || selectedColIds.has(cell.column.id);
-                    const colWidth = isIndex ? 44 : (isExpanded ? 280 : 120);
-                    const colMinWidth = isIndex ? 44 : (isExpanded ? 260 : 100);
+                    const colWidth = isIndex ? 44 : (columnWidths[cell.column.id] || 150);
 
                     let stickyLeft: number | undefined = undefined;
                     if (isIndex) {
@@ -637,8 +720,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       let currentOffset = 44;
                       for (const pId of Array.from(pinnedColIds)) {
                         if (pId === cell.column.id) break;
-                        const isPrevExpanded = focusedColId === pId || selectedColIds.has(pId);
-                        currentOffset += isPrevExpanded ? 280 : 120;
+                        currentOffset += columnWidths[pId] || 150;
                       }
                       stickyLeft = currentOffset;
                     }
@@ -646,18 +728,6 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     return (
                       <td
                         key={cell.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!isIndex) {
-                            setFocusedColId(cell.column.id);
-                          }
-                        }}
-                        onMouseDown={(e) => {
-                          if (!isIndex) {
-                            e.stopPropagation();
-                            setFocusedColId(cell.column.id);
-                          }
-                        }}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -681,10 +751,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                         }}
                         style={{
                           width: colWidth,
-                          minWidth: colMinWidth,
+                          minWidth: colWidth,
+                          maxWidth: colWidth,
+                          height: `${rowHeight}px`,
                           left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
                         }}
-                        className={`border-r border-[#242424] p-0 min-h-[30px] align-top select-text transition-[width,min-width] duration-150 ease-out ${
+                        className={`relative border-r border-[#242424] p-0 align-top select-text ${
                           isIndex 
                             ? 'sticky z-10 bg-[#1f1f1f]' 
                             : isPinned
@@ -695,6 +767,14 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                         }`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {isIndex && (
+                          <div
+                            onMouseDown={(e) => handleRowResizeStart(row.original.id, e)}
+                            onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                            draggable={false}
+                            className="absolute left-0 right-0 bottom-0 h-1.5 cursor-row-resize z-20"
+                          />
+                        )}
                       </td>
                     );
                   })}
@@ -723,6 +803,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         selectedRowIds={selectedRowIds}
         selectedColIds={selectedColIds}
         hasAgentDiff={hasAgentChanges}
+        activeCell={activeCell}
+        onUpdateActiveCellValue={handleUpdateActiveCellValue}
+        onClearActiveCell={() => setActiveCell(null)}
         onAcceptAgentDiff={acceptDiff}
         onRejectAgentDiff={rejectDiff}
         onSplitRow={
@@ -748,6 +831,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         onClearSelection={() => {
           setSelectedRowIds(new Set());
           setSelectedColIds(new Set());
+          setActiveCell(null);
           dismissDiff();
         }}
       />

@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Compass } from 'lucide-react';
 import { ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
+import type { ActiveCellInfo } from './GridSelectionToolbar';
 
 interface GridCellProps {
   initialValue: string;
   rowId: string;
   colId: string;
+  colName?: string;
   isDoi: boolean;
   isExpanded?: boolean;
   onFocusCell?: (colId: string) => void;
+  onSelectCell?: (cellInfo: ActiveCellInfo) => void;
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
   diff?: { oldValue?: string; newValue: string };
   provenance?: ProvenanceAnchor;
@@ -58,9 +61,11 @@ export const GridCell: React.FC<GridCellProps> = ({
   initialValue,
   rowId,
   colId,
+  colName,
   isDoi,
   isExpanded,
   onFocusCell,
+  onSelectCell,
   paperSuggestions,
   diff,
   provenance,
@@ -80,6 +85,19 @@ export const GridCell: React.FC<GridCellProps> = ({
     }
   }, [initialValue, isFocused]);
 
+  const notifyActiveCell = useCallback(
+    (currentVal: string) => {
+      onSelectCell?.({
+        rowId,
+        colId,
+        colName: colName || colId,
+        value: currentVal,
+        provenance,
+      });
+    },
+    [colId, colName, onSelectCell, provenance, rowId]
+  );
+
   const commitValue = useCallback(
     (valToCommit: string) => {
       if (debounceTimerRef.current) {
@@ -98,6 +116,7 @@ export const GridCell: React.FC<GridCellProps> = ({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const nextVal = e.target.value;
     setValue(nextVal);
+    notifyActiveCell(nextVal);
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -114,6 +133,12 @@ export const GridCell: React.FC<GridCellProps> = ({
     }
     setIsFocused(false);
     commitValue(value);
+  };
+
+  const handleFocus = () => {
+    setIsFocused(true);
+    onFocusCell?.(colId);
+    notifyActiveCell(value);
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -139,6 +164,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       return;
     }
     onFocusCell?.(colId);
+    notifyActiveCell(value);
     if (!isFocused) {
       setIsFocused(true);
       if (bulletItems) {
@@ -165,6 +191,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       onMouseDown={(e) => {
         e.stopPropagation();
         onFocusCell?.(colId);
+        notifyActiveCell(value);
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -178,7 +205,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       {isHovered && !isFocused && diff && (
         <div className="absolute left-1 bottom-[calc(100%+4px)] z-50 pointer-events-none whitespace-nowrap bg-[#181818] border border-[#3c3c3c] text-[#888888] px-2 py-0.5 text-[11px] rounded shadow-xl flex items-center space-x-1.5 animate-in fade-in duration-100 select-none">
           <span>Previous:</span>
-          <span className="text-[#4ec9b0] font-mono font-medium max-w-[200px] truncate">
+          <span className="text-[#4ec9b0] font-mono font-medium max-w-[200px] overflow-hidden whitespace-nowrap">
             {diff.oldValue ? `"${diff.oldValue}"` : '(empty)'}
           </span>
         </div>
@@ -214,22 +241,24 @@ export const GridCell: React.FC<GridCellProps> = ({
           onMouseDown={(e) => {
             e.stopPropagation();
             onFocusCell?.(colId);
+            notifyActiveCell(value);
           }}
           onClick={(e) => {
             e.stopPropagation();
             onFocusCell?.(colId);
+            notifyActiveCell(value);
             setIsFocused(true);
             setTimeout(() => textareaRef.current?.focus(), 10);
           }}
-          className="w-full min-h-[28px] px-2 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors"
+          className="w-full min-h-[28px] px-1.5 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors overflow-hidden"
           title={value}
         >
           {bulletItems.map((item, idx) => (
-            <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug">
+            <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug overflow-hidden whitespace-nowrap">
               <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
                 •
               </span>
-              <span className="break-words leading-tight">{item}</span>
+              <span className="leading-tight overflow-hidden whitespace-nowrap">{item}</span>
             </div>
           ))}
         </div>
@@ -247,22 +276,21 @@ export const GridCell: React.FC<GridCellProps> = ({
             autoFocus
             value={value}
             rows={Math.max(2, Math.min(bulletItems.length, 6))}
-            onFocus={() => {
-              setIsFocused(true);
-              onFocusCell?.(colId);
-            }}
+            onFocus={handleFocus}
             onMouseDown={(e) => {
               e.stopPropagation();
               onFocusCell?.(colId);
+              notifyActiveCell(value);
             }}
             onClick={(e) => {
               e.stopPropagation();
               onFocusCell?.(colId);
+              notifyActiveCell(value);
             }}
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleTextareaKeyDown}
-            className="w-full bg-[#252525] px-2 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
+            className="w-full bg-[#252525] px-1.5 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
           />
         </div>
       )}
@@ -270,14 +298,16 @@ export const GridCell: React.FC<GridCellProps> = ({
       {/* 3. Standard single-line / expanded cell (view & edit) */}
       {!bulletItems && (
         <div 
-          className={`relative w-full h-full flex items-center ${isExpanded ? 'min-h-[34px]' : 'min-h-[28px]'} select-text transition-all`}
+          className={`relative w-full h-full flex items-center ${isExpanded ? 'min-h-[34px]' : 'min-h-[28px]'} select-text transition-all overflow-hidden`}
           onMouseDown={(e) => {
             e.stopPropagation();
             onFocusCell?.(colId);
+            notifyActiveCell(value);
           }}
           onClick={(e) => {
             e.stopPropagation();
             onFocusCell?.(colId);
+            notifyActiveCell(value);
             inputRef.current?.focus();
           }}
         >
@@ -288,20 +318,19 @@ export const GridCell: React.FC<GridCellProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onFocusCell?.(colId);
+              notifyActiveCell(value);
             }}
             onMouseDown={(e) => {
               e.stopPropagation();
               onFocusCell?.(colId);
+              notifyActiveCell(value);
             }}
-            onFocus={() => {
-              setIsFocused(true);
-              onFocusCell?.(colId);
-            }}
+            onFocus={handleFocus}
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
             placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
-            className={`w-full h-full min-h-[28px] bg-transparent px-2 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] select-text`}
+            className={`w-full h-full min-h-[28px] bg-transparent px-1.5 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] select-text overflow-hidden whitespace-nowrap`}
             title={value}
           />
 

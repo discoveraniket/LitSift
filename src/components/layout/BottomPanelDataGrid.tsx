@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Plus, 
-  GripVertical, 
   Check 
 } from 'lucide-react';
 import { 
@@ -13,7 +12,7 @@ import {
   subscribeToGridState 
 } from '../../services/gridStateService';
 import { GridCell } from '../grid/GridCell';
-import { GridSelectionToolbar } from '../grid/GridSelectionToolbar';
+import { GridSelectionToolbar, type ActiveCellInfo } from '../grid/GridSelectionToolbar';
 import { MergeColumnsModal } from '../grid/MergeColumnsModal';
 import { useAgentDiff } from '../../hooks/useAgentDiff';
 import { resolveDoiMetadata } from '../../services/doiMetadataService';
@@ -47,6 +46,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   const [selectedColIds, setSelectedColIds] = useState<Set<string>>(new Set());
   const [lastSelectedRowIdx, setLastSelectedRowIdx] = useState<number | null>(null);
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [activeCell, setActiveCell] = useState<ActiveCellInfo | null>(null);
   const { diffState, hasAgentChanges, acceptDiff, rejectDiff, dismissDiff } = useAgentDiff();
 
   useEffect(() => {
@@ -258,20 +258,63 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   const [draggedColId, setDraggedColId] = useState<string | null>(null);
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
 
-  // Column width resizing state (default 160px per column)
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
+  // Column width and row height resizing state with persistent storage
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('litsift_grid_col_widths');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [rowHeights, setRowHeights] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('litsift_grid_row_heights');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Listen for reset dimensions event dispatched from EditorArea page [...] button
+  useEffect(() => {
+    const handleGridAction = (e: Event) => {
+      const customEvent = e as CustomEvent<{ action: string }>;
+      if (customEvent.detail?.action === 'reset_dimensions') {
+        setColumnWidths({});
+        setRowHeights({});
+        try {
+          localStorage.removeItem('litsift_grid_col_widths');
+          localStorage.removeItem('litsift_grid_row_heights');
+        } catch (err) {
+          console.error('Failed to clear grid dimensions from localStorage', err);
+        }
+      }
+    };
+    window.addEventListener('litsift-grid-action', handleGridAction);
+    return () => window.removeEventListener('litsift-grid-action', handleGridAction);
+  }, []);
 
   const handleResizeStart = useCallback((colId: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     const startX = e.clientX;
-    const startWidth = columnWidths[colId] || 160;
+    const startWidth = columnWidths[colId] || 150;
 
     const onMouseMove = (moveEvent: MouseEvent) => {
       const delta = moveEvent.clientX - startX;
       const newWidth = Math.max(90, startWidth + delta);
-      setColumnWidths((prev) => ({ ...prev, [colId]: newWidth }));
+      setColumnWidths((prev) => {
+        const next = { ...prev, [colId]: newWidth };
+        try {
+          localStorage.setItem('litsift_grid_col_widths', JSON.stringify(next));
+        } catch {
+          // ignore storage error
+        }
+        return next;
+      });
     };
 
     const onMouseUp = () => {
@@ -282,6 +325,36 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   }, [columnWidths]);
+
+  const handleRowResizeStart = useCallback((rowId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startY = e.clientY;
+    const startHeight = rowHeights[rowId] || 28;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const delta = moveEvent.clientY - startY;
+      const newHeight = Math.max(26, startHeight + delta);
+      setRowHeights((prev) => {
+        const next = { ...prev, [rowId]: newHeight };
+        try {
+          localStorage.setItem('litsift_grid_row_heights', JSON.stringify(next));
+        } catch {
+          // ignore storage error
+        }
+        return next;
+      });
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }, [rowHeights]);
 
   const handleReorderColumns = useCallback((fromIndex: number, toIndex: number) => {
     if (fromIndex === toIndex) return;
@@ -475,7 +548,13 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   const handleClearSelection = useCallback(() => {
     setSelectedRowIds(new Set());
     setSelectedColIds(new Set());
+    setActiveCell(null);
   }, []);
+
+  const handleUpdateActiveCellValue = useCallback((rId: string, cId: string, val: string) => {
+    setActiveCell((prev) => (prev && prev.rowId === rId && prev.colId === cId ? { ...prev, value: val } : prev));
+    handleUpdateCell(rId, cId, val);
+  }, [handleUpdateCell]);
 
   // Keyboard shortcut: Escape clears selection
   useEffect(() => {
@@ -483,6 +562,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
       if (e.key === 'Escape') {
         setSelectedRowIds(new Set());
         setSelectedColIds(new Set());
+        setActiveCell(null);
         setIsMergeModalOpen(false);
       }
     };
@@ -491,7 +571,10 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   }, []);
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans select-none overflow-hidden">
+    <div 
+      onClick={() => setActiveCell(null)}
+      className="flex flex-col h-full w-full bg-[#181818] text-[#cccccc] font-sans select-none overflow-hidden"
+    >
       {/* Table Canvas with MS Access style layout and true horizontal scrolling */}
       <div className="flex-1 overflow-auto relative">
         <table 
@@ -499,27 +582,27 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
           className="min-w-max w-full border-collapse text-left text-xs table-fixed"
         >
           <colgroup>
-            <col style={{ width: 36, minWidth: 36, maxWidth: 36 }} />
+            <col style={{ width: 44, minWidth: 44, maxWidth: 44 }} />
             {columns.map((col) => (
               <col
                 key={col.id}
                 style={{
-                  width: columnWidths[col.id] || 160,
-                  minWidth: columnWidths[col.id] || 160,
-                  maxWidth: columnWidths[col.id] || 160,
+                  width: columnWidths[col.id] || 150,
+                  minWidth: columnWidths[col.id] || 150,
+                  maxWidth: columnWidths[col.id] || 150,
                 }}
               />
             ))}
             <col style={{ width: 36, minWidth: 36, maxWidth: 36 }} />
             <col />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-[#222222] border-b border-[#2b2b2b]">
-            <tr className="h-[28px]">
+          <thead className="sticky top-0 z-10 bg-[#1f1f1f] border-b border-[#2b2b2b]">
+            <tr className="h-[26px]">
               <th 
                 onClick={handleToggleSelectAllRows}
                 title={selectedRowIds.size === filteredRows.length && filteredRows.length > 0 ? "Deselect all rows" : "Select all rows"}
-                className="w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-semibold text-[#888888] hover:text-white hover:bg-[#2a2a2a] border-r border-[#2b2b2b] text-center select-none cursor-pointer transition-colors"
-                style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+                className="w-[44px] min-w-[44px] max-w-[44px] px-1 text-[11px] font-semibold text-[#777777] hover:text-[#cccccc] hover:bg-[#252526] border-r border-[#2b2b2b] text-center select-none cursor-pointer transition-colors h-[26px]"
+                style={{ width: 44, minWidth: 44, maxWidth: 44 }}
               >
                 {filteredRows.length > 0 && selectedRowIds.size === filteredRows.length ? (
                   <Check className="w-3.5 h-3.5 mx-auto text-[#4ec9b0]" />
@@ -529,7 +612,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
               </th>
               {columns.map((col) => {
                 const isDragTarget = dragOverColId === col.id && draggedColId !== col.id;
-                const colWidth = columnWidths[col.id] || 160;
+                const colWidth = columnWidths[col.id] || 150;
                 const isColSelected = selectedColIds.has(col.id);
 
                 return (
@@ -572,10 +655,10 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                         ? `${col.name} (Selected. Click to deselect)`
                         : `${col.name} (Click to select, Shift/Ctrl for multi)`
                     }
-                    className={`relative px-2 py-0.5 h-[28px] text-[11px] font-medium border-r border-[#2b2b2b] group/col transition-colors cursor-pointer ${
+                    className={`relative px-1.5 h-[26px] text-[11px] font-medium border-r border-[#2b2b2b] group/col transition-colors cursor-pointer text-left ${
                       isColSelected
-                        ? 'bg-[#2a2d2e] text-white border-b-2 border-b-[#007acc]'
-                        : 'text-[#cccccc] hover:bg-[#252525]'
+                        ? 'text-[#4ec9b0]'
+                        : 'text-[#999999] hover:text-[#dddddd] hover:bg-[#252526]'
                     } ${
                       isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#2a2a2a]' : ''
                     } ${draggedColId === col.id ? 'opacity-40' : ''}`}
@@ -591,15 +674,14 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                           if (e.key === 'Escape') setRenamingColId(null);
                         }}
                         autoFocus
-                        className="bg-[#181818] text-white text-xs px-1 py-0.5 rounded border border-[#007acc] outline-none w-full"
+                        className="bg-[#181818] text-white text-[11px] px-1 py-0.5 rounded border border-[#007acc] outline-none w-full"
                       />
                     ) : (
-                      <div className="flex items-center h-full pr-1 overflow-hidden">
-                        <GripVertical className="w-3 h-3 text-[#555555] group-hover/col:text-[#888888] cursor-grab active:cursor-grabbing mr-1 shrink-0 select-none" />
+                      <div className="flex items-center h-[26px] overflow-hidden w-full">
                         <span 
                           onDoubleClick={() => handleStartRename(col)}
-                          title="Double-click to rename column (drag grip to reorder)"
-                          className="truncate cursor-text flex items-center"
+                          title="Double-click to rename column"
+                          className="overflow-hidden whitespace-nowrap text-left text-[11px] font-medium leading-none cursor-text flex items-center select-none"
                         >
                           {col.name}
                           {col.isMetadata && (
@@ -622,8 +704,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                         e.preventDefault();
                       }}
                       draggable={false}
-                      title="Drag to resize column"
-                      className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-[#007acc] active:bg-[#007acc] z-20 transition-colors"
+                      className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize z-20"
                     />
                   </th>
                 );
@@ -632,7 +713,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
               {/* Right-Side MS Access '+' Column Button */}
               <th
                 onClick={handleAddColumn}
-                className="w-[36px] min-w-[36px] max-w-[36px] px-2 py-0.5 text-center border-r border-[#2b2b2b] hover:bg-[#282828] text-[#888888] hover:text-[#4ec9b0] cursor-pointer transition-colors select-none"
+                className="w-[36px] min-w-[36px] max-w-[36px] px-2 text-center border-r border-[#2b2b2b] hover:bg-[#252526] text-[#777777] hover:text-[#4ec9b0] cursor-pointer transition-colors select-none h-[26px]"
                 style={{ width: 36, minWidth: 36, maxWidth: 36 }}
                 title="Add Column"
               >
@@ -645,11 +726,13 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
           <tbody className="divide-y divide-[#252525]">
             {filteredRows.map((row, idx) => {
               const isRowSelected = selectedRowIds.has(row.id);
+              const rowHeight = rowHeights[row.id] || 28;
 
               return (
                 <tr 
                   key={row.id} 
-                  className={`min-h-[28px] transition-colors group ${
+                  style={{ height: `${rowHeight}px` }}
+                  className={`transition-colors group ${
                     isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#202020]'
                   }`}
                 >
@@ -657,25 +740,35 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                   <td 
                     onClick={(e) => handleToggleSelectRow(row.id, e.shiftKey, e.ctrlKey || e.metaKey)}
                     title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
-                    className={`w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] font-mono text-center relative select-none min-h-[28px] align-middle cursor-pointer border-r border-[#2b2b2b] transition-colors ${
+                    className={`w-[44px] min-w-[44px] max-w-[44px] px-1 text-[11px] font-mono text-center relative select-none align-middle cursor-pointer border-r border-[#2b2b2b] transition-colors ${
                       diffState?.insertedRowIds.has(row.id) ? 'border-l-2 border-l-[#4ec9b0]' : ''
                     } ${
                       isRowSelected 
                         ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
                         : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
                     }`}
-                    style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+                    style={{ width: 44, minWidth: 44, maxWidth: 44, height: `${rowHeight}px` }}
                   >
-                    <div className="flex items-center justify-center relative w-full h-full min-h-[28px]">
+                    <div className="flex items-center justify-center relative w-full h-full">
                       {isRowSelected ? (
                         <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
                       ) : (
                         <span>{idx + 1}</span>
                       )}
                     </div>
+                    {/* Row Height Resizing Handle */}
+                    <div
+                      onMouseDown={(e) => handleRowResizeStart(row.id, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      draggable={false}
+                      className="absolute left-0 right-0 bottom-0 h-1.5 cursor-row-resize z-20"
+                    />
                   </td>
                   {columns.map((col) => {
-                    const colWidth = columnWidths[col.id] || 160;
+                    const colWidth = columnWidths[col.id] || 150;
                     const isColSelected = selectedColIds.has(col.id);
                     const cellProvenance = (row._provenance as any)?.[col.id];
 
@@ -683,8 +776,8 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                       <td
                         key={col.id}
                         onClick={(e) => e.stopPropagation()}
-                        style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth }}
-                        className={`p-0 border-r border-[#2b2b2b] relative min-h-[28px] align-top ${
+                        style={{ width: colWidth, minWidth: colWidth, maxWidth: colWidth, height: `${rowHeight}px` }}
+                        className={`p-0 border-r border-[#2b2b2b] relative align-top ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
                         }`}
                       >
@@ -692,7 +785,9 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
                           initialValue={String(row[col.id] ?? '')}
                           rowId={row.id}
                           colId={col.id}
+                          colName={col.name}
                           isDoi={col.type === 'doi' || col.name.toLowerCase().includes('doi')}
+                          onSelectCell={setActiveCell}
                           diff={diffState?.updatedCells.get(`${row.id}:${col.id}`)}
                           provenance={cellProvenance}
                           onUpdateCell={handleUpdateCell}
@@ -717,8 +812,8 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
               className="h-[28px] hover:bg-[#222222] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group/addrow border-b border-[#2b2b2b]"
             >
               <td 
-                className="w-[36px] min-w-[36px] max-w-[36px] px-1 text-[11px] text-[#666666] group-hover/addrow:text-[#4ec9b0] border-r border-[#2b2b2b] text-center font-mono font-bold select-none h-[28px]"
-                style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+                className="w-[44px] min-w-[44px] max-w-[44px] px-1 text-[11px] text-[#666666] group-hover/addrow:text-[#4ec9b0] border-r border-[#2b2b2b] text-center font-mono font-bold select-none h-[28px]"
+                style={{ width: 44, minWidth: 44, maxWidth: 44 }} 
               >
                 *
               </td>
@@ -744,6 +839,9 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
         selectedRowIds={selectedRowIds}
         selectedColIds={selectedColIds}
         hasAgentDiff={hasAgentChanges}
+        activeCell={activeCell}
+        onUpdateActiveCellValue={handleUpdateActiveCellValue}
+        onClearActiveCell={() => setActiveCell(null)}
         onAcceptAgentDiff={acceptDiff}
         onRejectAgentDiff={rejectDiff}
         onSplitRow={handleSplitRow}
@@ -754,6 +852,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
         onDeleteSelectedColumns={handleDeleteSelectedColumns}
         onClearSelection={() => {
           handleClearSelection();
+          setActiveCell(null);
           dismissDiff();
         }}
       />

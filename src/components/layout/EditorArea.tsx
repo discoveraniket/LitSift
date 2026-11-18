@@ -25,6 +25,7 @@ import {
   Download,
   Save,
   Columns3,
+  RotateCcw,
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
@@ -643,6 +644,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   >
                     <Save className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
                     <span>Save to Workspace (.csv)</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'reset_dimensions' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                    <span>Restore Default Dimensions</span>
                   </button>
 
                   <div className="border-b border-[#3c3c3c] my-1" />
