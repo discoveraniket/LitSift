@@ -81,13 +81,22 @@ async function readRelativeFile(
       // Direct lookup failed; fall through to resilient scan
     }
 
-    // 2. Resilient entry scan fallback (matching normalized key)
+    // 2. Resilient entry scan fallback (matching normalized key WITH identical file extension)
+    // IMPORTANT: File extension must match so that a request for .md or .llm.txt never
+    // erroneously resolves a binary .pdf file, which would cause raw binary garbage to be read as text.
+    const targetExtMatch = fileName.match(/\.([a-z0-9]+)$/i);
+    const targetExt = targetExtMatch ? targetExtMatch[1].toLowerCase() : '';
     const targetKey = normalizePaperKey(fileName);
+
     const iterableDir = dir as unknown as { entries?: () => AsyncIterable<[string, FileSystemHandle]> };
     if (typeof iterableDir.entries === 'function') {
       for await (const [entryName, entryHandle] of iterableDir.entries()) {
-        if (entryHandle.kind === 'file' && normalizePaperKey(entryName) === targetKey) {
-          return await (entryHandle as FileSystemFileHandle).getFile();
+        if (entryHandle.kind === 'file') {
+          const entryExtMatch = entryName.match(/\.([a-z0-9]+)$/i);
+          const entryExt = entryExtMatch ? entryExtMatch[1].toLowerCase() : '';
+          if (entryExt === targetExt && normalizePaperKey(entryName) === targetKey) {
+            return await (entryHandle as FileSystemFileHandle).getFile();
+          }
         }
       }
     }
