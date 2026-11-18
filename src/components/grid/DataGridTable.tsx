@@ -39,6 +39,7 @@ interface DataGridTableProps {
   paperSuggestions?: Array<{ doi: string; title: string; authors?: string[] }>;
   onUpdateCell: (rowId: string, colId: string, value: string) => void;
   onAddRow: () => void;
+  addRowLabel?: string;
   onDeleteRow: (rowId: string) => void;
   onDeleteColumn: (colId: string) => void;
   onRenameColumn: (colId: string, newName: string) => void;
@@ -64,6 +65,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   paperSuggestions,
   onUpdateCell,
   onAddRow,
+  addRowLabel,
   onDeleteRow,
   onDeleteColumn,
   onRenameColumn,
@@ -793,7 +795,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
             className="flex items-center space-x-1.5 px-2.5 py-1 text-xs text-[#858585] hover:text-white hover:bg-[#282828] border border-dashed border-[#333333] hover:border-[#555555] rounded transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Row</span>
+            <span>{addRowLabel || 'Add Row'}</span>
           </button>
         </div>
       </div>
