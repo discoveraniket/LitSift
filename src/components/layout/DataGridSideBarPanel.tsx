@@ -25,12 +25,14 @@ import { DataGridSideBarContextMenu, DataGridSideBarContextMenuPosition } from '
 interface DataGridSideBarPanelProps {
   workspaceFolder: WorkspaceFolder | null;
   onOpenTab: (tabId: string, title: string) => void;
+  onOpenFile?: (file: WorkspaceFile, options?: { asText?: boolean }) => void;
   onRefreshFolder?: () => void;
 }
 
 export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
   workspaceFolder,
   onOpenTab,
+  onOpenFile,
   onRefreshFolder,
 }) => {
   const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
@@ -315,6 +317,11 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           position={contextMenuPos}
           onClose={() => setContextMenuPos(null)}
           onOpenTable={handleLoadWorkspaceCsv}
+          onOpenAsText={(file) => {
+            if (onOpenFile) {
+              onOpenFile(file, { asText: true });
+            }
+          }}
           onSetExtractionTarget={handleSetExtractionTarget}
           onRevealInExplorer={handleRevealInExplorer}
           onRenameTable={handleRenameTable}

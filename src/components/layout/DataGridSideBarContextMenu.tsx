@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
+  FileText,
   FolderOpen,
   Pencil,
   Copy,
@@ -22,6 +23,7 @@ interface DataGridSideBarContextMenuProps {
   position: DataGridSideBarContextMenuPosition;
   onClose: () => void;
   onOpenTable: (file: WorkspaceFile) => void;
+  onOpenAsText?: (file: WorkspaceFile) => void;
   onSetExtractionTarget?: (file: WorkspaceFile) => void;
   onRevealInExplorer?: (file: WorkspaceFile | null) => void;
   onRenameTable?: (file: WorkspaceFile) => void;
@@ -35,6 +37,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
   position,
   onClose,
   onOpenTable,
+  onOpenAsText,
   onSetExtractionTarget,
   onRevealInExplorer,
   onRenameTable,
@@ -90,6 +93,19 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
               <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
               <span>Open Table</span>
             </button>
+
+            {onOpenAsText && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenAsText(targetFile);
+                }}
+                className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
+              >
+                <FileText className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                <span>Open as Text</span>
+              </button>
+            )}
 
             {onSetExtractionTarget && (
               <button

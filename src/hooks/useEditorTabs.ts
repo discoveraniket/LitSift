@@ -3,6 +3,8 @@ import { EditorTab, WorkspaceFolder, WorkspaceFile } from '../types/layout';
 import { readTextFileHandle } from '../services/fileSystemService';
 import { saveWorkspaceSession, loadWorkspaceSession } from '../utils/sessionManager';
 import { getPaperFileBase, ReaderViewFormat } from '../utils/paperReaderUtils';
+import { parseTabularText } from '../utils/csvGridParser';
+import { saveActiveGridState } from '../services/gridStateService';
 import { type ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
 import { useWorkbenchLayout } from './useWorkbenchLayout';
 import { 
@@ -153,14 +155,31 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   };
 
   // Open File from Workspace
-  const handleOpenFile = async (file: WorkspaceFile) => {
+  const handleOpenFile = async (file: WorkspaceFile, options?: { asText?: boolean }) => {
     if (file.isDir || !file.handle || file.handle.kind !== 'file') return;
     const fileHandle = file.handle as FileSystemFileHandle;
 
     try {
       const isPdf = file.name.toLowerCase().endsWith('.pdf');
       const isMd = file.name.toLowerCase().endsWith('.md');
+      const isTabular = /\.(csv|tsv|tab)$/i.test(file.name);
       const isPaperDoc = isPdf || isMd;
+
+      // 1. Tabular files (.csv, .tsv, .tab) open into Data Grid by default (unless requested as text)
+      if (isTabular && !options?.asText) {
+        try {
+          const rawText = await readTextFileHandle(fileHandle);
+          const parsed = parseTabularText(rawText, file.name);
+          saveActiveGridState(
+            { title: file.name, filePath: file.path || file.name, columns: parsed.columns, rows: parsed.gridRows },
+            { description: `Load ${file.name}` }
+          );
+          handleOpenTab('data-grid', 'Data Grid');
+          return;
+        } catch (tabErr) {
+          console.warn('Failed to parse tabular file for Data Grid, falling back to text editor:', tabErr);
+        }
+      }
 
       if (isPaperDoc) {
         const targetBase = getPaperFileBase(file.path || file.name);

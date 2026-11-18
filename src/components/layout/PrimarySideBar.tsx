@@ -58,7 +58,7 @@ interface PrimarySideBarProps {
   onOpenTab: (tabId: string, title: string) => void;
   onRenameWorkspace?: (newName: string) => void;
   onRefreshFolder?: () => void;
-  onOpenFile?: (file: WorkspaceFile) => void;
+  onOpenFile?: (file: WorkspaceFile, options?: { asText?: boolean }) => void;
   onRenameFile?: (file: WorkspaceFile, newName: string) => Promise<void>;
 }
 
@@ -1046,6 +1046,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           <DataGridSideBarPanel
             workspaceFolder={workspaceFolder}
             onOpenTab={onOpenTab}
+            onOpenFile={onOpenFile}
             onRefreshFolder={onRefreshFolder}
           />
         )}
@@ -1112,6 +1113,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           clipboard={clipboard}
           onClose={() => setContextMenu(null)}
           onRevealInExplorer={handleRevealInExplorer}
+          onOpenInDataGrid={(item) => {
+            const targetFile = item.rawFile || item.mdFile || item.pdfFile;
+            if (targetFile && onOpenFile) {
+              onOpenFile(targetFile, { asText: false });
+            }
+          }}
+          onOpenAsText={(item) => {
+            const targetFile = item.rawFile || item.mdFile || item.pdfFile;
+            if (targetFile && onOpenFile) {
+              onOpenFile(targetFile, { asText: true });
+            }
+          }}
           onNewFile={(parentDir) => handleStartCreate('file', parentDir)}
           onNewFolder={(parentDir) => handleStartCreate('folder', parentDir)}
           onCut={handleCut}

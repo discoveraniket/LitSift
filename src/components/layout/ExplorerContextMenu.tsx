@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FolderOpen,
   FilePlus,
@@ -13,6 +14,8 @@ import {
   Check,
   Clock,
   Inbox,
+  FileText,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { UnifiedPaperItem } from '../../utils/paperReaderUtils';
 import { WorkspaceFile } from '../../types/layout';
@@ -36,6 +39,8 @@ interface ExplorerContextMenuProps {
   clipboard: WorkspaceClipboard | null;
   onClose: () => void;
   onRevealInExplorer?: (targetItem: UnifiedPaperItem | null) => void;
+  onOpenAsText?: (targetItem: UnifiedPaperItem) => void;
+  onOpenInDataGrid?: (targetItem: UnifiedPaperItem) => void;
   onNewFile: (parentDirPath: string) => void;
   onNewFolder: (parentDirPath: string) => void;
   onCut: (item: UnifiedPaperItem) => void;
@@ -55,6 +60,8 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
   clipboard,
   onClose,
   onRevealInExplorer,
+  onOpenAsText,
+  onOpenInDataGrid,
   onNewFile,
   onNewFolder,
   onCut,
@@ -79,15 +86,20 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  const menuHeight = 380;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 230));
-  const safeY = Math.max(10, Math.min(y, window.innerHeight - 380));
+  const safeY = y + menuHeight > window.innerHeight
+    ? Math.max(10, y - menuHeight)
+    : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
 
   const isPaper = Boolean(targetItem && !targetItem.isOther);
+  const targetFileName = targetItem?.rawFile?.name || targetItem?.title || '';
+  const isTabular = /\.(csv|tsv|tab)$/i.test(targetFileName);
 
-  return (
+  return createPortal(
     <>
       <div
-        className="fixed inset-0 z-40 cursor-default"
+        className="fixed inset-0 z-[9998] cursor-default bg-black/10"
         onClick={onClose}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -98,9 +110,41 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
       <div
         ref={menuRef}
         style={{ top: safeY, left: safeX }}
-        className="fixed z-50 w-56 bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75"
+        className="fixed z-[9999] w-56 max-h-[min(420px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Open In Data Grid / Open as Text for tabular files */}
+        {targetItem && isTabular && (
+          <>
+            {onOpenInDataGrid && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenInDataGrid(targetItem);
+                }}
+                className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
+                <span>Open in Data Grid</span>
+              </button>
+            )}
+
+            {onOpenAsText && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenAsText(targetItem);
+                }}
+                className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white transition-colors cursor-pointer text-left"
+              >
+                <FileText className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                <span>Open as Text</span>
+              </button>
+            )}
+
+            <div className="border-b border-[#3c3c3c] my-1" />
+          </>
+        )}
         {/* Triage Status Actions */}
         {isPaper && targetItem && onMoveToStatus && (
           <>
@@ -350,6 +394,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
           </>
         )}
       </div>
-    </>
+    </>,
+    document.body
   );
 };
