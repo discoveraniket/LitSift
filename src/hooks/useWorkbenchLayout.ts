@@ -61,9 +61,13 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
 
     if (item === 'data-grid') {
       onOpenTab?.('data-grid', 'Data Grid');
-      setActiveActivityItem('data-grid');
-      setIsPrimarySidebarOpen(true);
-      setIsActivityBarVisible(true);
+      if (activeActivityItem === 'data-grid' && isPrimarySidebarOpen) {
+        setIsPrimarySidebarOpen(false);
+      } else {
+        setActiveActivityItem('data-grid');
+        setIsPrimarySidebarOpen(true);
+        setIsActivityBarVisible(true);
+      }
       return;
     }
 
@@ -204,6 +208,9 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
           break;
         case 'close_bottom_panel':
           setIsBottomPanelOpen(false);
+          break;
+        case 'toggle_primary_sidebar':
+          handleTogglePrimarySidebar();
           break;
       }
     };

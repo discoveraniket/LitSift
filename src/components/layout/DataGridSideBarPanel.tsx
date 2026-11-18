@@ -1,0 +1,299 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { 
+  FileSpreadsheet, 
+  Check, 
+  Trash2,
+  Search,
+  X 
+} from 'lucide-react';
+import { 
+  GridColumn, 
+  GridRow,
+  loadActiveGridState, 
+  saveActiveGridState, 
+  subscribeToGridState 
+} from '../../services/gridStateService';
+import { WorkspaceFolder, WorkspaceFile } from '../../types/layout';
+import { readBlobFileHandle, deleteWorkspaceFileOrFolder, createWorkspaceFile } from '../../services/fileSystemService';
+import { parseCsvText } from '../../utils/csvGridParser';
+import { revealInSystemExplorer } from '../../services/systemExplorerService';
+import { DataGridSideBarContextMenu, DataGridSideBarContextMenuPosition } from './DataGridSideBarContextMenu';
+
+interface DataGridSideBarPanelProps {
+  workspaceFolder: WorkspaceFolder | null;
+  onOpenTab: (tabId: string, title: string) => void;
+  onRefreshFolder?: () => void;
+}
+
+export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
+  workspaceFolder,
+  onOpenTab,
+  onRefreshFolder,
+}) => {
+  const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [contextMenuPos, setContextMenuPos] = useState<DataGridSideBarContextMenuPosition | null>(null);
+
+  useEffect(() => {
+    setGridTitle(loadActiveGridState().title);
+    return subscribeToGridState((state) => {
+      setGridTitle(state.title);
+    });
+  }, []);
+
+  const handleFilterChange = (val: string) => {
+    setFilterQuery(val);
+    window.dispatchEvent(new CustomEvent('litsift-grid-filter', { detail: { filter: val } }));
+  };
+
+  useEffect(() => {
+    const handleSync = (e: Event) => {
+      const customEvent = e as CustomEvent<{ filter: string }>;
+      if (customEvent.detail && customEvent.detail.filter !== undefined) {
+        setFilterQuery(customEvent.detail.filter);
+      }
+    };
+    window.addEventListener('litsift-grid-filter-sync', handleSync);
+    return () => window.removeEventListener('litsift-grid-filter-sync', handleSync);
+  }, []);
+
+  // Discover all workspace CSV and TSV files
+  const workspaceCsvFiles = useMemo(() => {
+    if (!workspaceFolder?.files) return [];
+    return workspaceFolder.files.filter(
+      (f) => !f.isDir && (f.name.toLowerCase().endsWith('.csv') || f.name.toLowerCase().endsWith('.tsv'))
+    );
+  }, [workspaceFolder?.files]);
+
+  // Load a workspace CSV into active grid
+  const handleLoadWorkspaceCsv = useCallback(async (file: WorkspaceFile) => {
+    if (!file.handle || file.handle.kind !== 'file') return;
+    try {
+      const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
+      const text = await blob.text();
+      const parsed = parseCsvText(text);
+      if (parsed.headers.length === 0) return;
+
+      const newCols: GridColumn[] = parsed.headers.map((h, i) => {
+        const lower = h.toLowerCase();
+        return {
+          id: `col_${i}_${h.replace(/[^a-zA-Z0-9]/g, '_')}`,
+          name: h,
+          type: lower.includes('doi') ? 'doi' : 'text',
+          isMetadata: lower.includes('doi') || lower.includes('title') || lower.includes('author'),
+        };
+      });
+
+      const newRows: GridRow[] = parsed.rows.map((rowVals, rIdx) => {
+        const rObj: GridRow = { id: `row_${rIdx + 1}` };
+        newCols.forEach((col, cIdx) => {
+          rObj[col.id] = rowVals[cIdx] ?? '';
+        });
+        return rObj;
+      });
+
+      saveActiveGridState(
+        { title: file.name, columns: newCols, rows: newRows },
+        { description: `Load ${file.name}` }
+      );
+      onOpenTab('data-grid', 'Data Grid');
+    } catch (err) {
+      console.error('Failed to load workspace CSV:', err);
+    }
+  }, [onOpenTab]);
+
+  // Create a brand new blank matrix
+  const handleCreateNewMatrix = useCallback(() => {
+    saveActiveGridState(
+      { title: 'Untitled Matrix.csv', columns: [], rows: [] },
+      { description: 'New Matrix' }
+    );
+    onOpenTab('data-grid', 'Data Grid');
+  }, [onOpenTab]);
+
+  // Listen to external create-new-matrix triggers (e.g. sidebar header + button)
+  useEffect(() => {
+    const handleTrigger = () => {
+      handleCreateNewMatrix();
+    };
+    window.addEventListener('litsift-create-new-matrix', handleTrigger);
+    return () => window.removeEventListener('litsift-create-new-matrix', handleTrigger);
+  }, [handleCreateNewMatrix]);
+
+  // Delete a workspace CSV file
+  const handleDeleteCsv = useCallback(async (e: React.MouseEvent, file: WorkspaceFile) => {
+    e.stopPropagation();
+    if (!workspaceFolder?.handle) return;
+    const confirmed = window.confirm(`Permanently delete "${file.name}" from workspace?`);
+    if (!confirmed) return;
+
+    try {
+      await deleteWorkspaceFileOrFolder(workspaceFolder.handle, file.path || file.name);
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to delete CSV file:', err);
+    }
+  }, [workspaceFolder?.handle, onRefreshFolder]);
+
+  // Reveal in explorer
+  const handleRevealInExplorer = useCallback((file: WorkspaceFile | null) => {
+    if (!workspaceFolder) return;
+    revealInSystemExplorer({
+      folderName: workspaceFolder.name,
+      relativePath: file?.path || file?.name,
+      cachedPath: workspaceFolder.path,
+    });
+  }, [workspaceFolder]);
+
+  // Rename table file
+  const handleRenameTable = useCallback(async (file: WorkspaceFile) => {
+    if (!workspaceFolder?.handle) return;
+    const currentName = file.name;
+    const newName = window.prompt(`Rename "${currentName}" to:`, currentName);
+    if (!newName || newName.trim() === '' || newName.trim() === currentName) return;
+
+    const trimmed = newName.trim().endsWith('.csv') || newName.trim().endsWith('.tsv')
+      ? newName.trim()
+      : `${newName.trim()}.csv`;
+
+    try {
+      if (file.handle && file.handle.kind === 'file') {
+        const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
+        const text = await blob.text();
+        await createWorkspaceFile(workspaceFolder.handle, trimmed, text);
+        await deleteWorkspaceFileOrFolder(workspaceFolder.handle, file.path || file.name);
+        onRefreshFolder?.();
+        if (gridTitle === currentName) {
+          saveActiveGridState({ ...loadActiveGridState(), title: trimmed });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to rename CSV table:', err);
+    }
+  }, [workspaceFolder?.handle, onRefreshFolder, gridTitle]);
+
+  // Duplicate table file
+  const handleDuplicateTable = useCallback(async (file: WorkspaceFile) => {
+    if (!workspaceFolder?.handle || !file.handle || file.handle.kind !== 'file') return;
+    try {
+      const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
+      const text = await blob.text();
+      const dotIdx = file.name.lastIndexOf('.');
+      const baseName = dotIdx !== -1 ? file.name.slice(0, dotIdx) : file.name;
+      const ext = dotIdx !== -1 ? file.name.slice(dotIdx) : '.csv';
+      const duplicateName = `${baseName}_copy${ext}`;
+
+      await createWorkspaceFile(workspaceFolder.handle, duplicateName, text);
+      onRefreshFolder?.();
+    } catch (err) {
+      console.error('Failed to duplicate table file:', err);
+    }
+  }, [workspaceFolder?.handle, onRefreshFolder]);
+
+  // Copy path
+  const handleCopyPath = useCallback((file: WorkspaceFile) => {
+    navigator.clipboard.writeText(file.path || file.name);
+  }, []);
+
+  return (
+    <div 
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: null });
+      }}
+      className="flex-1 flex flex-col h-full bg-[#181818] overflow-y-auto overflow-x-hidden text-xs text-[#cccccc] font-sans select-none p-2 space-y-2"
+    >
+      {/* Table Row Filter Input */}
+      <div className="flex items-center bg-[#252526] border border-[#333333] focus-within:border-[#007acc] rounded px-2 py-1 space-x-1.5 transition-all">
+        <Search className="w-3.5 h-3.5 text-[#858585] flex-shrink-0" />
+        <input
+          type="text"
+          placeholder="Filter rows..."
+          value={filterQuery}
+          onChange={(e) => handleFilterChange(e.target.value)}
+          className="bg-transparent text-xs text-white placeholder-[#6e7681] outline-none flex-1 min-w-0"
+        />
+        {filterQuery && (
+          <button
+            onClick={() => handleFilterChange('')}
+            className="text-[#858585] hover:text-white cursor-pointer"
+            title="Clear filter"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        )}
+      </div>
+
+      {/* List of CSV/TSV Tables */}
+      <div className="space-y-0.5 flex-1 overflow-y-auto">
+        {workspaceCsvFiles.length === 0 ? (
+          <div className="px-2 py-4 text-center space-y-2">
+            <p className="text-[11px] text-[#666666] italic leading-relaxed">
+              No .csv or .tsv tables found in this workspace.
+            </p>
+            <button
+              onClick={handleCreateNewMatrix}
+              className="px-2.5 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
+            >
+              + Create Matrix
+            </button>
+          </div>
+        ) : (
+          workspaceCsvFiles.map((file) => {
+            const isCurrent = file.name === gridTitle;
+            return (
+              <div
+                key={file.path || file.name}
+                onClick={() => handleLoadWorkspaceCsv(file)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: file });
+                }}
+                className={`flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition-colors group ${
+                  isCurrent 
+                    ? 'bg-[#007acc]/20 text-[#38bdf8] font-medium' 
+                    : 'hover:bg-[#252526] text-[#cccccc]'
+                }`}
+                title={`Click to open "${file.name}" (Right-click for options)`}
+              >
+                <div className="flex items-center space-x-2 truncate min-w-0">
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#98c379] flex-shrink-0" />
+                  <span className="truncate text-xs">{file.name}</span>
+                </div>
+
+                <div className="flex items-center space-x-1 flex-shrink-0">
+                  {isCurrent && <Check className="w-3 h-3 text-[#38bdf8]" />}
+                  <button
+                    onClick={(e) => handleDeleteCsv(e, file)}
+                    title="Delete table file"
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[#858585] hover:text-[#f48771] transition-opacity cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Context Menu */}
+      {contextMenuPos && (
+        <DataGridSideBarContextMenu
+          position={contextMenuPos}
+          onClose={() => setContextMenuPos(null)}
+          onOpenTable={handleLoadWorkspaceCsv}
+          onRevealInExplorer={handleRevealInExplorer}
+          onRenameTable={handleRenameTable}
+          onDuplicateTable={handleDuplicateTable}
+          onCopyPath={handleCopyPath}
+          onDeleteTable={(file) => {
+            handleDeleteCsv({ stopPropagation: () => {} } as any, file);
+          }}
+          onCreateNewTable={handleCreateNewMatrix}
+        />
+      )}
+    </div>
+  );
+};

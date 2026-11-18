@@ -14,6 +14,7 @@ import {
   FileSearch,
   Folder,
   FolderOpen,
+  Plus,
 } from 'lucide-react';
 import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
@@ -44,6 +45,7 @@ import { usePaperTriage } from '../../hooks/usePaperTriage';
 import { TriageAccordionSection } from './triage/TriageAccordionSection';
 import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
+import { DataGridSideBarPanel } from './DataGridSideBarPanel';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -598,6 +600,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         return workspaceFolder ? workspaceFolder.name : 'Explorer';
       case 'paper-search':
         return 'Paper Search';
+      case 'data-grid':
+        return workspaceFolder ? workspaceFolder.name : 'Tables';
       case 'search':
         return 'Search';
       case 'source-control':
@@ -678,6 +682,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         )}
 
         <div className="flex items-center space-x-0.5 relative">
+          {activeView === 'data-grid' && (
+            <button
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('litsift-create-new-matrix'));
+              }}
+              title="Create new matrix"
+              className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
             <button
               onClick={() => onRefreshFolder()}
@@ -1023,6 +1039,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               </ul>
             </div>
           </div>
+        )}
+
+        {/* Data Grid View */}
+        {activeView === 'data-grid' && (
+          <DataGridSideBarPanel
+            workspaceFolder={workspaceFolder}
+            onOpenTab={onOpenTab}
+            onRefreshFolder={onRefreshFolder}
+          />
         )}
 
         {/* Search View */}

@@ -1,21 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  FileSpreadsheet, 
-  Plus, 
-  Upload, 
-  Download, 
-  FileCode, 
-  Layers, 
-  Edit2, 
-  Check,
-  Trash2,
-  ChevronDown
-} from 'lucide-react';
-import { DataGridLaunchpad } from './DataGridLaunchpad';
+import { DataGridLaunchpad, ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
-import { GridHistoryControls } from './GridHistoryControls';
 import { parseCsvText } from '../../utils/csvGridParser';
 import { resolveDoiMetadata, getWorkspacePaperSuggestions } from '../../services/doiMetadataService';
+import { createWorkspaceFile } from '../../services/fileSystemService';
+import { 
+  exportToBibTeX, 
+  exportToRis, 
+  exportToCsv, 
+  triggerFileDownload 
+} from '../../utils/citationExport';
 import { 
   GridColumn, 
   GridRow, 
@@ -33,27 +27,6 @@ import {
 
 export type { GridColumn, GridRow };
 
-interface CorpusFieldOption {
-  key: string;
-  name: string;
-  type: 'doi' | 'text';
-  description: string;
-}
-
-const AVAILABLE_CORPUS_FIELDS: CorpusFieldOption[] = [
-  { key: 'doi', name: 'Article DOI', type: 'doi', description: 'Digital Object Identifier' },
-  { key: 'title', name: 'Paper Title', type: 'text', description: 'Clean article title' },
-  { key: 'author', name: 'Corresponding Author', type: 'text', description: 'Lead or corresponding author' },
-  { key: 'email', name: 'Author Email', type: 'text', description: 'Author contact email' },
-  { key: 'institution', name: 'Author Institution', type: 'text', description: 'Affiliation and institution' },
-  { key: 'orcid', name: 'Author ORCID', type: 'text', description: 'ORCID researcher profile link' },
-  { key: 'journal', name: 'Journal', type: 'text', description: 'Publication journal' },
-  { key: 'year', name: 'Publication Year', type: 'text', description: 'Year of publication' },
-  { key: 'license', name: 'License', type: 'text', description: 'Open Access copyright license' },
-  { key: 'pmcid', name: 'PMCID', type: 'text', description: 'PubMed Central identifier' },
-  { key: 'pmid', name: 'PMID', type: 'text', description: 'PubMed identifier' },
-];
-
 interface DataGridWorkspaceProps {
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onRefreshWorkspace?: () => void;
@@ -64,15 +37,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   onRefreshWorkspace: _onRefreshWorkspace,
 }) => {
   const [gridTitle, setGridTitle] = useState<string>(() => loadActiveGridState().title);
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(gridTitle);
-
   const [columns, setColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
   const [rows, setRows] = useState<GridRow[]>(() => loadActiveGridState().rows);
 
   const [paperSuggestions, setPaperSuggestions] = useState<Array<{ doi: string; title: string; authors?: string[] }>>([]);
-  const [isCorpusMenuOpen, setIsCorpusMenuOpen] = useState(false);
-  const corpusMenuRef = useRef<HTMLDivElement>(null);
+  const [globalFilter, setGlobalFilter] = useState('');
 
   const isInternalUpdate = useRef(false);
   const isIncomingUpdate = useRef(false);
@@ -103,20 +72,59 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     return () => clearTimeout(timer);
   }, [gridTitle, columns, rows]);
 
-  // Click outside to dismiss corpus fields dropdown
+  // Listen to global filter changes from the left sidebar
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (corpusMenuRef.current && !corpusMenuRef.current.contains(e.target as Node)) {
-        setIsCorpusMenuOpen(false);
+    const handleFilterEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ filter: string }>;
+      if (customEvent.detail && customEvent.detail.filter !== undefined) {
+        setGlobalFilter(customEvent.detail.filter);
       }
     };
-    if (isCorpusMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('litsift-grid-filter', handleFilterEvent);
+    return () => window.removeEventListener('litsift-grid-filter', handleFilterEvent);
+  }, []);
+
+  // Listen to top-level tab bar contextual action events
+  useEffect(() => {
+    const handleActionEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ action: string; templateId?: string }>;
+      if (!customEvent.detail) return;
+      const { action, templateId } = customEvent.detail;
+      switch (action) {
+        case 'save_workspace':
+          handleSaveToWorkspace();
+          break;
+        case 'apply_template': {
+          const tmpl = SCIENTIFIC_TEMPLATES.find((t) => t.id === templateId);
+          if (tmpl) handleSelectTemplate(tmpl);
+          break;
+        }
+        case 'import_csv':
+          headerCsvInputRef.current?.click();
+          break;
+        case 'import_schema':
+          headerSchemaInputRef.current?.click();
+          break;
+        case 'export_csv':
+          handleExportCsv();
+          break;
+        case 'export_bibtex':
+          handleExportBibTeX();
+          break;
+        case 'export_ris':
+          handleExportRis();
+          break;
+        case 'export_schema':
+          handleExportSchema();
+          break;
+        case 'clear_table':
+          handleDeleteGrid();
+          break;
+      }
     };
-  }, [isCorpusMenuOpen]);
+    window.addEventListener('litsift-grid-action', handleActionEvent);
+    return () => window.removeEventListener('litsift-grid-action', handleActionEvent);
+  }, [columns, rows, gridTitle, workspaceDirHandle]);
 
   useEffect(() => {
     if (workspaceDirHandle) {
@@ -128,16 +136,6 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const headerCsvInputRef = useRef<HTMLInputElement>(null);
   const headerSchemaInputRef = useRef<HTMLInputElement>(null);
-
-  const handleSaveTitle = () => {
-    const trimmed = titleDraft.trim();
-    if (trimmed) {
-      setGridTitle(trimmed.endsWith('.csv') ? trimmed : `${trimmed}.csv`);
-    } else {
-      setTitleDraft(gridTitle);
-    }
-    setIsEditingTitle(false);
-  };
 
   const handleImportCsv = async (file: File) => {
     try {
@@ -228,27 +226,38 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const handleExportCsv = () => {
     if (columns.length === 0) return;
-    const escapeCsv = (str: any) => {
-      const s = String(str ?? '');
-      if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
+    const csvContent = exportToCsv(columns, rows);
+    triggerFileDownload(csvContent, gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`, 'text/csv;charset=utf-8;');
+  };
 
-    const headerLine = columns.map((c) => escapeCsv(c.name)).join(',');
-    const rowLines = rows.map((r) =>
-      columns.map((c) => escapeCsv(r[c.id] ?? '')).join(',')
-    );
+  const handleExportBibTeX = () => {
+    if (rows.length === 0) return;
+    const bibContent = exportToBibTeX(columns, rows);
+    triggerFileDownload(bibContent, `${gridTitle.replace(/\.csv$/, '')}.bib`, 'text/plain;charset=utf-8;');
+  };
 
-    const csvContent = [headerLine, ...rowLines].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportRis = () => {
+    if (rows.length === 0) return;
+    const risContent = exportToRis(columns, rows);
+    triggerFileDownload(risContent, `${gridTitle.replace(/\.csv$/, '')}.ris`, 'text/plain;charset=utf-8;');
+  };
+
+  const handleSaveToWorkspace = async () => {
+    if (!workspaceDirHandle || columns.length === 0) return;
+    try {
+      const csvData = exportToCsv(columns, rows);
+      const fileName = gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`;
+      await createWorkspaceFile(workspaceDirHandle, fileName, csvData);
+      _onRefreshWorkspace?.();
+    } catch (err) {
+      console.error('Failed to save to workspace:', err);
+    }
+  };
+
+  const handleSelectTemplate = (template: ScientificTemplate) => {
+    setColumns(template.columns);
+    setRows([{ id: `row_${Date.now()}` }]);
+    setGridTitle(`${template.name}.csv`);
   };
 
   const handleStartBlank = () => {
@@ -274,110 +283,6 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     setRows([
       { id: 'row_1', doi: '', title: '', author: '', email: '', institution: '', notes: '' }
     ]);
-  };
-
-  const handleAddCorpusField = async (field: CorpusFieldOption) => {
-    const exists = columns.some(
-      (c) => c.id === field.key || c.name.toLowerCase() === field.name.toLowerCase()
-    );
-    if (exists) return;
-
-    const colId = columns.some((c) => c.id === field.key)
-      ? `${field.key}_${Date.now()}`
-      : field.key;
-
-    const newCol: GridColumn = {
-      id: colId,
-      name: field.name,
-      type: field.type,
-      isMetadata: true,
-    };
-
-    if (columns.length === 0) {
-      setColumns([newCol]);
-      setRows([{ id: `row_${Date.now()}`, [colId]: '' }]);
-      return;
-    }
-
-    // Append non-destructively
-    setColumns((prev) => [...prev, newCol]);
-
-    // Initialize the new field on current rows
-    const currentRows = rows.map((r) => ({
-      ...r,
-      [colId]: r[colId] ?? '',
-    }));
-    setRows(currentRows);
-
-    // Detect existing DOI columns to auto-backfill
-    const doiCols = columns.filter(
-      (c) =>
-        c.type === 'doi' ||
-        c.id.toLowerCase().includes('doi') ||
-        c.name.toLowerCase().includes('doi')
-    );
-
-    if (doiCols.length > 0) {
-      const backfilledRows = await Promise.all(
-        currentRows.map(async (r) => {
-          let rawDoi = '';
-          for (const dCol of doiCols) {
-            const val = r[dCol.id];
-            if (typeof val === 'string' && val.includes('/') && val.trim().length > 5) {
-              rawDoi = val.trim();
-              break;
-            }
-          }
-          if (!rawDoi) return r;
-
-          const meta = await resolveDoiMetadata(rawDoi, workspaceDirHandle);
-          if (!meta) return r;
-
-          let valToFill = '';
-          switch (field.key) {
-            case 'doi':
-              valToFill = meta.doi || rawDoi;
-              break;
-            case 'title':
-              valToFill = meta.title || '';
-              break;
-            case 'author':
-              valToFill = meta.correspondingAuthor || (meta.authors?.[0] ?? '');
-              break;
-            case 'email':
-              valToFill = meta.authorEmail || '';
-              break;
-            case 'institution':
-              valToFill = meta.authorInstitution || '';
-              break;
-            case 'orcid':
-              valToFill = meta.authorOrcid || '';
-              break;
-            case 'year':
-              valToFill = meta.year ? String(meta.year) : '';
-              break;
-            case 'journal':
-              valToFill = meta.journal || '';
-              break;
-            case 'license':
-              valToFill = meta.license || '';
-              break;
-            case 'pmcid':
-              valToFill = meta.pmcid || '';
-              break;
-            case 'pmid':
-              valToFill = meta.pmid || '';
-              break;
-          }
-
-          if (valToFill) {
-            return { ...r, [colId]: valToFill };
-          }
-          return r;
-        })
-      );
-      setRows(backfilledRows);
-    }
   };
 
   const handleAddColumn = () => {
@@ -463,6 +368,30 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       newRow[c.id] = '';
     });
     setRows((prev) => [...prev, newRow]);
+  };
+
+  const handleInsertRowAbove = (targetRowId: string) => {
+    const idx = rows.findIndex((r) => r.id === targetRowId);
+    if (idx === -1) return handleAddRow();
+    const newRow: GridRow = { id: `row_${Date.now()}` };
+    columns.forEach((c) => {
+      newRow[c.id] = '';
+    });
+    const updated = [...rows];
+    updated.splice(idx, 0, newRow);
+    setRows(updated);
+  };
+
+  const handleInsertRowBelow = (targetRowId: string) => {
+    const idx = rows.findIndex((r) => r.id === targetRowId);
+    if (idx === -1) return handleAddRow();
+    const newRow: GridRow = { id: `row_${Date.now()}` };
+    columns.forEach((c) => {
+      newRow[c.id] = '';
+    });
+    const updated = [...rows];
+    updated.splice(idx + 1, 0, newRow);
+    setRows(updated);
   };
 
   const handleDeleteRow = (rowId: string) => {
@@ -593,211 +522,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         }}
       />
 
-      {/* 36px Compact Utility Header Bar */}
-      <header className="h-[36px] bg-[#181818] border-b border-[#2b2b2b] px-3 flex items-center justify-between flex-shrink-0 z-10">
-        {/* Left: Title & Row/Col Count Pill */}
-        <div className="flex items-center space-x-2">
-          <FileSpreadsheet className="w-4 h-4 text-[#858585]" />
-          
-          {isEditingTitle ? (
-            <div className="flex items-center space-x-1">
-              <input
-                type="text"
-                value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSaveTitle();
-                  if (e.key === 'Escape') {
-                    setTitleDraft(gridTitle);
-                    setIsEditingTitle(false);
-                  }
-                }}
-                autoFocus
-                className="bg-[#242424] text-xs text-white border border-[#444444] rounded px-1.5 py-0.5 outline-none focus:border-[#007acc]"
-              />
-              <button
-                onClick={handleSaveTitle}
-                className="p-1 text-[#858585] hover:text-white hover:bg-[#2b2b2b] rounded transition-colors"
-                title="Save Title"
-              >
-                <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
-              </button>
-            </div>
-          ) : (
-            <div
-              onClick={() => {
-                setTitleDraft(gridTitle);
-                setIsEditingTitle(true);
-              }}
-              className="flex items-center space-x-1.5 cursor-pointer group hover:bg-[#252525] px-1.5 py-0.5 rounded transition-colors"
-              title="Click to rename grid"
-            >
-              <span className="text-xs font-medium text-[#e0e0e0] group-hover:text-white">
-                {gridTitle}
-              </span>
-              <Edit2 className="w-3 h-3 text-[#666666] opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
-          )}
-
-          <div className="flex items-center text-[11px] text-[#858585] bg-[#222222] border border-[#2b2b2b] px-2 py-0.5 rounded-full ml-1 font-mono">
-            <span>{rows.length} rows</span>
-            <span className="mx-1 text-[#444444]">·</span>
-            <span>{columns.length} cols</span>
-          </div>
-        </div>
-
-        {/* Right: Minimal Actions */}
-        <div className="flex items-center space-x-1">
-          {/* History Controls (Undo / Redo) */}
-          <GridHistoryControls className="mr-1" />
-          <div className="h-4 w-[1px] bg-[#2b2b2b] mx-1" />
-
-          <button
-            onClick={() => headerCsvInputRef.current?.click()}
-            title="Import existing data from a CSV file"
-            className="flex items-center space-x-1 px-2 py-1 text-xs text-[#b0b0b0] hover:text-white hover:bg-[#2a2a2a] rounded transition-colors cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-[#858585]" />
-            <span>Import CSV</span>
-          </button>
-
-          <button
-            onClick={() => headerSchemaInputRef.current?.click()}
-            title="Import column schema only (no row data)"
-            className="flex items-center space-x-1 px-2 py-1 text-xs text-[#b0b0b0] hover:text-white hover:bg-[#2a2a2a] rounded transition-colors cursor-pointer"
-          >
-            <FileCode className="w-3.5 h-3.5 text-[#858585]" />
-            <span>Import Schema</span>
-          </button>
-
-          <button
-            onClick={handleExportSchema}
-            disabled={columns.length === 0}
-            title={columns.length === 0 ? 'Add columns before exporting schema' : 'Export column schema definition (.json)'}
-            className={`flex items-center space-x-1 px-2 py-1 text-xs rounded transition-colors cursor-pointer ${
-              columns.length === 0
-                ? 'text-[#555555] cursor-not-allowed'
-                : 'text-[#b0b0b0] hover:text-white hover:bg-[#2a2a2a]'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5 text-[#858585]" />
-            <span>Export Schema</span>
-          </button>
-
-          <button
-            onClick={handleExportCsv}
-            disabled={columns.length === 0}
-            title={columns.length === 0 ? 'Add columns before exporting CSV' : 'Export data to CSV file'}
-            className={`flex items-center space-x-1 px-2 py-1 text-xs rounded transition-colors cursor-pointer ${
-              columns.length === 0
-                ? 'text-[#555555] cursor-not-allowed'
-                : 'text-[#b0b0b0] hover:text-white hover:bg-[#2a2a2a]'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5 text-[#858585]" />
-            <span>Export CSV</span>
-          </button>
-
-          <div className="h-4 w-[1px] bg-[#2b2b2b] mx-1" />
-
-          {/* Corpus Fields Dropdown */}
-          <div className="relative" ref={corpusMenuRef}>
-            <button
-              onClick={() => setIsCorpusMenuOpen(!isCorpusMenuOpen)}
-              title="Add fields from paper metadata (PMC JSON, DOI, Author)"
-              className={`flex items-center space-x-1 px-2 py-1 text-xs rounded transition-colors cursor-pointer ${
-                isCorpusMenuOpen ? 'bg-[#2a2a2a] text-white' : 'text-[#b0b0b0] hover:text-white hover:bg-[#2a2a2a]'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 text-[#4ec9b0]" />
-              <span>Corpus Fields</span>
-              <ChevronDown className="w-3 h-3 text-[#858585] ml-0.5" />
-            </button>
-
-            {isCorpusMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-72 bg-[#1e1e1e] border border-[#3c3c3c] rounded shadow-2xl py-1.5 z-50 animate-in fade-in duration-100">
-                <div className="px-3 py-1.5 border-b border-[#2b2b2b] flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#cccccc] uppercase tracking-wider">
-                    Corpus Metadata Fields
-                  </span>
-                  <span className="text-[10px] text-[#858585]">
-                    {columns.filter((c) => AVAILABLE_CORPUS_FIELDS.some((f) => f.key === c.id || f.name.toLowerCase() === c.name.toLowerCase())).length} of {AVAILABLE_CORPUS_FIELDS.length} added
-                  </span>
-                </div>
-                <div className="max-h-80 overflow-y-auto py-1">
-                  {AVAILABLE_CORPUS_FIELDS.map((field) => {
-                    const isAdded = columns.some(
-                      (c) => c.id === field.key || c.name.toLowerCase() === field.name.toLowerCase()
-                    );
-                    return (
-                      <div
-                        key={field.key}
-                        className="px-3 py-1.5 hover:bg-[#2a2d2e] flex items-center justify-between transition-colors group"
-                      >
-                        <div className="flex flex-col pr-2 min-w-0">
-                          <span className="text-xs text-[#e0e0e0] font-medium truncate">
-                            {field.name}
-                          </span>
-                          <span className="text-[10px] text-[#858585] truncate">
-                            {field.description}
-                          </span>
-                        </div>
-                        {isAdded ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#252526] text-[#6e7681] border border-[#3c3c3c] flex items-center space-x-1 flex-shrink-0">
-                            <Check className="w-2.5 h-2.5 text-[#4ec9b0]" />
-                            <span>Added</span>
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => handleAddCorpusField(field)}
-                            className="text-[10px] px-2 py-0.5 rounded bg-[#007acc] text-white hover:bg-[#0062a3] flex items-center space-x-1 flex-shrink-0 cursor-pointer shadow-sm transition-colors"
-                          >
-                            <Plus className="w-2.5 h-2.5" />
-                            <span>Add</span>
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={handleAddColumn}
-            title="Add a custom column to the schema"
-            className="flex items-center space-x-1 px-2 py-1 text-xs text-white bg-[#2d2d2d] hover:bg-[#383838] border border-[#3c3c3c] rounded transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#e0e0e0]" />
-            <span>Column</span>
-          </button>
-
-          {columns.length > 0 && (
-            <>
-              <button
-                onClick={handleAddRow}
-                title="Add a new observation row"
-                className="flex items-center space-x-1 px-2 py-1 text-xs text-white bg-[#007acc] hover:bg-[#0062a3] rounded transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Row</span>
-              </button>
-
-              <button
-                onClick={handleDeleteGrid}
-                title="Clear and delete active grid (resets to Launchpad)"
-                className="flex items-center space-x-1 px-2 py-1 text-xs text-[#858585] hover:text-[#f48771] hover:bg-[#2a2a2a] rounded transition-colors cursor-pointer ml-1"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Grid</span>
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-
-      {/* Canvas Body */}
+      {/* Canvas Body - starts directly beneath editor tab bar */}
       <div className="flex-1 overflow-hidden relative">
         {columns.length === 0 ? (
           <DataGridLaunchpad
@@ -805,14 +530,20 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             onImportSchema={handleImportSchema}
             onStartBlank={handleStartBlank}
             onPickCorpusFields={handlePickCorpusFields}
+            onSelectTemplate={handleSelectTemplate}
           />
         ) : (
           <DataGridTable
             columns={columns}
             rows={rows}
+            globalFilter={globalFilter}
+            onGlobalFilterChange={setGlobalFilter}
             paperSuggestions={paperSuggestions}
             onUpdateCell={handleUpdateCell}
             onAddRow={handleAddRow}
+            onAddColumn={handleAddColumn}
+            onInsertRowAbove={handleInsertRowAbove}
+            onInsertRowBelow={handleInsertRowBelow}
             onDeleteRow={handleDeleteRow}
             onDeleteColumn={handleDeleteColumn}
             onRenameColumn={handleRenameColumn}

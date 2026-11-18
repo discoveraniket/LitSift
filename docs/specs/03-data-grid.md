@@ -60,3 +60,25 @@ The bottom panel and editor workspace house a high-density, MS Access / Excel-st
 - **Markdown experiment**: Navigation requires a verbatim evidence quote. The Markdown reader searches rendered article text, maps the match back to DOM text nodes, highlights the quote itself, and scrolls it into view. It uses a direct normalized quote match only; no sentence expansion, fuzzy match, or location fallback. Empty or missing quotes do not navigate.
 - **PDF behavior**: PDF navigation remains unchanged and continues to use its current page and quote search behavior.
 - **Row operations**: Splitting a row copies metadata only and gives new blank data cells no evidence. Merging or editing cell values must not retain evidence that no longer corresponds to the value.
+
+## 9. Minimalist Data Grid Layout & Workspace Matrix Switcher
+- **Dedicated Sidebar Panel**: Mounted in `src/components/layout/DataGridSideBarPanel.tsx` whenever `activeView === 'data-grid'`. Serves strictly as a clean, minimal workspace matrix switcher listing `.csv` and `.tsv` files in the workspace with active file highlighting and a `+ New Matrix` action. All duplicate metrics and coverage checklists are excluded (paper triage lives strictly in the Explorer panel).
+- **Focused Central Canvas**: Full width and height dedicated to large tabular data exploration. The former utility header bar is completely removed, allowing the spreadsheet grid to start immediately below the tab bar for maximum row visibility.
+- **Dynamic Tab Header**: The editor tab bar dynamically reflects the active table file name (e.g. `template.csv`) with a spreadsheet icon instead of the static generic "Data Grid" label.
+- **Contextual Tab Actions & Single Overflow Menu**: Undo/Redo controls (`Ctrl+Z` / `Ctrl+Y`) and a single, unified `[...]` More Actions menu sit cleanly in the top tab bar when the Data Grid tab is active, eliminating duplicate lower menus and toolbars.
+- **In-Grid Row & Column Affordances**: `+ Add Row` sits directly beneath the table body, and a subtle in-grid `+` header cell at the right edge allows 1-click column additions.
+- **Sidebar-Docked Omni-Filter**: Row filtering is neatly integrated at the top of the Left Sidebar panel, keeping the central canvas clean and distraction-free.
+- **Zero Redundant Metrics & Clean Footer**: Redundant row/col counters and status bar clutter are removed; only a minimal, non-intrusive `+ Add Row` button is displayed beneath the table.
+
+- **Contextual Right-Click Menus (Explorer Consistency)**:
+  - **Sidebar Context Menu (`DataGridSideBarContextMenu.tsx`)**: Right-clicking table files or background in the left panel gives standard file management actions: Open Table, Reveal in File Explorer, Rename (`F2`), Duplicate, Copy Path, New Table, and Delete Table (`Del`).
+  - **Grid Canvas Context Menu (`GridCanvasContextMenu.tsx`)**:
+    - **Rows**: Insert Row Above, Insert Row Below, Split Row (Clone Meta), Merge Selected Rows (if 2+), Copy Row (`Ctrl+C`), and Delete Row(s) (`Del`).
+    - **Columns**: Pin to Left / Unpin, Rename Column, Sort Ascending / Descending, Move Left / Right, Merge Selected Columns (if 2+), and Delete Column.
+    - **Cells**: Copy Cell Value (`Ctrl+C`), Paste (`Ctrl+V`), Insert Row Below, and Delete Row.
+  - Styled with fixed overlay, automatic viewport edge clamping, `#252526` surface, `#454545` borders, and `#007acc` hover accents matching `ExplorerContextMenu`.
+
+## 10. Citation Formats & Global Filtering
+- **Export Formats**: `src/utils/citationExport.ts` formats matrix observations as standard BibTeX (`@article{...}`), RIS (`TY  - JOUR...`), and RFC 4180 CSV with client-side blob download.
+- **Global Table Search**: Header-level fuzzy and substring search across all active columns in `DataGridTable.tsx`.
+- **General-Purpose Templates**: Instant launchpad instantiation for PICO Systematic Reviews, Benchmark & Model Evaluations, and Corpus Metadata matrices.

@@ -1,11 +1,12 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Advanced Corpus Export & Citation Formats
-
-- [ ] Task 1: Implement BibTeX, RIS, and CSV export utilities for selected corpus papers and extracted table columns.
-- [ ] Task 2: Add quick-export controls to the Data Grid header and Primary Sidebar context menus.
-- [ ] Task 3: Verify export formatting with automated checks (`tsc -b`) and production build (`vite build`).
-
-## Next Phase: Evidence Pill Micro-Interactions
+## Current Phase: Evidence Pill Micro-Interactions
 
 - [ ] Task 1: Add horizontal/vertical smooth expansion and copy-quote control to `CellEvidenceViewer.tsx`.
+- [ ] Task 2: Verify quote grounding highlights and dismiss interactions across reader formats.
+- [ ] Task 3: Run production build check (`npm run build`).
+
+## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
+
+- [ ] Task 1: Enable creating, editing, and collaboratively modifying documents and notes in workbench.
+- [ ] Task 2: Add right-click context actions and editable canvas.

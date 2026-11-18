@@ -20,7 +20,12 @@ import {
   Trash2,
   Sparkles,
   Square,
+  Table,
+  Upload,
+  Download,
+  Save,
 } from 'lucide-react';
+import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -43,7 +48,8 @@ import {
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import { deletePaperWithCascade } from '../../services/fileSystemService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
-import { loadActiveGridState, saveActiveGridState } from '../../services/gridStateService';
+import { loadActiveGridState, saveActiveGridState, subscribeToGridState } from '../../services/gridStateService';
+import { GridHistoryControls } from '../grid/GridHistoryControls';
 import { agentLogger } from '../../agent/telemetry/logger';
 
 import { type ActivePaperContext } from './BottomPanelDataGrid';
@@ -98,6 +104,24 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
      activeTab.path?.startsWith('papers/') ||
      Boolean(paperInfoMap[activeTab.id]?.availableFormats.hasPdf))
   );
+
+  const isDocumentEditorTab = Boolean(
+    activeTab &&
+    !isPaperDoc &&
+    !isWelcomeActive &&
+    !isSearchActive &&
+    !isSettingsActive &&
+    !isDataGridActive
+  );
+
+  const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
+  useEffect(() => {
+    setGridTitle(loadActiveGridState().title);
+    return subscribeToGridState((state) => {
+      setGridTitle(state.title);
+    });
+  }, []);
+
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isHelperRunning, setIsHelperRunning] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -358,8 +382,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   : 'reading';
 
                 const tabFileBase = isTabPaper ? getPaperFileBase(tab.path || tab.title) : '';
+                const isTabGrid = tab.id === 'data-grid';
                 const tabDisplayTitle = isTabPaper
                   ? (tabFormat === 'pdf' ? `${tabFileBase}.pdf` : `${tabFileBase}.md`)
+                  : isTabGrid
+                  ? (gridTitle || 'Untitled Grid.csv')
                   : tab.title;
 
                 return (
@@ -382,6 +409,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
                     ) : isSettings ? (
                       <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
+                    ) : isTabGrid ? (
+                      <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
                     ) : isTabPaper ? (
                       tabFormat === 'pdf' ? (
                         <FileText className="w-3.5 h-3.5 mr-2 text-[#f87171] flex-shrink-0" />
@@ -493,8 +522,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             </button>
           )}
 
-          {/* Single button to switch between Live Edit and Rendered Preview */}
-          {!isPaperDoc && activeTab && (
+          {/* Single button to switch between Live Edit and Rendered Preview (document editor tabs only) */}
+          {isDocumentEditorTab && activeTab && (
             <button
               type="button"
               onClick={() => {
@@ -520,6 +549,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             </button>
           )}
 
+          {/* Undo / Redo controls when viewing Data Grid */}
+          {isDataGridActive && (
+            <GridHistoryControls className="mr-1" />
+          )}
+
           <button 
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             title="More Actions & Formats" 
@@ -533,8 +567,131 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {/* Dropdown Menu for More Actions */}
           {isMoreMenuOpen && (
             <div className="absolute right-2 top-8 w-60 bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
-              {/* Split View option inside (...) menu */}
-              {!isPaperDoc && activeTab && (
+              {/* Data Grid Contextual Menu Actions */}
+              {isDataGridActive && (
+                <>
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Table Actions
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'save_workspace' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <Save className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
+                    <span>Save to Workspace (.csv)</span>
+                  </button>
+
+                  <div className="border-b border-[#3c3c3c] my-1" />
+
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Apply Template
+                  </div>
+                  {SCIENTIFIC_TEMPLATES.map((tmpl) => (
+                    <button
+                      key={tmpl.id}
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'apply_template', templateId: tmpl.id } }));
+                      }}
+                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                    >
+                      <span className="truncate">{tmpl.name}</span>
+                    </button>
+                  ))}
+
+                  <div className="border-b border-[#3c3c3c] my-1" />
+
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Import
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'import_csv' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <Upload className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                    <span>Import CSV File...</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'import_schema' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <FileCode className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                    <span>Import Schema JSON...</span>
+                  </button>
+
+                  <div className="border-b border-[#3c3c3c] my-1" />
+
+                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                    Export
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_csv' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <Download className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
+                    <span>Export CSV (.csv)</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_bibtex' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <Download className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
+                    <span>Export BibTeX (.bib)</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_ris' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <Download className="w-3.5 h-3.5 mr-2 text-[#d29922]" />
+                    <span>Export RIS (.ris)</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_schema' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <FileCode className="w-3.5 h-3.5 mr-2 text-[#a371f7]" />
+                    <span>Export Schema (.json)</span>
+                  </button>
+
+                  <div className="border-b border-[#3c3c3c] my-1" />
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'clear_table' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] text-[#f48771] hover:text-[#ff7b72] transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-2 text-[#f48771]" />
+                    <span>Clear Table</span>
+                  </button>
+                </>
+              )}
+
+              {/* Split View option inside (...) menu (document editor tabs only) */}
+              {isDocumentEditorTab && activeTab && (
                 <>
                   <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
                     Editor View

@@ -459,3 +459,12 @@
 - [x] Task 67.1: Update `FrontierDenseStrategy.ts` and `LocalIterativeStrategy.ts`: raise `maxIterations` to 20, exclude `load_tool_suite` from frontier models, and add batch extraction directives to system prompts.
 - [x] Task 67.2: Enhance `extract_structured_rows` in `src/agent/tools/gridTools.ts` to support `allPending: true`, `paperIds: string[]`, `maxPapers: number`, sequential pacing (500ms), abort handling, and aggregate batch summaries.
 - [x] Task 67.3: Verify with type check (`tsc -b`), production build (`vite build`), and end-to-end batch verification.
+
+---
+
+## Phase 66: Advanced Corpus Export & Data Grid UI/UX Overhaul
+
+- [x] Task 66.1: Implement BibTeX, RIS, and CSV export utilities for selected corpus papers and extracted table columns (`citationExport.ts`).
+- [x] Task 66.2: Add dedicated Data Grid Sidebar (`DataGridSideBarPanel.tsx`), workspace matrix discovery, paper coverage tracking, and export controls.
+- [x] Task 66.3: Add global table search filtering, scientific templates in Launchpad, and header export dropdown with workspace CSV saving.
+- [x] Task 66.4: Verify with type check (`tsc -b`) and production build (`npm run build`).

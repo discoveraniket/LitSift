@@ -21,12 +21,15 @@ import {
   Filter,
   GripVertical,
   Check,
-  Columns
+  Columns,
+  Pin,
+  PinOff
 } from 'lucide-react';
 import { GridColumn, GridRow } from './DataGridWorkspace';
 import { GridCell } from './GridCell';
 import { GridSelectionToolbar } from './GridSelectionToolbar';
 import { MergeColumnsModal } from './MergeColumnsModal';
+import { GridCanvasContextMenu, GridCanvasContextMenuPosition } from './GridCanvasContextMenu';
 import { useAgentDiff } from '../../hooks/useAgentDiff';
 import { MergeColumnsOptions } from '../../utils/gridOperations';
 
@@ -46,6 +49,11 @@ interface DataGridTableProps {
   onMergeRows?: (rowIds: string[]) => void;
   onMergeColumns?: (options: MergeColumnsOptions) => void;
   onDeleteMultipleRows?: (rowIds: string[]) => void;
+  onAddColumn?: () => void;
+  onInsertRowAbove?: (rowId: string) => void;
+  onInsertRowBelow?: (rowId: string) => void;
+  globalFilter?: string;
+  onGlobalFilterChange?: (filter: string) => void;
 }
 
 export const DataGridTable: React.FC<DataGridTableProps> = ({
@@ -64,6 +72,11 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   onMergeRows,
   onMergeColumns,
   onDeleteMultipleRows,
+  onAddColumn,
+  onInsertRowAbove,
+  onInsertRowBelow,
+  globalFilter,
+  onGlobalFilterChange,
 }) => {
   const [activeMenuColId, setActiveMenuColId] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -74,6 +87,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   // Selection state
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
   const [selectedColIds, setSelectedColIds] = useState<Set<string>>(new Set());
+  const [pinnedColIds, setPinnedColIds] = useState<Set<string>>(new Set());
   const [lastSelectedRowIdx, setLastSelectedRowIdx] = useState<number | null>(null);
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
 
@@ -81,6 +95,11 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   const [draggedColId, setDraggedColId] = useState<string | null>(null);
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
   const { diffState, hasAgentChanges, acceptDiff, rejectDiff, dismissDiff } = useAgentDiff();
+
+  // Column header dropdown popover position
+  const [colMenuPos, setColMenuPos] = useState<{ top: number; left: number } | null>(null);
+  // Grid canvas context menu state
+  const [canvasContextMenuPos, setCanvasContextMenuPos] = useState<GridCanvasContextMenuPosition | null>(null);
 
   // Keyboard shortcut: Escape clears selection
   useEffect(() => {
@@ -196,6 +215,19 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     setSelectedColIds(new Set());
   }, [onDeleteColumn]);
 
+  const handleTogglePinColumn = (colId: string) => {
+    setPinnedColIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(colId)) {
+        next.delete(colId);
+      } else {
+        next.add(colId);
+      }
+      return next;
+    });
+    setActiveMenuColId(null);
+  };
+
   const handleSaveRename = (colId: string) => {
     const trimmed = renameDraft.trim();
     if (trimmed) {
@@ -209,6 +241,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     const cols: ColumnDef<GridRow>[] = [
       {
         id: '__row_index__',
+        enableGlobalFilter: false,
         header: () => (
           <div 
             onClick={handleToggleSelectAllRows}
@@ -250,9 +283,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       },
     ];
 
-    columns.forEach((col, index) => {
-      const isFirst = index === 0;
-      const isLast = index === columns.length - 1;
+    columns.forEach((col) => {
 
       cols.push({
         id: col.id,
@@ -261,200 +292,95 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const isSorted = column.getIsSorted();
           const filterVal = (column.getFilterValue() as string) ?? '';
           const isColSelected = selectedColIds.has(col.id);
+          const isPinned = pinnedColIds.has(col.id);
 
           return (
-            <div 
-              onClick={(e) => {
-                if (renamingColId === col.id) return;
-                handleToggleSelectCol(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
-              }}
-              title={
-                isColSelected
-                  ? `${col.name} (Selected. Click to deselect)`
-                  : `${col.name} (Click to select column, Shift/Ctrl for multi)`
-              }
-              className={`flex items-center justify-between w-full group/header px-2 py-1.5 cursor-pointer transition-colors ${
-                isColSelected
-                  ? 'bg-[#2a2d2e] text-white border-b-2 border-b-[#007acc]'
-                  : 'hover:bg-[#202020]'
-              }`}
-            >
-              <div className="flex items-center space-x-1.5 overflow-hidden flex-1">
-                <GripVertical className="w-3 h-3 text-[#555555] opacity-0 group-hover/header:opacity-100 cursor-grab flex-shrink-0 transition-opacity" />
+            <div className="w-full h-full p-1 flex items-center">
+              <div 
+                onClick={(e) => {
+                  if (renamingColId === col.id) return;
+                  handleToggleSelectCol(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
+                }}
+                title={
+                  isColSelected
+                    ? `${col.name} (Selected. Click to deselect)`
+                    : `${col.name} (Click to select column, Shift/Ctrl for multi)`
+                }
+                className={`flex items-center justify-between w-full h-[26px] group/header px-2 rounded-md cursor-pointer transition-colors ${
+                  isColSelected
+                    ? 'bg-[#2a2d2e] text-white shadow-sm'
+                    : 'hover:bg-[#282828] text-[#cccccc] hover:text-white'
+                }`}
+              >
+                <div className="flex items-center space-x-1.5 overflow-hidden flex-1">
+                  <GripVertical className="w-3 h-3 text-[#555555] opacity-0 group-hover/header:opacity-100 cursor-grab flex-shrink-0 transition-opacity" />
 
-                {renamingColId === col.id ? (
-                  <input
-                    type="text"
-                    value={renameDraft}
-                    onChange={(e) => setRenameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSaveRename(col.id);
-                      if (e.key === 'Escape') setRenamingColId(null);
-                    }}
-                    onBlur={() => handleSaveRename(col.id)}
-                    autoFocus
-                    onClick={(e) => e.stopPropagation()}
-                    className="bg-[#2a2a2a] text-xs text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
-                  />
-                ) : (
-                  <span 
-                    onDoubleClick={(e) => {
+                  {renamingColId === col.id ? (
+                    <input
+                      type="text"
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveRename(col.id);
+                        if (e.key === 'Escape') setRenamingColId(null);
+                      }}
+                      onBlur={() => handleSaveRename(col.id)}
+                      autoFocus
+                      onClick={(e) => e.stopPropagation()}
+                      className="bg-[#2a2a2a] text-xs text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
+                    />
+                  ) : (
+                    <span 
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        handleStartRename(col);
+                      }}
+                      className="font-medium truncate text-xs" 
+                      title={`${col.name} (Double-click to rename, drag to reorder)`}
+                    >
+                      {col.name}
+                    </span>
+                  )}
+
+                  {isPinned && (
+                    <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
+                  )}
+
+                  {diffState?.insertedColIds.has(col.id) && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
+                  )}
+
+                  {isSorted === 'asc' && <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
+                  {isSorted === 'desc' && <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
+                  {filterVal && (
+                    <span title={`Filtered by: "${filterVal}"`} className="flex-shrink-0 flex items-center">
+                      <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                    </span>
+                  )}
+                </div>
+                
+                <div className="relative flex-shrink-0 ml-1">
+                  <button
+                    onClick={(e) => {
                       e.stopPropagation();
-                      handleStartRename(col);
+                      if (activeMenuColId === col.id) {
+                        setActiveMenuColId(null);
+                        setColMenuPos(null);
+                      } else {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setActiveMenuColId(col.id);
+                        setColMenuPos({
+                          top: rect.bottom + 4,
+                          left: Math.max(10, Math.min(rect.right - 192, window.innerWidth - 204)),
+                        });
+                      }
                     }}
-                    className="font-medium text-[#cccccc] truncate text-xs hover:text-white" 
-                    title={`${col.name} (Double-click to rename, drag to reorder)`}
+                    className="opacity-0 group-hover/header:opacity-100 p-0.5 text-[#858585] hover:text-white rounded hover:bg-[#333333] transition-opacity cursor-pointer"
+                    title="Column options"
                   >
-                    {col.name}
-                  </span>
-                )}
-
-                {col.isMetadata && (
-                  <span className="text-[10px] text-[#4ec9b0] font-mono bg-[#4ec9b0]/10 px-1 rounded flex-shrink-0">
-                    PMC
-                  </span>
-                )}
-
-                {diffState?.insertedColIds.has(col.id) && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0" title="Added by agent" />
-                )}
-
-                {isSorted === 'asc' && <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
-                {isSorted === 'desc' && <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />}
-                {filterVal && (
-                  <span title={`Filtered by: "${filterVal}"`} className="flex-shrink-0 flex items-center">
-                    <Filter className="w-3 h-3 text-[#4ec9b0]" />
-                  </span>
-                )}
-              </div>
-              
-              <div className="relative flex-shrink-0 ml-1">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveMenuColId(activeMenuColId === col.id ? null : col.id);
-                  }}
-                  className="opacity-0 group-hover/header:opacity-100 p-0.5 text-[#858585] hover:text-white rounded hover:bg-[#333333] transition-opacity cursor-pointer"
-                  title="Column options"
-                >
-                  <MoreHorizontal className="w-3.5 h-3.5" />
-                </button>
-
-                {activeMenuColId === col.id && (
-                  <div 
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-6 z-50 w-48 bg-[#252526] border border-[#3c3c3c] rounded shadow-xl py-1 text-xs select-none"
-                  >
-                    {/* Filter Input */}
-                    <div className="px-3 py-2 border-b border-[#333333]">
-                      <div className="flex items-center justify-between text-[11px] text-[#858585] mb-1">
-                        <span className="flex items-center space-x-1">
-                          <Filter className="w-3 h-3 text-[#4ec9b0]" />
-                          <span>Filter Column</span>
-                        </span>
-                        {filterVal && (
-                          <button
-                            onClick={() => column.setFilterValue(undefined)}
-                            className="text-[10px] text-[#f48771] hover:underline cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Search column..."
-                        value={filterVal}
-                        onChange={(e) => column.setFilterValue(e.target.value)}
-                        className="w-full bg-[#1e1e1e] border border-[#3c3c3c] rounded px-1.5 py-1 text-xs text-white outline-none focus:border-[#4ec9b0]"
-                      />
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        handleToggleSelectCol(col.id, false, true);
-                        setActiveMenuColId(null);
-                      }}
-                      className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
-                    >
-                      <Columns className="w-3.5 h-3.5 text-[#4ec9b0]" />
-                      <span>{isColSelected ? 'Deselect Column' : 'Select for Merge'}</span>
-                    </button>
-
-                    <button
-                      onClick={() => handleStartRename(col)}
-                      className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5 text-[#858585]" />
-                      <span>Rename Column</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        column.toggleSorting(false);
-                        setActiveMenuColId(null);
-                      }}
-                      className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5 text-[#858585]" />
-                      <span>Sort Ascending</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        column.toggleSorting(true);
-                        setActiveMenuColId(null);
-                      }}
-                      className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5 text-[#858585]" />
-                      <span>Sort Descending</span>
-                    </button>
-
-                    <div className="h-[1px] bg-[#333333] my-1" />
-
-                    <button
-                      disabled={isFirst}
-                      onClick={() => {
-                        onMoveColumnLeft(col.id);
-                        setActiveMenuColId(null);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                        isFirst ? 'text-[#555555] cursor-not-allowed' : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
-                      }`}
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Move Left</span>
-                    </button>
-
-                    <button
-                      disabled={isLast}
-                      onClick={() => {
-                        onMoveColumnRight(col.id);
-                        setActiveMenuColId(null);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                        isLast ? 'text-[#555555] cursor-not-allowed' : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
-                      }`}
-                    >
-                      <ArrowRight className="w-3.5 h-3.5" />
-                      <span>Move Right</span>
-                    </button>
-
-                    <div className="h-[1px] bg-[#333333] my-1" />
-
-                    <button
-                      onClick={() => {
-                        onDeleteColumn(col.id);
-                        setActiveMenuColId(null);
-                      }}
-                      className="w-full text-left px-3 py-1.5 text-[#f48771] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Column</span>
-                    </button>
-                  </div>
-                )}
+                    <MoreHorizontal className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -502,14 +428,16 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     handleToggleSelectAllRows,
     handleToggleSelectRow,
     handleToggleSelectCol,
+    pinnedColIds,
   ]);
 
   const table = useReactTable({
     data: rows,
     columns: tableColumns,
-    state: { sorting, columnFilters },
+    state: { sorting, columnFilters, globalFilter: globalFilter ?? '' },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
+    onGlobalFilterChange: onGlobalFilterChange,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -525,19 +453,41 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     >
       <div className="flex-1 overflow-auto">
         <table className="w-full border-collapse text-left border-spacing-0">
-          <thead className="sticky top-0 z-20 bg-[#181818] border-b border-[#2b2b2b] shadow-sm">
+          <thead className="sticky top-0 z-20 bg-[#1f1f1f] border-b border-[#2b2b2b] shadow-sm">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="h-8">
                 {headerGroup.headers.map((header) => {
                   const isIndex = header.id === '__row_index__';
+                  const isPinned = pinnedColIds.has(header.id);
                   const isDragTarget = dragOverColId === header.id && draggedColId !== header.id;
+
+                  // Compute left sticky offset: index is at left: 0 (44px wide). Pinned columns stack after index.
+                  let stickyLeft: number | undefined = undefined;
+                  if (isIndex) {
+                    stickyLeft = 0;
+                  } else if (isPinned) {
+                    const pinnedBefore = Array.from(pinnedColIds);
+                    const pinnedIdx = pinnedBefore.indexOf(header.id);
+                    stickyLeft = 44 + (pinnedIdx * 180);
+                  }
 
                   return (
                     <th
                       key={header.id}
-                      draggable={!isIndex}
-                      onDragStart={(e) => {
+                      onContextMenu={(e) => {
                         if (isIndex) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setCanvasContextMenuPos({
+                          x: e.clientX,
+                          y: e.clientY,
+                          type: 'column',
+                          colId: header.id,
+                        });
+                      }}
+                      draggable={!isIndex && !isPinned}
+                      onDragStart={(e) => {
+                        if (isIndex || isPinned) return;
                         e.dataTransfer.setData('text/plain', header.id);
                         setDraggedColId(header.id);
                       }}
@@ -564,9 +514,17 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                         setDraggedColId(null);
                         setDragOverColId(null);
                       }}
-                      style={{ width: isIndex ? 44 : undefined, minWidth: isIndex ? 44 : 160 }}
+                      style={{ 
+                        width: isIndex ? 44 : (isPinned ? 180 : undefined), 
+                        minWidth: isIndex ? 44 : (isPinned ? 180 : 160),
+                        left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
+                      }}
                       className={`border-r border-[#2b2b2b] font-normal text-xs text-[#858585] p-0 select-none transition-colors ${
-                        isIndex ? 'text-center bg-[#181818] sticky left-0 z-30' : ''
+                        isIndex 
+                          ? 'text-center bg-[#1f1f1f] sticky z-30' 
+                          : isPinned 
+                          ? 'bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]' 
+                          : 'bg-[#1f1f1f]'
                       } ${isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#232323]' : ''} ${
                         draggedColId === header.id ? 'opacity-40' : ''
                       }`}
@@ -575,6 +533,22 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     </th>
                   );
                 })}
+                {/* Minimalist In-Grid + Column Header */}
+                {onAddColumn && (
+                  <th 
+                    style={{ width: 40, minWidth: 40 }}
+                    className="border-r border-[#2b2b2b] p-0 text-center bg-[#1f1f1f] select-none"
+                  >
+                    <button
+                      type="button"
+                      onClick={onAddColumn}
+                      title="Add a new column"
+                      className="w-full h-full min-h-[32px] flex items-center justify-center text-[#6e7681] hover:text-[#38bdf8] hover:bg-[#252526] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </th>
+                )}
               </tr>
             ))}
           </thead>
@@ -586,20 +560,67 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               return (
                 <tr 
                   key={row.id} 
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setCanvasContextMenuPos({
+                      x: e.clientX,
+                      y: e.clientY,
+                      type: 'row',
+                      rowId: row.original.id,
+                    });
+                  }}
                   className={`group min-h-[30px] transition-colors ${
                     isRowSelected ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]' : 'hover:bg-[#232323]'
                   }`}
                 >
                   {row.getVisibleCells().map((cell) => {
                     const isIndex = cell.column.id === '__row_index__';
+                    const isPinned = pinnedColIds.has(cell.column.id);
                     const isColSelected = selectedColIds.has(cell.column.id);
                     const isInsertedRow = isIndex && diffState?.insertedRowIds.has(row.original.id);
+
+                    let stickyLeft: number | undefined = undefined;
+                    if (isIndex) {
+                      stickyLeft = 0;
+                    } else if (isPinned) {
+                      const pinnedBefore = Array.from(pinnedColIds);
+                      const pinnedIdx = pinnedBefore.indexOf(cell.column.id);
+                      stickyLeft = 44 + (pinnedIdx * 180);
+                    }
 
                     return (
                       <td
                         key={cell.id}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (isIndex) {
+                            setCanvasContextMenuPos({
+                              x: e.clientX,
+                              y: e.clientY,
+                              type: 'row',
+                              rowId: row.original.id,
+                            });
+                          } else {
+                            setCanvasContextMenuPos({
+                              x: e.clientX,
+                              y: e.clientY,
+                              type: 'cell',
+                              rowId: row.original.id,
+                              colId: cell.column.id,
+                              cellValue: String(cell.getValue() ?? ''),
+                            });
+                          }
+                        }}
+                        style={{
+                          left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
+                        }}
                         className={`border-r border-[#242424] p-0 min-h-[30px] align-top ${
-                          isIndex ? 'sticky left-0 z-10' : ''
+                          isIndex 
+                            ? 'sticky z-10 bg-[#1f1f1f]' 
+                            : isPinned
+                            ? 'sticky z-10 bg-[#1f1f1f] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
+                            : ''
                         } ${isInsertedRow ? 'border-l-2 border-l-[#4ec9b0]' : ''} ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
                         }`}
@@ -608,13 +629,16 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       </td>
                     );
                   })}
+                  {onAddColumn && (
+                    <td className="border-r border-[#242424] p-0 bg-[#1f1f1f]/40" />
+                  )}
                 </tr>
               );
             })}
           </tbody>
         </table>
 
-        <div className="p-2 border-t border-[#242424] flex items-center">
+        <div className="p-2 border-t border-[#242424]">
           <button
             onClick={onAddRow}
             className="flex items-center space-x-1.5 px-2.5 py-1 text-xs text-[#858585] hover:text-white hover:bg-[#282828] border border-dashed border-[#333333] hover:border-[#555555] rounded transition-colors cursor-pointer"
@@ -671,6 +695,214 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           setSelectedColIds(new Set());
         }}
       />
+
+      {/* Fixed Contextual Column Options Popover (Never clipped by table/container boundaries) */}
+      {activeMenuColId && colMenuPos && (() => {
+        const targetCol = columns.find((c) => c.id === activeMenuColId);
+        if (!targetCol) return null;
+        const targetColumnInstance = table.getColumn(activeMenuColId);
+        const isPinned = pinnedColIds.has(activeMenuColId);
+        const isColSelected = selectedColIds.has(activeMenuColId);
+        const filterVal = (targetColumnInstance?.getFilterValue() as string) ?? '';
+        const colIndex = columns.findIndex((c) => c.id === activeMenuColId);
+        const isFirst = colIndex === 0;
+        const isLast = colIndex === columns.length - 1;
+
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              top: `${colMenuPos.top}px`,
+              left: `${colMenuPos.left}px`,
+              zIndex: 9999,
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-48 bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100"
+          >
+            {/* Filter Input */}
+            <div className="px-3 py-2 border-b border-[#333333]">
+              <div className="flex items-center justify-between text-[11px] text-[#858585] mb-1">
+                <span className="flex items-center space-x-1">
+                  <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                  <span>Filter Column</span>
+                </span>
+                {filterVal && (
+                  <button
+                    onClick={() => targetColumnInstance?.setFilterValue(undefined)}
+                    className="text-[10px] text-[#f48771] hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                placeholder="Search column..."
+                value={filterVal}
+                onChange={(e) => targetColumnInstance?.setFilterValue(e.target.value)}
+                className="w-full bg-[#1e1e1e] border border-[#3c3c3c] rounded px-1.5 py-1 text-xs text-white outline-none focus:border-[#4ec9b0]"
+              />
+            </div>
+
+            <button
+              onClick={() => handleTogglePinColumn(targetCol.id)}
+              className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              {isPinned ? (
+                <>
+                  <PinOff className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span>Unpin from Left</span>
+                </>
+              ) : (
+                <>
+                  <Pin className="w-3.5 h-3.5 text-[#858585]" />
+                  <span>Pin to Left</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                handleToggleSelectCol(targetCol.id, false, true);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              <Columns className="w-3.5 h-3.5 text-[#4ec9b0]" />
+              <span>{isColSelected ? 'Deselect Column' : 'Select for Merge'}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                handleStartRename(targetCol);
+                setColMenuPos(null);
+              }}
+              className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              <Edit2 className="w-3.5 h-3.5 text-[#858585]" />
+              <span>Rename Column</span>
+            </button>
+
+            <button
+              onClick={() => {
+                targetColumnInstance?.toggleSorting(false);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              <ArrowUp className="w-3.5 h-3.5 text-[#858585]" />
+              <span>Sort Ascending</span>
+            </button>
+
+            <button
+              onClick={() => {
+                targetColumnInstance?.toggleSorting(true);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              <ArrowDown className="w-3.5 h-3.5 text-[#858585]" />
+              <span>Sort Descending</span>
+            </button>
+
+            <div className="h-[1px] bg-[#333333] my-1" />
+
+            <button
+              disabled={isFirst}
+              onClick={() => {
+                onMoveColumnLeft(targetCol.id);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
+                isFirst ? 'text-[#555555] cursor-not-allowed' : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
+              }`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Move Left</span>
+            </button>
+
+            <button
+              disabled={isLast}
+              onClick={() => {
+                onMoveColumnRight(targetCol.id);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
+                isLast ? 'text-[#555555] cursor-not-allowed' : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
+              }`}
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Move Right</span>
+            </button>
+
+            <div className="h-[1px] bg-[#333333] my-1" />
+
+            <button
+              onClick={() => {
+                onDeleteColumn(targetCol.id);
+                setActiveMenuColId(null);
+                setColMenuPos(null);
+              }}
+              className="w-full text-left px-3 py-1.5 text-[#f48771] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete Column</span>
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Grid Canvas Context Menu */}
+      {canvasContextMenuPos && (
+        <GridCanvasContextMenu
+          position={canvasContextMenuPos}
+          columns={columns}
+          rows={rows}
+          selectedRowIds={selectedRowIds}
+          selectedColIds={selectedColIds}
+          pinnedColIds={pinnedColIds}
+          onClose={() => setCanvasContextMenuPos(null)}
+          onInsertRowAbove={(rId) => onInsertRowAbove ? onInsertRowAbove(rId) : onAddRow()}
+          onInsertRowBelow={(rId) => onInsertRowBelow ? onInsertRowBelow(rId) : onAddRow()}
+          onSplitRow={onSplitRow}
+          onMergeRows={onMergeRows}
+          onDeleteRow={onDeleteRow}
+          onDeleteSelectedRows={handleDeleteSelected}
+          onCopyRowValues={(rId) => {
+            const target = rows.find((r) => r.id === rId);
+            if (target) {
+              const vals = columns.map((c) => target[c.id] ?? '').join('\t');
+              navigator.clipboard.writeText(vals);
+            }
+          }}
+          onTogglePinColumn={handleTogglePinColumn}
+          onStartRenameColumn={(col) => handleStartRename(col)}
+          onSortColumn={(cId, desc) => {
+            const colInst = table.getColumn(cId);
+            colInst?.toggleSorting(desc);
+          }}
+          onMoveColumnLeft={onMoveColumnLeft}
+          onMoveColumnRight={onMoveColumnRight}
+          onDeleteColumn={onDeleteColumn}
+          onOpenMergeColumnsModal={() => setIsMergeModalOpen(true)}
+          onCopyCell={(val) => {
+            navigator.clipboard.writeText(val);
+          }}
+          onPasteCell={async (rId, cId) => {
+            try {
+              const text = await navigator.clipboard.readText();
+              onUpdateCell(rId, cId, text);
+            } catch (err) {
+              console.error('Failed to paste from clipboard:', err);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
