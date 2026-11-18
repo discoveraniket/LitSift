@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
   FolderOpen,
@@ -53,13 +54,17 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  const menuHeight = 360;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 220));
-  const safeY = Math.max(10, Math.min(y, window.innerHeight - 260));
+  // If clicking near the bottom of viewport, position menu above the cursor; otherwise clamp within viewport
+  const safeY = y + menuHeight > window.innerHeight
+    ? Math.max(10, y - menuHeight)
+    : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
 
-  return (
+  return createPortal(
     <>
       <div
-        className="fixed inset-0 z-40 cursor-default"
+        className="fixed inset-0 z-[9998] cursor-default bg-black/10"
         onClick={onClose}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -70,7 +75,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
       <div
         ref={menuRef}
         style={{ top: safeY, left: safeX }}
-        className="fixed z-50 w-52 bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
+        className="fixed z-[9999] w-52 max-h-[min(380px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
       >
         {targetFile ? (
@@ -216,6 +221,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
           </>
         )}
       </div>
-    </>
+    </>,
+    document.body
   );
 };

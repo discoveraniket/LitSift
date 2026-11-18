@@ -627,7 +627,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
           {/* Dropdown Menu for More Actions */}
           {isMoreMenuOpen && (
-            <div className="absolute right-2 top-8 w-60 bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
+            <div className="absolute right-2 top-8 w-60 max-h-[calc(100vh-120px)] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
               {/* Data Grid Contextual Menu Actions */}
               {isDataGridActive && (
                 <>

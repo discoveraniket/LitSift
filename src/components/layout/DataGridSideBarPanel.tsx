@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   FileSpreadsheet, 
-  Check, 
-  Trash2,
   Search,
   X,
   Target 
@@ -304,15 +302,6 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                       <Target className="w-3.5 h-3.5" />
                     </button>
                   )}
-
-                  {isCurrent && <Check className="w-3 h-3 text-[#38bdf8]" />}
-                  <button
-                    onClick={(e) => handleDeleteCsv(e, file)}
-                    title="Delete table file"
-                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[#858585] hover:text-[#f48771] transition-opacity cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
                 </div>
               </div>
             );
