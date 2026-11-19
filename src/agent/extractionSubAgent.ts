@@ -35,6 +35,7 @@ import { agentLogger } from './telemetry/logger';
 import type { ExtractionDocumentSource } from './adapters/documentIngestionAdapter';
 import { normalizeDoi } from '../services/doiMetadataService';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
+import { buildStructuredExtractionPrompt } from '../prompts';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -56,60 +57,6 @@ export interface ExtractionSubAgentResult {
   extractedDoi?: string;
   metrics?: PerformanceMetrics;
   errorSummary?: string;
-}
-
-// ---------------------------------------------------------------------------
-// Prompt Builder
-// ---------------------------------------------------------------------------
-
-/**
- * Builds a generalized, domain-agnostic extraction prompt from the schema
- * contract. No examples, no domain keywords, no micro-instructions.
- * The contract carries all structural intent.
- */
-function buildExtractionPrompt(
-  contract: ExtractionSchemaContract,
-  documentSource: ExtractionDocumentSource,
-  paperDoi?: string,
-  priorErrors?: string[]
-): string {
-  const rowKeyStr = contract.rowKey.join(' + ');
-  const allColsStr = contract.allColumns.join(' | ');
-
-  const errorBlock =
-    priorErrors && priorErrors.length > 0
-      ? `\nThe previous output had validation errors. Fix only the failing rows and re-output the complete JSON array.\n\nErrors:\n${priorErrors.join('\n')}\n`
-      : '';
-
-  const docContext =
-    documentSource.kind === 'pdf_base64'
-      ? 'Document:\n[The complete document is provided as the attached PDF file. Extract data directly from the PDF pages.]'
-      : `Document:\n${documentSource.text}`;
-
-  const doiInstruction = !paperDoi
-    ? '- Locate the document\'s canonical DOI (e.g. 10.xxxx/yyyy) from the front matter, header, or footer, and include it as "_doi": "<canonical DOI>" on each row object.\n'
-    : '';
-
-  return `You are a structured data extraction engine.
-
-Extract rows from the document that match the schema. Output ONLY a valid JSON array — no markdown fences, no commentary, no explanation.
-${errorBlock}
-Schema:
-- Columns (in order): ${allColsStr}
-- A unique row is identified by: ${rowKeyStr}
-${doiInstruction}- Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
-- Values not found in the document must be an empty string "". Never omit a column key.
-- _evidence must be an object keyed by exact column name. For each non-empty data value, provide a verbatim document quote that supports that specific cell. Empty values do not need evidence. Do not paraphrase or invent quotes.
-
-Output format — a JSON array, one object per unique ${rowKeyStr} combination with actual data:
-[
-  {
-    ${!paperDoi ? '"_doi": "<canonical DOI or empty string>",\n    ' : ''}"data": { "<column name>": "<extracted value or empty string>" },
-    "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
-  }
-]
-
-${docContext}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -544,12 +491,13 @@ export async function runExtractionSubAgent(options: {
       };
     }
 
-    const prompt = buildExtractionPrompt(
+    const priorErrorsForPrompt = retries > 0 ? priorErrors : undefined;
+    const prompt = buildStructuredExtractionPrompt({
       contract,
-      docSource,
+      documentSource: docSource,
       paperDoi,
-      retries > 0 ? priorErrors : undefined
-    );
+      priorErrors: priorErrorsForPrompt,
+    });
 
     agentLogger.info('extractionSubAgent', `LLM call attempt ${retries + 1}/${MAX_RETRIES + 1}`);
 

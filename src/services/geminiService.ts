@@ -9,20 +9,15 @@ import {
   setStoredGeminiApiKey,
   getStoredThinkingEffort,
 } from './modelConfigService';
+import { DEFAULT_GEMINI_SYSTEM_PROMPT } from '../prompts';
 
 export {
   getGeminiApiKey,
   getEnvGeminiApiKey,
   getStoredGeminiApiKey,
   setStoredGeminiApiKey,
+  DEFAULT_GEMINI_SYSTEM_PROMPT,
 };
-
-export const DEFAULT_SYSTEM_PROMPT = `You are a helpful assistant.
-
-Guidelines:
-- Provide accurate, concise, and helpful responses.
-- Support standard LaTeX math notation for scientific equations (inline \`$...$\` and display \`$$...$$\`).
-- Format responses using clear, well-structured GitHub-flavored Markdown.`;
 
 export interface ParsedStreamChunk {
   thinking?: string;
@@ -155,7 +150,7 @@ export async function sendChatMessageToGemini(
 
   const payload = {
     system_instruction: {
-      parts: [{ text: options.systemInstruction || DEFAULT_SYSTEM_PROMPT }],
+      parts: [{ text: options.systemInstruction || DEFAULT_GEMINI_SYSTEM_PROMPT }],
     },
     contents,
     generationConfig,
@@ -364,7 +359,7 @@ export async function sendGeminiWithTools(
       : undefined;
 
   // Use neutral baseline system prompt unless caller provided a custom instruction
-  const systemText = options.systemInstruction || DEFAULT_SYSTEM_PROMPT;
+  const systemText = options.systemInstruction || DEFAULT_GEMINI_SYSTEM_PROMPT;
 
   const effort = options.thinkingEffort || getStoredThinkingEffort();
   const generationConfig: Record<string, unknown> = {
