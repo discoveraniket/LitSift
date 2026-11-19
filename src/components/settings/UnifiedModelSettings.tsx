@@ -1,408 +1,483 @@
-import React, { useState } from 'react';
-import { Check, Layers, Cpu } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
 import {
   saveModelPreset,
-  getLocalEndpointUrl,
+  deleteModel,
+  getAllAvailableModels,
+  touchModelUsage,
   setLocalEndpointUrl,
-  getEnvGeminiApiKey,
   getStoredGeminiApiKey,
   setStoredGeminiApiKey,
   getStoredGenericEndpointApiKey,
-  getEnvNvidiaApiKey,
   setGenericEndpointApiKey,
   getStoredOpenRouterApiKey,
-  getEnvOpenRouterApiKey,
   setOpenRouterApiKey,
+  getEnvGeminiApiKey,
+  getEnvOpenRouterApiKey,
+  getEnvNvidiaApiKey,
+  getEnvGenericEndpointApiKey,
   getStoredMetaToolingEnabled,
   setStoredMetaToolingEnabled,
   getDedicatedExtractionModelConfig,
   setDedicatedExtractionModelConfig,
-  DedicatedExtractionConfig,
+  MODEL_CONFIG_CHANGE_EVENT,
+  SAVED_MODELS_CHANGE_EVENT,
 } from '../../services/modelConfigService';
-import { PROVIDERS, ProviderKey } from './providerPresets';
-import { ModelHistoryList } from './ModelHistoryList';
+interface SavedModel {
+  id: string;
+  name: string;
+  provider: 'gemini' | 'openai-compatible';
+  endpointUrl?: string;
+}
+
+interface EditingModel {
+  id: string;        // the original model's id (to delete after new save)
+  modelId: string;   // current modelId in form
+  name: string;      // current name in form
+  modelIdBackup: string; // original modelId before edit started
+  nameBackup: string; // original name before edit started
+}
 
 interface UnifiedModelSettingsProps {
   onFeedback: (msg: string) => void;
 }
 
+type ProviderKey = 'gemini' | 'ollama' | 'lmstudio' | 'nvidia' | 'openrouter' | 'custom';
+
+// Env var name mapping per provider
+const ENV_API_KEY_NAMES: Record<ProviderKey, string> = {
+  gemini: 'VITE_GEMINI_API_KEY',
+  ollama: '',
+  lmstudio: '',
+  nvidia: 'VITE_NVIDIA_API_KEY',
+  openrouter: 'VITE_OPENROUTER_API_KEY',
+  custom: 'VITE_GENERIC_ENDPOINT_API_KEY',
+};
+
+// Placeholder text when no key detected
+const ENV_API_KEY_PLACEHOLDERS: Record<ProviderKey, string> = {
+  gemini: 'AIzaSy...',
+  ollama: '',
+  lmstudio: '',
+  nvidia: 'nvapi-...',
+  openrouter: 'sk-or-v1-...',
+  custom: 'nvapi-... or custom key',
+};
+
+const PROVIDER_OPTIONS: { key: ProviderKey; label: string; needsEndpoint: boolean; needsApiKey: boolean; defaultEndpoint: string }[] = [
+  { key: 'gemini', label: 'Google Gemini', needsEndpoint: false, needsApiKey: true, defaultEndpoint: '' },
+  { key: 'ollama', label: 'Ollama (Local)', needsEndpoint: true, needsApiKey: false, defaultEndpoint: 'http://localhost:11434/v1' },
+  { key: 'lmstudio', label: 'LM Studio (Local)', needsEndpoint: true, needsApiKey: false, defaultEndpoint: 'http://localhost:1234/v1' },
+  { key: 'nvidia', label: 'NVIDIA NIM', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'https://integrate.api.nvidia.com/v1' },
+  { key: 'openrouter', label: 'OpenRouter', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'https://openrouter.ai/api/v1' },
+  { key: 'custom', label: 'Custom OpenAI-Compatible', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'http://localhost:8000/v1' },
+];
+
+/* --- Helper: detect which env var name to show --- */
+function getEnvApiKeyName(provider: ProviderKey): string | undefined {
+  const name = ENV_API_KEY_NAMES[provider];
+  return name && name.trim() ? name : undefined;
+}
+
+function getEnvApiKeyPlaceholder(provider: ProviderKey): string {
+  return ENV_API_KEY_PLACEHOLDERS[provider] || 'API Key';
+}
+
+function getEnvApiKey(provider: ProviderKey): string {
+  switch (provider) {
+    case 'gemini':
+      return getEnvGeminiApiKey();
+    case 'openrouter':
+      return getEnvOpenRouterApiKey();
+    case 'nvidia':
+      return getEnvNvidiaApiKey();
+    case 'custom':
+      return getEnvGenericEndpointApiKey();
+    default:
+      return '';
+  }
+}
+
+/* --- Component --- */
 export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFeedback }) => {
+  // Form state
   const [providerKey, setProviderKey] = useState<ProviderKey>('gemini');
-  const [selectedModelId, setSelectedModelId] = useState<string>('gemini-2.5-flash');
-  const [customModelId, setCustomModelId] = useState<string>('');
+  const [modelId, setModelId] = useState<string>('');
   const [friendlyName, setFriendlyName] = useState<string>('');
-  const [endpointUrl, setEndpointUrl] = useState<string>(getLocalEndpointUrl);
-  const [geminiKey, setGeminiKey] = useState<string>(getStoredGeminiApiKey);
-  const [genericKey, setGenericKey] = useState<string>(getStoredGenericEndpointApiKey);
-  const [openRouterKey, setOpenRouterKey] = useState<string>(getStoredOpenRouterApiKey);
-  const [metaToolingEnabled, setMetaToolingEnabled] = useState<boolean>(getStoredMetaToolingEnabled);
+  const [endpointUrl, setEndpointUrl] = useState<string>('');
+  const [apiKey, setApiKey] = useState<string>('');
 
-  // Dedicated Extraction Sub-Agent State
-  const [extractionConfig, setExtractionConfig] = useState<DedicatedExtractionConfig>(getDedicatedExtractionModelConfig);
-  const [isExtractionCustom, setIsExtractionCustom] = useState<boolean>(() => {
-    const cfg = getDedicatedExtractionModelConfig();
-    return !['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'].includes(cfg.modelId);
-  });
-  const [extractionCustomModel, setExtractionCustomModel] = useState<string>(() => {
-    const cfg = getDedicatedExtractionModelConfig();
-    return !['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'].includes(cfg.modelId)
-      ? cfg.modelId
-      : '';
-  });
+  // Editing model state - when user clicks "Edit" on a saved model
+  const [editingModel, setEditingModel] = useState<EditingModel | null>(null);
 
-  const handleToggleDedicatedExtraction = (checked: boolean) => {
-    const updated = { ...extractionConfig, enabled: checked };
-    setExtractionConfig(updated);
+  // Saved models list
+  const [savedModels, setSavedModels] = useState<SavedModel[]>([]);
+
+  // Task assignments
+  const [mainModelId, setMainModelId] = useState<string>('');
+  const [extractionModelId, setExtractionModelId] = useState<string>('');
+  const [extractionEnabled, setExtractionEnabled] = useState(false);
+  const [metaToolingEnabled, setMetaToolingEnabled] = useState(false);
+
+  // Load saved models on mount and when changes occur
+  useEffect(() => {
+    const loadModels = () => {
+      const models = getAllAvailableModels();
+      setSavedModels(models.map(m => ({
+        id: m.id,
+        name: m.name,
+        provider: m.provider,
+        endpointUrl: m.endpointUrl,
+      })));
+      // Set main model to currently active if not set
+      if (!mainModelId && models.length > 0) {
+        const active = models.find(m => m.id === localStorage.getItem('litsift_active_model'));
+        setMainModelId(active?.id || models[0].id);
+      }
+    };
+    loadModels();
+    window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, loadModels);
+    window.addEventListener(SAVED_MODELS_CHANGE_EVENT, loadModels);
+    return () => {
+      window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, loadModels);
+      window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, loadModels);
+    };
+  }, [mainModelId]);
+
+  // Load meta-tooling and extraction config on mount
+  useEffect(() => {
+    setMetaToolingEnabled(getStoredMetaToolingEnabled());
+    const extractionCfg = getDedicatedExtractionModelConfig();
+    setExtractionEnabled(extractionCfg.enabled);
+    setExtractionModelId(extractionCfg.modelId);
+  }, []);
+
+  const currentProvider = PROVIDER_OPTIONS.find(p => p.key === providerKey)!;
+  const showEndpoint = currentProvider.needsEndpoint;
+  const showApiKey = currentProvider.needsApiKey;
+
+  // Update endpoint default and detect env var when provider changes
+  useEffect(() => {
+    if (currentProvider.defaultEndpoint) {
+      setEndpointUrl(currentProvider.defaultEndpoint);
+      setLocalEndpointUrl(currentProvider.defaultEndpoint);
+    } else {
+      setEndpointUrl('');
+    }
+    // Load API key from storage if previously saved, otherwise keep empty
+    // (env var detection happens via getEnvApiKey() on render)
+    if (providerKey === 'gemini') setApiKey(getStoredGeminiApiKey());
+    else if (providerKey === 'openrouter') setApiKey(getStoredOpenRouterApiKey());
+    else if (providerKey === 'nvidia' || providerKey === 'custom') setApiKey(getStoredGenericEndpointApiKey());
+    else setApiKey('');
+  }, [providerKey]);
+
+  const handleSaveModel = (e: React.FormEvent) => {
+    e.preventDefault();
+    const finalModelId = modelId.trim();
+    const finalName = friendlyName.trim() || finalModelId;
+    if (!finalModelId) return;
+
+    // If we're editing an existing model, preserve the old one
+    // and create a new entry with the edited values
+    if (editingModel) {
+      // Save the edited model as a new preset
+      if (providerKey === 'gemini' && apiKey) setStoredGeminiApiKey(apiKey);
+      if (providerKey === 'openrouter' && apiKey) setOpenRouterApiKey(apiKey);
+      if ((providerKey === 'nvidia' || providerKey === 'custom') && apiKey) setGenericEndpointApiKey(apiKey);
+      if (showEndpoint && endpointUrl) setLocalEndpointUrl(endpointUrl);
+
+      const isGemini = providerKey === 'gemini';
+      const saved = saveModelPreset({
+        modelId: finalModelId,
+        name: finalName,
+        provider: isGemini ? 'gemini' : 'openai-compatible',
+        tier: isGemini ? 'frontier' : 'local',
+        endpointUrl: isGemini ? undefined : endpointUrl.trim(),
+      });
+
+      // Keep the old model - do NOT delete it
+      // Auto-select the new model
+      setMainModelId(saved.modelId);
+      window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: saved.modelId }));
+      onFeedback(`Model "${saved.name}" saved and activated (edited version)`);
+
+      // Reset editing state and form
+      setEditingModel(null);
+      setModelId('');
+      setFriendlyName('');
+      setApiKey('');
+      setEndpointUrl('');
+    } else {
+      // Save API key to storage
+      if (providerKey === 'gemini' && apiKey) setStoredGeminiApiKey(apiKey);
+      if (providerKey === 'openrouter' && apiKey) setOpenRouterApiKey(apiKey);
+      if ((providerKey === 'nvidia' || providerKey === 'custom') && apiKey) setGenericEndpointApiKey(apiKey);
+      if (showEndpoint && endpointUrl) setLocalEndpointUrl(endpointUrl);
+
+      const isGemini = providerKey === 'gemini';
+      const saved = saveModelPreset({
+        modelId: finalModelId,
+        name: finalName,
+        provider: isGemini ? 'gemini' : 'openai-compatible',
+        tier: isGemini ? 'frontier' : 'local',
+        endpointUrl: isGemini ? undefined : endpointUrl.trim(),
+      });
+
+      // Auto-select as main model
+      setMainModelId(saved.modelId);
+      window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: saved.modelId }));
+      onFeedback(`Model "${saved.name}" saved and activated`);
+
+      // Reset form
+      setModelId('');
+      setFriendlyName('');
+      setApiKey('');
+    }
+  };
+
+  const handleUseModel = (modelId: string, name: string) => {
+    touchModelUsage(modelId);
+    setMainModelId(modelId);
+    window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: modelId }));
+    onFeedback(`Main agent set to "${name}"`);
+  };
+
+  const handleDeleteModel = (modelId: string, name: string) => {
+    deleteModel(modelId);
+    onFeedback(`Removed "${name}"`);
+    if (mainModelId === modelId) setMainModelId('');
+    if (extractionModelId === modelId) setExtractionModelId('');
+  };
+
+  const handleToggleExtraction = (enabled: boolean) => {
+    setExtractionEnabled(enabled);
+    const updated = { ...getDedicatedExtractionModelConfig(), enabled };
     setDedicatedExtractionModelConfig(updated);
-    onFeedback(
-      checked
-        ? `Dedicated extraction enabled using ${updated.modelId}`
-        : 'Dedicated extraction disabled (inheriting main agent model)'
-    );
+    onFeedback(enabled ? `Extraction sub-agent enabled` : 'Extraction sub-agent disabled');
   };
 
   const handleExtractionModelChange = (modelId: string) => {
-    let provider: DedicatedExtractionConfig['provider'] = 'gemini';
-    if (modelId.startsWith('nvidia/') || modelId.startsWith('meta/') || modelId.startsWith('deepseek') || modelId.includes('/')) {
-      provider = 'openai-compatible';
-    }
-    const updated = { ...extractionConfig, modelId, provider };
-    setExtractionConfig(updated);
+    setExtractionModelId(modelId);
+    const updated = { ...getDedicatedExtractionModelConfig(), modelId, enabled: true };
     setDedicatedExtractionModelConfig(updated);
-    onFeedback(`Extraction sub-agent model set to ${modelId}`);
+    setExtractionEnabled(true);
+    onFeedback(`Extraction model set to ${modelId}`);
   };
 
-  const handleToggleMetaTooling = (checked: boolean) => {
-    setMetaToolingEnabled(checked);
-    setStoredMetaToolingEnabled(checked);
-    onFeedback(
-      checked
-        ? 'Meta-tooling enabled for local models (on-demand suite loading)'
-        : 'Meta-tooling disabled for local models (all tools exposed)'
-    );
-  };
-
-  const activeProvider = PROVIDERS.find((p) => p.key === providerKey) || PROVIDERS[0];
-  const isCustomModel = selectedModelId === '__custom__' || providerKey === 'custom';
-
-  const handleProviderChange = (newKey: ProviderKey) => {
-    setProviderKey(newKey);
-    const p = PROVIDERS.find((item) => item.key === newKey) || PROVIDERS[0];
-    if (p.defaultEndpoint) {
-      setEndpointUrl(p.defaultEndpoint);
-      setLocalEndpointUrl(p.defaultEndpoint);
-    }
-    if (p.curatedModels.length > 0) {
-      setSelectedModelId(p.curatedModels[0].id);
-      setFriendlyName(p.curatedModels[0].name);
-    } else {
-      setSelectedModelId('__custom__');
-      setFriendlyName('');
-    }
-  };
-
-  const handleModelDropdownChange = (val: string) => {
-    setSelectedModelId(val);
-    if (val === '__custom__') {
-      setFriendlyName('');
-    } else {
-      const match = activeProvider.curatedModels.find((m) => m.id === val);
-      if (match) setFriendlyName(match.name);
-    }
-  };
-
-  const handleSaveAndActivate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const finalModelId = isCustomModel ? customModelId.trim() : selectedModelId.trim();
-    if (!finalModelId) return;
-
-    if (providerKey === 'gemini' && geminiKey) setStoredGeminiApiKey(geminiKey);
-    if (providerKey === 'openrouter' && openRouterKey) setOpenRouterApiKey(openRouterKey);
-    if ((providerKey === 'nvidia' || providerKey === 'custom') && genericKey) setGenericEndpointApiKey(genericKey);
-    if (providerKey !== 'gemini' && endpointUrl) setLocalEndpointUrl(endpointUrl);
-
-    const isGem = providerKey === 'gemini';
-    const saved = saveModelPreset({
-      modelId: finalModelId,
-      name: friendlyName.trim() || finalModelId,
-      provider: isGem ? 'gemini' : 'openai-compatible',
-      tier: isGem ? 'frontier' : 'local',
-      endpointUrl: isGem ? undefined : endpointUrl.trim(),
-    });
-
-    window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: saved.modelId }));
-    onFeedback(`Model "${saved.name}" saved and set active`);
+  const handleToggleMetaTooling = (enabled: boolean) => {
+    setMetaToolingEnabled(enabled);
+    setStoredMetaToolingEnabled(enabled);
+    onFeedback(enabled ? 'Meta-tooling enabled' : 'Meta-tooling disabled');
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Unified Configuration Form */}
-      <form onSubmit={handleSaveAndActivate} className="p-4 rounded-lg bg-[#181818] border border-[#2b2b2b] space-y-4">
-        <div className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
-          Configure Model
-        </div>
+    <div className="space-y-8">
+      {/* SAVE MODEL FORM */}
+      <section className="space-y-4">
+        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">SAVE MODEL</h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Provider Dropdown */}
+        <form onSubmit={handleSaveModel} className="space-y-3">
           <div className="space-y-1">
-            <label className="text-[11px] text-[#888888] font-mono block">Provider:</label>
             <select
               value={providerKey}
-              onChange={(e) => handleProviderChange(e.target.value as ProviderKey)}
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white outline-none cursor-pointer"
+              onChange={(e) => setProviderKey(e.target.value as ProviderKey)}
+              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
-              {PROVIDERS.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
+              {PROVIDER_OPTIONS.map(p => (
+                <option key={p.key} value={p.key}>{p.label}</option>
               ))}
             </select>
           </div>
 
-          {/* Model Dropdown / Custom Toggle */}
           <div className="space-y-1">
-            <label className="text-[11px] text-[#888888] font-mono block">Model:</label>
-            <select
-              value={selectedModelId}
-              onChange={(e) => handleModelDropdownChange(e.target.value)}
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white outline-none cursor-pointer"
-            >
-              {activeProvider.curatedModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.id})
-                </option>
-              ))}
-              <option value="__custom__">+ Enter Custom Model ID...</option>
-            </select>
+            <input
+              type="text"
+              value={editingModel ? editingModel.modelId : modelId}
+              onChange={(e) => {
+                setModelId(e.target.value);
+                setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
+              }}
+              placeholder="Model ID (e.g. gemini-2.5-flash, llama3.2:latest, nvidia/nemotron-70b)"
+              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
+            />
           </div>
 
-          {/* Custom Model ID & Friendly Name Inputs */}
-          {isCustomModel && (
-            <>
-              <div className="space-y-1">
-                <label className="text-[11px] text-[#888888] font-mono block">Custom Model ID:</label>
-                <input
-                  type="text"
-                  required
-                  value={customModelId}
-                  onChange={(e) => setCustomModelId(e.target.value)}
-                  placeholder={providerKey === 'gemini' ? 'e.g. gemini-2.0-flash' : 'e.g. qwen2.5:14b'}
-                  className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white font-mono outline-none"
-                />
-              </div>
+          <div className="space-y-1">
+            <input
+              type="text"
+              value={editingModel ? editingModel.name : friendlyName}
+              onChange={(e) => {
+                setFriendlyName(e.target.value);
+                setEditingModel(prev => prev ? { ...prev, name: e.target.value } : null);
+              }}
+              placeholder="Label (optional, e.g. My Fast Model)"
+              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none"
+            />
+          </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] text-[#888888] font-mono block">Friendly Label (optional):</label>
-                <input
-                  type="text"
-                  value={friendlyName}
-                  onChange={(e) => setFriendlyName(e.target.value)}
-                  placeholder="e.g. My Fast Model"
-                  className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white outline-none"
-                />
-              </div>
-            </>
-          )}
-
-          {/* Contextual Endpoint URL (non-gemini) */}
-          {providerKey !== 'gemini' && (
+          {showEndpoint && (
             <div className="space-y-1">
-              <label className="text-[11px] text-[#888888] font-mono block">Base URL:</label>
               <input
                 type="text"
                 value={endpointUrl}
                 onChange={(e) => setEndpointUrl(e.target.value)}
-                placeholder="http://localhost:11434/v1"
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                placeholder="Base URL (e.g. http://localhost:11434/v1)"
+                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-[#cccccc] font-mono outline-none"
               />
             </div>
           )}
 
-          {/* Contextual API Key Inputs */}
-          {providerKey === 'gemini' && (
+          {showApiKey && (
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-mono">
-                <label className="text-[#888888]">Gemini API Key:</label>
-                {!geminiKey && getEnvGeminiApiKey() && (
-                  <span className="text-emerald-400">Detected in .env</span>
-                )}
-              </div>
-              <input
-                type="password"
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder={getEnvGeminiApiKey() ? '•••••••••••••••• (from .env)' : 'AIzaSy...'}
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
-              />
-            </div>
-          )}
-
-          {providerKey === 'openrouter' && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-mono">
-                <label className="text-[#888888]">OpenRouter API Key:</label>
-                {!openRouterKey && getEnvOpenRouterApiKey() && (
-                  <span className="text-emerald-400">Detected in .env</span>
-                )}
-              </div>
-              <input
-                type="password"
-                value={openRouterKey}
-                onChange={(e) => setOpenRouterKey(e.target.value)}
-                placeholder={getEnvOpenRouterApiKey() ? '•••••••••••••••• (from .env)' : 'sk-or-v1-...'}
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
-              />
-            </div>
-          )}
-
-          {(providerKey === 'nvidia' || providerKey === 'custom') && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-mono">
+              <div className="flex justify-between text-[10px] font-mono">
                 <label className="text-[#888888]">API Key:</label>
-                {providerKey === 'nvidia' && !genericKey && getEnvNvidiaApiKey() && (
-                  <span className="text-emerald-400">Detected NVIDIA_API_KEY</span>
+                {getEnvApiKey(providerKey) && (
+                  <span className="text-emerald-400">Detected in .env ({getEnvApiKeyName(providerKey)})</span>
                 )}
               </div>
               <input
                 type="password"
-                value={genericKey}
-                onChange={(e) => setGenericKey(e.target.value)}
-                placeholder={providerKey === 'nvidia' && getEnvNvidiaApiKey() ? '•••••••••••••••• (from .env)' : 'nvapi-... or custom key'}
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={apiKey ? '' : getEnvApiKeyPlaceholder(providerKey)}
+                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-[#cccccc] font-mono outline-none"
               />
             </div>
           )}
+
+          <button
+            type="submit"
+            className="w-full py-2 px-3 rounded bg-[#238636] hover:bg-[#2ea043] text-white text-sm font-medium transition-colors cursor-pointer"
+          >
+            Save Model
+          </button>
+        </form>
+      </section>
+
+      {/* SAVED MODELS LIST */}
+      <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
+            SAVED MODELS ({savedModels.length})
+          </h3>
         </div>
 
-        <button
-          type="submit"
-          className="w-full py-2 px-3 rounded bg-[#238636] hover:bg-[#2ea043] text-white text-xs font-medium transition-colors cursor-pointer flex items-center justify-center space-x-1.5"
-        >
-          <Check className="w-3.5 h-3.5" />
-          <span>Save & Set Active Model</span>
-        </button>
-      </form>
-
-      {/* 2. Agent Strategy & Token Economy */}
-      <div className="p-4 rounded-lg bg-[#181818] border border-[#2b2b2b] space-y-3">
-        <div className="flex items-center space-x-2 text-xs font-semibold text-white uppercase tracking-wider font-mono">
-          <Layers className="w-3.5 h-3.5 text-[#58a6ff]" />
-          <span>Agent Strategy & Context Economy</span>
-        </div>
-
-        {/* Dedicated PDF Extraction Sub-Agent Card */}
-        <div className="p-3 rounded-md bg-[#141414] border border-[#282828] space-y-3">
-          <div className="flex items-start justify-between space-x-4">
-            <div className="space-y-1">
-              <div className="flex items-center space-x-2">
-                <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-                <label
-                  htmlFor="dedicated-extraction-toggle"
-                  className="text-xs font-medium text-white cursor-pointer select-none"
-                >
-                  Dedicated PDF Extraction Sub-Agent Model
-                </label>
-              </div>
-              <p className="text-[11.5px] text-[#888888] leading-relaxed">
-                Offload heavy multimodal/tabular PDF extraction to a dedicated high-capacity model (e.g.{' '}
-                <span className="text-[#cccccc] font-mono">gemini-3.5-flash-lite</span> or{' '}
-                <span className="text-[#cccccc] font-mono">gemini-2.5-flash</span>) while your Main Agent runs on a
-                local model (Nemotron, Ollama, LM Studio). Preserves cloud token quotas for extraction while keeping
-                conversational turns fast, free, and private.
-              </p>
-            </div>
-
-            <div className="flex items-center pt-0.5">
-              <input
-                id="dedicated-extraction-toggle"
-                type="checkbox"
-                checked={extractionConfig.enabled}
-                onChange={(e) => handleToggleDedicatedExtraction(e.target.checked)}
-                className="w-4 h-4 rounded bg-[#222222] border-[#444444] text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-emerald-500"
-              />
-            </div>
-          </div>
-
-          {extractionConfig.enabled && (
-            <div className="pt-2 border-t border-[#222222] grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[11px] text-[#888888] font-mono block">Sub-Agent Model:</label>
-                <select
-                  value={isExtractionCustom ? '__custom__' : extractionConfig.modelId}
-                  onChange={(e) => {
-                    if (e.target.value === '__custom__') {
-                      setIsExtractionCustom(true);
-                      const customVal = extractionCustomModel.trim() || 'gemini-3.5-flash-lite';
-                      handleExtractionModelChange(customVal);
-                    } else {
-                      setIsExtractionCustom(false);
-                      handleExtractionModelChange(e.target.value);
-                    }
-                  }}
-                  className="w-full bg-[#1c1c1c] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-white outline-none cursor-pointer"
-                >
-                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Max Free Tier: 500 RPD, 15 RPM)</option>
-                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Balanced Reasoning & Vision)</option>
-                  <option value="gemini-2.0-flash">Gemini 2.0 Flash (High Throughput 1M TPM)</option>
-                  <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Complex Reasoning)</option>
-                  <option value="__custom__">+ Enter Custom Extraction Model ID...</option>
-                </select>
-              </div>
-
-              {isExtractionCustom && (
-                <div className="space-y-1">
-                  <label className="text-[11px] text-[#888888] font-mono block">Custom Model ID:</label>
-                  <input
-                    type="text"
-                    value={extractionCustomModel || extractionConfig.modelId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setExtractionCustomModel(val);
-                      handleExtractionModelChange(val);
-                    }}
-                    placeholder="e.g. gemini-3.5-flash-lite, gpt-4o, etc."
-                    className="w-full bg-[#1c1c1c] border border-[#333333] focus:border-[#58a6ff] rounded px-2.5 py-1.5 text-xs text-[#cccccc] font-mono outline-none"
-                    autoFocus
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Meta-Tooling Toggle Card */}
-        <div className="flex items-start justify-between p-3 rounded-md bg-[#141414] border border-[#282828] space-x-4">
+        {savedModels.length === 0 ? (
+          <p className="text-xs text-[#666666]">No models saved yet. Add one above.</p>
+        ) : (
           <div className="space-y-1">
-            <label
-              htmlFor="meta-tooling-toggle"
-              className="text-xs font-medium text-white cursor-pointer select-none"
+            {savedModels.map(m => (
+              <div
+                key={m.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-white truncate">{m.name}</p>
+                  <p className="text-xs text-[#666666] font-mono truncate">
+                    {m.id} {m.endpointUrl ? `· ${m.endpointUrl}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleUseModel(m.id, m.name)}
+                    className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
+                  >
+                    Use
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingModel({
+                      id: m.id,
+                      modelIdBackup: m.id,
+                      nameBackup: m.name,
+                      modelId: m.id,
+                      name: m.name,
+                    })}
+                    className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
+                    title="Edit"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteModel(m.id, m.name)}
+                    className="text-red-400 hover:text-red-300 cursor-pointer text-sm"
+                    title="Delete"
+                  >
+                    🗑
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* TASK ASSIGNMENTS */}
+      <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
+        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">TASK ASSIGNMENTS</h3>
+
+        {/* Main Agent */}
+        <div className="space-y-2">
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-white">Main Agent</p>
+            <select
+              value={mainModelId}
+              onChange={(e) => handleUseModel(e.target.value, savedModels.find(m => m.id === e.target.value)?.name || '')}
+              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
-              Enable Meta-Tooling for Local Models (Ollama, NIM, OpenRouter)
-            </label>
-            <p className="text-[11.5px] text-[#888888] leading-relaxed">
-              Reduces initial prompt size from ~6.6k to ~420 tokens on simple and conversational turns by discovering
-              and loading tool suites (<span className="text-[#cccccc] font-mono">workspace</span>,{' '}
-              <span className="text-[#cccccc] font-mono">paper</span>,{' '}
-              <span className="text-[#cccccc] font-mono">grid</span>,{' '}
-              <span className="text-[#cccccc] font-mono">ui</span>) on-demand. Frontier models (Google Gemini) continue
-              to use direct full-tool execution to optimize RPM and work per request.
-            </p>
+              {savedModels.map(m => (
+                <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center pt-0.5">
+          {/* Meta-Tooling Toggle */}
+          <label className="flex items-center justify-between py-2">
+            <div>
+              <p className="text-sm font-medium text-white">Meta-Tooling</p>
+              <p className="text-xs text-[#888888]">Load tool suites on-demand for local models (reduces prompt tokens)</p>
+            </div>
             <input
-              id="meta-tooling-toggle"
               type="checkbox"
               checked={metaToolingEnabled}
               onChange={(e) => handleToggleMetaTooling(e.target.checked)}
-              className="w-4 h-4 rounded bg-[#222222] border-[#444444] text-[#58a6ff] focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#58a6ff]"
+              className="w-5 h-5 accent-[#58a6ff] cursor-pointer"
             />
-          </div>
+          </label>
         </div>
-      </div>
 
-      {/* 3. Past Model History */}
-      <ModelHistoryList onFeedback={onFeedback} />
+        {/* Extraction Sub-Agent */}
+        <div className="space-y-2 pt-4 border-t border-[#2b2b2b]">
+          <label className="flex items-center justify-between py-2">
+            <div>
+              <p className="text-sm font-medium text-white">Extraction Sub-Agent</p>
+              <p className="text-xs text-[#888888}">Dedicated model for PDF extraction (vision/multimodal)</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={extractionEnabled}
+              onChange={(e) => handleToggleExtraction(e.target.checked)}
+              className="w-5 h-5 accent-emerald-500 cursor-pointer"
+            />
+          </label>
+
+          {extractionEnabled && (
+            <div className="space-y-1">
+              <select
+                value={extractionModelId}
+                onChange={(e) => handleExtractionModelChange(e.target.value)}
+                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
+              >
+                {savedModels.map(m => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 };
