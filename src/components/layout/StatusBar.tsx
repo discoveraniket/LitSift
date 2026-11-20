@@ -1,15 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Folder, 
   Target, 
   Cpu, 
   Sparkles, 
   CheckCircle2, 
-  CircleDot
+  CircleDot,
+  Check
 } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
 import { MODEL_CONFIG_CHANGE_EVENT, getAllAvailableModels } from '../../services/modelConfigService';
+
+export const STATUS_MESSAGE_EVENT = 'litsift-status-message';
+
+export function setStatusBarMessage(message: string, duration: number = 3000) {
+  window.dispatchEvent(
+    new CustomEvent(STATUS_MESSAGE_EVENT, {
+      detail: { message, duration },
+    })
+  );
+}
 
 interface StatusBarProps {
   folderName?: string;
@@ -27,6 +38,34 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     const match = getAllAvailableModels().find((m) => m.id === modelId);
     return match?.name || modelId;
   });
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Listen for global status bar feedback messages
+  useEffect(() => {
+    const handleStatusMessage = (e: Event) => {
+      const customEvent = e as CustomEvent<{ message: string; duration?: number }>;
+      if (!customEvent.detail?.message) return;
+
+      if (statusTimerRef.current) {
+        clearTimeout(statusTimerRef.current);
+      }
+      setStatusMessage(customEvent.detail.message);
+      const duration = customEvent.detail.duration ?? 3000;
+      statusTimerRef.current = setTimeout(() => {
+        setStatusMessage(null);
+        statusTimerRef.current = null;
+      }, duration);
+    };
+
+    window.addEventListener(STATUS_MESSAGE_EVENT, handleStatusMessage);
+    return () => {
+      window.removeEventListener(STATUS_MESSAGE_EVENT, handleStatusMessage);
+      if (statusTimerRef.current) {
+        clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   // Probe PyMuPDF4LLM local companion helper
   useEffect(() => {
@@ -131,6 +170,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </div>
         )}
       </div>
+
+      {/* Center: Global Status / Feedback Message */}
+      {statusMessage && (
+        <div className="flex items-center space-x-1.5 text-[#4ec9b0] font-medium animate-in fade-in duration-150 truncate max-w-[420px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
+          <Check className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+          <span className="truncate text-[10.5px]">{statusMessage}</span>
+        </div>
+      )}
 
       {/* Right: Companion Helper & Active AI Model */}
       <div className="flex items-center space-x-3 h-full">

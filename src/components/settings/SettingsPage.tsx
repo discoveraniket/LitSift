@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Settings, Cpu, Type, RotateCcw, Check } from 'lucide-react';
+import { Settings, Cpu, Type, RotateCcw } from 'lucide-react';
 import { UnifiedModelSettings } from './UnifiedModelSettings';
+import { setStatusBarMessage } from '../layout/StatusBar';
 import {
   AppearanceSettingsSection,
   ColumnWidth,
@@ -27,11 +28,9 @@ type SettingsTab = 'models' | 'appearance';
 
 export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('models');
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const showFeedback = (msg: string) => {
-    setFeedback(msg);
-    setTimeout(() => setFeedback(null), 2500);
+    setStatusBarMessage(msg);
   };
 
   const handleResetDefaults = () => {
@@ -67,14 +66,6 @@ export const SettingsPage: React.FC = () => {
             <span>Reset Defaults</span>
           </button>
         </div>
-
-        {/* Feedback Alert */}
-        {feedback && (
-          <div className="flex items-center space-x-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-md animate-in fade-in duration-150">
-            <Check className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>{feedback}</span>
-          </div>
-        )}
 
         {/* Tab Navigation */}
         <div className="flex items-center space-x-1 border-b border-[#2b2b2b] pb-2">
