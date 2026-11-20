@@ -110,26 +110,41 @@ function validateExtractedRows(
       // Don't return — continue validating other fields
     }
 
-    // 3. All rowKey columns must be non-empty (noise gate 1)
+    // Helper to distinguish genuine scientific data from absent/unreported markers
+    const isMeaningfulData = (v: unknown): boolean => {
+      if (v === null || v === undefined) return false;
+      const str = String(v).trim().toLowerCase();
+      return (
+        str !== '' &&
+        str !== 'not reported' &&
+        str !== 'not tested' &&
+        str !== 'not specified' &&
+        str !== 'not available' &&
+        str !== 'n/a' &&
+        str !== 'none'
+      );
+    };
+
+    // 3. All rowKey columns must have actual identifying data (noise gate 1)
     const missingKeys = contract.rowKey.filter(
-      (k) => !data[k] || String(data[k]).trim() === ''
+      (k) => !isMeaningfulData(data[k])
     );
     if (missingKeys.length > 0) {
       errors.push(
-        `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty. Only rows with actual data should be extracted.`
+        `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported. Only rows with actual entity identity data should be extracted.`
       );
       return;
     }
 
-    // 4. At least one interaction-level column must be non-empty (noise gate 2)
+    // 4. At least one interaction-level column must have actual reported data (noise gate 2)
     // Skip this check if there are no interaction-level columns defined
     if (contract.interactionLevelColumns.length > 0) {
       const hasInteractionData = contract.interactionLevelColumns.some(
-        (k) => data[k] && String(data[k]).trim() !== ''
+        (k) => isMeaningfulData(data[k])
       );
       if (!hasInteractionData) {
         errors.push(
-          `${rowLabel}: No interaction-level data present (all of [${contract.interactionLevelColumns.join(', ')}] are empty). This row is likely noise.`
+          `${rowLabel}: No interaction-level data present (all of [${contract.interactionLevelColumns.join(', ')}] are empty or not reported). This row is likely noise.`
         );
         return;
       }
@@ -141,7 +156,7 @@ function validateExtractedRows(
     );
     if (missingCols.length > 0) {
       errors.push(
-        `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data". Use empty string "" for unknown values.`
+        `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data". Use "Not reported" for values not found in the document.`
       );
       return;
     }

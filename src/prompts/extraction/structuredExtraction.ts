@@ -50,13 +50,13 @@ Schema:
 - Columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
 ${doiInstruction}- Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
-- Values not found in the document must be an empty string "". Never omit a column key.
-- _evidence must be an object keyed by exact column name. For each non-empty data value, provide a verbatim document quote that supports that specific cell. Empty values do not need evidence. Do not paraphrase or invent quotes.
+- Values not found, not tested, or not specified in the document must be explicitly set to "Not reported" (or a brief concise reason such as "Not tested" or "Not specified"). Never leave cells as empty strings "". Never omit a column key.
+- _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not reported", "Not tested", or "Not specified" do not need evidence quotes. Do not paraphrase or invent quotes.
 
 Output format — a JSON array, one object per unique ${rowKeyStr} combination with actual data:
 [
   {
-    ${!paperDoi ? '"_doi": "<canonical DOI or empty string>",\n    ' : ''}"data": { "<column name>": "<extracted value or empty string>" },
+    ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n    ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },
     "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
   }
 ]
