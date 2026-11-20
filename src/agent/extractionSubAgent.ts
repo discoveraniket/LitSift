@@ -175,7 +175,7 @@ async function callLlmForJson(
     signal?: AbortSignal;
     onThinking?: (delta: string) => void;
   }
-): Promise<{ content: string; metrics?: PerformanceMetrics }> {
+): Promise<{ content: string; finishReason?: string; metrics?: PerformanceMetrics }> {
   const provider = resolveProviderForModel(options.model, options.endpointUrl);
 
   const parts: GeminiContentPart[] = [];
@@ -214,9 +214,10 @@ async function callLlmForJson(
       apiKey: options.apiKey,
       model: options.model,
       signal: options.signal,
+      maxOutputTokens: 8192,
       onChunk: handleChunk,
     });
-    return { content: result.content, metrics: result.metrics };
+    return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
   } else {
     const effectiveEndpointUrl = options.endpointUrl || getLocalEndpointUrl();
     const result = await sendOpenAiCompatibleWithTools({
@@ -238,7 +239,7 @@ async function callLlmForJson(
       signal: options.signal,
       onChunk: handleChunk,
     });
-    return { content: result.content, metrics: result.metrics };
+    return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
   }
 }
 
@@ -250,7 +251,7 @@ function parseJsonArray(raw: string): unknown {
   let cleaned = raw.trim();
 
   // Strip ```json ... ``` or ``` ... ``` fences
-  const fenceMatch = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
+  const fenceMatch = cleaned.match(/^```(?:json)?\s*([\s\S]*?)(?:```|$)/);
   if (fenceMatch) {
     cleaned = fenceMatch[1].trim();
   }
@@ -502,6 +503,7 @@ export async function runExtractionSubAgent(options: {
     agentLogger.info('extractionSubAgent', `LLM call attempt ${retries + 1}/${MAX_RETRIES + 1}`);
 
     let rawContent: string;
+    let finishReason: string | undefined;
     try {
       const llmResult = await callLlmForJson(prompt, {
         pdfBase64: docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
@@ -512,6 +514,7 @@ export async function runExtractionSubAgent(options: {
         onThinking: options.onThinking,
       });
       rawContent = llmResult.content;
+      finishReason = llmResult.finishReason;
       updateAccumulatedMetrics(llmResult.metrics);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -555,12 +558,34 @@ export async function runExtractionSubAgent(options: {
       };
     }
 
+    // Direct check of model finish reason from provider
+    const isTokenLimit = finishReason === 'MAX_TOKENS' || finishReason === 'length';
+    if (isTokenLimit) {
+      const msg = `Extraction generation halted by provider: maximum output token limit reached (finishReason: "${finishReason}"). The response was cut off before closing the JSON structure.`;
+      agentLogger.warn('extractionSubAgent', msg);
+      priorErrors = [
+        msg,
+        'CRITICAL: Your previous generation exceeded the token limit and was cut off. Output strictly the JSON array, keep descriptive cell values concise, and omit any commentary so all rows fit within the output limit.',
+      ];
+      retries++;
+      continue;
+    }
+
+    const isBlocked = finishReason === 'SAFETY' || finishReason === 'RECITATION' || finishReason === 'content_filter';
+    if (isBlocked) {
+      const msg = `Extraction response was blocked by provider safety/content filter (finishReason: "${finishReason}").`;
+      agentLogger.warn('extractionSubAgent', msg);
+      priorErrors = [msg];
+      retries++;
+      continue;
+    }
+
     // Parse JSON
     let parsed: unknown;
     try {
       parsed = parseJsonArray(rawContent);
     } catch (parseErr: unknown) {
-      const msg = `JSON parse error: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`;
+      const msg = `JSON syntax error: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`;
       agentLogger.warn('extractionSubAgent', msg);
       priorErrors = [msg, 'The entire response must be a valid JSON array starting with [ and ending with ].'];
       retries++;

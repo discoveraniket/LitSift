@@ -218,6 +218,7 @@ export interface SendOpenAiWithToolsOptions {
 export interface OpenAiWithToolsResult {
   content: string;
   thinking?: string;
+  finishReason?: string;
   toolCalls?: Array<{
     id: string;
     name: string;
@@ -292,7 +293,7 @@ export function parseOpenAiThinkingAndContent(
 export async function sendChatMessageToOpenAiCompatible(
   messages: ChatMessage[],
   options: SendOpenAiMessageOptions = {}
-): Promise<{ content: string; thinking?: string; metrics: PerformanceMetrics }> {
+): Promise<{ content: string; thinking?: string; finishReason?: string; metrics: PerformanceMetrics }> {
   const url = normalizeChatCompletionsUrl(options.endpointUrl);
   const apiKey = resolveApiKeyForEndpoint(url, options.apiKey);
 
@@ -410,6 +411,7 @@ export async function sendChatMessageToOpenAiCompatible(
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
   let apiReasoningTokens: number | undefined;
+  let finishReason: string | undefined;
 
   const fallbackContextTokens = Math.round(
     openAiMessages.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
@@ -455,7 +457,11 @@ export async function sendChatMessageToOpenAiCompatible(
             }
           }
 
-          const delta = parsed.choices?.[0]?.delta;
+          const choice = parsed.choices?.[0];
+          if (choice?.finish_reason) {
+            finishReason = choice.finish_reason;
+          }
+          const delta = choice?.delta;
           if (!delta && !parsed.usage) continue;
 
           if (ttftMs === undefined && delta) {
@@ -510,6 +516,7 @@ export async function sendChatMessageToOpenAiCompatible(
   return {
     content: parsedFinal.content,
     thinking: parsedFinal.thinking,
+    finishReason,
     metrics: {
       ttftMs: ttftMs ?? totalTimeMs,
       totalTimeMs,
@@ -694,6 +701,7 @@ export async function sendOpenAiCompatibleWithTools(
   let apiOutputTokens: number | undefined;
   let apiTotalTokens: number | undefined;
   let apiReasoningTokens: number | undefined;
+  let finishReason: string | undefined;
 
   const fallbackContextTokens = Math.round(
     messagesPayload.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
@@ -746,7 +754,11 @@ export async function sendOpenAiCompatibleWithTools(
             }
           }
 
-          const delta = parsed.choices?.[0]?.delta;
+          const choice = parsed.choices?.[0];
+          if (choice?.finish_reason) {
+            finishReason = choice.finish_reason;
+          }
+          const delta = choice?.delta;
           if (!delta && !parsed.usage) continue;
 
           if (ttftMs === undefined && (delta?.content || delta?.reasoning_content || delta?.tool_calls)) {
@@ -864,6 +876,7 @@ export async function sendOpenAiCompatibleWithTools(
     hasText: Boolean(parsedFinal.content),
     toolCallsCount: parsedToolCalls.length,
     toolCallNames: parsedToolCalls.map((tc) => tc.name),
+    finishReason,
     tokensPerSec: finalTokensPerSecond,
     totalTimeMs,
   });
@@ -871,6 +884,7 @@ export async function sendOpenAiCompatibleWithTools(
   return {
     content: parsedFinal.content,
     thinking: parsedFinal.thinking,
+    finishReason,
     toolCalls: parsedToolCalls.length > 0 ? parsedToolCalls : undefined,
     rawMessage,
     metrics: {

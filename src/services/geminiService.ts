@@ -31,6 +31,7 @@ export interface SendMessageOptions {
   systemInstruction?: string;
   signal?: AbortSignal;
   thinkingEffort?: ThinkingEffort;
+  maxOutputTokens?: number;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
 
@@ -68,6 +69,7 @@ export interface SendGeminiWithToolsOptions {
   model?: string;
   signal?: AbortSignal;
   thinkingEffort?: ThinkingEffort;
+  maxOutputTokens?: number;
   activeCanvas?: any;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
@@ -75,6 +77,7 @@ export interface SendGeminiWithToolsOptions {
 export interface GeminiWithToolsResult {
   content: string;
   thinking?: string;
+  finishReason?: string;
   toolCalls?: Array<{
     id: string;
     name: string;
@@ -137,7 +140,7 @@ export async function sendChatMessageToGemini(
   const effort = options.thinkingEffort || getStoredThinkingEffort();
   const generationConfig: Record<string, unknown> = {
     temperature: 0.7,
-    maxOutputTokens: 2048,
+    maxOutputTokens: options.maxOutputTokens || 8192,
   };
 
   if (effort === 'off') {
@@ -364,7 +367,7 @@ export async function sendGeminiWithTools(
   const effort = options.thinkingEffort || getStoredThinkingEffort();
   const generationConfig: Record<string, unknown> = {
     temperature: 0.6,
-    maxOutputTokens: 2048,
+    maxOutputTokens: options.maxOutputTokens || 8192,
   };
 
   // Configure thinking budget for reasoning Gemini models
@@ -488,6 +491,7 @@ export async function sendGeminiWithTools(
 
   const toolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
   const rawModelParts: GeminiContentPart[] = [];
+  let finishReason: string | undefined;
 
   try {
     while (true) {
@@ -528,6 +532,9 @@ export async function sendGeminiWithTools(
           }
 
           const candidate = parsed.candidates?.[0];
+          if (candidate?.finishReason) {
+            finishReason = candidate.finishReason;
+          }
           const parts: GeminiContentPart[] = candidate?.content?.parts || [];
 
           for (const part of parts) {
@@ -616,6 +623,7 @@ export async function sendGeminiWithTools(
     hasText: Boolean(finalParsed.content),
     toolCallsCount: toolCalls.length,
     toolCallNames: toolCalls.map((tc) => tc.name),
+    finishReason,
     tokensPerSec: finalTokensPerSec,
     totalTimeMs,
   });
@@ -623,6 +631,7 @@ export async function sendGeminiWithTools(
   return {
     content: finalParsed.content,
     thinking: finalThinking,
+    finishReason,
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     rawModelParts: rawModelParts.length > 0 ? rawModelParts : undefined,
     metrics: {
