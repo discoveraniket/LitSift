@@ -379,7 +379,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
       {/* Editor Tab Bar */}
       <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
-        <div className="flex items-center h-full overflow-x-auto overflow-y-hidden px-1">
+        <div className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${openTabs[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}>
           {openTabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isWelcome = tab.id === 'welcome';
@@ -411,11 +411,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     onClick={() => onSelectTab(tab.id)}
                     style={{
                       marginRight: isActive ? 8 : 2,
-                      marginLeft: isActive ? (isFirst ? 0 : 8) : 2,
+                      marginLeft: isActive ? (isFirst ? 0 : 8) : (isFirst ? 4 : 2),
                     }}
                     className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
                       isActive
-                        ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-[8px]' : 'rounded-tl-[10px]'}`
+                        ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-none' : 'rounded-tl-[10px]'}`
                         : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
                     }`}
                   >
