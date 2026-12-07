@@ -109,6 +109,11 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   // Editing model state - when user clicks "Edit" on a saved model
   const [editingModel, setEditingModel] = useState<EditingModel | null>(null);
 
+  // Auto-discovered local models (LM Studio / Ollama)
+  const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
+  const [isFetchingModels, setIsFetchingModels] = useState(false);
+  const [modelFetchError, setModelFetchError] = useState<string | null>(null);
+
   // Saved models list
   const [savedModels, setSavedModels] = useState<SavedModel[]>([]);
 
@@ -153,6 +158,44 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
 
   const currentProvider = PROVIDER_OPTIONS.find(p => p.key === providerKey)!;
   const showEndpoint = currentProvider.needsEndpoint;
+  const supportsModelDiscovery = providerKey === 'lmstudio' || providerKey === 'ollama';
+
+  const fetchAvailableModels = async (baseUrl: string) => {
+    const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
+    if (!cleanUrl) return;
+    setIsFetchingModels(true);
+    setModelFetchError(null);
+    try {
+      const res = await fetch(`${cleanUrl}/models`, { method: 'GET' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      const ids: string[] = Array.isArray(json?.data)
+        ? json.data.map((m: { id?: unknown }) => (typeof m?.id === 'string' ? m.id : '')).filter(Boolean)
+        : [];
+      setDiscoveredModels(ids);
+      if (ids.length === 0) {
+        setModelFetchError('No models loaded in server.');
+      } else if (!modelId.trim() && !editingModel) {
+        setModelId(ids[0]);
+      }
+    } catch {
+      setDiscoveredModels([]);
+      setModelFetchError(`Could not reach ${cleanUrl}/models — enter model ID manually or start server.`);
+    } finally {
+      setIsFetchingModels(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!supportsModelDiscovery || !endpointUrl.trim()) {
+      setDiscoveredModels([]);
+      setModelFetchError(null);
+      return;
+    }
+    fetchAvailableModels(endpointUrl);
+  }, [providerKey, endpointUrl]);
   const showApiKey = currentProvider.needsApiKey;
 
   // Update endpoint default and detect env var when provider changes
@@ -290,16 +333,63 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           </div>
 
           <div className="space-y-1">
-            <input
-              type="text"
-              value={editingModel ? editingModel.modelId : modelId}
-              onChange={(e) => {
-                setModelId(e.target.value);
-                setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
-              }}
-              placeholder="Model ID (e.g. gemini-2.5-flash, llama3.2:latest, nvidia/nemotron-70b)"
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
-            />
+            {supportsModelDiscovery && discoveredModels.length > 0 ? (
+              <div className="flex gap-2">
+                <select
+                  value={editingModel ? editingModel.modelId : modelId}
+                  onChange={(e) => {
+                    setModelId(e.target.value);
+                    setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
+                  }}
+                  className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
+                >
+                  {!discoveredModels.includes(editingModel ? editingModel.modelId : modelId) && (editingModel ? editingModel.modelId : modelId) && (
+                    <option value={editingModel ? editingModel.modelId : modelId}>
+                      {editingModel ? editingModel.modelId : modelId} (custom)
+                    </option>
+                  )}
+                  {discoveredModels.map((id) => (
+                    <option key={id} value={id}>{id}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => fetchAvailableModels(endpointUrl)}
+                  disabled={isFetchingModels}
+                  className="px-3 py-2 bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-[#333333] rounded text-xs text-[#cccccc] disabled:opacity-50"
+                  title="Refresh available models"
+                >
+                  {isFetchingModels ? '...' : 'Refresh'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={editingModel ? editingModel.modelId : modelId}
+                  onChange={(e) => {
+                    setModelId(e.target.value);
+                    setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
+                  }}
+                  placeholder="Model ID (e.g. gemini-2.5-flash, llama3.2:latest, nvidia/nemotron-70b)"
+                  className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
+                />
+                {supportsModelDiscovery && (
+                  <button
+                    type="button"
+                    onClick={() => fetchAvailableModels(endpointUrl)}
+                    disabled={isFetchingModels}
+                    className="px-3 py-2 bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-[#333333] rounded text-xs text-[#cccccc] disabled:opacity-50"
+                    title="Fetch available models from local server"
+                  >
+                    {isFetchingModels ? '...' : 'Refresh'}
+                  </button>
+                )}
+              </div>
+            )}
+            {supportsModelDiscovery && modelFetchError && (
+              <p className="text-xs text-[#888888]">{modelFetchError}</p>
+            )}
           </div>
 
           <div className="space-y-1">
