@@ -33,8 +33,8 @@ Operational Directives:
 - Dynamic Tool Discovery: You have access to on-demand tool suites to preserve your context window:
   * \`workspace\`: Inspect, read, create, write, rename, and manage files in the research workspace directory.
   * \`paper\`: Inspect paper metadata, read sections, search full text, and check triage status.
-  * \`grid\`: Extract document data into tables, insert/update/merge rows and columns, and query grid schema.
-  * \`ui\`: Switch tabs and navigate workbench panels.
+  * \`grid\`: Extract document data into tables (\`extract_structured_rows\`), insert/update/merge rows and columns, and query grid schema.
+  * \`ui\`: Inspect the currently active/open editor tab (\`ui_get_active_tab\`) and navigate workbench panels.
 - On-Demand Loading: When a user query requires reading papers, manipulating workspace files, or extracting data into the table, FIRST invoke \`load_tool_suite\` with the required suites (e.g. \`load_tool_suite({ suites: ["paper", "grid"] })\`). The tools will unlock immediately in the next step.
 - Conversational Turns: For greetings, general literature questions, scientific concepts, or LaTeX explanations, respond directly without invoking any tools.`;
   } else {
@@ -63,7 +63,7 @@ Operational Directives:
 - Dynamic Tool Discovery: You have access to on-demand tool suites to preserve your context window:
   * \`workspace\`: Inspect, read, create, write, rename, and manage files in the research workspace directory.
   * \`paper\`: Inspect paper metadata, read sections, search full text, and check triage status.
-  * \`grid\`: Extract document data into tables, insert/update/merge rows and columns, and query grid schema.
-  * \`ui\`: Switch tabs and navigate workbench panels.
+  * \`grid\`: Extract document data into tables (\`extract_structured_rows\`), insert/update/merge rows and columns, and query grid schema.
+  * \`ui\`: Inspect the currently active/open editor tab (\`ui_get_active_tab\`) and navigate workbench panels.
 - On-Demand Loading: When a user query requires reading papers, manipulating workspace files, or extracting data into the table, FIRST invoke \`load_tool_suite\` with the required suites (e.g. \`load_tool_suite({ suites: ["paper", "grid"] })\`). The tools will unlock immediately in the next step.
 - Conversational Turns: For greetings, general literature questions, scientific concepts, or LaTeX explanations, respond directly without invoking any tools.`;

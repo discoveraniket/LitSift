@@ -7,6 +7,7 @@ import { parseTabularText } from '../utils/csvGridParser';
 import { saveActiveGridState } from '../services/gridStateService';
 import { type ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
 import { useWorkbenchLayout } from './useWorkbenchLayout';
+import { setActiveTabSnapshot } from '../agent/tools/uiTools';
 import { 
   findFirstWorkspacePdf, 
   findExistingPaperTab, 
@@ -436,6 +437,35 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
     };
   }, [openTabs, workspaceFolder]);
+
+  useEffect(() => {
+    const getTabType = (tab: EditorTab): string => {
+      if (tab.id === 'welcome') return 'welcome';
+      if (tab.id === 'settings') return 'settings';
+      if (tab.id === 'data-grid' || tab.title.toLowerCase().endsWith('.csv')) return 'grid';
+      if (tab.title.toLowerCase().endsWith('.pdf')) return 'pdf';
+      if (tab.title.toLowerCase().endsWith('.md')) return 'markdown';
+      return tab.handle ? 'file' : 'tab';
+    };
+
+    const activeTab = openTabs.find((t) => t.id === activeTabId) || openTabs[0];
+    if (!activeTab) {
+      setActiveTabSnapshot(null);
+      return;
+    }
+
+    setActiveTabSnapshot({
+      id: activeTab.id,
+      title: activeTab.title,
+      type: getTabType(activeTab),
+      filePath: activeTab.path,
+      openTabs: openTabs.map((t) => ({
+        id: t.id,
+        title: t.title,
+        type: getTabType(t),
+      })),
+    });
+  }, [openTabs, activeTabId]);
 
   return {
     openTabs,

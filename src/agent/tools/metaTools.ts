@@ -70,9 +70,9 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   },
   ui: {
     id: 'ui',
-    name: 'UI Navigation',
-    description: 'Switch tabs and navigate workbench panels and sidebars.',
-    toolNames: ['ui_navigate'],
+    name: 'UI & Active Tab',
+    description: 'Inspect the currently active/open editor tab (e.g. which PDF or file the user is viewing) and navigate workbench panels and sidebars.',
+    toolNames: ['ui_navigate', 'ui_get_active_tab'],
   },
 };
 
