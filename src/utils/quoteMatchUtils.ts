@@ -321,27 +321,189 @@ export function findQuoteOffsetsWithFallback(
   return null;
 }
 
+const NON_SENTENCE_ABBREVIATIONS = new Set([
+  'al',
+  'fig',
+  'figs',
+  'eq',
+  'eqs',
+  'tab',
+  'vs',
+  'dr',
+  'prof',
+  'mr',
+  'mrs',
+  'ms',
+  'approx',
+  'no',
+  'nos',
+  'vol',
+  'pp',
+  'ed',
+  'eds',
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'aug',
+  'sep',
+  'sept',
+  'oct',
+  'nov',
+  'dec',
+  'inc',
+  'ltd',
+  'dept',
+  'univ',
+  'ref',
+  'refs',
+  'sec',
+  'ch',
+  'cf',
+  'viz',
+  'etc',
+]);
+
+function isSentenceBoundary(text: string, index: number): boolean {
+  const ch = text[index];
+  if (ch !== '.' && ch !== '?' && ch !== '!') return false;
+
+  const next = text[index + 1] || '';
+
+  if (ch === '?' || ch === '!') {
+    return !next || !/[A-Za-z0-9]/.test(next);
+  }
+
+  // Period checks: skip decimals (45.2) and intra-token dots (10.1016/j.cell, e.g.)
+  const prev = text[index - 1] || '';
+  if (/\d/.test(prev) && /\d/.test(next)) return false;
+  if (next && /[A-Za-z0-9/]/.test(next)) return false;
+
+  // Skip single-letter initials (J. Smith) and common academic abbreviations (et al., Fig.)
+  const beforeSlice = text.slice(Math.max(0, index - 12), index);
+  const wordMatch = beforeSlice.match(/([A-Za-z]+)$/);
+  if (wordMatch) {
+    const word = wordMatch[1].toLowerCase();
+    if (word.length === 1 || NON_SENTENCE_ABBREVIATIONS.has(word)) {
+      return false;
+    }
+  }
+
+  // Advance past closing quotes/brackets and require whitespace or end-of-text
+  let lookahead = index + 1;
+  while (lookahead < text.length && /["'”’)\]]/.test(text[lookahead])) {
+    lookahead += 1;
+  }
+  return lookahead >= text.length || /\s/.test(text[lookahead]);
+}
+
+export interface SentenceExpandOptions {
+  expandStart?: boolean;
+  expandEnd?: boolean;
+  maxExpandChars?: number;
+}
+
 /**
- * Computes the search window for `cellValue` around a matched quote.
- * Expands forward/backward when only a prefix or suffix of the quote matched.
+ * Expands a matched `[start, end)` range to the enclosing sentence boundaries
+ * (period/question/exclamation), guarded against decimals, abbreviations, and
+ * runaway expansion in tables/captions.
  */
-export function getKeywordSearchWindow(
-  docLength: number,
-  quoteMatch: QuoteMatchResult,
-  originalQuoteLength: number
+export function expandOffsetsToSentenceBounds(
+  text: string,
+  start: number,
+  end: number,
+  options: SentenceExpandOptions = {}
 ): { start: number; end: number } {
-  if (quoteMatch.matchType === 'exact') {
-    return { start: quoteMatch.start, end: quoteMatch.end };
+  const { expandStart = true, expandEnd = true, maxExpandChars = 320 } = options;
+  if (!text) return { start, end };
+
+  let sentStart = start;
+  if (expandStart) {
+    const minBound = Math.max(0, start - maxExpandChars);
+    let foundBackward = false;
+
+    for (let i = start - 1; i >= minBound; i--) {
+      if (text[i] === '\n' && text[i - 1] === '\n') {
+        sentStart = i + 1;
+        foundBackward = true;
+        break;
+      }
+      if (isSentenceBoundary(text, i)) {
+        let s = i + 1;
+        while (s < start && /["'”’)\]\s]/.test(text[s])) {
+          s += 1;
+        }
+        sentStart = s;
+        foundBackward = true;
+        break;
+      }
+    }
+
+    if (!foundBackward) {
+      if (minBound === 0) {
+        sentStart = 0;
+      } else {
+        let s = minBound;
+        while (s < start && !/\s/.test(text[s])) s += 1;
+        while (s < start && /\s/.test(text[s])) s += 1;
+        sentStart = s;
+      }
+    }
   }
-  const expandedLen = Math.ceil(originalQuoteLength * 1.35) + 40;
-  if (quoteMatch.matchType === 'prefix') {
-    return {
-      start: quoteMatch.start,
-      end: Math.min(docLength, quoteMatch.start + expandedLen),
-    };
+
+  let sentEnd = end;
+  if (expandEnd && !(end > 0 && isSentenceBoundary(text, end - 1))) {
+    const maxBound = Math.min(text.length - 1, end + maxExpandChars);
+    let foundForward = false;
+
+    for (let i = end; i <= maxBound; i++) {
+      if (text[i] === '\n' && text[i + 1] === '\n') {
+        sentEnd = i;
+        foundForward = true;
+        break;
+      }
+      if (isSentenceBoundary(text, i)) {
+        let e = i + 1;
+        while (e < text.length && /["'”’)\]]/.test(text[e])) {
+          e += 1;
+        }
+        sentEnd = e;
+        foundForward = true;
+        break;
+      }
+    }
+
+    if (!foundForward) {
+      if (maxBound >= text.length - 1) {
+        sentEnd = text.length;
+      } else {
+        let e = maxBound;
+        while (e > end && !/\s/.test(text[e])) e -= 1;
+        sentEnd = e > end ? e : maxBound + 1;
+      }
+    }
   }
-  return {
-    start: Math.max(0, quoteMatch.end - expandedLen),
-    end: quoteMatch.end,
-  };
+
+  return { start: sentStart, end: sentEnd };
+}
+
+/**
+ * Applies directional sentence expansion based on `matchType`:
+ * - `exact`: both ends are fixed (no expansion)
+ * - `prefix`: start is fixed; expands forward only to sentence end
+ * - `suffix`: end is fixed; expands backward only to sentence start
+ */
+export function resolveSentenceBoundsForMatch(
+  text: string,
+  match: QuoteMatchResult,
+  maxExpandChars = 320
+): { start: number; end: number } {
+  if (match.matchType === 'exact') {
+    return { start: match.start, end: match.end };
+  }
+  return expandOffsetsToSentenceBounds(text, match.start, match.end, {
+    expandStart: match.matchType === 'suffix',
+    expandEnd: match.matchType === 'prefix',
+    maxExpandChars,
+  });
 }

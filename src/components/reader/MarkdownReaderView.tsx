@@ -17,7 +17,7 @@ import {
   createRangeFromTextIndex,
   findQuoteOffsets,
   findQuoteOffsetsWithFallback,
-  getKeywordSearchWindow,
+  resolveSentenceBoundsForMatch,
 } from '../../utils/quoteMatchUtils';
 
 interface MarkdownReaderViewProps {
@@ -202,8 +202,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         return;
       }
 
+      const sentenceBounds = resolveSentenceBoundsForMatch(articleText, quoteMatch);
+
       // Create Range from character offsets
-      const range = createRangeFromTextIndex(domIndex, quoteMatch.start, quoteMatch.end);
+      const range = createRangeFromTextIndex(domIndex, sentenceBounds.start, sentenceBounds.end);
       if (!range) {
         console.warn('[Provenance] Could not create Range from offsets');
         return;
@@ -214,15 +216,14 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         (CSS as any).highlights.set('provenance-quote', new (window as any).Highlight(range));
       }
 
-      // Stage 2: Pulse-highlight the cell value within the matched quote (or expanded window on fallback)
+      // Stage 2: Pulse-highlight the cell value within the enclosing sentence
       const cellValue = anchor.cellValue || '';
       if (cellValue) {
-        const win = getKeywordSearchWindow(articleText.length, quoteMatch, quoteText.length);
-        const matchedQuoteText = articleText.slice(win.start, win.end);
-        const cellOffsets = findQuoteOffsets(matchedQuoteText, cellValue);
+        const matchedSentenceText = articleText.slice(sentenceBounds.start, sentenceBounds.end);
+        const cellOffsets = findQuoteOffsets(matchedSentenceText, cellValue);
         if (cellOffsets) {
-          const absoluteStart = win.start + cellOffsets.start;
-          const absoluteEnd = win.start + cellOffsets.end;
+          const absoluteStart = sentenceBounds.start + cellOffsets.start;
+          const absoluteEnd = sentenceBounds.start + cellOffsets.end;
           const cellRange = createRangeFromTextIndex(domIndex, absoluteStart, absoluteEnd);
                 if (cellRange) {
                   (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));
