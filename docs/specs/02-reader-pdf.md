@@ -14,6 +14,7 @@ LitSift2 features a distraction-free, multi-representation document viewer suppo
 - **Dynamic Fit Toggle**: Single floating control pill switches between "Fit to Width" and "Fit to Page" without jumping.
 - **Format-Aware Tab Deduplication**: Clicking `{fileBase}.md` or `{fileBase}.pdf` in the explorer switches the format of an already-open tab instead of opening duplicate tabs.
 - **Inline Table of Contents**: Left Explorer file items expand an inline collapsible TOC (`H2`/`H3`), synchronizing active viewport position with smooth scrolling.
+- **PDF Provenance Navigation & Two-Tier Highlighting**: Jumping to provenance evidence activates/switches to the PDF tab (retaining pending navigation while the PDF loads), scrolls to the target page and centers the matched quote line, draws a subtle underline beneath the matched line(s) via a non-destructive geometry overlay, and if an exact normalized match for `cellValue` is found (within the matched quote, or page-wide only when `quote` is omitted), double-flashes and highlights the keyword before fading out (~3s) while leaving the line underline visible.
 
 ## 4. Abstract-Only Online Results
 - Treat an online result as full text only when parsed JATS contains body sections. If only an abstract is available, save and display it with metadata identifying it as abstract-only.

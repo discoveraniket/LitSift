@@ -12,116 +12,11 @@ import {
   PROVENANCE_NAVIGATE_EVENT,
   ProvenanceNavigateEventDetail,
 } from '../../services/provenanceService';
-
-/**
- * Creates a Range from character offsets in the article's text content.
- * Uses TreeWalker to map character positions to DOM text nodes.
- */
-function createRangeFromOffsets(article: HTMLElement, startChar: number, endChar: number): Range | null {
-  const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
-  const offsets: { node: Text; start: number; end: number }[] = [];
-  let fullText = '';
-
-  let curr = walker.nextNode() as Text | null;
-  while (curr) {
-    const val = curr.nodeValue || '';
-    const start = fullText.length;
-    fullText += val;
-    offsets.push({ node: curr, start, end: fullText.length });
-    curr = walker.nextNode() as Text | null;
-  }
-
-  if (!fullText) return null;
-
-  let startNode: Text | null = null;
-  let startOffset = 0;
-  let endNode: Text | null = null;
-  let endOffset = 0;
-
-  for (const { node, start, end } of offsets) {
-    if (!startNode && startChar >= start && startChar < end) {
-      startNode = node;
-      startOffset = Math.max(0, Math.min(startChar - start, node.nodeValue?.length || 0));
-    }
-    if (endChar > start && endChar <= end) {
-      endNode = node;
-      endOffset = Math.max(0, Math.min(endChar - start, node.nodeValue?.length || 0));
-      break;
-    }
-  }
-
-  if (startNode && endNode) {
-    try {
-      const range = document.createRange();
-      range.setStart(startNode, startOffset);
-      range.setEnd(endNode, endOffset);
-      return range;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function normalizeForQuoteSearch(text: string): { text: string; starts: number[]; ends: number[] } {
-  // Pre-strip leading/trailing punctuation & quotes for robust matching
-  const trimmed = text
-    .replace(/^[\s"'.,;:!?()[\]{}]+/, '')
-    .replace(/[\s"'.,;:!?()[\]{}]+$/, '');
-
-  let normalized = '';
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let sourceOffset = 0;
-
-  for (const character of trimmed) {
-    const sourceStart = sourceOffset;
-    sourceOffset += character.length;
-    const folded = character.normalize('NFKD').toLocaleLowerCase();
-
-    for (const unit of folded) {
-      if (/\s/.test(unit)) {
-        if (normalized.length > 0 && normalized.endsWith(' ')) {
-          ends[ends.length - 1] = sourceOffset;
-        } else if (normalized.length > 0) {
-          normalized += ' ';
-          starts.push(sourceStart);
-          ends.push(sourceOffset);
-        }
-        continue;
-      }
-
-      normalized += unit;
-      for (let i = 0; i < unit.length; i++) {
-        starts.push(sourceStart);
-        ends.push(sourceOffset);
-      }
-    }
-  }
-
-  if (normalized.endsWith(' ')) {
-    normalized = normalized.slice(0, -1);
-    starts.pop();
-    ends.pop();
-  }
-
-  return { text: normalized, starts, ends };
-}
-
-function findQuoteOffsets(documentText: string, quote: string): { start: number; end: number } | null {
-  const normalizedDocument = normalizeForQuoteSearch(documentText);
-  const normalizedQuote = normalizeForQuoteSearch(quote).text;
-  if (!normalizedQuote) return null;
-
-  const matchIndex = normalizedDocument.text.indexOf(normalizedQuote);
-  if (matchIndex < 0) return null;
-
-  const lastIndex = matchIndex + normalizedQuote.length - 1;
-  return {
-    start: normalizedDocument.starts[matchIndex],
-    end: normalizedDocument.ends[lastIndex],
-  };
-}
+import {
+  buildDomTextIndex,
+  createRangeFromTextIndex,
+  findQuoteOffsets,
+} from '../../utils/quoteMatchUtils';
 
 interface MarkdownReaderViewProps {
   parsed: ParsedMarkdownFile;
@@ -293,7 +188,8 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         return;
       }
 
-      const articleText = article.textContent || '';
+      const domIndex = buildDomTextIndex(article);
+      const articleText = domIndex.text;
       const quoteOffsets = findQuoteOffsets(articleText, quoteText);
 
       if (!quoteOffsets) {
@@ -305,7 +201,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       }
 
       // Create Range from character offsets
-      const range = createRangeFromOffsets(article, quoteOffsets.start, quoteOffsets.end);
+      const range = createRangeFromTextIndex(domIndex, quoteOffsets.start, quoteOffsets.end);
       if (!range) {
         console.warn('[Provenance] Could not create Range from offsets');
         return;
@@ -316,15 +212,15 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         (CSS as any).highlights.set('provenance-quote', new (window as any).Highlight(range));
       }
 
-            // Stage 2: Pulse-highlight the cell value within the matched quote
-            const cellValue = anchor.cellValue || '';
-            if (cellValue) {
-              const matchedQuoteText = articleText.slice(quoteOffsets.start, quoteOffsets.end);
-              const cellOffsets = findQuoteOffsets(matchedQuoteText, cellValue);
-              if (cellOffsets) {
-                const absoluteStart = quoteOffsets.start + cellOffsets.start;
-                const absoluteEnd = quoteOffsets.start + cellOffsets.end;
-                const cellRange = createRangeFromOffsets(article, absoluteStart, absoluteEnd);
+      // Stage 2: Pulse-highlight the cell value within the matched quote
+      const cellValue = anchor.cellValue || '';
+      if (cellValue) {
+        const matchedQuoteText = articleText.slice(quoteOffsets.start, quoteOffsets.end);
+        const cellOffsets = findQuoteOffsets(matchedQuoteText, cellValue);
+        if (cellOffsets) {
+          const absoluteStart = quoteOffsets.start + cellOffsets.start;
+          const absoluteEnd = quoteOffsets.start + cellOffsets.end;
+          const cellRange = createRangeFromTextIndex(domIndex, absoluteStart, absoluteEnd);
                 if (cellRange) {
                   (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));
                   // Pulse for 2.5s then fade out

@@ -622,7 +622,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
           loadingPdf ? (
             <LoadingIndicator message="Checking PDF..." />
           ) : pdfBlob ? (
-            <PdfReaderView pdfBlob={pdfBlob} fileName={`${fileBase}.pdf`} />
+            <PdfReaderView pdfBlob={pdfBlob} fileName={`${fileBase}.pdf`} fileBase={fileBase} />
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">
               <FileText className="w-8 h-8 text-[#555555]" />

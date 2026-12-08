@@ -2,14 +2,16 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Loader2 } from 'lucide-react';
-import { PdfPageItem } from './pdf/PdfPageItem';
+import { PdfPageItem, type PdfProvenanceHighlight } from './pdf/PdfPageItem';
 import { PdfFloatingControls } from './pdf/PdfFloatingControls';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
 import { TocItem } from '../../utils/tocParser';
 import {
   PROVENANCE_NAVIGATE_EVENT,
+  ProvenanceAnchor,
   ProvenanceNavigateEventDetail,
   normalizeText,
+  provenanceService,
 } from '../../services/provenanceService';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -18,6 +20,7 @@ interface PdfReaderViewProps {
   pdfBlob?: Blob | null;
   pdfArrayBuffer?: ArrayBuffer | null;
   fileName?: string;
+  fileBase?: string;
   onOutlineLoaded?: (outline: TocItem[]) => void;
 }
 
@@ -25,6 +28,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   pdfBlob,
   pdfArrayBuffer,
   fileName = 'document.pdf',
+  fileBase,
   onOutlineLoaded,
 }) => {
   const [numPages, setNumPages] = useState<number>(0);
@@ -36,6 +40,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [useNativeViewer, setUseNativeViewer] = useState<boolean>(false);
   const [visiblePages, setVisiblePages] = useState<Set<number>>(new Set([1]));
+  const [activeHighlight, setActiveHighlight] = useState<PdfProvenanceHighlight | null>(null);
   const [unscaledDimensions, setUnscaledDimensions] = useState<{ width: number; height: number }>({
     width: 612,
     height: 792,
@@ -45,6 +50,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const isUserScrollingRef = useRef<boolean>(false);
   const scrollTimeoutRef = useRef<any>(null);
+  const highlightNonceRef = useRef<number>(0);
+  const lastFineScrolledHighlightIdRef = useRef<number | null>(null);
 
   // Generate object URL for native fallback / external open
   useEffect(() => {
@@ -358,50 +365,110 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [scrollToPage]);
 
-  // Listen to provenance evidence navigation - PDF support deferred for basic case
-  useEffect(() => {
-    const handleProvenanceNavigate = async (e: Event) => {
-      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
-      const { anchor, targetFormat } = customEvent.detail || {};
+  const effectiveFileBase = (fileBase || fileName.replace(/\.pdf$/i, '')).toLowerCase();
+
+  const navigateToAnchor = useCallback(
+    async (anchor: ProvenanceAnchor, targetFormat?: 'markdown' | 'pdf' | 'auto') => {
       if (!anchor) return;
-      if (targetFormat === 'markdown') return; // Targeted specifically for Markdown
+      if (targetFormat === 'markdown') return;
+      if (anchor.fileBase && anchor.fileBase.toLowerCase() !== effectiveFileBase) return;
+      if (loading || !pdfDocRef.current || numPages === 0) return;
 
-      let targetPage = anchor.pageNumber;
+      const quoteText =
+        typeof anchor.quote === 'string'
+          ? anchor.quote
+          : anchor.quote?.exact || '';
+      const keywordText = (anchor.cellValue || '').trim();
 
-      // Search across PDF pages if pageNumber was omitted
-      if (!targetPage && pdfDocRef.current && anchor.quote) {
-        const quoteText =
-          typeof anchor.quote === 'string'
-            ? anchor.quote
-            : anchor.quote?.exact || '';
-        const normTarget = normalizeText(quoteText).toLowerCase();
+      let targetPage =
+        anchor.pageNumber && anchor.pageNumber >= 1 && anchor.pageNumber <= numPages
+          ? anchor.pageNumber
+          : undefined;
 
-        for (let p = 1; p <= numPages; p++) {
-          try {
-            const page = await pdfDocRef.current.getPage(p);
-            const content = await page.getTextContent();
-            const pageStr = content.items.map((item: any) => item.str || '').join(' ');
-            const normPage = normalizeText(pageStr).toLowerCase();
+      // Search across PDF pages if pageNumber was omitted or out of range
+      if (!targetPage && (quoteText || keywordText)) {
+        const normTarget = normalizeText(quoteText || keywordText).toLowerCase();
+        if (normTarget) {
+          for (let p = 1; p <= numPages; p++) {
+            try {
+              const page = await pdfDocRef.current.getPage(p);
+              const content = await page.getTextContent();
+              const pageStr = content.items.map((item: any) => item.str || '').join(' ');
+              const normPage = normalizeText(pageStr).toLowerCase();
 
-            if (normPage.includes(normTarget)) {
-              targetPage = p;
-              break;
+              if (normPage.includes(normTarget)) {
+                targetPage = p;
+                break;
+              }
+            } catch {
+              // Ignore page inspection error
             }
-          } catch {
-            // Ignore page inspection error
           }
         }
       }
 
       if (!targetPage) return;
 
-      // Scroll to target page (PDF highlighting deferred for basic case)
+      provenanceService.clearPendingNavigation();
+      highlightNonceRef.current += 1;
+      lastFineScrolledHighlightIdRef.current = null;
+      setActiveHighlight({
+        id: highlightNonceRef.current,
+        pageNumber: targetPage,
+        quote: quoteText,
+        keyword: keywordText || undefined,
+      });
+
       scrollToPage(targetPage);
+    },
+    [effectiveFileBase, loading, numPages, scrollToPage]
+  );
+
+  // Listen to provenance evidence navigation
+  useEffect(() => {
+    const handleProvenanceNavigate = (e: Event) => {
+      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+      const { anchor, targetFormat } = customEvent.detail || {};
+      if (!anchor) return;
+      void navigateToAnchor(anchor, targetFormat);
     };
 
     window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
     return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
-  }, [numPages, scrollToPage]);
+  }, [navigateToAnchor]);
+
+  // Consume any pending provenance navigation once PDF finishes loading
+  useEffect(() => {
+    if (loading || numPages === 0) return;
+    const pending = provenanceService.peekPendingNavigation();
+    if (pending) {
+      void navigateToAnchor(pending.anchor, pending.targetFormat);
+    }
+  }, [loading, numPages, navigateToAnchor]);
+
+  // Clear highlight on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveHighlight(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleHighlightPositioned = useCallback((highlightId: number, targetEl: HTMLElement) => {
+    if (lastFineScrolledHighlightIdRef.current === highlightId) return;
+    lastFineScrolledHighlightIdRef.current = highlightId;
+
+    isUserScrollingRef.current = true;
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+    scrollTimeoutRef.current = setTimeout(() => {
+      isUserScrollingRef.current = false;
+    }, 800);
+  }, []);
 
   const defaultDimensions = {
     width: Math.round(unscaledDimensions.width * scale),
@@ -475,6 +542,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 scale={scale}
                 isVisible={visiblePages.has(pageNum)}
                 defaultDimensions={defaultDimensions}
+                highlight={activeHighlight?.pageNumber === pageNum ? activeHighlight : null}
+                onHighlightPositioned={handleHighlightPositioned}
               />
             ))}
           </div>

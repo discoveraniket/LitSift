@@ -51,6 +51,12 @@ export function normalizeText(text: string): string {
 }
 
 class ProvenanceService {
+  private pendingNavigation: {
+    anchor: ProvenanceAnchor;
+    targetFormat: 'markdown' | 'pdf' | 'auto';
+    timestamp: number;
+  } | null = null;
+
   /**
    * Dispatches a global event requesting the reader to navigate to and highlight
    * the specified provenance evidence.
@@ -60,6 +66,12 @@ class ProvenanceService {
     targetFormat: 'markdown' | 'pdf' | 'auto' = 'auto'
   ): void {
     if (typeof window === 'undefined') return;
+
+    this.pendingNavigation = {
+      anchor,
+      targetFormat,
+      timestamp: Date.now(),
+    };
 
     window.dispatchEvent(
       new CustomEvent<ProvenanceNavigateEventDetail>(PROVENANCE_NAVIGATE_EVENT, {
@@ -74,6 +86,26 @@ class ProvenanceService {
         detail: { anchor },
       })
     );
+  }
+
+  /**
+   * Returns a recently dispatched navigation request for newly mounted readers
+   * that missed the initial synchronous CustomEvent while loading.
+   */
+  public peekPendingNavigation(maxAgeMs = 8000): ProvenanceNavigateEventDetail | null {
+    if (!this.pendingNavigation) return null;
+    if (Date.now() - this.pendingNavigation.timestamp > maxAgeMs) {
+      this.pendingNavigation = null;
+      return null;
+    }
+    return {
+      anchor: this.pendingNavigation.anchor,
+      targetFormat: this.pendingNavigation.targetFormat,
+    };
+  }
+
+  public clearPendingNavigation(): void {
+    this.pendingNavigation = null;
   }
 }
 
