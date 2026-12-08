@@ -16,6 +16,8 @@ import {
   buildDomTextIndex,
   createRangeFromTextIndex,
   findQuoteOffsets,
+  findQuoteOffsetsWithFallback,
+  getKeywordSearchWindow,
 } from '../../utils/quoteMatchUtils';
 
 interface MarkdownReaderViewProps {
@@ -190,9 +192,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
       const domIndex = buildDomTextIndex(article);
       const articleText = domIndex.text;
-      const quoteOffsets = findQuoteOffsets(articleText, quoteText);
+      const quoteMatch = findQuoteOffsetsWithFallback(articleText, quoteText);
 
-      if (!quoteOffsets) {
+      if (!quoteMatch) {
         console.warn('[Provenance] Verbatim quote not found in Markdown document', {
           quotePreview: quoteText.slice(0, 100),
           docLength: articleText.length,
@@ -201,7 +203,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       }
 
       // Create Range from character offsets
-      const range = createRangeFromTextIndex(domIndex, quoteOffsets.start, quoteOffsets.end);
+      const range = createRangeFromTextIndex(domIndex, quoteMatch.start, quoteMatch.end);
       if (!range) {
         console.warn('[Provenance] Could not create Range from offsets');
         return;
@@ -212,14 +214,15 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         (CSS as any).highlights.set('provenance-quote', new (window as any).Highlight(range));
       }
 
-      // Stage 2: Pulse-highlight the cell value within the matched quote
+      // Stage 2: Pulse-highlight the cell value within the matched quote (or expanded window on fallback)
       const cellValue = anchor.cellValue || '';
       if (cellValue) {
-        const matchedQuoteText = articleText.slice(quoteOffsets.start, quoteOffsets.end);
+        const win = getKeywordSearchWindow(articleText.length, quoteMatch, quoteText.length);
+        const matchedQuoteText = articleText.slice(win.start, win.end);
         const cellOffsets = findQuoteOffsets(matchedQuoteText, cellValue);
         if (cellOffsets) {
-          const absoluteStart = quoteOffsets.start + cellOffsets.start;
-          const absoluteEnd = quoteOffsets.start + cellOffsets.end;
+          const absoluteStart = win.start + cellOffsets.start;
+          const absoluteEnd = win.start + cellOffsets.end;
           const cellRange = createRangeFromTextIndex(domIndex, absoluteStart, absoluteEnd);
                 if (cellRange) {
                   (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));

@@ -13,6 +13,7 @@ import {
   normalizeText,
   provenanceService,
 } from '../../services/provenanceService';
+import { findQuoteOffsetsWithFallback } from '../../utils/quoteMatchUtils';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -389,11 +390,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       if (!targetPage && (quoteText || keywordText)) {
         const normTarget = normalizeText(quoteText || keywordText).toLowerCase();
         if (normTarget) {
+          const pageTexts: { page: number; raw: string }[] = [];
           for (let p = 1; p <= numPages; p++) {
             try {
               const page = await pdfDocRef.current.getPage(p);
               const content = await page.getTextContent();
               const pageStr = content.items.map((item: any) => item.str || '').join(' ');
+              pageTexts.push({ page: p, raw: pageStr });
               const normPage = normalizeText(pageStr).toLowerCase();
 
               if (normPage.includes(normTarget)) {
@@ -402,6 +405,16 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               }
             } catch {
               // Ignore page inspection error
+            }
+          }
+
+          // Fallback scan (longest-prefix / suffix) if exact match missed
+          if (!targetPage && quoteText) {
+            for (const entry of pageTexts) {
+              if (findQuoteOffsetsWithFallback(entry.raw, quoteText)) {
+                targetPage = entry.page;
+                break;
+              }
             }
           }
         }

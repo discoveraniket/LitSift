@@ -5,6 +5,8 @@ import {
   buildDomTextIndex,
   createRangeFromTextIndex,
   findQuoteOffsets,
+  findQuoteOffsetsWithFallback,
+  getKeywordSearchWindow,
 } from '../../../utils/quoteMatchUtils';
 import './textLayer.css';
 
@@ -257,10 +259,12 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
     let nextKeywords: HighlightBox[] = [];
 
     const quoteText = highlight.quote.trim();
-    const quoteOffsets = quoteText ? findQuoteOffsets(domIndex.text, quoteText) : null;
+    const quoteMatch = quoteText
+      ? findQuoteOffsetsWithFallback(domIndex.text, quoteText)
+      : null;
 
-    if (quoteOffsets) {
-      const quoteRange = createRangeFromTextIndex(domIndex, quoteOffsets.start, quoteOffsets.end);
+    if (quoteMatch) {
+      const quoteRange = createRangeFromTextIndex(domIndex, quoteMatch.start, quoteMatch.end);
       if (quoteRange) {
         nextUnderlines = mergeClientRectsIntoLines(quoteRange.getClientRects(), containerRect);
       }
@@ -269,13 +273,14 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
     const keywordText = highlight.keyword?.trim() || '';
     if (keywordText) {
       let kwOffsets: { start: number; end: number } | null = null;
-      if (quoteOffsets) {
-        const slice = domIndex.text.slice(quoteOffsets.start, quoteOffsets.end);
+      if (quoteMatch) {
+        const win = getKeywordSearchWindow(domIndex.text.length, quoteMatch, quoteText.length);
+        const slice = domIndex.text.slice(win.start, win.end);
         const rel = findQuoteOffsets(slice, keywordText);
         if (rel) {
           kwOffsets = {
-            start: quoteOffsets.start + rel.start,
-            end: quoteOffsets.start + rel.end,
+            start: win.start + rel.start,
+            end: win.start + rel.end,
           };
         }
       } else if (!quoteText) {
