@@ -4,12 +4,14 @@ import { PaperTriageStatus } from '../../../services/paperTriageService';
 
 interface TriageBatchBarProps {
   selectedCount: number;
+  isDeletedView?: boolean;
   onMoveToStatus: (status: PaperTriageStatus) => void;
   onClear: () => void;
 }
 
 export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
   selectedCount,
+  isDeletedView = false,
   onMoveToStatus,
   onClear,
 }) => {
@@ -47,7 +49,7 @@ export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
 
       <button
         onClick={() => onMoveToStatus('deleted')}
-        title="Move to Deleted"
+        title={isDeletedView ? 'Permanently Delete Selected' : 'Move to Deleted'}
         className="p-1 rounded hover:bg-[#ef4444]/30 text-[#f87171] hover:text-white transition-colors cursor-pointer"
       >
         <Trash2 className="w-3.5 h-3.5" />

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { WorkspaceFolder, WorkspaceFile } from '../types/layout';
 import { 
   pickWorkspaceDirectory, 
@@ -128,24 +128,37 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     }
   };
 
+  const refreshInFlightRef = useRef<Promise<void> | null>(null);
+
   const handleRefreshFolder = async () => {
     if (!workspaceFolder?.handle) return;
-    try {
-      const scannedItems = await scanWorkspaceFiles(workspaceFolder.handle);
-      const files: WorkspaceFile[] = scannedItems.map((item) => ({
-        name: item.name,
-        isDir: item.kind === 'directory',
-        path: item.relativePath,
-        size: item.size,
-        extension: item.extension,
-        handle: item.handle,
-      }));
-
-      setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
-      await syncWorkspacePdfRegistry(workspaceFolder.handle, files);
-    } catch (err) {
-      console.warn('Failed to refresh folder:', err);
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
     }
+
+    const run = (async () => {
+      try {
+        const scannedItems = await scanWorkspaceFiles(workspaceFolder.handle!);
+        const files: WorkspaceFile[] = scannedItems.map((item) => ({
+          name: item.name,
+          isDir: item.kind === 'directory',
+          path: item.relativePath,
+          size: item.size,
+          extension: item.extension,
+          handle: item.handle,
+        }));
+
+        setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
+        await syncWorkspacePdfRegistry(workspaceFolder.handle!, files);
+      } catch (err) {
+        console.warn('Failed to refresh folder:', err);
+      } finally {
+        refreshInFlightRef.current = null;
+      }
+    })();
+
+    refreshInFlightRef.current = run;
+    return run;
   };
 
   const handleRenameWorkspace = async (newName: string) => {

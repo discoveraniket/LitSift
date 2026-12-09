@@ -6,6 +6,7 @@ import {
   Clock,
   Inbox,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
 import { PaperTriageStatus } from '../../../services/paperTriageService';
@@ -25,6 +26,7 @@ interface TriagePaperRowProps {
   onToggleExpandChevron: (e: React.MouseEvent) => void;
   onDragStart: (e: React.DragEvent) => void;
   onMoveToStatus: (status: PaperTriageStatus) => void;
+  onPermanentDelete?: () => void;
   renderItemIcon: (item: UnifiedPaperItem) => React.ReactNode;
 }
 
@@ -43,6 +45,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
   onToggleExpandChevron,
   onDragStart,
   onMoveToStatus,
+  onPermanentDelete,
   renderItemIcon,
 }) => {
   const isPaper = !item.isOther;
@@ -142,13 +145,24 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
           )}
 
           {status === 'deleted' && (
-            <button
-              onClick={() => onMoveToStatus('pending')}
-              title="Restore to Pending"
-              className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-            </button>
+            <>
+              <button
+                onClick={() => onMoveToStatus('pending')}
+                title="Restore to Pending"
+                className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+              {onPermanentDelete && (
+                <button
+                  onClick={onPermanentDelete}
+                  title="Permanently delete from disk"
+                  className="text-[#858585] hover:text-[#f87171] p-0.5 rounded transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

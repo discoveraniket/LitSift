@@ -362,7 +362,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{currentStatus === 'deleted' ? 'Permanently Delete from Disk' : 'Delete'}</span>
                 </div>
-                <span className="text-[10px] opacity-70">Shift+Del</span>
+                <span className="text-[10px] opacity-70">Del</span>
               </button>
             )}
 

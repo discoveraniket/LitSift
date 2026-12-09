@@ -38,6 +38,7 @@ import {
   readBlobFileHandle,
   deletePaperWithCascade,
   WORKSPACE_FILE_CHANGED_EVENT,
+  type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
@@ -106,9 +107,13 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [newItemDraft, setNewItemDraft] = useState<string>('');
   const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(null);
 
-  // Re-sync file tree on file system mutations
+  // Re-sync file tree on file system mutations (ignore internal manifest writes)
   useEffect(() => {
-    const handleWsFileChange = () => {
+    const handleWsFileChange = (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (detail?.source === 'manifest' || detail?.path === 'litsift.json') {
+        return;
+      }
       onRefreshFolder?.();
     };
     window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
@@ -133,7 +138,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
       const selected = Array.from(triage.selectedIds);
       if (selected.length === 0) return;
@@ -151,9 +156,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       } else if (key === 'p') {
         e.preventDefault();
         triage.handleMoveToStatus(selected, 'pending');
-      } else if (key === 'delete' || key === 'backspace') {
+      } else if (key === 'delete') {
         e.preventDefault();
-        triage.handleMoveToStatus(selected, 'deleted');
+        const deletedSet = new Set(triage.categorized.deleted.map((p) => p.fileBase));
+        const allInDeleted = selected.every((id) => deletedSet.has(id));
+        if (allInDeleted) {
+          void handlePermanentDeleteSelection(selected);
+        } else {
+          triage.handleMoveToStatus(selected, 'deleted');
+        }
       }
     };
 
@@ -531,6 +542,45 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
   };
 
+  const handlePermanentDeleteSelection = async (fileBases: string[]) => {
+    if (!workspaceFolder?.handle || fileBases.length === 0) return;
+
+    if (fileBases.length === 1) {
+      const target = unifiedItems.find((item) => item.fileBase === fileBases[0]);
+      if (target) {
+        await handleDeleteItem(target);
+      }
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Permanently delete ${fileBases.length} selected items from disk?`
+    );
+    if (!confirmed) return;
+
+    for (const base of fileBases) {
+      const target = unifiedItems.find((item) => item.fileBase === base);
+      if (!target) continue;
+      if (target.isOther) {
+        await deleteWorkspaceFileOrFolder(
+          workspaceFolder.handle,
+          target.rawFile?.path || target.title
+        ).catch(() => false);
+      } else {
+        const targetPath = target.pdfFile?.path || target.mdFile?.path || target.title;
+        await deletePaperWithCascade(workspaceFolder.handle, targetPath).catch(() => null);
+        window.dispatchEvent(
+          new CustomEvent('litsift-paper-deleted', {
+            detail: { fileBase: target.fileBase, removeFromGrid: true },
+          })
+        );
+      }
+    }
+
+    triage.clearSelection();
+    onRefreshFolder?.();
+  };
+
   const handleCopyPath = (item: UnifiedPaperItem) => {
     const targetPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || item.title;
     if (navigator?.clipboard?.writeText) {
@@ -892,6 +942,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
@@ -930,6 +981,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
@@ -968,6 +1020,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
@@ -1006,6 +1059,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
@@ -1082,7 +1136,23 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       {/* Multi-Selection Floating Action Bar */}
       <TriageBatchBar
         selectedCount={triage.selectedIds.size}
-        onMoveToStatus={(status) => triage.handleMoveToStatus(Array.from(triage.selectedIds), status)}
+        isDeletedView={
+          triage.selectedIds.size > 0 &&
+          Array.from(triage.selectedIds).every((id) =>
+            triage.categorized.deleted.some((p) => p.fileBase === id)
+          )
+        }
+        onMoveToStatus={(status) => {
+          const selected = Array.from(triage.selectedIds);
+          const allInDeleted =
+            selected.length > 0 &&
+            selected.every((id) => triage.categorized.deleted.some((p) => p.fileBase === id));
+          if (status === 'deleted' && allInDeleted) {
+            void handlePermanentDeleteSelection(selected);
+          } else {
+            triage.handleMoveToStatus(selected, status);
+          }
+        }}
         onClear={triage.clearSelection}
       />
 

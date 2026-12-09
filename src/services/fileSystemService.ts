@@ -517,6 +517,8 @@ export async function renamePaperWithCascade(
   }
 }
 
+let pdfRegistrySyncInFlight: Promise<{ addedCount: number; manifest: WorkspaceManifest }> | null = null;
+
 /**
  * Scans workspace files and auto-registers any unindexed root or papers/ PDFs into litsift.json.
  */
@@ -524,51 +526,66 @@ export async function syncWorkspacePdfRegistry(
   dirHandle: FileSystemDirectoryHandle,
   files: WorkspaceFile[]
 ): Promise<{ addedCount: number; manifest: WorkspaceManifest }> {
-  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
-  if (!manifest.papers) {
-    manifest.papers = {};
+  if (pdfRegistrySyncInFlight) {
+    return pdfRegistrySyncInFlight;
   }
 
-  let addedCount = 0;
-  const now = Date.now();
+  const run = (async () => {
+    const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+    if (!manifest.papers) {
+      manifest.papers = {};
+    }
 
-  for (const file of files) {
-    if (file.isDir) continue;
-    const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.pdf')) continue;
+    let addedCount = 0;
+    const now = Date.now();
 
-    // Check if already registered in manifest
-    const existing = findPaperInManifestByPdf(manifest, file.path || file.name);
-    if (!existing) {
-      const fileBase = getPaperFileBase(file.path || file.name);
-      const paperId = `paper-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    for (const file of files) {
+      if (file.isDir) continue;
+      const lowerName = file.name.toLowerCase();
+      if (!lowerName.endsWith('.pdf')) continue;
 
-      // Check if companion markdown file exists in files list
-      const companionMd = files.find(
-        (f) =>
-          !f.isDir &&
-          f.name.toLowerCase().endsWith('.md') &&
-          getPaperFileBase(f.path || f.name) === fileBase
-      );
+      // Check if already registered in manifest
+      const existing = findPaperInManifestByPdf(manifest, file.path || file.name);
+      if (!existing) {
+        const fileBase = getPaperFileBase(file.path || file.name);
+        const paperId = `paper-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
 
-      manifest.papers[paperId] = {
-        id: paperId,
-        title: fileBase,
-        pdfPath: file.path || file.name,
-        mdPath: companionMd ? (companionMd.path || companionMd.name) : undefined,
-        addedAt: now,
-        updatedAt: now,
-      };
-      addedCount++;
+        // Check if companion markdown file exists in files list
+        const companionMd = files.find(
+          (f) =>
+            !f.isDir &&
+            f.name.toLowerCase().endsWith('.md') &&
+            getPaperFileBase(f.path || f.name) === fileBase
+        );
+
+        manifest.papers[paperId] = {
+          id: paperId,
+          title: fileBase,
+          pdfPath: file.path || file.name,
+          mdPath: companionMd ? (companionMd.path || companionMd.name) : undefined,
+          addedAt: now,
+          updatedAt: now,
+        };
+        addedCount++;
+      }
+    }
+
+    if (addedCount > 0) {
+      await saveWorkspaceManifest(dirHandle, manifest);
+      agentLogger.info('Workspace', `Auto-registered ${addedCount} unindexed PDF(s) into workspace manifest`);
+    }
+
+    return { addedCount, manifest };
+  })();
+
+  pdfRegistrySyncInFlight = run;
+  try {
+    return await run;
+  } finally {
+    if (pdfRegistrySyncInFlight === run) {
+      pdfRegistrySyncInFlight = null;
     }
   }
-
-  if (addedCount > 0) {
-    await saveWorkspaceManifest(dirHandle, manifest);
-    agentLogger.info('Workspace', `Auto-registered ${addedCount} unindexed PDF(s) into workspace manifest`);
-  }
-
-  return { addedCount, manifest };
 }
 
 /**

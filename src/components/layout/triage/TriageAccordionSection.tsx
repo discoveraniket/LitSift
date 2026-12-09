@@ -22,6 +22,7 @@ interface TriageAccordionSectionProps {
   onContextMenu: (e: React.MouseEvent, item: UnifiedPaperItem) => void;
   onDragStart: (e: React.DragEvent, item: UnifiedPaperItem) => void;
   onMoveToStatus: (item: UnifiedPaperItem, status: PaperTriageStatus) => void;
+  onPermanentDelete?: (item: UnifiedPaperItem) => void;
   expandedFile: string | null;
   onToggleExpandChevron: (e: React.MouseEvent, item: UnifiedPaperItem) => void;
   tocMap: Record<string, TocItem[]>;
@@ -52,6 +53,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
   onContextMenu,
   onDragStart,
   onMoveToStatus,
+  onPermanentDelete,
   expandedFile,
   onToggleExpandChevron,
   tocMap,
@@ -130,6 +132,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                           onToggleExpandChevron={(e) => onToggleExpandChevron(e, item)}
                           onDragStart={(e) => onDragStart(e, item)}
                           onMoveToStatus={(newStatus) => onMoveToStatus(item, newStatus)}
+                          onPermanentDelete={onPermanentDelete ? () => onPermanentDelete(item) : undefined}
                           renderItemIcon={renderItemIcon}
                         />
                       </div>
