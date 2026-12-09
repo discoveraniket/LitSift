@@ -53,6 +53,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
     id: number;
     quote: string;
     keyword?: string;
+    section?: string;
   } | null>(null);
   const [overlayState, setOverlayState] = useState<{
     highlightId: number | null;
@@ -203,6 +204,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       id: highlightNonceRef.current,
       quote: quoteText,
       keyword: keywordText || undefined,
+      section: anchor.section || undefined,
     });
   }, []);
 
@@ -261,7 +263,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         containerRect,
         activeHighlight.quote,
         activeHighlight.keyword,
-        { insertSpanBoundaries: false }
+        {
+          insertSpanBoundaries: false,
+          preferredSection: activeHighlight.section,
+        }
       );
 
     setOverlayState({

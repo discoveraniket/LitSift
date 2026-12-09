@@ -22,24 +22,55 @@ export interface BuildDomTextIndexOptions {
   insertSpanBoundaries?: boolean;
 }
 
+const BLOCK_BOUNDARY_SELECTOR =
+  'p, h1, h2, h3, h4, h5, h6, li, tr, td, th, blockquote, pre, figcaption';
+
 /**
- * Builds a linear character index over all Text nodes inside `root`.
+ * Builds a linear character index over all visible Text nodes inside `root`.
+ * Skips hidden `.katex-mathml` duplicates and inserts block/cell boundaries
+ * between distinct HTML blocks so paragraphs and table cells never concatenate.
  */
 export function buildDomTextIndex(
   root: HTMLElement,
   options: BuildDomTextIndexOptions = {}
 ): DomTextIndex {
   const { insertSpanBoundaries = false } = options;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => {
+      const parent = node.parentElement;
+      if (parent?.closest('.katex-mathml')) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
   const segments: DomTextSegment[] = [];
   let text = '';
   let lastParent: Element | null = null;
+  let lastBlock: Element | null = null;
 
   let curr = walker.nextNode() as Text | null;
   while (curr) {
     const val = curr.nodeValue || '';
     if (val.length > 0) {
+      const currBlock = !insertSpanBoundaries
+        ? curr.parentElement?.closest(BLOCK_BOUNDARY_SELECTOR) ?? null
+        : null;
+
       if (
+        !insertSpanBoundaries &&
+        text.length > 0 &&
+        currBlock &&
+        lastBlock &&
+        currBlock !== lastBlock
+      ) {
+        const isCell = currBlock.tagName === 'TD' || currBlock.tagName === 'TH';
+        if (isCell && lastBlock.parentElement === currBlock.parentElement) {
+          if (!/\s$/.test(text)) text += ' ';
+        } else if (!text.endsWith('\n\n')) {
+          text += text.endsWith('\n') ? '\n' : '\n\n';
+        }
+      } else if (
         insertSpanBoundaries &&
         text.length > 0 &&
         curr.parentElement !== lastParent &&
@@ -54,6 +85,7 @@ export function buildDomTextIndex(
       text += val;
       segments.push({ node: curr, start, end: text.length });
       lastParent = curr.parentElement;
+      lastBlock = currBlock;
     }
     curr = walker.nextNode() as Text | null;
   }
@@ -565,6 +597,57 @@ export interface ProvenanceHighlightBoxesResult {
   keywordRects: HighlightBox[];
 }
 
+export interface ComputeProvenanceOptions extends BuildDomTextIndexOptions {
+  preferredSection?: string;
+}
+
+function findSectionTextBounds(
+  textRoot: HTMLElement,
+  domIndex: DomTextIndex,
+  preferredSection: string
+): { start: number; end: number } | null {
+  const normTarget = normalizeForQuoteSearch(preferredSection).text;
+  if (!normTarget) return null;
+
+  const headings = Array.from(textRoot.querySelectorAll<HTMLElement>('[data-section-slug]'));
+  if (headings.length === 0) return null;
+
+  const matchedIdx = headings.findIndex((el) => {
+    const slug = normalizeForQuoteSearch(el.getAttribute('data-section-slug') || '').text;
+    const label = normalizeForQuoteSearch(el.textContent || '').text;
+    return (
+      label === normTarget ||
+      slug === normTarget ||
+      label.includes(normTarget) ||
+      normTarget.includes(label)
+    );
+  });
+  if (matchedIdx < 0) return null;
+
+  const startHeading = headings[matchedIdx];
+  const startLevel = parseInt(startHeading.tagName.replace(/\D/g, ''), 10) || 3;
+  let endHeading: HTMLElement | null = null;
+  for (let i = matchedIdx + 1; i < headings.length; i++) {
+    const level = parseInt(headings[i].tagName.replace(/\D/g, ''), 10) || 3;
+    if (level <= startLevel) {
+      endHeading = headings[i];
+      break;
+    }
+  }
+
+  const startSeg = domIndex.segments.find((s) => startHeading.contains(s.node));
+  if (!startSeg) return null;
+
+  const endSeg = endHeading
+    ? domIndex.segments.find((s) => endHeading!.contains(s.node))
+    : undefined;
+
+  return {
+    start: startSeg.start,
+    end: endSeg ? endSeg.start : domIndex.text.length,
+  };
+}
+
 /**
  * Computes two-tier provenance overlay boxes (sentence/quote underlines and
  * exact-keyword flash boxes) relative to `containerRect`.
@@ -574,9 +657,10 @@ export function computeProvenanceHighlightBoxes(
   containerRect: DOMRect,
   quote: string,
   keyword?: string,
-  options: BuildDomTextIndexOptions = {}
+  options: ComputeProvenanceOptions = {}
 ): ProvenanceHighlightBoxesResult {
-  const domIndex = buildDomTextIndex(textRoot, options);
+  const { preferredSection, ...indexOptions } = options;
+  const domIndex = buildDomTextIndex(textRoot, indexOptions);
   if (!domIndex.text) {
     return { underlineRects: [], keywordRects: [] };
   }
@@ -584,10 +668,28 @@ export function computeProvenanceHighlightBoxes(
   let underlineRects: HighlightBox[] = [];
   let keywordRects: HighlightBox[] = [];
 
-  const quoteText = quote.trim();
-  const quoteMatch = quoteText
-    ? findQuoteOffsetsWithFallback(domIndex.text, quoteText)
+  const sectionBounds = preferredSection
+    ? findSectionTextBounds(textRoot, domIndex, preferredSection)
     : null;
+
+  const quoteText = quote.trim();
+  let quoteMatch: QuoteMatchResult | null = null;
+  if (quoteText) {
+    if (sectionBounds) {
+      const secSlice = domIndex.text.slice(sectionBounds.start, sectionBounds.end);
+      const secMatch = findQuoteOffsetsWithFallback(secSlice, quoteText);
+      if (secMatch) {
+        quoteMatch = {
+          start: sectionBounds.start + secMatch.start,
+          end: sectionBounds.start + secMatch.end,
+          matchType: secMatch.matchType,
+        };
+      }
+    }
+    if (!quoteMatch) {
+      quoteMatch = findQuoteOffsetsWithFallback(domIndex.text, quoteText);
+    }
+  }
 
   const sentenceBounds = quoteMatch
     ? resolveSentenceBoundsForMatch(domIndex.text, quoteMatch)
@@ -617,7 +719,19 @@ export function computeProvenanceHighlightBoxes(
         };
       }
     } else if (!quoteText) {
-      kwOffsets = findQuoteOffsets(domIndex.text, keywordText);
+      if (sectionBounds) {
+        const secSlice = domIndex.text.slice(sectionBounds.start, sectionBounds.end);
+        const rel = findQuoteOffsets(secSlice, keywordText);
+        if (rel) {
+          kwOffsets = {
+            start: sectionBounds.start + rel.start,
+            end: sectionBounds.start + rel.end,
+          };
+        }
+      }
+      if (!kwOffsets) {
+        kwOffsets = findQuoteOffsets(domIndex.text, keywordText);
+      }
     }
 
     if (kwOffsets) {
