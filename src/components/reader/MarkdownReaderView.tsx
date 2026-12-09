@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BookOpen, Mail, Check, RefreshCw, Cpu, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
@@ -10,15 +10,15 @@ import {
 } from '../settings/SettingsPage';
 import {
   PROVENANCE_NAVIGATE_EVENT,
+  ProvenanceAnchor,
   ProvenanceNavigateEventDetail,
+  provenanceService,
 } from '../../services/provenanceService';
 import {
-  buildDomTextIndex,
-  createRangeFromTextIndex,
-  findQuoteOffsets,
-  findQuoteOffsetsWithFallback,
-  resolveSentenceBoundsForMatch,
+  computeProvenanceHighlightBoxes,
+  type HighlightBox,
 } from '../../utils/quoteMatchUtils';
+import { ProvenanceHighlightOverlay } from './ProvenanceHighlightOverlay';
 
 interface MarkdownReaderViewProps {
   parsed: ParsedMarkdownFile;
@@ -42,6 +42,21 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
   const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const firstHighlightElRef = useRef<HTMLDivElement | null>(null);
+  const highlightNonceRef = useRef<number>(0);
+  const activeFlashIdRef = useRef<number | null>(null);
+  const lastScrolledIdRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [activeHighlight, setActiveHighlight] = useState<{
+    id: number;
+    quote: string;
+    keyword?: string;
+  } | null>(null);
+  const [underlineRects, setUnderlineRects] = useState<HighlightBox[]>([]);
+  const [keywordRects, setKeywordRects] = useState<HighlightBox[]>([]);
+  const [showKeywordFlash, setShowKeywordFlash] = useState<boolean>(false);
   const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
   const [isLaunchingHelper, setIsLaunchingHelper] = useState<boolean>(false);
 
@@ -163,92 +178,140 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
     return () => window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
   }, []);
 
-  // Experimental Markdown navigation: find and highlight only the verbatim quote.
+  const navigateToAnchor = useCallback((anchor: ProvenanceAnchor, targetFormat?: 'markdown' | 'pdf' | 'auto') => {
+    if (!anchor) return;
+    if (targetFormat === 'pdf') return;
+
+    const quoteText =
+      typeof anchor.quote === 'string'
+        ? anchor.quote
+        : anchor.quote?.exact || '';
+    const keywordText = (anchor.cellValue || '').trim();
+
+    if (!quoteText.trim() && !keywordText) {
+      console.warn('[Provenance] Empty quote and keyword; Markdown navigation skipped');
+      return;
+    }
+
+    provenanceService.clearPendingNavigation();
+    highlightNonceRef.current += 1;
+    lastScrolledIdRef.current = null;
+    setActiveHighlight({
+      id: highlightNonceRef.current,
+      quote: quoteText,
+      keyword: keywordText || undefined,
+    });
+  }, []);
+
+  // Listen to provenance navigation events
   useEffect(() => {
-    let cellHighlightTimeout: ReturnType<typeof setTimeout> | null = null;
     const handleProvenanceNavigate = (e: Event) => {
-          const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
-          const { anchor, targetFormat } = customEvent.detail || {};
-          if (!anchor) return;
-          if (targetFormat === 'pdf') return; // Targeted specifically for PDF
-
-      const article = articleRef.current;
-      if (!article) return;
-
-      // Clean up previous highlights
-      if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
-        (CSS as any).highlights.delete('provenance-quote');
-        (CSS as any).highlights.delete('provenance-cell');
-      }
-      if (cellHighlightTimeout) clearTimeout(cellHighlightTimeout);
-
-      const quoteText =
-        typeof anchor.quote === 'string'
-          ? anchor.quote
-          : anchor.quote?.exact || '';
-
-      if (!quoteText.trim()) {
-        console.warn('[Provenance] Empty quote; Markdown navigation skipped');
-        return;
-      }
-
-      const domIndex = buildDomTextIndex(article);
-      const articleText = domIndex.text;
-      const quoteMatch = findQuoteOffsetsWithFallback(articleText, quoteText);
-
-      if (!quoteMatch) {
-        console.warn('[Provenance] Verbatim quote not found in Markdown document', {
-          quotePreview: quoteText.slice(0, 100),
-          docLength: articleText.length,
-        });
-        return;
-      }
-
-      const sentenceBounds = resolveSentenceBoundsForMatch(articleText, quoteMatch);
-
-      // Create Range from character offsets
-      const range = createRangeFromTextIndex(domIndex, sentenceBounds.start, sentenceBounds.end);
-      if (!range) {
-        console.warn('[Provenance] Could not create Range from offsets');
-        return;
-      }
-
-      // Apply CSS Custom Highlight for the quote
-      if (typeof window !== 'undefined' && 'Highlight' in window && 'highlights' in CSS) {
-        (CSS as any).highlights.set('provenance-quote', new (window as any).Highlight(range));
-      }
-
-      // Stage 2: Pulse-highlight the cell value within the enclosing sentence
-      const cellValue = anchor.cellValue || '';
-      if (cellValue) {
-        const matchedSentenceText = articleText.slice(sentenceBounds.start, sentenceBounds.end);
-        const cellOffsets = findQuoteOffsets(matchedSentenceText, cellValue);
-        if (cellOffsets) {
-          const absoluteStart = sentenceBounds.start + cellOffsets.start;
-          const absoluteEnd = sentenceBounds.start + cellOffsets.end;
-          const cellRange = createRangeFromTextIndex(domIndex, absoluteStart, absoluteEnd);
-                if (cellRange) {
-                  (CSS as any).highlights.set('provenance-cell', new (window as any).Highlight(cellRange));
-                  // Pulse for 2.5s then fade out
-                  cellHighlightTimeout = setTimeout(() => {
-                    if (typeof window !== 'undefined' && 'highlights' in CSS) {
-                      (CSS as any).highlights.delete('provenance-cell');
-                    }
-                  }, 2500);
-                }
-              }
-            }
-
-            // Scroll the matched quote into view.
-            range.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const customEvent = e as CustomEvent<ProvenanceNavigateEventDetail>;
+      const { anchor, targetFormat } = customEvent.detail || {};
+      if (!anchor) return;
+      navigateToAnchor(anchor, targetFormat);
     };
 
     window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+  }, [navigateToAnchor]);
+
+  // Consume pending navigation if tab just opened or switched from PDF
+  useEffect(() => {
+    if (!bodyMarkdown) return;
+    const pending = provenanceService.peekPendingNavigation();
+    if (pending) {
+      navigateToAnchor(pending.anchor, pending.targetFormat);
+    }
+  }, [bodyMarkdown, navigateToAnchor]);
+
+  // Clear highlight on Escape (matching PdfReaderView)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveHighlight(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Compute and maintain unified geometry overlays
+  const recomputeHighlightBoxes = useCallback(() => {
+    if (!activeHighlight || !contentRef.current) {
+      setUnderlineRects([]);
+      setKeywordRects([]);
+      if (!activeHighlight) {
+        setShowKeywordFlash(false);
+        activeFlashIdRef.current = null;
+        if (flashTimerRef.current) {
+          clearTimeout(flashTimerRef.current);
+          flashTimerRef.current = null;
+        }
+      }
+      return;
+    }
+
+    const containerRect = contentRef.current.getBoundingClientRect();
+    const { underlineRects: nextUnderlines, keywordRects: nextKeywords } =
+      computeProvenanceHighlightBoxes(
+        contentRef.current,
+        containerRect,
+        activeHighlight.quote,
+        activeHighlight.keyword,
+        { insertSpanBoundaries: false }
+      );
+
+    setUnderlineRects(nextUnderlines);
+    setKeywordRects(nextKeywords);
+
+    if (nextKeywords.length > 0 && activeFlashIdRef.current !== activeHighlight.id) {
+      activeFlashIdRef.current = activeHighlight.id;
+      setShowKeywordFlash(true);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => {
+        setShowKeywordFlash(false);
+        flashTimerRef.current = null;
+      }, 3100);
+    } else if (nextKeywords.length === 0) {
+      setShowKeywordFlash(false);
+    }
+  }, [activeHighlight]);
+
+  useEffect(() => {
+    recomputeHighlightBoxes();
+  }, [recomputeHighlightBoxes, bodyMarkdown, prefs.columnWidth]);
+
+  // Re-align overlay rects on container resize without re-triggering flash animation
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || !activeHighlight) return;
+    const observer = new ResizeObserver(() => {
+      recomputeHighlightBoxes();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeHighlight, recomputeHighlightBoxes]);
+
+  useEffect(() => {
     return () => {
-      window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
-      if (cellHighlightTimeout) clearTimeout(cellHighlightTimeout);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     };
   }, []);
+
+  // Smoothly center the matched line once overlay renders
+  useEffect(() => {
+    if (!activeHighlight || (underlineRects.length === 0 && keywordRects.length === 0)) return;
+    if (lastScrolledIdRef.current === activeHighlight.id) return;
+
+    const rafId = requestAnimationFrame(() => {
+      if (firstHighlightElRef.current) {
+        lastScrolledIdRef.current = activeHighlight.id;
+        firstHighlightElRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [activeHighlight, underlineRects, keywordRects]);
 
   const isCorresponding = (authorName: string): boolean => {
     if (!metadata.correspondingAuthors || metadata.correspondingAuthors.length === 0) return false;
@@ -490,12 +553,23 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         </header>
 
         {/* Pure Distraction-Free Reading Canvas */}
-        <div className="leading-[1.75] text-[#d4d4d8] text-base">
-          <MarkdownAndLatexRenderer
-            content={bodyMarkdown}
-            className="text-base"
-            resolveImageUrl={resolveImageUrl}
-          />
+        <div ref={contentRef} className="relative leading-[1.75] text-[#d4d4d8] text-base">
+          {activeHighlight && (
+            <ProvenanceHighlightOverlay
+              highlightId={activeHighlight.id}
+              underlineRects={underlineRects}
+              keywordRects={keywordRects}
+              showKeywordFlash={showKeywordFlash}
+              firstElementRef={firstHighlightElRef}
+            />
+          )}
+          <div className="relative z-[2]">
+            <MarkdownAndLatexRenderer
+              content={bodyMarkdown}
+              className="text-base"
+              resolveImageUrl={resolveImageUrl}
+            />
+          </div>
         </div>
       </div>
     </article>

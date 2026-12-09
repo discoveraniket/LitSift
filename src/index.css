@@ -101,23 +101,54 @@ body {
   background-color: #0078d4;
 }
 
-/* Document Provenance - CSS Custom Highlight API */
-::highlight(provenance-quote) {
-  text-decoration-line: underline;
-  text-decoration-style: solid;
-  text-decoration-color: #4ec9b0;
-  text-decoration-thickness: 2.5px;
-  text-underline-offset: 4px;
-  background-color: rgba(78, 201, 176, 0.15);
-  color: inherit;
-  border-radius: 2px;
+/* Unified Document Provenance Overlay Styles (PDF & Markdown) */
+@keyframes doubleFlashGlowFade {
+  0% {
+    background-color: rgba(78, 201, 176, 0.72);
+    outline: 2px solid #4ec9b0;
+    box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
+    opacity: 1;
+  }
+  16% {
+    background-color: rgba(78, 201, 176, 0.18);
+    outline: 1.5px solid rgba(78, 201, 176, 0.45);
+    box-shadow: 0 0 4px rgba(78, 201, 176, 0.25);
+    opacity: 1;
+  }
+  32% {
+    background-color: rgba(78, 201, 176, 0.72);
+    outline: 2px solid #4ec9b0;
+    box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
+    opacity: 1;
+  }
+  72% {
+    background-color: rgba(78, 201, 176, 0.35);
+    outline: 1.5px solid rgba(78, 201, 176, 0.75);
+    box-shadow: 0 0 8px rgba(78, 201, 176, 0.35);
+    opacity: 1;
+  }
+  100% {
+    background-color: rgba(78, 201, 176, 0);
+    outline: 1.5px solid rgba(78, 201, 176, 0);
+    box-shadow: none;
+    opacity: 0;
+  }
 }
 
-/* Direct styling is more reliable than animations on CSS Custom Highlight ranges. */
-::highlight(provenance-cell) {
-  background-color: rgba(78, 201, 176, 0.8);
-  color: #0d1117;
-  border-radius: 2px;
+.litsift-provenance-quote-underline {
+  position: absolute;
+  pointer-events: none;
+  border-bottom: 2px solid rgba(78, 201, 176, 0.78);
+  background-color: rgba(78, 201, 176, 0.07);
+  border-radius: 1px;
+  transition: opacity 0.2s ease-out;
+}
+
+.litsift-provenance-keyword-flash {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 3px;
+  animation: doubleFlashGlowFade 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Subtle sleek scrollbar for cell evidence viewer */

@@ -2,12 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Loader2 } from 'lucide-react';
 import {
-  buildDomTextIndex,
-  createRangeFromTextIndex,
-  findQuoteOffsets,
-  findQuoteOffsetsWithFallback,
-  resolveSentenceBoundsForMatch,
+  computeProvenanceHighlightBoxes,
+  type HighlightBox,
 } from '../../../utils/quoteMatchUtils';
+import { ProvenanceHighlightOverlay } from '../ProvenanceHighlightOverlay';
 import './textLayer.css';
 
 export interface PdfProvenanceHighlight {
@@ -15,54 +13,6 @@ export interface PdfProvenanceHighlight {
   pageNumber: number;
   quote: string;
   keyword?: string;
-}
-
-interface HighlightBox {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-function mergeClientRectsIntoLines(
-  rectList: DOMRectList | DOMRect[],
-  containerRect: DOMRect
-): HighlightBox[] {
-  const raw: HighlightBox[] = [];
-  for (const rect of Array.from(rectList)) {
-    if (rect.width < 0.5 || rect.height < 0.5) continue;
-    raw.push({
-      left: rect.left - containerRect.left,
-      top: rect.top - containerRect.top,
-      width: rect.width,
-      height: rect.height,
-    });
-  }
-  if (raw.length === 0) return [];
-
-  raw.sort((a, b) => (Math.abs(a.top - b.top) <= 4 ? a.left - b.left : a.top - b.top));
-
-  const merged: HighlightBox[] = [];
-  for (const box of raw) {
-    const last = merged[merged.length - 1];
-    const sameLine =
-      last &&
-      Math.abs(box.top - last.top) <= Math.max(4, Math.min(box.height, last.height) * 0.45) &&
-      Math.abs(box.height - last.height) <= Math.max(6, last.height * 0.6);
-
-    const maxGap = Math.max(24, box.height * 2);
-    if (sameLine && box.left <= last.left + last.width + maxGap) {
-      const right = Math.max(last.left + last.width, box.left + box.width);
-      const bottom = Math.max(last.top + last.height, box.top + box.height);
-      last.left = Math.min(last.left, box.left);
-      last.top = Math.min(last.top, box.top);
-      last.width = right - last.left;
-      last.height = bottom - last.top;
-    } else {
-      merged.push({ ...box });
-    }
-  }
-  return merged;
 }
 
 interface PdfPageItemProps {
@@ -247,60 +197,15 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       return;
     }
 
-    const domIndex = buildDomTextIndex(textLayerRef.current, { insertSpanBoundaries: true });
-    if (!domIndex.text) {
-      setUnderlineRects([]);
-      setKeywordRects([]);
-      return;
-    }
-
     const containerRect = pageContainerRef.current.getBoundingClientRect();
-    let nextUnderlines: HighlightBox[] = [];
-    let nextKeywords: HighlightBox[] = [];
-
-    const quoteText = highlight.quote.trim();
-    const quoteMatch = quoteText
-      ? findQuoteOffsetsWithFallback(domIndex.text, quoteText)
-      : null;
-
-    const sentenceBounds = quoteMatch
-      ? resolveSentenceBoundsForMatch(domIndex.text, quoteMatch)
-      : null;
-
-    if (sentenceBounds) {
-      const quoteRange = createRangeFromTextIndex(
-        domIndex,
-        sentenceBounds.start,
-        sentenceBounds.end
+    const { underlineRects: nextUnderlines, keywordRects: nextKeywords } =
+      computeProvenanceHighlightBoxes(
+        textLayerRef.current,
+        containerRect,
+        highlight.quote,
+        highlight.keyword,
+        { insertSpanBoundaries: true }
       );
-      if (quoteRange) {
-        nextUnderlines = mergeClientRectsIntoLines(quoteRange.getClientRects(), containerRect);
-      }
-    }
-
-    const keywordText = highlight.keyword?.trim() || '';
-    if (keywordText) {
-      let kwOffsets: { start: number; end: number } | null = null;
-      if (sentenceBounds) {
-        const slice = domIndex.text.slice(sentenceBounds.start, sentenceBounds.end);
-        const rel = findQuoteOffsets(slice, keywordText);
-        if (rel) {
-          kwOffsets = {
-            start: sentenceBounds.start + rel.start,
-            end: sentenceBounds.start + rel.end,
-          };
-        }
-      } else if (!quoteText) {
-        kwOffsets = findQuoteOffsets(domIndex.text, keywordText);
-      }
-
-      if (kwOffsets) {
-        const kwRange = createRangeFromTextIndex(domIndex, kwOffsets.start, kwOffsets.end);
-        if (kwRange) {
-          nextKeywords = mergeClientRectsIntoLines(kwRange.getClientRects(), containerRect);
-        }
-      }
-    }
 
     setUnderlineRects(nextUnderlines);
     setKeywordRects(nextKeywords);
@@ -353,39 +258,14 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />
 
       {/* Non-destructive Provenance Highlight Overlay Layer */}
-      {(underlineRects.length > 0 || (showKeywordFlash && keywordRects.length > 0)) && (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none z-[1]"
-        >
-          {underlineRects.map((box, idx) => (
-            <div
-              key={`ul-${highlight?.id}-${idx}`}
-              ref={idx === 0 ? firstHighlightElRef : undefined}
-              className="litsift-pdf-quote-underline"
-              style={{
-                left: `${box.left}px`,
-                top: `${box.top}px`,
-                width: `${box.width}px`,
-                height: `${box.height}px`,
-              }}
-            />
-          ))}
-          {showKeywordFlash &&
-            keywordRects.map((box, idx) => (
-              <div
-                key={`kw-${highlight?.id}-${idx}`}
-                ref={underlineRects.length === 0 && idx === 0 ? firstHighlightElRef : undefined}
-                className="litsift-pdf-keyword-flash"
-                style={{
-                  left: `${box.left - 2}px`,
-                  top: `${box.top - 1}px`,
-                  width: `${box.width + 4}px`,
-                  height: `${box.height + 2}px`,
-                }}
-              />
-            ))}
-        </div>
+      {highlight && (
+        <ProvenanceHighlightOverlay
+          highlightId={highlight.id}
+          underlineRects={underlineRects}
+          keywordRects={keywordRects}
+          showKeywordFlash={showKeywordFlash}
+          firstElementRef={firstHighlightElRef}
+        />
       )}
 
       {/* Selectable Text Layer */}

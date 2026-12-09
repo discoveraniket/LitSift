@@ -1,11 +1,11 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Dedicated PDF Sync Sidebar & MinerU Zip Ingestion
+## Current Phase: Unified Provenance Highlighting UI (PDF & Markdown)
 
-- [x] Task 1: Install `fflate` and extend `fileSystemService.ts` with binary asset I/O, manifest fields, and cascade cleanup for `.litsift/assets/` and `.mineru.json`.
-- [x] Task 2: Implement `src/services/mineruImportService.ts` (zip unpacking, PMID/DOI/title matching, frontmatter/footnote/image-link normalization) and MinerU LLM context bridge in `localPdfLlmContextService.ts`.
-- [x] Task 3: Add `![alt](src)` image rendering in `markdownRenderer.tsx` and live asset URL resolution + reload in `MarkdownReaderView.tsx` and `PaperReaderContainer.tsx`.
-- [x] Task 4: Add `pdf-sync` Activity Bar icon (`ArrowLeftRight`) and minimal `PdfConversionSideBarPanel.tsx` in `PrimarySideBar.tsx` (keeping Explorer untouched).
+- [x] Task 1: Move `HighlightBox`, `mergeClientRectsIntoLines`, and `computeProvenanceHighlightBoxes` into `src/utils/quoteMatchUtils.ts`.
+- [x] Task 2: Create `src/components/reader/ProvenanceHighlightOverlay.tsx` and move unified underline/flash CSS into `src/index.css` (removing `::highlight` rules and duplicate PDF CSS).
+- [x] Task 3: Refactor `PdfPageItem.tsx` to use `computeProvenanceHighlightBoxes` and `<ProvenanceHighlightOverlay />`.
+- [x] Task 4: Refactor `MarkdownReaderView.tsx` to use `<ProvenanceHighlightOverlay />`, `ResizeObserver`, `Escape` dismissal, and `peekPendingNavigation()`.
 - [x] Task 5: Verify build (`npm run build`).
 
 ## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
