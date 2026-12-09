@@ -4,15 +4,8 @@ dist/
 .DS_Store
 .env
 .env.local
-scripts/pdf_eval/.venv/
-scripts/pdf_eval/__pycache__/
 scripts/helper/.venv/
 scripts/helper/__pycache__/
 scripts/helper/*.log
-experiments/pdf_parser_eval/sample.pdf
-experiments/pdf_parser_eval/*.llm.txt
-experiments/pdf_parser_eval/.venv/
-experiments/pdf_parser_eval/node_modules/
-experiments/pdf_parser_eval/__pycache__/
-experiments/*.pdf
 tmp/
+markdown/
