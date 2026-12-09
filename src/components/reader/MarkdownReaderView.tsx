@@ -572,6 +572,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
               keywordRects={overlayState.keywordRects}
               showKeywordFlash={showKeywordFlash}
               firstElementRef={firstHighlightElRef}
+              zIndexClass="z-[3]"
             />
           )}
           <div className="relative z-[2]">

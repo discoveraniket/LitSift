@@ -104,19 +104,19 @@ body {
 /* Unified Document Provenance Overlay Styles (PDF & Markdown) */
 @keyframes doubleFlashGlowFade {
   0% {
-    background-color: rgba(78, 201, 176, 0.72);
+    background-color: rgba(78, 201, 176, 0.52);
     outline: 2px solid #4ec9b0;
     box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
     opacity: 1;
   }
   16% {
-    background-color: rgba(78, 201, 176, 0.18);
+    background-color: rgba(78, 201, 176, 0.16);
     outline: 1.5px solid rgba(78, 201, 176, 0.45);
     box-shadow: 0 0 4px rgba(78, 201, 176, 0.25);
     opacity: 1;
   }
   32% {
-    background-color: rgba(78, 201, 176, 0.72);
+    background-color: rgba(78, 201, 176, 0.52);
     outline: 2px solid #4ec9b0;
     box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
     opacity: 1;

@@ -7,6 +7,7 @@ export interface ProvenanceHighlightOverlayProps {
   keywordRects: HighlightBox[];
   showKeywordFlash: boolean;
   firstElementRef?: React.RefObject<HTMLDivElement | null>;
+  zIndexClass?: string;
 }
 
 /**
@@ -20,13 +21,14 @@ export const ProvenanceHighlightOverlay: React.FC<ProvenanceHighlightOverlayProp
   keywordRects,
   showKeywordFlash,
   firstElementRef,
+  zIndexClass = 'z-[1]',
 }) => {
   if (underlineRects.length === 0 && (!showKeywordFlash || keywordRects.length === 0)) {
     return null;
   }
 
   return (
-    <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-[1]">
+    <div aria-hidden="true" className={`absolute inset-0 pointer-events-none ${zIndexClass}`}>
       {underlineRects.map((box, idx) => (
         <div
           key={`ul-${highlightId}-${idx}`}
