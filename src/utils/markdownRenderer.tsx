@@ -6,9 +6,14 @@ import { slugifyHeading } from './tocParser';
 interface FormattedContentProps {
   content: string;
   className?: string;
+  resolveImageUrl?: (src: string) => string | undefined;
 }
 
-export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ content, className = '' }) => {
+export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({
+  content,
+  className = '',
+  resolveImageUrl,
+}) => {
   if (!content) return null;
 
   // Split content into code fences
@@ -25,13 +30,13 @@ export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({ cont
           return <CodeBlockView key={partIdx} language={language} code={codeText} />;
         }
 
-        return <div key={partIdx}>{renderTextAndMath(part)}</div>;
+        return <div key={partIdx}>{renderTextAndMath(part, resolveImageUrl)}</div>;
       })}
     </div>
   );
 };
 
-function renderTextAndMath(text: string) {
+function renderTextAndMath(text: string, resolveImageUrl?: (src: string) => string | undefined) {
   // Split on standalone display math blocks: $$...$$ starting and ending on their own line
   const displayMathParts = text.split(/(?:^|\n)\s*(\$\$[\s\S]*?\$\$)\s*(?:\n|$)/g);
 
@@ -81,7 +86,37 @@ function renderTextAndMath(text: string) {
           i++;
         }
 
-        elements.push(renderTable(headerLine, bodyLines, `table-${segIdx}-${i}`));
+        elements.push(renderTable(headerLine, bodyLines, `table-${segIdx}-${i}`, resolveImageUrl));
+        continue;
+      }
+
+      // Standalone Markdown Image
+      const standaloneImg = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      if (standaloneImg) {
+        const [, alt, rawSrc] = standaloneImg;
+        const resolved = resolveImageUrl?.(rawSrc) || (/^(https?:|data:|blob:)/i.test(rawSrc) ? rawSrc : undefined);
+        elements.push(
+          <figure key={`img-${segIdx}-${i}`} className="my-4 flex flex-col items-center">
+            {resolved ? (
+              <img
+                src={resolved}
+                alt={alt || 'Figure'}
+                loading="lazy"
+                className="max-w-full max-h-[540px] h-auto rounded border border-[#2b2b2b] bg-white/95 shadow-sm"
+              />
+            ) : (
+              <div className="px-3 py-2 rounded border border-[#2b2b2b] bg-[#1e1e1e] text-[11px] font-mono text-[#6e7681]">
+                Image: {alt || rawSrc}
+              </div>
+            )}
+            {alt && (
+              <figcaption className="mt-1.5 text-[11px] text-[#8b949e] text-center">
+                {alt}
+              </figcaption>
+            )}
+          </figure>
+        );
+        i++;
         continue;
       }
 
@@ -197,7 +232,7 @@ function renderTextAndMath(text: string) {
       // Regular paragraph
       elements.push(
         <p key={`p-${i}`} className="my-2 leading-[1.75] text-[#d4d4d8]">
-          {renderInlineFormatting(line)}
+          {renderInlineFormatting(line, resolveImageUrl)}
         </p>
       );
       i++;
@@ -222,7 +257,12 @@ function parseTableRow(row: string): string[] {
     .map((cell) => cell.trim());
 }
 
-function renderTable(headerLine: string, bodyLines: string[], key: string) {
+function renderTable(
+  headerLine: string,
+  bodyLines: string[],
+  key: string,
+  resolveImageUrl?: (src: string) => string | undefined
+) {
   const headers = parseTableRow(headerLine);
   const rows = bodyLines.map((row) => parseTableRow(row));
 
@@ -233,7 +273,7 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
           <tr>
             {headers.map((h, hIdx) => (
               <th key={hIdx} className="px-3.5 py-2.5 border-r last:border-r-0 border-[#2b2b2b] font-medium tracking-tight">
-                {renderInlineFormatting(h)}
+                {renderInlineFormatting(h, resolveImageUrl)}
               </th>
             ))}
           </tr>
@@ -251,7 +291,7 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
                   key={cIdx}
                   className="px-3.5 py-2.5 border-r last:border-r-0 border-[#2b2b2b] align-top leading-relaxed text-[#d4d4d4]"
                 >
-                  {renderInlineFormatting(cell)}
+                  {renderInlineFormatting(cell, resolveImageUrl)}
                 </td>
               ))}
             </tr>
@@ -262,12 +302,33 @@ function renderTable(headerLine: string, bodyLines: string[], key: string) {
   );
 }
 
-function renderInlineFormatting(line: string) {
-  // Tokenize inline markdown: display math, inline math, links, bold, italic, code
-  const inlineRegex = /(\$\$[^\$]+?\$\$|\$[^\$]+?\$|\[[^\]]+\]\([^)]+\)|\*\*[^\*]+?\*\*|\*[^\*]+?\*|`[^`]+?`)/g;
+function renderInlineFormatting(line: string, resolveImageUrl?: (src: string) => string | undefined) {
+  // Tokenize inline markdown: display math, inline math, images, links, bold, italic, code
+  const inlineRegex = /(\$\$[^\$]+?\$\$|\$[^\$]+?\$|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*[^\*]+?\*\*|\*[^\*]+?\*|`[^`]+?`)/g;
   const parts = line.split(inlineRegex);
 
   return parts.map((sub, idx) => {
+    // 0. Inline Images: ![alt](src)
+    if (sub.startsWith('![') && sub.includes('](') && sub.endsWith(')')) {
+      const imgMatch = sub.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      if (imgMatch) {
+        const [, alt, rawSrc] = imgMatch;
+        const resolved = resolveImageUrl?.(rawSrc) || (/^(https?:|data:|blob:)/i.test(rawSrc) ? rawSrc : undefined);
+        return resolved ? (
+          <img
+            key={idx}
+            src={resolved}
+            alt={alt || 'Figure'}
+            loading="lazy"
+            className="inline-block max-w-full max-h-[320px] h-auto rounded border border-[#2b2b2b] bg-white/95 my-1"
+          />
+        ) : (
+          <span key={idx} className="text-[11px] font-mono text-[#6e7681]">
+            [{alt || rawSrc}]
+          </span>
+        );
+      }
+    }
     // 1. Math ($$...$$ or $...$)
     if (sub.startsWith('$$') && sub.endsWith('$$') && sub.length > 4) {
       const expr = sub.slice(2, -2).trim();

@@ -3,7 +3,8 @@ import {
   Menu,
   Files, 
   FileSearch, 
-  Table2, 
+  Table2,
+  ArrowLeftRight,
   User, 
   Settings 
 } from 'lucide-react';
@@ -24,6 +25,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     { id: 'explorer', label: 'Explorer (Ctrl+Shift+E)', icon: <Files className="w-5 h-5" /> },
     { id: 'paper-search', label: 'Paper Search (Open Access)', icon: <FileSearch className="w-5 h-5" /> },
     { id: 'data-grid', label: 'Data Grid (Experimental Matrix)', icon: <Table2 className="w-5 h-5" /> },
+    { id: 'pdf-sync', label: 'PDF Sync (Markdown & JSON)', icon: <ArrowLeftRight className="w-5 h-5" /> },
   ];
 
   return (

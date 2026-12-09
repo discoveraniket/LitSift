@@ -12,8 +12,11 @@ When a workspace folder is opened, LitSift2 organizes paper assets into three sy
 ├── markdown/
 │   └── <Paper_Title>.md          # Tier 2: Human-readable markdown with YAML frontmatter & KaTeX
 └── .litsift/                     # Tier 3: Internal machine representations
+    ├── assets/
+    │   └── <paperId>/            # Isolated extracted figures/charts per paper
     ├── data/
-    │   └── <paperId>.json        # BioC JSON structured metadata & abstract sections
+    │   ├── <paperId>.json        # BioC JSON structured metadata & abstract sections
+    │   └── <paperId>.mineru.json # Optional MinerU structured_content.json (page_idx + bbox)
     └── llm/
         └── <paperId>.llm.txt     # Token-optimized semantic XML representation for AI agents
 ```
@@ -27,7 +30,7 @@ When a workspace folder is opened, LitSift2 organizes paper assets into three sy
 - **Session State**: Open tabs, active document, bottom panel height, and sidebar widths persist across page reloads in `localStorage` / IndexedDB.
 
 ## 4. Paper Deletion & Cascade Removal
-- **Complete Cascade Unlink**: Deleting a paper via `deletePaperWithCascade()` removes its root PDF (`/{title}.pdf`), companion Markdown (`markdown/{title}.md`), machine metadata (`.litsift/data/{id}.json`), and AI envelope (`.litsift/llm/{id}.llm.txt`), while cleanly updating `litsift.json`.
+- **Complete Cascade Unlink**: Deleting a paper via `deletePaperWithCascade()` removes its root PDF (`/{title}.pdf`), companion Markdown (`markdown/{title}.md`), machine metadata (`.litsift/data/{id}.json`, `.litsift/data/{id}.mineru.json`), paper assets (`.litsift/assets/{id}/`), and AI envelope (`.litsift/llm/{id}.llm.txt`), while cleanly updating `litsift.json`.
 - **Active Tab Cleanup**: Automatically closes all open editor tabs associated with the deleted paper (`.md` or `.pdf`), switching focus to the previous active tab or falling back to Search/Welcome.
 - **Data Grid Integration**: Users can optionally prune linked rows from the active Data Grid upon paper deletion.
 - **UI Trigger**: Initiated through the `...` (More Actions) menu on the central paper reader canvas, protected by `DeletePaperModal`.

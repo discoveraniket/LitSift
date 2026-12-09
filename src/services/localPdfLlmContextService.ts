@@ -140,11 +140,20 @@ export async function ensureLocalPdfLlmContext(
     throw new Error('No publisher LLM context exists and this Markdown was not generated from a local PDF.');
   }
 
-  const pdfFile = await resolvePdfFile(workspaceDirHandle, paper, fileBase);
-  const fingerprint = `${await sha256(markdownSource.text)}:${pdfFile.size}:${pdfFile.lastModified}`;
+  let pdfFile: File | null = null;
+  try {
+    pdfFile = await resolvePdfFile(workspaceDirHandle, paper, fileBase);
+  } catch {
+    pdfFile = null;
+  }
+
+  const fingerprint = pdfFile
+    ? `${await sha256(markdownSource.text)}:${pdfFile.size}:${pdfFile.lastModified}`
+    : `${await sha256(markdownSource.text)}:mineru`;
+
   for (const path of existingPaths) {
     const existing = await readRelativeText(workspaceDirHandle, path);
-    const storedFingerprint = existing?.match(/^<!-- litsift-context-fingerprint: ([a-f0-9:]+) -->/m)?.[1];
+    const storedFingerprint = existing?.match(/^<!-- litsift-context-fingerprint: ([a-f0-9:a-z]+) -->/m)?.[1];
     if (existing && storedFingerprint === fingerprint) {
       if (path !== llmPath) await writeRelativeText(workspaceDirHandle, llmPath, existing);
       await persistLlmPath(workspaceDirHandle, manifest, paper, llmPath);
@@ -152,14 +161,44 @@ export async function ensureLocalPdfLlmContext(
     }
   }
 
-  const pdfBuffer = await pdfFile.arrayBuffer();
-  const parseResult = await parsePdfWithHelper(pdfBuffer);
+  // Prefer pre-extracted MinerU structured_content.json when available (no helper required)
+  const mineruJsonPath = paper.mineruJsonPath || `.litsift/data/${paper.id}.mineru.json`;
+  const mineruRaw = await readRelativeText(workspaceDirHandle, mineruJsonPath);
+  let pagesForContext: Array<{ pageNumber: number; markdown: string }> | null = null;
+  if (mineruRaw) {
+    try {
+      const parsedMineru = JSON.parse(mineruRaw) as {
+        pages?: Array<{ page_idx?: number; blocks?: Array<{ content?: string }> }>;
+      };
+      if (Array.isArray(parsedMineru.pages) && parsedMineru.pages.length > 0) {
+        pagesForContext = parsedMineru.pages.map((p, idx) => ({
+          pageNumber: typeof p.page_idx === 'number' ? p.page_idx + 1 : idx + 1,
+          markdown: (p.blocks || [])
+            .map((b) => b.content || '')
+            .filter(Boolean)
+            .join('\n\n'),
+        }));
+      }
+    } catch {
+      pagesForContext = null;
+    }
+  }
+
+  if (!pagesForContext) {
+    if (!pdfFile) {
+      throw new Error(`Local PDF for "${paper.title || fileBase}" was not found in the workspace.`);
+    }
+    const pdfBuffer = await pdfFile.arrayBuffer();
+    const parseResult = await parsePdfWithHelper(pdfBuffer);
+    pagesForContext = parseResult.pages;
+  }
+
   const context = generateLocalPdfLlmContext(
-    parseResult.pages,
+    pagesForContext,
     markdownSource.text,
     paper,
     fingerprint,
-    parseResult.title || parsed.metadata.title || fileBase
+    parsed.metadata.title || paper.title || fileBase
   );
   if (context.trim().length < 100) throw new Error('PDF extraction did not produce enough text for an LLM context.');
 

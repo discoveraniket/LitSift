@@ -30,6 +30,8 @@ export interface ManifestPaperEntry {
   authors?: string[];
   year?: number;
   isOfflineConverted?: boolean;
+  conversionSource?: string;
+  mineruJsonPath?: string; // e.g. ".litsift/data/{id}.mineru.json"
   addedAt: number;
   updatedAt: number;
 }
@@ -587,11 +589,54 @@ export async function removeFileByRelativePath(
     for (const part of parts) {
       currentDir = await currentDir.getDirectoryHandle(part);
     }
-    await (currentDir as any).removeEntry(fileName);
+    await (currentDir as any).removeEntry(fileName, { recursive: true });
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Reads a File from a nested relative path (e.g. ".litsift/assets/paper-1/fig1.jpg").
+ */
+export async function readWorkspaceRelativeFile(
+  rootDirHandle: FileSystemDirectoryHandle,
+  relativePath: string
+): Promise<File | null> {
+  try {
+    const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    const name = parts.pop();
+    if (!name) return null;
+    let currentDir = rootDirHandle;
+    for (const part of parts) {
+      currentDir = await currentDir.getDirectoryHandle(part);
+    }
+    const fh = await currentDir.getFileHandle(name);
+    return await fh.getFile();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes binary or text bytes to a nested relative path, creating parent directories as needed.
+ */
+export async function writeBinaryWorkspaceFile(
+  rootDirHandle: FileSystemDirectoryHandle,
+  relativePath: string,
+  data: Uint8Array | Blob | string
+): Promise<void> {
+  const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+  const name = parts.pop();
+  if (!name) throw new Error(`Invalid workspace file path: ${relativePath}`);
+  let currentDir = rootDirHandle;
+  for (const part of parts) {
+    currentDir = await currentDir.getDirectoryHandle(part, { create: true });
+  }
+  const fh = await currentDir.getFileHandle(name, { create: true });
+  const writable = await (fh as any).createWritable();
+  await writable.write(data);
+  await writable.close();
 }
 
 /**
@@ -667,6 +712,12 @@ export async function deletePaperWithCascade(
       if (matchedPaperId) {
         const dataJsonDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/data/${matchedPaperId}.json`);
         if (dataJsonDeleted) deletedFiles.push(`.litsift/data/${matchedPaperId}.json`);
+
+        const mineruJsonDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/data/${matchedPaperId}.mineru.json`);
+        if (mineruJsonDeleted) deletedFiles.push(`.litsift/data/${matchedPaperId}.mineru.json`);
+
+        const assetsDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/assets/${matchedPaperId}`);
+        if (assetsDeleted) deletedFiles.push(`.litsift/assets/${matchedPaperId}`);
 
         const llmTxtDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/llm/${matchedPaperId}.llm.txt`);
         if (llmTxtDeleted) deletedFiles.push(`.litsift/llm/${matchedPaperId}.llm.txt`);

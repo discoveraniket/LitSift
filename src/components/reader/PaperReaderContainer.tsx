@@ -28,6 +28,7 @@ import {
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
   findPaperInManifestByPdf,
+  readWorkspaceRelativeFile,
   WORKSPACE_FILE_CHANGED_EVENT,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
@@ -98,6 +99,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [isExtractingPdfText, setIsExtractingPdfText] = useState(false);
   const [pdfExtractionError, setPdfExtractionError] = useState<string | null>(null);
   const [isLaunchingHelper, setIsLaunchingHelper] = useState<boolean>(false);
+  const [assetUrlMap, setAssetUrlMap] = useState<Record<string, string>>({});
 
   const loadLlmContext = useCallback(async () => {
     if (!workspaceDirHandle) {
@@ -211,6 +213,81 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       isCancelled = true;
     };
   }, [initialContent, fileHandle, workspaceDirHandle, fileBase, isPdf]);
+
+  // Reload companion markdown live when updated externally (e.g. MinerU import)
+  useEffect(() => {
+    if (!workspaceDirHandle) return;
+    const expectedMdPath = `markdown/${fileBase}.md`.toLowerCase();
+
+    const handleWsFileChange = async (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (!detail?.path || detail.path.toLowerCase() !== expectedMdPath) return;
+
+      const file = await readWorkspaceRelativeFile(workspaceDirHandle, `markdown/${fileBase}.md`);
+      if (!file) return;
+      const text = await file.text();
+      setRawMarkdown(text);
+      setParsedMd(parsePaperMarkdown(text));
+      setLlmContent(null);
+      setLlmError(null);
+      setAvailableFormats((prev) => ({ ...prev, hasMarkdown: true }));
+    };
+
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
+    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
+  }, [workspaceDirHandle, fileBase]);
+
+  // Resolve .litsift/assets/... image links into Blob Object URLs
+  useEffect(() => {
+    if (!workspaceDirHandle || !parsedMd.bodyMarkdown) {
+      setAssetUrlMap({});
+      return;
+    }
+
+    let isCancelled = false;
+    const createdUrls: string[] = [];
+
+    const loadAssets = async () => {
+      const paths = new Set<string>();
+      const regex = /!\[[^\]]*\]\(([^)]+)\)/g;
+      let match: RegExpExecArray | null = regex.exec(parsedMd.bodyMarkdown);
+      while (match) {
+        const src = match[1];
+        if (src.startsWith('.litsift/assets/')) {
+          paths.add(src);
+        }
+        match = regex.exec(parsedMd.bodyMarkdown);
+      }
+
+      if (paths.size === 0) {
+        if (!isCancelled) setAssetUrlMap({});
+        return;
+      }
+
+      const nextMap: Record<string, string> = {};
+      for (const relPath of paths) {
+        const file = await readWorkspaceRelativeFile(workspaceDirHandle, relPath);
+        if (file && !isCancelled) {
+          const url = URL.createObjectURL(file);
+          createdUrls.push(url);
+          nextMap[relPath] = url;
+        }
+      }
+
+      if (!isCancelled) {
+        setAssetUrlMap(nextMap);
+      }
+    };
+
+    void loadAssets();
+
+    return () => {
+      isCancelled = true;
+      for (const url of createdUrls) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [workspaceDirHandle, parsedMd.bodyMarkdown]);
 
   // Handle auto-downloading open access PDF
   const handleAutoDownload = useCallback(async () => {
@@ -591,6 +668,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
               onTryPdfExtraction={handleTryPdfExtraction}
               isExtractingPdfText={isExtractingPdfText}
               pdfExtractionError={pdfExtractionError}
+              resolveImageUrl={(src) => assetUrlMap[src]}
             />
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">

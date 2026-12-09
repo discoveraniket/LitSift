@@ -26,6 +26,7 @@ interface MarkdownReaderViewProps {
   onTryPdfExtraction?: () => void;
   isExtractingPdfText?: boolean;
   pdfExtractionError?: string | null;
+  resolveImageUrl?: (src: string) => string | undefined;
 }
 
 export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
@@ -34,6 +35,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   onTryPdfExtraction,
   isExtractingPdfText = false,
   pdfExtractionError,
+  resolveImageUrl,
 }) => {
   const { metadata, bodyMarkdown } = parsed;
   const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
@@ -489,7 +491,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
         {/* Pure Distraction-Free Reading Canvas */}
         <div className="leading-[1.75] text-[#d4d4d8] text-base">
-          <MarkdownAndLatexRenderer content={bodyMarkdown} className="text-base" />
+          <MarkdownAndLatexRenderer
+            content={bodyMarkdown}
+            className="text-base"
+            resolveImageUrl={resolveImageUrl}
+          />
         </div>
       </div>
     </article>

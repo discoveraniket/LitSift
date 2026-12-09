@@ -2,6 +2,7 @@ export type ActivityBarItem =
   | 'explorer' 
   | 'paper-search'
   | 'data-grid'
+  | 'pdf-sync'
   | 'settings';
 
 export interface EditorTab {

@@ -46,6 +46,7 @@ import { TriageAccordionSection } from './triage/TriageAccordionSection';
 import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
 import { DataGridSideBarPanel } from './DataGridSideBarPanel';
+import { PdfConversionSideBarPanel } from './PdfConversionSideBarPanel';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -602,6 +603,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         return 'Paper Search';
       case 'data-grid':
         return workspaceFolder ? workspaceFolder.name : 'Tables';
+      case 'pdf-sync':
+        return 'PDF Sync';
       default:
         return 'Side Bar';
     }
@@ -684,6 +687,29 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
+          )}
+
+          {activeView === 'pdf-sync' && workspaceFolder && (
+            <>
+              <button
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('litsift-pdf-sync-pick'));
+                }}
+                title="Import MinerU .zip or .md"
+                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('litsift-pdf-sync-scan'));
+                }}
+                title="Rescan workspace .zip bundles"
+                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
 
           {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
@@ -1038,6 +1064,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           <DataGridSideBarPanel
             workspaceFolder={workspaceFolder}
             onOpenTab={onOpenTab}
+            onOpenFile={onOpenFile}
+            onRefreshFolder={onRefreshFolder}
+          />
+        )}
+
+        {/* PDF Sync View */}
+        {activeView === 'pdf-sync' && (
+          <PdfConversionSideBarPanel
+            workspaceFolder={workspaceFolder}
             onOpenFile={onOpenFile}
             onRefreshFolder={onRefreshFolder}
           />
