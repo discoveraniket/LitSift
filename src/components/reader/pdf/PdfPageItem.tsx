@@ -40,8 +40,11 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [textLayerVersion, setTextLayerVersion] = useState<number>(0);
   const [pageDimensions, setPageDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [underlineRects, setUnderlineRects] = useState<HighlightBox[]>([]);
-  const [keywordRects, setKeywordRects] = useState<HighlightBox[]>([]);
+  const [overlayState, setOverlayState] = useState<{
+    highlightId: number | null;
+    underlineRects: HighlightBox[];
+    keywordRects: HighlightBox[];
+  }>({ highlightId: null, underlineRects: [], keywordRects: [] });
   const [showKeywordFlash, setShowKeywordFlash] = useState<boolean>(false);
 
   const pageContainerRef = useRef<HTMLDivElement | null>(null);
@@ -184,8 +187,7 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       !textLayerRef.current ||
       !pageContainerRef.current
     ) {
-      setUnderlineRects([]);
-      setKeywordRects([]);
+      setOverlayState({ highlightId: null, underlineRects: [], keywordRects: [] });
       if (!highlight) {
         setShowKeywordFlash(false);
         activeFlashIdRef.current = null;
@@ -207,8 +209,11 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
         { insertSpanBoundaries: true }
       );
 
-    setUnderlineRects(nextUnderlines);
-    setKeywordRects(nextKeywords);
+    setOverlayState({
+      highlightId: highlight.id,
+      underlineRects: nextUnderlines,
+      keywordRects: nextKeywords,
+    });
 
     if (nextKeywords.length > 0 && activeFlashIdRef.current !== highlight.id) {
       activeFlashIdRef.current = highlight.id;
@@ -230,16 +235,17 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
     };
   }, []);
 
-  // Fine-scroll matched line into center view after overlay renders
+  // Fine-scroll matched line into center view after overlay renders for current highlightId
   useEffect(() => {
-    if (!highlight || (underlineRects.length === 0 && keywordRects.length === 0)) return;
+    if (!highlight || overlayState.highlightId !== highlight.id) return;
+    if (overlayState.underlineRects.length === 0 && overlayState.keywordRects.length === 0) return;
     const rafId = requestAnimationFrame(() => {
       if (firstHighlightElRef.current) {
         onHighlightPositioned?.(highlight.id, firstHighlightElRef.current);
       }
     });
     return () => cancelAnimationFrame(rafId);
-  }, [highlight, underlineRects, keywordRects, onHighlightPositioned]);
+  }, [highlight, overlayState, onHighlightPositioned]);
 
   return (
     <div
@@ -258,11 +264,11 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />
 
       {/* Non-destructive Provenance Highlight Overlay Layer */}
-      {highlight && (
+      {highlight && overlayState.highlightId === highlight.id && (
         <ProvenanceHighlightOverlay
           highlightId={highlight.id}
-          underlineRects={underlineRects}
-          keywordRects={keywordRects}
+          underlineRects={overlayState.underlineRects}
+          keywordRects={overlayState.keywordRects}
           showKeywordFlash={showKeywordFlash}
           firstElementRef={firstHighlightElRef}
         />

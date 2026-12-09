@@ -54,8 +54,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
     quote: string;
     keyword?: string;
   } | null>(null);
-  const [underlineRects, setUnderlineRects] = useState<HighlightBox[]>([]);
-  const [keywordRects, setKeywordRects] = useState<HighlightBox[]>([]);
+  const [overlayState, setOverlayState] = useState<{
+    highlightId: number | null;
+    underlineRects: HighlightBox[];
+    keywordRects: HighlightBox[];
+  }>({ highlightId: null, underlineRects: [], keywordRects: [] });
   const [showKeywordFlash, setShowKeywordFlash] = useState<boolean>(false);
   const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
   const [isLaunchingHelper, setIsLaunchingHelper] = useState<boolean>(false);
@@ -239,8 +242,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   // Compute and maintain unified geometry overlays
   const recomputeHighlightBoxes = useCallback(() => {
     if (!activeHighlight || !contentRef.current) {
-      setUnderlineRects([]);
-      setKeywordRects([]);
+      setOverlayState({ highlightId: null, underlineRects: [], keywordRects: [] });
       if (!activeHighlight) {
         setShowKeywordFlash(false);
         activeFlashIdRef.current = null;
@@ -262,8 +264,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         { insertSpanBoundaries: false }
       );
 
-    setUnderlineRects(nextUnderlines);
-    setKeywordRects(nextKeywords);
+    setOverlayState({
+      highlightId: activeHighlight.id,
+      underlineRects: nextUnderlines,
+      keywordRects: nextKeywords,
+    });
 
     if (nextKeywords.length > 0 && activeFlashIdRef.current !== activeHighlight.id) {
       activeFlashIdRef.current = activeHighlight.id;
@@ -299,9 +304,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
     };
   }, []);
 
-  // Smoothly center the matched line once overlay renders
+  // Smoothly center the matched line once overlay renders for the current highlightId
   useEffect(() => {
-    if (!activeHighlight || (underlineRects.length === 0 && keywordRects.length === 0)) return;
+    if (!activeHighlight || overlayState.highlightId !== activeHighlight.id) return;
+    if (overlayState.underlineRects.length === 0 && overlayState.keywordRects.length === 0) return;
     if (lastScrolledIdRef.current === activeHighlight.id) return;
 
     const rafId = requestAnimationFrame(() => {
@@ -311,7 +317,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       }
     });
     return () => cancelAnimationFrame(rafId);
-  }, [activeHighlight, underlineRects, keywordRects]);
+  }, [activeHighlight, overlayState]);
 
   const isCorresponding = (authorName: string): boolean => {
     if (!metadata.correspondingAuthors || metadata.correspondingAuthors.length === 0) return false;
@@ -554,11 +560,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
         {/* Pure Distraction-Free Reading Canvas */}
         <div ref={contentRef} className="relative leading-[1.75] text-[#d4d4d8] text-base">
-          {activeHighlight && (
+          {activeHighlight && overlayState.highlightId === activeHighlight.id && (
             <ProvenanceHighlightOverlay
               highlightId={activeHighlight.id}
-              underlineRects={underlineRects}
-              keywordRects={keywordRects}
+              underlineRects={overlayState.underlineRects}
+              keywordRects={overlayState.keywordRects}
               showKeywordFlash={showKeywordFlash}
               firstElementRef={firstHighlightElRef}
             />
