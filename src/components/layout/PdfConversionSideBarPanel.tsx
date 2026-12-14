@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link2, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Link2, Pencil, Search, X } from 'lucide-react';
 import { WorkspaceFile, WorkspaceFolder } from '../../types/layout';
 import { groupWorkspaceFilesIntoPapers, UnifiedPaperItem } from '../../utils/paperReaderUtils';
 import {
@@ -34,9 +34,12 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
   const [isDragging, setIsDragging] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [isPendingCollapsed, setIsPendingCollapsed] = useState(false);
+  const [editingBundleId, setEditingBundleId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const directTargetBaseRef = useRef<string | null>(null);
+  const isBatchImportingRef = useRef<boolean>(false);
 
   const paperItems = useMemo(() => {
     if (!workspaceFolder?.files) return [];
@@ -51,7 +54,26 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
     );
   }, [paperItems, filterQuery]);
 
+  const filteredPending = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return pendingBundles;
+    return pendingBundles.filter((b) => {
+      const target = (targetMap[b.id] || '').toLowerCase();
+      return (
+        b.sourceName.toLowerCase().includes(q) ||
+        b.title.toLowerCase().includes(q) ||
+        target.includes(q)
+      );
+    });
+  }, [pendingBundles, targetMap, filterQuery]);
+
+  const matchedPendingCount = useMemo(
+    () => pendingBundles.filter((b) => Boolean(targetMap[b.id])).length,
+    [pendingBundles, targetMap]
+  );
+
   const loadManifestAndScanZips = useCallback(async () => {
+    if (isBatchImportingRef.current) return;
     if (!workspaceFolder?.handle) {
       setManifestPapers({});
       setPendingBundles([]);
@@ -177,18 +199,57 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
     if (!workspaceFolder?.handle) return;
     setIsBusy(true);
     setStatusNote(null);
+    isBatchImportingRef.current = true;
     try {
       const chosenBase = targetMap[bundle.id] || undefined;
       await importMinerUBundle(workspaceFolder.handle, bundle, chosenBase, {
         removeSourceZip: removeZipAfterImport,
       });
       setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id));
+      if (editingBundleId === bundle.id) setEditingBundleId(null);
       onRefreshFolder?.();
       setStatusNote(`Linked ${chosenBase || bundle.stem}`);
     } catch (err) {
       setStatusNote(err instanceof Error ? err.message : 'Link failed');
     } finally {
+      isBatchImportingRef.current = false;
       setIsBusy(false);
+      void loadManifestAndScanZips();
+    }
+  };
+
+  const handleLinkAllMatched = async () => {
+    if (!workspaceFolder?.handle || isBusy) return;
+    const toLink = pendingBundles.filter((b) => Boolean(targetMap[b.id]));
+    if (toLink.length === 0) return;
+
+    setIsBusy(true);
+    isBatchImportingRef.current = true;
+    let completed = 0;
+
+    try {
+      for (const bundle of toLink) {
+        const chosenBase = targetMap[bundle.id];
+        if (!chosenBase) continue;
+        setStatusNote(`Linking ${completed + 1} / ${toLink.length}...`);
+        await importMinerUBundle(workspaceFolder.handle, bundle, chosenBase, {
+          removeSourceZip: removeZipAfterImport,
+        });
+        completed += 1;
+        setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id));
+        // Yield to UI thread so progress text paints smoothly on large batches
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      onRefreshFolder?.();
+      setStatusNote(`Linked ${completed} paper${completed === 1 ? '' : 's'}`);
+    } catch (err) {
+      setStatusNote(
+        `Linked ${completed}/${toLink.length}: ${err instanceof Error ? err.message : 'Failed'}`
+      );
+    } finally {
+      isBatchImportingRef.current = false;
+      setIsBusy(false);
+      void loadManifestAndScanZips();
     }
   };
 
@@ -269,72 +330,154 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
       {/* Pending / Unlinked Bundles */}
       {pendingBundles.length > 0 && (
-        <div className="border-b border-[#2b2b2b] pb-2 space-y-1.5">
-          <div className="flex items-center justify-between px-1 text-[10px] uppercase tracking-wider text-[#6e7681]">
-            <span>Pending ({pendingBundles.length})</span>
-            <label className="flex items-center space-x-1 normal-case tracking-normal text-[10.5px] text-[#858585] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={removeZipAfterImport}
-                onChange={(e) => setRemoveZipAfterImport(e.target.checked)}
-                className="accent-[#007acc] w-3 h-3"
-              />
-              <span>Remove .zip</span>
-            </label>
-          </div>
+        <div className="border-b border-[#2b2b2b] pb-2 space-y-1.5 flex flex-col max-h-[45%] min-h-0">
+          <div className="flex items-center justify-between gap-1 px-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPendingCollapsed((prev) => !prev)}
+              className="flex items-center space-x-1 text-[10px] uppercase tracking-wider text-[#858585] hover:text-[#cccccc] cursor-pointer"
+            >
+              {isPendingCollapsed ? (
+                <ChevronRight className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
+              )}
+              <span>Pending ({pendingBundles.length})</span>
+            </button>
 
-          <div className="space-y-1 max-h-44 overflow-y-auto">
-            {pendingBundles.map((bundle) => {
-              const selectedTarget = targetMap[bundle.id] ?? '';
-              return (
-                <div
-                  key={bundle.id}
-                  className="px-1.5 py-1 rounded bg-[#202021] border border-[#2d2d2d] space-y-1"
+            <div className="flex items-center space-x-2">
+              <label
+                className="flex items-center space-x-1 text-[10.5px] text-[#858585] cursor-pointer"
+                title="Delete workspace .zip after linking"
+              >
+                <input
+                  type="checkbox"
+                  checked={removeZipAfterImport}
+                  onChange={(e) => setRemoveZipAfterImport(e.target.checked)}
+                  className="accent-[#007acc] w-3 h-3"
+                />
+                <span>Remove .zip</span>
+              </label>
+
+              {matchedPendingCount > 0 && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleLinkAllMatched()}
+                  className="px-1.5 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[10.5px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  title="Link all matched bundles"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-[11px] text-[#cccccc]" title={bundle.sourceName}>
-                      {bundle.sourceName}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id))
-                      }
-                      className="text-[#6e7681] hover:text-[#cccccc] cursor-pointer"
-                      title="Dismiss"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={selectedTarget}
-                      onChange={(e) =>
-                        setTargetMap((prev) => ({ ...prev, [bundle.id]: e.target.value }))
-                      }
-                      className="flex-1 min-w-0 bg-[#181818] border border-[#333333] rounded px-1 py-0.5 text-[11px] text-[#cccccc] outline-none"
-                    >
-                      <option value="">Standalone .md</option>
-                      {paperItems.map((p) => (
-                        <option key={p.fileBase} value={p.fileBase}>
-                          {p.fileBase}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleConfirmLink(bundle)}
-                      className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[11px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {bundle.hasExistingMd && selectedTarget ? 'Overwrite' : 'Link'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                  Link All ({matchedPendingCount})
+                </button>
+              )}
+            </div>
           </div>
+
+          {!isPendingCollapsed && (
+            <div className="space-y-0.5 flex-1 min-h-0 overflow-y-auto">
+              {filteredPending.map((bundle) => {
+                const selectedTarget = targetMap[bundle.id] ?? '';
+                const isEditing = editingBundleId === bundle.id || !selectedTarget;
+
+                if (!isEditing) {
+                  return (
+                    <div
+                      key={bundle.id}
+                      className="flex items-center justify-between px-1.5 py-1 rounded hover:bg-[#252526] group"
+                    >
+                      <div className="flex items-center space-x-1.5 min-w-0 flex-1 pr-1">
+                        <span className="truncate text-[11px] text-[#cccccc]" title={bundle.sourceName}>
+                          {bundle.sourceName}
+                        </span>
+                        <span className="text-[10px] text-[#6e7681] shrink-0">→</span>
+                        <span className="truncate text-[11px] text-[#8b949e] font-mono" title={selectedTarget}>
+                          {selectedTarget}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center space-x-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBundleId(bundle.id)}
+                          className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-white p-0.5 cursor-pointer transition-opacity"
+                          title="Change target paper"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleConfirmLink(bundle)}
+                          className="px-1.5 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[10.5px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {bundle.hasExistingMd ? 'Overwrite' : 'Link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id))
+                          }
+                          className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-[#cccccc] cursor-pointer transition-opacity"
+                          title="Dismiss"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={bundle.id}
+                    className="px-1.5 py-1 rounded bg-[#202021] border border-[#2d2d2d] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate text-[11px] text-[#cccccc]" title={bundle.sourceName}>
+                        {bundle.sourceName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingBundleId === bundle.id) setEditingBundleId(null);
+                          else setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id));
+                        }}
+                        className="text-[#6e7681] hover:text-[#cccccc] cursor-pointer"
+                        title={editingBundleId === bundle.id ? 'Done editing' : 'Dismiss'}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={selectedTarget}
+                        onChange={(e) =>
+                          setTargetMap((prev) => ({ ...prev, [bundle.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-0 bg-[#181818] border border-[#333333] rounded px-1 py-0.5 text-[11px] text-[#cccccc] outline-none"
+                      >
+                        <option value="">Standalone .md</option>
+                        {paperItems.map((p) => (
+                          <option key={p.fileBase} value={p.fileBase}>
+                            {p.fileBase}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleConfirmLink(bundle)}
+                        className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[11px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {bundle.hasExistingMd && selectedTarget ? 'Overwrite' : 'Link'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
