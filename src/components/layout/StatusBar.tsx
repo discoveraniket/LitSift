@@ -6,7 +6,9 @@ import {
   Sparkles, 
   CheckCircle2, 
   CircleDot,
-  Check
+  Check,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
@@ -14,10 +16,38 @@ import { MODEL_CONFIG_CHANGE_EVENT, getAllAvailableModels } from '../../services
 
 export const STATUS_MESSAGE_EVENT = 'litsift-status-message';
 
-export function setStatusBarMessage(message: string, duration: number = 3000) {
+export type StatusBarMessageKind = 'info' | 'loading' | 'success' | 'error';
+export type StatusBarActionTarget = 'chat' | 'grid' | 'output';
+
+export interface StatusBarMessageOptions {
+  kind?: StatusBarMessageKind;
+  duration?: number; // 0 = sticky until replaced
+  actionTarget?: StatusBarActionTarget;
+}
+
+interface StatusBarMessageState {
+  message: string;
+  kind: StatusBarMessageKind;
+  actionTarget?: StatusBarActionTarget;
+}
+
+export function setStatusBarMessage(
+  message: string,
+  durationOrOptions: number | StatusBarMessageOptions = 3000
+) {
+  const opts: StatusBarMessageOptions =
+    typeof durationOrOptions === 'number'
+      ? { duration: durationOrOptions, kind: 'success' }
+      : durationOrOptions;
+
   window.dispatchEvent(
     new CustomEvent(STATUS_MESSAGE_EVENT, {
-      detail: { message, duration },
+      detail: {
+        message,
+        kind: opts.kind || 'success',
+        duration: opts.duration ?? 3000,
+        actionTarget: opts.actionTarget,
+      },
     })
   );
 }
@@ -38,24 +68,38 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     const match = getAllAvailableModels().find((m) => m.id === modelId);
     return match?.name || modelId;
   });
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusState, setStatusState] = useState<StatusBarMessageState | null>(null);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Listen for global status bar feedback messages
   useEffect(() => {
     const handleStatusMessage = (e: Event) => {
-      const customEvent = e as CustomEvent<{ message: string; duration?: number }>;
+      const customEvent = e as CustomEvent<{
+        message: string;
+        kind?: StatusBarMessageKind;
+        duration?: number;
+        actionTarget?: StatusBarActionTarget;
+      }>;
       if (!customEvent.detail?.message) return;
 
       if (statusTimerRef.current) {
         clearTimeout(statusTimerRef.current);
-      }
-      setStatusMessage(customEvent.detail.message);
-      const duration = customEvent.detail.duration ?? 3000;
-      statusTimerRef.current = setTimeout(() => {
-        setStatusMessage(null);
         statusTimerRef.current = null;
-      }, duration);
+      }
+
+      setStatusState({
+        message: customEvent.detail.message,
+        kind: customEvent.detail.kind || 'success',
+        actionTarget: customEvent.detail.actionTarget,
+      });
+
+      const duration = customEvent.detail.duration ?? 3000;
+      if (duration > 0) {
+        statusTimerRef.current = setTimeout(() => {
+          setStatusState(null);
+          statusTimerRef.current = null;
+        }, duration);
+      }
     };
 
     window.addEventListener(STATUS_MESSAGE_EVENT, handleStatusMessage);
@@ -171,11 +215,45 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         )}
       </div>
 
-      {/* Center: Global Status / Feedback Message */}
-      {statusMessage && (
-        <div className="flex items-center space-x-1.5 text-[#4ec9b0] font-medium animate-in fade-in duration-150 truncate max-w-[420px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
-          <Check className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
-          <span className="truncate text-[10.5px]">{statusMessage}</span>
+      {/* Center: Global Status / Feedback Message (flat VS Code status style) */}
+      {statusState && (
+        <div
+          onClick={() => {
+            if (!statusState.actionTarget) return;
+            const targetMap: Record<StatusBarActionTarget, string> = {
+              chat: 'chat_sidebar',
+              grid: 'bottom_data_grid',
+              output: 'bottom_output',
+            };
+            window.dispatchEvent(
+              new CustomEvent('litsift-workbench-navigate', {
+                detail: { target: targetMap[statusState.actionTarget] },
+              })
+            );
+          }}
+          title={
+            statusState.actionTarget === 'chat'
+              ? 'Click to open Agent panel'
+              : statusState.actionTarget
+              ? `Click to open ${statusState.actionTarget}`
+              : undefined
+          }
+          className={`flex items-center space-x-1.5 truncate max-w-[460px] px-1.5 py-0.5 rounded transition-colors ${
+            statusState.actionTarget ? 'cursor-pointer hover:bg-[#222222] hover:text-white' : ''
+          } ${
+            statusState.kind === 'error'
+              ? 'text-rose-300'
+              : 'text-[#cccccc]'
+          }`}
+        >
+          {statusState.kind === 'loading' ? (
+            <Loader2 className="w-3 h-3 text-[#858585] animate-spin flex-shrink-0" />
+          ) : statusState.kind === 'error' ? (
+            <AlertCircle className="w-3 h-3 text-rose-400 flex-shrink-0" />
+          ) : (
+            <Check className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+          )}
+          <span className="truncate text-[10.5px]">{statusState.message}</span>
         </div>
       )}
 

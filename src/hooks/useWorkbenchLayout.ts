@@ -212,6 +212,9 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
         case 'toggle_primary_sidebar':
           handleTogglePrimarySidebar();
           break;
+        case 'chat_sidebar':
+          setIsSecondarySidebarOpen(true);
+          break;
       }
     };
 

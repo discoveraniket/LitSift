@@ -12,6 +12,7 @@ import { ChatHeader } from './ChatHeader';
 import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
 import { ChatPromptInput } from './ChatPromptInput';
+import { CHAT_RUN_PROMPT_EVENT } from '../../services/quickExtractService';
 
 import { ToolExecutionContext } from '../../agent/tools/registry';
 
@@ -66,6 +67,21 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
   const messages = externalMessages ?? chatHook.messages;
   const isLoading = externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
+
+  // Listen for external agent intervention prompts (e.g. Ask Agent on extraction error)
+  useEffect(() => {
+    const handleRunPrompt = (e: Event) => {
+      const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt?.trim();
+      if (!prompt || isLoading) return;
+      if (onSendMessage) {
+        onSendMessage(prompt);
+      } else {
+        chatHook.sendAgentMessage(prompt, agentHook.executeAgentTurn, thinkingEffort);
+      }
+    };
+    window.addEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
+    return () => window.removeEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
+  }, [isLoading, onSendMessage, chatHook, agentHook.executeAgentTurn, thinkingEffort]);
 
   const handleSubmit = () => {
     const text = inputPrompt.trim();

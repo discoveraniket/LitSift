@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { Plus, Sparkles, Loader2, AlertCircle, X } from 'lucide-react';
 import { 
   type GridColumn,
   type GridRow, 
@@ -9,6 +9,14 @@ import {
   subscribeToGridState 
 } from '../../services/gridStateService';
 import { resolveDoiMetadata } from '../../services/doiMetadataService';
+import {
+  cancelDirectPaperExtraction,
+  clearQuickExtractError,
+  getQuickExtractState,
+  handoffExtractionErrorToAgent,
+  runDirectPaperExtraction,
+  subscribeToQuickExtractState,
+} from '../../services/quickExtractService';
 import { 
   splitRowOptionA, 
   mergeRows,
@@ -24,16 +32,39 @@ export interface ActivePaperContext {
   fileBase: string;
 }
 
+export interface BottomPanelGridActionState {
+  hasColumns: boolean;
+  isEmptyForPaper: boolean;
+  canExtract: boolean;
+  disabledReason?: string;
+  isExtracting: boolean;
+}
+
+export interface BottomPanelDataGridHandle {
+  extractPaperData: () => Promise<void>;
+  addRow: () => void;
+  addColumn: () => void;
+}
+
 interface BottomPanelDataGridProps {
   paperContext?: ActivePaperContext | null;
   workspaceDirHandle?: FileSystemDirectoryHandle;
+  onActionStateChange?: (state: BottomPanelGridActionState) => void;
 }
 
-export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
+export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomPanelDataGridProps>(({
   paperContext,
   workspaceDirHandle,
-}) => {
+  onActionStateChange,
+}, ref) => {
   const [gridState, setGridState] = useState<ActiveGridState>(() => loadActiveGridState());
+  const [extractState, setExtractState] = useState(() => getQuickExtractState());
+  const { isExtracting, extractingLabel, extractError } = extractState;
+
+  useEffect(() => {
+    setExtractState(getQuickExtractState());
+    return subscribeToQuickExtractState(setExtractState);
+  }, []);
 
   useEffect(() => {
     setGridState(loadActiveGridState());
@@ -380,6 +411,49 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
     });
   }, [gridState]);
 
+  const hasColumns = columns.length > 0;
+  const isEmptyForPaper = hasColumns && filteredRows.length === 0;
+  const canExtract = Boolean(paperContext && workspaceDirHandle && hasColumns && !isExtracting);
+  const disabledReason = isExtracting
+    ? 'Extraction in progress...'
+    : !workspaceDirHandle
+    ? 'Open a workspace folder first'
+    : !paperContext
+    ? 'Open a paper tab to extract data'
+    : !hasColumns
+    ? 'Open or initialize a grid with columns first'
+    : undefined;
+
+  const handleExtractPaperData = useCallback(async () => {
+    if (!canExtract) return;
+    await runDirectPaperExtraction({
+      workspaceDirHandle,
+      paperContext,
+    });
+  }, [canExtract, workspaceDirHandle, paperContext]);
+
+  useEffect(() => {
+    onActionStateChange?.({
+      hasColumns,
+      isEmptyForPaper,
+      canExtract,
+      disabledReason,
+      isExtracting,
+    });
+  }, [hasColumns, isEmptyForPaper, canExtract, disabledReason, isExtracting, onActionStateChange]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      extractPaperData: handleExtractPaperData,
+      addRow: () => {
+        void handleAddRowForPaper();
+      },
+      addColumn: handleAddColumn,
+    }),
+    [handleExtractPaperData, handleAddRowForPaper, handleAddColumn]
+  );
+
   if (columns.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center p-6 bg-[#1f1f1f] select-none">
@@ -396,7 +470,7 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
   }
 
   return (
-    <div className="h-full w-full overflow-hidden bg-[#1f1f1f]">
+    <div className="relative h-full w-full overflow-hidden bg-[#1f1f1f]">
       <DataGridTable
         columns={columns}
         rows={filteredRows}
@@ -419,8 +493,88 @@ export const BottomPanelDataGrid: React.FC<BottomPanelDataGridProps> = ({
         onInsertRowAbove={handleInsertRowAbove}
         onInsertRowBelow={handleInsertRowBelow}
       />
+
+      {/* Icon-only Floating Pill when bottom grid is empty or extraction is running */}
+      {(filteredRows.length === 0 || isExtracting) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (isExtracting) {
+                cancelDirectPaperExtraction();
+              } else {
+                void handleExtractPaperData();
+              }
+            }}
+            disabled={!isExtracting && !canExtract}
+            title={
+              isExtracting
+                ? `Stop extraction${extractingLabel ? ` (${extractingLabel})` : ''}`
+                : canExtract
+                ? 'Extract Paper Data'
+                : disabledReason
+            }
+            aria-label={isExtracting ? 'Stop extraction' : 'Extract Paper Data'}
+            className={`group pointer-events-auto flex items-center justify-center rounded-full bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_24px_rgb(0,0,0,0.55),0_0_14px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 p-2.5 transition-all ${
+              isExtracting
+                ? 'text-[#58a6ff] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
+                : canExtract
+                ? 'text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] hover:border-[#4ec9b0]/60 cursor-pointer'
+                : 'text-[#666666] opacity-55 cursor-not-allowed'
+            }`}
+          >
+            {isExtracting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin group-hover:hidden" />
+                <X className="w-4 h-4 hidden group-hover:block" />
+              </>
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Compact Error Banner with Retry & Ask Agent handoff */}
+      {extractError && (
+        <div className="absolute bottom-3 right-3 z-30 flex items-center space-x-2 max-w-md px-2.5 py-1.5 rounded-md bg-[#2a1719]/95 border border-rose-500/40 text-[11px] text-rose-200 shadow-xl backdrop-blur-sm">
+          <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+          <span className="truncate" title={extractError}>
+            {extractError}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleExtractPaperData()}
+            disabled={!canExtract}
+            className="px-1.5 py-0.5 rounded bg-[#332022] hover:bg-[#44282b] text-white cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const err = extractError;
+              clearQuickExtractError();
+              handoffExtractionErrorToAgent(paperContext, err);
+            }}
+            className="px-1.5 py-0.5 rounded bg-[#007acc] hover:bg-[#0062a3] text-white cursor-pointer shrink-0"
+          >
+            Ask Agent
+          </button>
+          <button
+            type="button"
+            onClick={() => clearQuickExtractError()}
+            className="text-rose-300/70 hover:text-white cursor-pointer shrink-0"
+            title="Dismiss"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
     </div>
   );
-};
+});
+
+BottomPanelDataGrid.displayName = 'BottomPanelDataGrid';
 
 export default BottomPanelDataGrid;

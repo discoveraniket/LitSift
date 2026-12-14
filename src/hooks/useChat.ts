@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
 import { sendChatMessageToGemini, DEFAULT_MODEL } from '../services/geminiService';
 import { getAllAvailableModels, touchModelUsage } from '../services/modelConfigService';
+import { CHAT_SESSIONS_UPDATED_EVENT } from '../services/quickExtractService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
@@ -92,6 +93,21 @@ export function useChat() {
     };
     window.addEventListener('litsift_switch_model', handleSwitch);
     return () => window.removeEventListener('litsift_switch_model', handleSwitch);
+  }, []);
+
+  // Sync sessions when updated externally (e.g. direct quick-extract orientation turns)
+  useEffect(() => {
+    const handleSessionsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ sessions?: ChatSession[]; activeSessionId?: string }>).detail;
+      if (detail?.sessions && Array.isArray(detail.sessions)) {
+        setSessions(detail.sessions);
+        if (detail.activeSessionId) {
+          setActiveSessionId(detail.activeSessionId);
+        }
+      }
+    };
+    window.addEventListener(CHAT_SESSIONS_UPDATED_EVENT, handleSessionsUpdated);
+    return () => window.removeEventListener(CHAT_SESSIONS_UPDATED_EVENT, handleSessionsUpdated);
   }, []);
 
   const changeSelectedModel = useCallback((modelId: string) => {
