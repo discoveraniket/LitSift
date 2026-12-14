@@ -26,6 +26,7 @@ import {
   Save,
   Columns3,
   RotateCcw,
+  RefreshCw,
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
@@ -645,6 +646,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   >
                     <Save className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
                     <span>Save to Workspace (.csv)</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'backfill_metadata' } }));
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
+                    <span>Backfill Missing Metadata</span>
                   </button>
 
                   <button

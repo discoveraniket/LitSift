@@ -108,6 +108,64 @@ async function readRelativeFile(
 }
 
 /**
+ * Loads a compact leading front-matter excerpt (before Abstract/Introduction or page 1)
+ * for lightweight DOI sniffing and unresolved author/correspondence extraction.
+ */
+export async function loadPaperFrontMatterSnippet(options: {
+  handle: FileSystemDirectoryHandle;
+  paperBase: string;
+  resolvedPaper?: ManifestPaperEntry | null;
+}): Promise<string> {
+  const { handle, paperBase, resolvedPaper } = options;
+
+  const mdCandidates = [
+    resolvedPaper?.mdPath,
+    `markdown/${paperBase}.md`,
+    `papers/${paperBase}.md`,
+    `${paperBase}.md`,
+  ].filter((p): p is string => Boolean(p));
+
+  for (const path of [...new Set(mdCandidates)]) {
+    const file = await readRelativeFile(handle, path);
+    if (!file) continue;
+    try {
+      const raw = await file.text();
+      if (!raw.trim()) continue;
+      // Strip YAML frontmatter delimiter block if huge, keeping first ~3500 chars
+      const bodyStart = raw.startsWith('---') ? raw.indexOf('\n---', 3) : -1;
+      const sliced = bodyStart !== -1 ? raw.slice(0, bodyStart + 4) + '\n' + raw.slice(bodyStart + 4, bodyStart + 3500) : raw.slice(0, 3500);
+      return sliced.trim();
+    } catch {
+      // Continue trying fallback candidates
+    }
+  }
+
+  // Fallback to page 1 of MinerU JSON if present
+  const mineruPath = resolvedPaper?.mineruJsonPath || (resolvedPaper?.id ? `.litsift/data/${resolvedPaper.id}.mineru.json` : undefined);
+  if (mineruPath) {
+    const mineruFile = await readRelativeFile(handle, mineruPath);
+    if (mineruFile) {
+      try {
+        const parsed = JSON.parse(await mineruFile.text()) as {
+          pages?: Array<{ blocks?: Array<{ content?: string }> }>;
+        };
+        const firstPage = (parsed.pages?.[0]?.blocks || [])
+          .map((b) => b.content || '')
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(0, 3500)
+          .trim();
+        if (firstPage) return firstPage;
+      } catch {
+        // Ignore malformed mineru json
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
  * Resolves the appropriate document source for an extraction task based on
  * available workspace files and the active model provider capabilities.
  */

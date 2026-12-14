@@ -389,6 +389,20 @@ export async function downloadPaperToWorkspaceFolder(
         pmid: paper.pmid,
         authors: paper.authors,
         year: paper.year,
+        isOpenAccess: paper.isOpenAccess,
+        hasOnlineJson: Boolean(paper.hasFullTextXml || xmlText),
+        onlineCheckStatus: 'resolved',
+        onlineCheckedAt: Date.now(),
+        checkedDoi: paper.doi?.trim().toLowerCase(),
+        bibliographicMetadata: {
+          correspondingAuthor: doc.correspondingAuthors?.[0] || paper.authors?.[0],
+          authorEmail: doc.correspondingAuthorEmails
+            ? Object.values(doc.correspondingAuthorEmails).find(Boolean)
+            : undefined,
+          journal: doc.journal || paper.journal,
+          license: doc.license || paper.license,
+          source: 'jats',
+        },
       });
     } catch (manifestErr) {
       console.warn('Could not register paper in manifest:', manifestErr);

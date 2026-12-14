@@ -102,7 +102,11 @@ export function parseTabularText(raw: string, filename?: string): ParsedGridResu
       isDoi ||
       lower.includes('title') ||
       lower.includes('author') ||
+      lower.includes('institution') ||
+      lower.includes('affiliation') ||
+      lower.includes('orcid') ||
       lower.includes('journal') ||
+      lower.includes('license') ||
       lower.includes('pmid') ||
       lower.includes('pmcid') ||
       lower.includes('year');

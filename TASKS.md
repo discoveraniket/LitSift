@@ -1,12 +1,12 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Hybrid Empty-Grid Extraction & Bottom Panel Menu
+## Current Phase: Check-Once Bibliographic Metadata & Dynamic LLM Fallback
 
-- [x] Task 1: Extend `StatusBar.tsx` with `loading`/`success`/`error` pill states, sticky duration (`0`), and clickable panel navigation.
-- [x] Task 2: Implement `src/services/quickExtractService.ts` and wire `useChat.ts` + `ChatContainer.tsx` for closed-sidebar orientation sync and `Ask Agent` handoff.
-- [x] Task 3: Add icon-only floating pill (`Sparkles` + tooltip) and error handoff banner to `BottomPanelDataGrid.tsx`.
-- [x] Task 4: Remove `×` and inline `Undo`/`Redo` from `BottomPanel.tsx` header; keep `Maximize` beside a portal-rendered `···` menu.
-- [x] Task 5: Verify build (`npm run build`).
+- [x] Task 1: Persist `isOpenAccess`, `hasOnlineJson`, `onlineCheckStatus`, `onlineCheckedAt`, `checkedDoi`, and `bibliographicMetadata` in `litsift.json` (`fileSystemService.ts`, `openAccessService.ts`).
+- [x] Task 2: Add check-once resolver `resolvePaperMetadataWithCache` (DOI / PMID / title lookup, caching hits and misses), shared `applyMetadataToRow`, and `getUnresolvedMetadataColumns` (`doiMetadataService.ts`, `csvGridParser.ts`).
+- [x] Task 3: Preserve front-matter author blocks in `.llm.txt` and extract unresolved metadata via single-object `_paperMeta` + `_paperMetaEvidence` fallback (`pdfLlmContextFormatter.ts`, `documentIngestionAdapter.ts`, `structuredExtraction.ts`, `extractionSubAgent.ts`, `gridTools.ts`).
+- [x] Task 4: Reuse `applyMetadataToRow` across `BottomPanelDataGrid.tsx` and `DataGridWorkspace.tsx`, and add `Backfill Missing Metadata` to `BottomPanel.tsx` `···` menu.
+- [x] Task 5: Verify build and runtime unit checks (`npm run build` + verification script).
 
 ## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
 

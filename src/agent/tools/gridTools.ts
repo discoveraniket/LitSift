@@ -38,7 +38,15 @@ import {
 } from '../../services/fileSystemService';
 import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
 import { getPaperFileBase, normalizePaperKey } from '../../utils/paperReaderUtils';
-import { resolvePaperDocumentSource } from '../adapters/documentIngestionAdapter';
+import {
+  resolvePaperDocumentSource,
+  loadPaperFrontMatterSnippet,
+} from '../adapters/documentIngestionAdapter';
+import {
+  resolvePaperMetadataWithCache,
+  getUnresolvedMetadataColumns,
+  cacheLlmMetadataInManifest,
+} from '../../services/doiMetadataService';
 import { resolveProviderForModel } from '../loop/agentLoop';
 import { batchSetPaperStatus, getPaperStatus } from '../../services/paperTriageService';
 import { agentLogger } from '../telemetry/logger';
@@ -1690,6 +1698,52 @@ export const extractStructuredRowsTool: AgentTool = {
             continue;
           }
 
+          // Stage 1: Programmatic Check-Once Metadata Resolution (at most 1 lifetime API call per identifier)
+          let frontMatterSnippet = '';
+          if (resolvedDoc.source.kind === 'text') {
+            if (resolvedDoc.source.sourceDescription.toLowerCase().endsWith('.llm.txt')) {
+              frontMatterSnippet = await loadPaperFrontMatterSnippet({
+                handle,
+                paperBase: target.fileBase,
+                resolvedPaper: target.resolvedEntry,
+              });
+            } else {
+              frontMatterSnippet = resolvedDoc.source.text.slice(0, 3500);
+            }
+          }
+
+          const metaResolution = await resolvePaperMetadataWithCache({
+            workspaceDirHandle: handle,
+            manifest,
+            paperEntry: target.resolvedEntry,
+            doi: target.doi,
+            title: target.title,
+            fileBase: target.fileBase,
+            frontMatterText: frontMatterSnippet,
+          });
+
+          if (metaResolution.metadata?.doi && !target.doi) {
+            target.doi = metaResolution.metadata.doi;
+          }
+          if (metaResolution.metadata?.title && target.title === target.fileBase) {
+            target.title = metaResolution.metadata.title;
+          }
+
+          // Stage 2: Identify any grid metadata columns still unresolved for dynamic _paperMeta extraction
+          const currentGridState = loadActiveGridState();
+          const unresolvedMetadataColumns = getUnresolvedMetadataColumns(
+            currentGridState.columns,
+            metaResolution.metadata
+          ).map((c) => c.name);
+
+          const frontMatterHint =
+            unresolvedMetadataColumns.length > 0 &&
+            resolvedDoc.source.kind === 'text' &&
+            resolvedDoc.source.sourceDescription.toLowerCase().endsWith('.llm.txt') &&
+            frontMatterSnippet
+              ? frontMatterSnippet
+              : undefined;
+
           // Deliberate pacing delay between main agent LLM tool dispatch and sub-agent LLM call
           // to separate the main agent turn from the sub-agent's heavy extraction payload and avoid TPM quota burst spikes.
           if (!abortSignal?.aborted) {
@@ -1703,6 +1757,9 @@ export const extractStructuredRowsTool: AgentTool = {
             paperTitle: target.title,
             paperFileBase: target.fileBase,
             contract,
+            resolvedMetadata: metaResolution.metadata,
+            unresolvedMetadataColumns,
+            frontMatterHint,
             apiKey: extractionApiKey,
             endpointUrl,
             model,
@@ -1713,6 +1770,17 @@ export const extractStructuredRowsTool: AgentTool = {
           if (result.success && result.insertedCount > 0) {
             totalInserted += result.insertedCount;
             totalSkipped += result.skippedCount;
+
+            if (result.extractedPaperMeta && Object.keys(result.extractedPaperMeta).length > 0) {
+              await cacheLlmMetadataInManifest({
+                workspaceDirHandle: handle,
+                paperId: target.resolvedEntry?.id || target.id,
+                paperFileBase: target.fileBase,
+                doi: result.extractedDoi || target.doi,
+                paperMeta: result.extractedPaperMeta,
+                columns: currentGridState.columns,
+              });
+            }
 
             // If a DOI was extracted from the paper and manifest has no DOI, propagate it to manifest
             if (result.extractedDoi) {

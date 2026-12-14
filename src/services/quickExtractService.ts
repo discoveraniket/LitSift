@@ -6,10 +6,32 @@
  */
 
 import type { ToolExecutionContext } from '../agent/tools/registry';
-import { loadActiveGridState } from './gridStateService';
+import {
+  loadActiveGridState,
+  saveActiveGridState,
+  type GridColumn,
+  type GridRow,
+} from './gridStateService';
 import { DEFAULT_MODEL } from './geminiService';
 import { setStatusBarMessage } from '../components/layout/StatusBar';
 import type { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
+import {
+  readOrCreateWorkspaceManifest,
+  writeDelimitedFileHandle,
+  updatePaperInManifest,
+  type ManifestPaperEntry,
+} from './fileSystemService';
+import {
+  applyMetadataToRow,
+  cacheLlmMetadataInManifest,
+  getUnresolvedMetadataColumns,
+  normalizeDoi,
+  resolvePaperMetadataWithCache,
+} from './doiMetadataService';
+import { isMetadataColumn } from '../utils/gridOperations';
+import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
+import { exportGridToDelimitedText } from '../utils/csvGridParser';
+import type { ProvenanceAnchor } from './provenanceService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
@@ -309,6 +331,290 @@ export async function runDirectPaperExtraction(params: {
       actionTarget: 'chat',
     });
     return { success: false, insertedCount: 0, targetFile: gridTitle, error: errMsg };
+  } finally {
+    if (activeAbortController === controller) {
+      activeAbortController = null;
+    }
+  }
+}
+
+function getRowPaperIdentity(
+  row: GridRow,
+  columns: GridColumn[],
+  allPapers: ManifestPaperEntry[]
+): { doi: string; fileBase: string; title: string; entry?: ManifestPaperEntry; groupKey: string } {
+  let rowDoi = '';
+  let rowTitle = '';
+  let provFileBase = '';
+
+  for (const col of columns) {
+    const val = String(row[col.id] ?? '').trim();
+    if (!val || val.toLowerCase() === 'not reported') continue;
+    const lowerName = col.name.trim().toLowerCase();
+    const lowerId = col.id.trim().toLowerCase();
+    if (!rowDoi && (col.type === 'doi' || lowerId === 'doi' || lowerName.includes('doi'))) {
+      rowDoi = normalizeDoi(val);
+    }
+    if (!rowTitle && (lowerId === 'title' || lowerName.includes('title'))) {
+      rowTitle = val;
+    }
+  }
+
+  if (row._provenance) {
+    for (const anchor of Object.values(row._provenance)) {
+      if (anchor?.fileBase && !provFileBase) provFileBase = anchor.fileBase;
+      if (anchor?.doi && !rowDoi) rowDoi = normalizeDoi(anchor.doi);
+    }
+  }
+
+  const entry = allPapers.find(
+    (p) =>
+      (provFileBase && getPaperFileBase(p.pdfPath || p.id).toLowerCase() === provFileBase.toLowerCase()) ||
+      (rowDoi && p.doi && normalizeDoi(p.doi).toLowerCase() === rowDoi.toLowerCase()) ||
+      (rowTitle && p.title && normalizePaperKey(p.title) === normalizePaperKey(rowTitle))
+  );
+
+  const fileBase = provFileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+  const doi = rowDoi || entry?.doi || '';
+  const title = rowTitle || entry?.title || fileBase;
+  const groupKey = entry?.id || (doi ? `doi:${doi.toLowerCase()}` : fileBase ? `base:${fileBase}` : `title:${normalizePaperKey(title)}`);
+
+  return { doi, fileBase, title, entry, groupKey };
+}
+
+/**
+ * Populates blank bibliographic metadata cells (Corresponding Author, Author Email,
+ * Author Institution, Author ORCID, Journal, etc.) on existing grid rows using
+ * check-once Europe PMC resolution and lightweight front-matter LLM fallback.
+ */
+export async function runBackfillPaperMetadata(params: {
+  workspaceDirHandle?: FileSystemDirectoryHandle | null;
+}): Promise<{ success: boolean; updatedRows: number; error?: string }> {
+  const { workspaceDirHandle } = params;
+  if (!workspaceDirHandle) {
+    return { success: false, updatedRows: 0, error: 'Open a workspace folder first.' };
+  }
+  if (currentExtractState.isExtracting) {
+    return { success: false, updatedRows: 0, error: 'An extraction or backfill task is already running.' };
+  }
+
+  const gridState = loadActiveGridState();
+  const metadataCols = gridState.columns.filter((c) => isMetadataColumn(c));
+  if (metadataCols.length === 0 || gridState.rows.length === 0) {
+    return { success: false, updatedRows: 0, error: 'No rows or metadata columns to backfill.' };
+  }
+
+  const runId = ++activeRunId;
+  const controller = new AbortController();
+  activeAbortController = controller;
+
+  updateExtractState({
+    isExtracting: true,
+    extractingLabel: 'metadata backfill',
+    extractError: null,
+  });
+  setStatusBarMessage('Backfilling paper metadata...', { kind: 'loading', duration: 0 });
+
+  try {
+    const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+    const allPapers = Object.values(manifest.papers || {});
+
+    const { resolvePaperDocumentSource, loadPaperFrontMatterSnippet } = await import(
+      '../agent/adapters/documentIngestionAdapter'
+    );
+    const { extractPaperMetaOnly } = await import('../agent/extractionSubAgent');
+    const { resolveProviderForModel } = await import('../agent/loop/agentLoop');
+    const {
+      getDedicatedExtractionModelConfig,
+      getGeminiApiKey,
+      getStoredGenericEndpointApiKey,
+      getEnvGeminiApiKey,
+      getEnvGenericEndpointApiKey,
+    } = await import('./modelConfigService');
+    const { resolveApiKeyForEndpoint } = await import('./openAiCompatibleService');
+
+    const dedicated = getDedicatedExtractionModelConfig();
+    let model = localStorage.getItem(MODEL_STORAGE_KEY) || DEFAULT_MODEL;
+    let endpointUrl: string | undefined;
+    let apiKey: string | undefined;
+    if (dedicated.enabled && dedicated.modelId) {
+      model = dedicated.modelId;
+      endpointUrl = dedicated.provider === 'openai-compatible' ? dedicated.endpointUrl : undefined;
+      apiKey =
+        dedicated.apiKey ||
+        (dedicated.provider === 'gemini'
+          ? getGeminiApiKey() || getEnvGeminiApiKey()
+          : resolveApiKeyForEndpoint(endpointUrl || '') || getStoredGenericEndpointApiKey() || getEnvGenericEndpointApiKey());
+    }
+    const provider = resolveProviderForModel(model, endpointUrl);
+
+    const nextRows = gridState.rows.map((r) => ({ ...r }));
+    const rowGroups = new Map<string, { info: ReturnType<typeof getRowPaperIdentity>; indices: number[] }>();
+
+    for (let i = 0; i < nextRows.length; i++) {
+      const row = nextRows[i];
+      const hasBlankMeta = metadataCols.some((c) => !String(row[c.id] ?? '').trim());
+      if (!hasBlankMeta) continue;
+      const info = getRowPaperIdentity(row, gridState.columns, allPapers);
+      if (!info.doi && !info.fileBase && !info.title) continue;
+      const existingGroup = rowGroups.get(info.groupKey);
+      if (existingGroup) existingGroup.indices.push(i);
+      else rowGroups.set(info.groupKey, { info, indices: [i] });
+    }
+
+    let updatedRowCount = 0;
+
+    for (const { info, indices } of rowGroups.values()) {
+      if (runId !== activeRunId || controller.signal.aborted) break;
+
+      const frontMatter = info.fileBase
+        ? await loadPaperFrontMatterSnippet({
+            handle: workspaceDirHandle,
+            paperBase: info.fileBase,
+            resolvedPaper: info.entry,
+          })
+        : '';
+
+      const stage1 = await resolvePaperMetadataWithCache({
+        workspaceDirHandle,
+        manifest,
+        paperEntry: info.entry,
+        doi: info.doi,
+        title: info.title,
+        fileBase: info.fileBase,
+        frontMatterText: frontMatter,
+      });
+
+      const canonicalDoi = stage1.metadata?.doi || info.doi;
+      if (canonicalDoi && info.entry && !info.entry.doi) {
+        await updatePaperInManifest(workspaceDirHandle, info.entry.id, { doi: canonicalDoi }).catch(() => {});
+      }
+
+      const unresolvedCols = getUnresolvedMetadataColumns(gridState.columns, stage1.metadata).filter((col) =>
+        indices.some((idx) => !String(nextRows[idx][col.id] ?? '').trim())
+      );
+
+      let llmMeta: Record<string, string> = {};
+      let llmEvidence: Record<string, string> = {};
+
+      if (unresolvedCols.length > 0 && info.fileBase) {
+        const docRes = await resolvePaperDocumentSource({
+          handle: workspaceDirHandle,
+          paperBase: info.fileBase,
+          resolvedPaper: info.entry,
+          provider,
+        });
+
+        if (docRes.success && docRes.source && !controller.signal.aborted) {
+          const metaRes = await extractPaperMetaOnly({
+            documentSource: docRes.source,
+            frontMatterHint: frontMatter || undefined,
+            unresolvedMetadataColumns: unresolvedCols.map((c) => c.name),
+            apiKey,
+            endpointUrl,
+            model,
+            signal: controller.signal,
+          });
+          llmMeta = metaRes.paperMeta;
+          llmEvidence = metaRes.paperMetaEvidence;
+
+          if (Object.keys(llmMeta).length > 0) {
+            await cacheLlmMetadataInManifest({
+              workspaceDirHandle,
+              paperId: info.entry?.id,
+              paperFileBase: info.fileBase,
+              doi: canonicalDoi,
+              paperMeta: llmMeta,
+              columns: gridState.columns,
+            });
+          }
+        }
+      }
+
+      for (const idx of indices) {
+        let row = nextRows[idx];
+        let rowChanged = false;
+
+        if (stage1.metadata) {
+          const applied = applyMetadataToRow(row, gridState.columns, stage1.metadata, {
+            overwriteNotReported: true,
+          });
+          row = applied.updatedRow;
+          rowChanged = rowChanged || applied.changed;
+        }
+
+        if (unresolvedCols.length > 0 && Object.keys(llmMeta).length > 0) {
+          const nextProv: Record<string, ProvenanceAnchor> = { ...(row._provenance || {}) };
+          for (const col of unresolvedCols) {
+            if (String(row[col.id] ?? '').trim()) continue;
+            const metaKey = Object.keys(llmMeta).find((k) => k.trim().toLowerCase() === col.name.trim().toLowerCase());
+            const val = metaKey ? llmMeta[metaKey].trim() : '';
+            if (val) {
+              row[col.id] = val;
+              rowChanged = true;
+              const evKey = Object.keys(llmEvidence).find(
+                (k) => k.trim().toLowerCase() === col.name.trim().toLowerCase()
+              );
+              const quote = evKey ? llmEvidence[evKey] : undefined;
+              if (quote && val.toLowerCase() !== 'not reported') {
+                nextProv[col.id] = {
+                  doi: canonicalDoi || undefined,
+                  fileBase: info.fileBase || undefined,
+                  quote: { exact: quote },
+                  cellValue: val,
+                  columnName: col.name,
+                };
+              }
+            }
+          }
+          row._provenance = nextProv;
+        }
+
+        nextRows[idx] = row;
+        if (rowChanged) updatedRowCount++;
+      }
+    }
+
+    if (runId !== activeRunId || controller.signal.aborted) {
+      return { success: false, updatedRows: 0 };
+    }
+
+    if (updatedRowCount > 0) {
+      saveActiveGridState(
+        { ...gridState, rows: nextRows },
+        { description: `Backfill metadata (${updatedRowCount} row(s))` }
+      );
+      const targetFilename = manifest.activeExtractionTarget || gridState.filePath || gridState.title;
+      if (targetFilename) {
+        const cleanName = targetFilename.split(/[/\\]/).pop() || targetFilename;
+        if (cleanName.toLowerCase().endsWith('.csv') || cleanName.toLowerCase().endsWith('.tsv')) {
+          const fileHandle = await workspaceDirHandle.getFileHandle(cleanName, { create: true });
+          const delimited = exportGridToDelimitedText(
+            gridState.columns,
+            nextRows,
+            cleanName.toLowerCase().endsWith('.tsv') ? '\t' : ','
+          );
+          await writeDelimitedFileHandle(fileHandle, delimited);
+        }
+      }
+    }
+
+    updateExtractState({ isExtracting: false, extractingLabel: null, extractError: null });
+    setStatusBarMessage(
+      updatedRowCount > 0
+        ? `Backfilled metadata for ${updatedRowCount} row${updatedRowCount === 1 ? '' : 's'}`
+        : 'All metadata fields already up to date',
+      { kind: 'success', duration: 4000, actionTarget: 'grid' }
+    );
+    return { success: true, updatedRows: updatedRowCount };
+  } catch (err) {
+    if (runId !== activeRunId || controller.signal.aborted) {
+      return { success: false, updatedRows: 0 };
+    }
+    const errMsg = err instanceof Error ? err.message : String(err);
+    updateExtractState({ isExtracting: false, extractingLabel: null, extractError: errMsg });
+    setStatusBarMessage('Metadata backfill failed', { kind: 'error', duration: 5000, actionTarget: 'grid' });
+    return { success: false, updatedRows: 0, error: errMsg };
   } finally {
     if (activeAbortController === controller) {
       activeAbortController = null;

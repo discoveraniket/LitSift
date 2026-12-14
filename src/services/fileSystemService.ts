@@ -17,6 +17,23 @@ export interface ScannedFileItem {
   handle: FileSystemFileHandle | FileSystemDirectoryHandle;
 }
 
+export type OnlineMetadataCheckStatus =
+  | 'unchecked'
+  | 'resolved'
+  | 'partial'
+  | 'not_found'
+  | 'no_identifier';
+
+export interface CachedBibliographicMetadata {
+  correspondingAuthor?: string;
+  authorEmail?: string;
+  authorInstitution?: string;
+  authorOrcid?: string;
+  journal?: string;
+  license?: string;
+  source?: 'jats' | 'europepmc' | 'llm' | 'merged';
+}
+
 export interface ManifestPaperEntry {
   id: string; // Persistent canonical ID (e.g. "p_..." or DOI hash)
   pdfPath: string; // e.g. "Attention_Is_All_You_Need.pdf"
@@ -32,6 +49,12 @@ export interface ManifestPaperEntry {
   isOfflineConverted?: boolean;
   conversionSource?: string;
   mineruJsonPath?: string; // e.g. ".litsift/data/{id}.mineru.json"
+  isOpenAccess?: boolean;
+  hasOnlineJson?: boolean;
+  onlineCheckStatus?: OnlineMetadataCheckStatus;
+  onlineCheckedAt?: number;
+  checkedDoi?: string;
+  bibliographicMetadata?: CachedBibliographicMetadata;
   addedAt: number;
   updatedAt: number;
 }

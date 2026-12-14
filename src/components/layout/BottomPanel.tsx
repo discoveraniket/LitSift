@@ -14,6 +14,7 @@ import {
   Redo2,
   Table2,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, LogLevel } from '../../agent/telemetry/logger';
@@ -70,8 +71,10 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   const [menuPos, setMenuPos] = useState<{ right: number; top?: number; bottom?: number } | null>(null);
   const [gridActionState, setGridActionState] = useState<BottomPanelGridActionState>({
     hasColumns: false,
+    hasRows: false,
     isEmptyForPaper: false,
     canExtract: false,
+    canBackfill: false,
     isExtracting: false,
   });
 
@@ -309,6 +312,28 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                         <span>Extract Paper Data</span>
                       </>
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!gridActionState.canBackfill}
+                    title={
+                      gridActionState.canBackfill
+                        ? 'Fill missing author/journal metadata on existing rows'
+                        : 'Open a workspace with grid rows first'
+                    }
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      void gridRef.current?.backfillMetadata();
+                    }}
+                    className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
+                      gridActionState.canBackfill
+                        ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
+                        : 'text-[#666666] opacity-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#58a6ff]" />
+                    <span>Backfill Missing Metadata</span>
                   </button>
 
                   <button

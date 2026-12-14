@@ -8,12 +8,13 @@ import {
   saveActiveGridState, 
   subscribeToGridState 
 } from '../../services/gridStateService';
-import { resolveDoiMetadata } from '../../services/doiMetadataService';
+import { applyMetadataToRow, resolveDoiMetadata } from '../../services/doiMetadataService';
 import {
   cancelDirectPaperExtraction,
   clearQuickExtractError,
   getQuickExtractState,
   handoffExtractionErrorToAgent,
+  runBackfillPaperMetadata,
   runDirectPaperExtraction,
   subscribeToQuickExtractState,
 } from '../../services/quickExtractService';
@@ -34,14 +35,17 @@ export interface ActivePaperContext {
 
 export interface BottomPanelGridActionState {
   hasColumns: boolean;
+  hasRows: boolean;
   isEmptyForPaper: boolean;
   canExtract: boolean;
+  canBackfill: boolean;
   disabledReason?: string;
   isExtracting: boolean;
 }
 
 export interface BottomPanelDataGridHandle {
   extractPaperData: () => Promise<void>;
+  backfillMetadata: () => Promise<void>;
   addRow: () => void;
   addColumn: () => void;
 }
@@ -148,38 +152,9 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
     if (isDoiCol && value.includes('/') && value.trim().length > 5) {
       const meta = await resolveDoiMetadata(value, workspaceDirHandle);
       if (meta) {
-        const backfilled = nextState.rows.map((r) => {
-          if (r.id !== rowId) return r;
-          const updated = { ...r };
-          columns.forEach((c) => {
-            const lowerName = c.name.toLowerCase();
-            const lowerId = c.id.toLowerCase();
-            if ((lowerName.includes('title') || lowerId.includes('title')) && meta.title && !updated[c.id]) {
-              updated[c.id] = meta.title;
-            }
-            if (
-              (lowerName.includes('corresponding author') || lowerName === 'author' || lowerId.includes('author')) &&
-              !lowerName.includes('email') &&
-              !lowerName.includes('institution') &&
-              !lowerName.includes('orcid') &&
-              meta.correspondingAuthor &&
-              !updated[c.id]
-            ) {
-              updated[c.id] = meta.correspondingAuthor;
-            }
-            if ((lowerName.includes('email') || lowerId.includes('email')) && meta.authorEmail && !updated[c.id]) {
-              updated[c.id] = meta.authorEmail;
-            }
-            if (
-              (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution')) &&
-              meta.authorInstitution &&
-              !updated[c.id]
-            ) {
-              updated[c.id] = meta.authorInstitution;
-            }
-          });
-          return updated;
-        });
+        const backfilled = nextState.rows.map((r) =>
+          r.id === rowId ? applyMetadataToRow(r, columns, meta).updatedRow : r
+        );
         saveActiveGridState({ ...nextState, rows: backfilled });
       }
     }
@@ -234,38 +209,9 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
     if (doiValue && doiValue.includes('/')) {
       const meta = await resolveDoiMetadata(doiValue, workspaceDirHandle);
       if (meta) {
-        const enrichedRows = nextRows.map((r) => {
-          if (r.id !== newRow.id) return r;
-          const updated = { ...r };
-          columns.forEach((c) => {
-            const lowerName = c.name.toLowerCase();
-            const lowerId = c.id.toLowerCase();
-            if ((lowerName.includes('title') || lowerId.includes('title')) && meta.title && !updated[c.id]) {
-              updated[c.id] = meta.title;
-            }
-            if (
-              (lowerName.includes('corresponding author') || lowerName === 'author' || lowerId.includes('author')) &&
-              !lowerName.includes('email') &&
-              !lowerName.includes('institution') &&
-              !lowerName.includes('orcid') &&
-              meta.correspondingAuthor &&
-              !updated[c.id]
-            ) {
-              updated[c.id] = meta.correspondingAuthor;
-            }
-            if ((lowerName.includes('email') || lowerId.includes('email')) && meta.authorEmail && !updated[c.id]) {
-              updated[c.id] = meta.authorEmail;
-            }
-            if (
-              (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution')) &&
-              meta.authorInstitution &&
-              !updated[c.id]
-            ) {
-              updated[c.id] = meta.authorInstitution;
-            }
-          });
-          return updated;
-        });
+        const enrichedRows = nextRows.map((r) =>
+          r.id === newRow.id ? applyMetadataToRow(r, columns, meta).updatedRow : r
+        );
         saveActiveGridState({ ...gridState, rows: enrichedRows });
       }
     }
@@ -412,8 +358,10 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
   }, [gridState]);
 
   const hasColumns = columns.length > 0;
+  const hasRows = gridState.rows.length > 0;
   const isEmptyForPaper = hasColumns && filteredRows.length === 0;
   const canExtract = Boolean(paperContext && workspaceDirHandle && hasColumns && !isExtracting);
+  const canBackfill = Boolean(workspaceDirHandle && hasColumns && hasRows && !isExtracting);
   const disabledReason = isExtracting
     ? 'Extraction in progress...'
     : !workspaceDirHandle
@@ -432,26 +380,34 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
     });
   }, [canExtract, workspaceDirHandle, paperContext]);
 
+  const handleBackfillMetadata = useCallback(async () => {
+    if (!canBackfill) return;
+    await runBackfillPaperMetadata({ workspaceDirHandle });
+  }, [canBackfill, workspaceDirHandle]);
+
   useEffect(() => {
     onActionStateChange?.({
       hasColumns,
+      hasRows,
       isEmptyForPaper,
       canExtract,
+      canBackfill,
       disabledReason,
       isExtracting,
     });
-  }, [hasColumns, isEmptyForPaper, canExtract, disabledReason, isExtracting, onActionStateChange]);
+  }, [hasColumns, hasRows, isEmptyForPaper, canExtract, canBackfill, disabledReason, isExtracting, onActionStateChange]);
 
   useImperativeHandle(
     ref,
     () => ({
       extractPaperData: handleExtractPaperData,
+      backfillMetadata: handleBackfillMetadata,
       addRow: () => {
         void handleAddRowForPaper();
       },
       addColumn: handleAddColumn,
     }),
-    [handleExtractPaperData, handleAddRowForPaper, handleAddColumn]
+    [handleExtractPaperData, handleBackfillMetadata, handleAddRowForPaper, handleAddColumn]
   );
 
   if (columns.length === 0) {

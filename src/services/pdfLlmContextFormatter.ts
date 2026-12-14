@@ -70,6 +70,10 @@ export function sectionsFromPyMuPdfPages(
     if (!current.paragraphs.length) return;
     const cleanTitle = stripMarkdownEmphasis(current.title);
     if (documentTitle && cleanTitle.length >= 18 && documentTitle.toLowerCase().includes(cleanTitle.toLowerCase())) {
+      sections.push({
+        title: 'Front Matter / Authors',
+        paragraphs: current.paragraphs,
+      });
       return;
     }
     sections.push(current);

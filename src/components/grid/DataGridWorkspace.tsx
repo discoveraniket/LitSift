@@ -2,7 +2,13 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { DataGridLaunchpad, ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
 import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
-import { resolveDoiMetadata, getWorkspacePaperSuggestions, BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
+import {
+  applyMetadataToRow,
+  BIBLIOGRAPHIC_FIELDS,
+  getWorkspacePaperSuggestions,
+  resolveDoiMetadata,
+} from '../../services/doiMetadataService';
+import { runBackfillPaperMetadata } from '../../services/quickExtractService';
 import { createWorkspaceFile, notifyWorkspaceFileChanged } from '../../services/fileSystemService';
 import { 
   exportToBibTeX, 
@@ -190,6 +196,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         case 'clear_table':
           handleDeleteGrid();
           break;
+        case 'backfill_metadata':
+          void runBackfillPaperMetadata({ workspaceDirHandle });
+          break;
       }
     };
     window.addEventListener('litsift-grid-action', handleActionEvent);
@@ -359,53 +368,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         const meta = await resolveDoiMetadata(value, workspaceDirHandle);
         if (meta) {
           setRows((prev) =>
-            prev.map((r) => {
-              if (r.id !== rowId) return r;
-              const updated = { ...r };
-
-              columns.forEach((c) => {
-                const lowerName = c.name.toLowerCase();
-                const lowerId = c.id.toLowerCase();
-
-                if ((lowerName.includes('title') || lowerId.includes('title')) && meta.title && !updated[c.id]) {
-                  updated[c.id] = meta.title;
-                }
-                if (
-                  (lowerName.includes('corresponding author') || lowerName === 'author' || lowerId.includes('author')) &&
-                  !lowerName.includes('email') &&
-                  !lowerName.includes('institution') &&
-                  !lowerName.includes('orcid') &&
-                  meta.correspondingAuthor &&
-                  !updated[c.id]
-                ) {
-                  updated[c.id] = meta.correspondingAuthor;
-                }
-                if ((lowerName.includes('email') || lowerId.includes('email')) && meta.authorEmail && !updated[c.id]) {
-                  updated[c.id] = meta.authorEmail;
-                }
-                if (
-                  (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution')) &&
-                  meta.authorInstitution &&
-                  !updated[c.id]
-                ) {
-                  updated[c.id] = meta.authorInstitution;
-                }
-                if ((lowerName.includes('orcid') || lowerId.includes('orcid')) && meta.authorOrcid && !updated[c.id]) {
-                  updated[c.id] = meta.authorOrcid;
-                }
-                if ((lowerName.includes('year') || lowerId.includes('year')) && meta.year && !updated[c.id]) {
-                  updated[c.id] = String(meta.year);
-                }
-                if ((lowerName.includes('journal') || lowerId.includes('journal')) && meta.journal && !updated[c.id]) {
-                  updated[c.id] = meta.journal;
-                }
-                if ((lowerName.includes('license') || lowerId.includes('license')) && meta.license && !updated[c.id]) {
-                  updated[c.id] = meta.license;
-                }
-              });
-
-              return updated;
-            })
+            prev.map((r) => (r.id === rowId ? applyMetadataToRow(r, columns, meta).updatedRow : r))
           );
         }
       }

@@ -33,7 +33,11 @@ import {
 import { resolveProviderForModel } from './loop/agentLoop';
 import { agentLogger } from './telemetry/logger';
 import type { ExtractionDocumentSource } from './adapters/documentIngestionAdapter';
-import { normalizeDoi } from '../services/doiMetadataService';
+import {
+  applyMetadataToRow,
+  normalizeDoi,
+  type ResolvedDoiMetadata,
+} from '../services/doiMetadataService';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
 import { buildStructuredExtractionPrompt } from '../prompts';
 
@@ -55,6 +59,7 @@ export interface ExtractionSubAgentResult {
   contract: ExtractionSchemaContract;
   rowKeyDescription: string;
   extractedDoi?: string;
+  extractedPaperMeta?: Record<string, string>;
   metrics?: PerformanceMetrics;
   errorSummary?: string;
 }
@@ -262,7 +267,26 @@ async function callLlmForJson(
 // JSON Parser (strips markdown fences if model adds them)
 // ---------------------------------------------------------------------------
 
-function parseJsonArray(raw: string): unknown {
+export interface ParsedExtractionPayload {
+  rows: unknown;
+  paperMeta: Record<string, string>;
+  paperMetaEvidence: Record<string, string>;
+}
+
+function normalizeStringRecord(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>)
+      .filter(([, v]) => v !== null && v !== undefined)
+      .map(([k, v]) => [k, String(v).trim()])
+  );
+}
+
+/**
+ * Parses either a bare JSON array `[...]` or a wrapper object
+ * `{ _paperMeta, _paperMetaEvidence, rows: [...] }`.
+ */
+export function parseExtractionPayload(raw: string): ParsedExtractionPayload {
   let cleaned = raw.trim();
 
   // Strip ```json ... ``` or ``` ... ``` fences
@@ -271,14 +295,39 @@ function parseJsonArray(raw: string): unknown {
     cleaned = fenceMatch[1].trim();
   }
 
-  // Find the first [ ... ] array in the response
-  const startIdx = cleaned.indexOf('[');
-  const endIdx = cleaned.lastIndexOf(']');
-  if (startIdx !== -1 && endIdx > startIdx) {
-    cleaned = cleaned.slice(startIdx, endIdx + 1);
+  const objStart = cleaned.indexOf('{');
+  const arrStart = cleaned.indexOf('[');
+
+  // Wrapper object form: `{ "_paperMeta": ..., "rows": [...] }`
+  if (objStart !== -1 && (arrStart === -1 || objStart < arrStart)) {
+    const objEnd = cleaned.lastIndexOf('}');
+    if (objEnd > objStart) {
+      const parsedObj = JSON.parse(cleaned.slice(objStart, objEnd + 1)) as unknown;
+      if (parsedObj && typeof parsedObj === 'object' && !Array.isArray(parsedObj)) {
+        const rec = parsedObj as Record<string, unknown>;
+        return {
+          rows: Array.isArray(rec.rows) ? rec.rows : parsedObj,
+          paperMeta: normalizeStringRecord(rec._paperMeta),
+          paperMetaEvidence: normalizeStringRecord(rec._paperMetaEvidence),
+        };
+      }
+      return { rows: parsedObj, paperMeta: {}, paperMetaEvidence: {} };
+    }
   }
 
-  return JSON.parse(cleaned);
+  // Bare array form: `[ ... ]`
+  if (arrStart !== -1) {
+    const arrEnd = cleaned.lastIndexOf(']');
+    if (arrEnd > arrStart) {
+      cleaned = cleaned.slice(arrStart, arrEnd + 1);
+    }
+  }
+
+  return {
+    rows: JSON.parse(cleaned),
+    paperMeta: {},
+    paperMetaEvidence: {},
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -289,7 +338,11 @@ function insertValidatedRows(
   rows: RawExtractedRow[],
   paperDoi: string,
   paperTitle: string,
-  paperFileBase?: string
+  paperFileBase?: string,
+  resolvedMetadata?: ResolvedDoiMetadata | null,
+  unresolvedMetadataColumns?: string[],
+  paperMeta: Record<string, string> = {},
+  paperMetaEvidence: Record<string, string> = {}
 ): { insertedCount: number; skippedCount: number; extractedDoi?: string } {
   const state = loadActiveGridState();
   const columns = [...state.columns];
@@ -342,6 +395,31 @@ function insertValidatedRows(
       row[doiCol.id] = canonicalDoi;
     }
 
+    // Fill programmatic metadata (Paper Title, Author, Email, Institution, ORCID, Journal, Year, etc.)
+    if (resolvedMetadata) {
+      applyMetadataToRow(row, columns, resolvedMetadata);
+    }
+
+    // Attach paper-level LLM fallback metadata (_paperMeta) for unresolved metadata columns
+    const metaLookup = new Map<string, { val: string; quote?: string }>();
+    for (const [k, v] of Object.entries(paperMeta)) {
+      const evKey = Object.keys(paperMetaEvidence).find((ek) => ek.trim().toLowerCase() === k.trim().toLowerCase());
+      metaLookup.set(k.trim().toLowerCase(), {
+        val: v,
+        quote: evKey ? paperMetaEvidence[evKey] : undefined,
+      });
+    }
+
+    if (unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0) {
+      for (const metaColName of unresolvedMetadataColumns) {
+        const col = columns.find((c) => c.name.trim().toLowerCase() === metaColName.trim().toLowerCase());
+        if (!col) continue;
+        if (String(row[col.id] ?? '').trim()) continue;
+        const matched = metaLookup.get(col.name.trim().toLowerCase());
+        row[col.id] = matched?.val?.trim() || 'Not reported';
+      }
+    }
+
     // Fill extracted data by matching column names
     for (const col of columns) {
       const value = extracted.data[col.name];
@@ -355,7 +433,7 @@ function insertValidatedRows(
       row[doiCol.id] = canonicalDoi;
     }
 
-    // Attach provenance anchor (_evidence → quote)
+    // Attach provenance anchor (_evidence and _paperMetaEvidence → quote)
     const baseAnchor: ProvenanceAnchor = {
       doi: canonicalDoi || undefined,
       fileBase: paperFileBase || undefined,
@@ -363,7 +441,8 @@ function insertValidatedRows(
 
     const rowProvenance: Record<string, ProvenanceAnchor> = {};
     for (const col of columns) {
-      if (!col.isMetadata && row[col.id]) {
+      if (!row[col.id]) continue;
+      if (!col.isMetadata) {
         const quote = extracted._evidence[col.name];
         rowProvenance[col.id] = {
           ...baseAnchor,
@@ -371,6 +450,17 @@ function insertValidatedRows(
           cellValue: String(row[col.id]),
           columnName: col.name,
         };
+      } else {
+        const metaMatched = metaLookup.get(col.name.trim().toLowerCase());
+        const cellText = String(row[col.id]).trim();
+        if (metaMatched?.quote && cellText.toLowerCase() !== 'not reported') {
+          rowProvenance[col.id] = {
+            ...baseAnchor,
+            quote: { exact: metaMatched.quote },
+            cellValue: cellText,
+            columnName: col.name,
+          };
+        }
       }
     }
     row._provenance = rowProvenance;
@@ -427,13 +517,24 @@ export async function runExtractionSubAgent(options: {
   paperTitle: string;
   paperFileBase?: string;
   contract: ExtractionSchemaContract;
+  resolvedMetadata?: ResolvedDoiMetadata | null;
+  unresolvedMetadataColumns?: string[];
+  frontMatterHint?: string;
   apiKey?: string;
   endpointUrl?: string;
   model?: string;
   signal?: AbortSignal;
   onThinking?: (delta: string) => void;
 }): Promise<ExtractionSubAgentResult> {
-  const { paperDoi, paperTitle, paperFileBase, contract } = options;
+  const {
+    paperDoi,
+    paperTitle,
+    paperFileBase,
+    contract,
+    resolvedMetadata,
+    unresolvedMetadataColumns,
+    frontMatterHint,
+  } = options;
 
   const docSource: ExtractionDocumentSource =
     options.documentSource || {
@@ -512,6 +613,8 @@ export async function runExtractionSubAgent(options: {
       contract,
       documentSource: docSource,
       paperDoi,
+      unresolvedMetadataColumns,
+      frontMatterHint,
       priorErrors: priorErrorsForPrompt,
     });
 
@@ -595,20 +698,25 @@ export async function runExtractionSubAgent(options: {
       continue;
     }
 
-    // Parse JSON
-    let parsed: unknown;
+    // Parse JSON (supports wrapper object { _paperMeta, rows } and bare array [...])
+    let parsedPayload: ParsedExtractionPayload;
     try {
-      parsed = parseJsonArray(rawContent);
+      parsedPayload = parseExtractionPayload(rawContent);
     } catch (parseErr: unknown) {
       const msg = `JSON syntax error: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`;
       agentLogger.warn('extractionSubAgent', msg);
-      priorErrors = [msg, 'The entire response must be a valid JSON array starting with [ and ending with ].'];
+      priorErrors = [
+        msg,
+        unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0
+          ? 'The entire response must be a valid JSON object containing "_paperMeta" and "rows".'
+          : 'The entire response must be a valid JSON array starting with [ and ending with ].',
+      ];
       retries++;
       continue;
     }
 
     // Validate
-    const { valid, errors } = validateExtractedRows(parsed, contract);
+    const { valid, errors } = validateExtractedRows(parsedPayload.rows, contract);
 
     if (errors.length > 0) {
       agentLogger.warn('extractionSubAgent', `Validation errors on attempt ${retries + 1}`, { errors });
@@ -622,7 +730,11 @@ export async function runExtractionSubAgent(options: {
       valid,
       paperDoi,
       paperTitle,
-      paperFileBase
+      paperFileBase,
+      resolvedMetadata,
+      unresolvedMetadataColumns,
+      parsedPayload.paperMeta,
+      parsedPayload.paperMetaEvidence
     );
 
     agentLogger.info('extractionSubAgent', 'Extraction complete', {
@@ -640,6 +752,7 @@ export async function runExtractionSubAgent(options: {
       contract,
       rowKeyDescription,
       extractedDoi,
+      extractedPaperMeta: parsedPayload.paperMeta,
       metrics: accumulatedMetrics,
     };
   }
@@ -654,5 +767,62 @@ export async function runExtractionSubAgent(options: {
     rowKeyDescription,
     metrics: accumulatedMetrics,
     errorSummary: `Extraction failed after ${MAX_RETRIES} retries. Last errors:\n${priorErrors.join('\n')}`,
+  };
+}
+
+/**
+ * Lightweight single-call LLM extraction for unresolved paper-level metadata
+ * (Corresponding Author, Author Email, Author Institution, Author ORCID, etc.)
+ * used when backfilling existing grid rows without re-extracting scientific data.
+ */
+export async function extractPaperMetaOnly(options: {
+  documentSource: ExtractionDocumentSource;
+  frontMatterHint?: string;
+  unresolvedMetadataColumns: string[];
+  apiKey?: string;
+  endpointUrl?: string;
+  model?: string;
+  signal?: AbortSignal;
+}): Promise<{ paperMeta: Record<string, string>; paperMetaEvidence: Record<string, string> }> {
+  if (options.unresolvedMetadataColumns.length === 0) {
+    return { paperMeta: {}, paperMetaEvidence: {} };
+  }
+
+  const excerpt =
+    options.frontMatterHint?.trim() ||
+    (options.documentSource.kind === 'text' ? options.documentSource.text.slice(0, 4500) : '');
+
+  const docPart =
+    options.documentSource.kind === 'pdf_base64'
+      ? '[The document PDF is attached. Inspect the first page / front matter, header, and correspondence footnotes.]'
+      : `Front Matter / Document Excerpt:\n${excerpt}`;
+
+  const prompt = `Extract only these paper-level bibliographic metadata columns: ${options.unresolvedMetadataColumns.join(' | ')}
+
+Rules:
+- Output ONLY a valid JSON object — no markdown fences or commentary.
+- Set any field not found in the paper to "Not reported".
+- For every populated field, include a supporting verbatim quote in "_paperMetaEvidence".
+
+Output format:
+{
+  "_paperMeta": { "<column name>": "<value or Not reported>" },
+  "_paperMetaEvidence": { "<column name>": "<verbatim quote>" }
+}
+
+${docPart}`;
+
+  const result = await callLlmForJson(prompt, {
+    pdfBase64: options.documentSource.kind === 'pdf_base64' ? options.documentSource.base64 : undefined,
+    apiKey: options.apiKey,
+    endpointUrl: options.endpointUrl,
+    model: options.model,
+    signal: options.signal,
+  });
+
+  const parsed = parseExtractionPayload(result.content);
+  return {
+    paperMeta: parsed.paperMeta,
+    paperMetaEvidence: parsed.paperMetaEvidence,
   };
 }
