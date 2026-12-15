@@ -20,6 +20,17 @@ export type ModelTier = 'frontier' | 'local';
 export type ModelProviderType = 'gemini' | 'openai-compatible';
 
 /**
+ * Concrete provider dialect selected by the user or inferred from endpoint/model.
+ */
+export type ProviderDialect =
+  | 'gemini'
+  | 'ollama'
+  | 'lmstudio'
+  | 'nvidia'
+  | 'openrouter'
+  | 'custom';
+
+/**
  * Strategy interface governing how the agent executes based on the active model tier.
  */
 export interface AgentPipelineStrategy {

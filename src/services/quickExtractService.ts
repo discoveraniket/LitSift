@@ -389,8 +389,9 @@ function getRowPaperIdentity(
  */
 export async function runBackfillPaperMetadata(params: {
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
+  paperContext?: ActivePaperInfo | null;
 }): Promise<{ success: boolean; updatedRows: number; error?: string }> {
-  const { workspaceDirHandle } = params;
+  const { workspaceDirHandle, paperContext } = params;
   if (!workspaceDirHandle) {
     return { success: false, updatedRows: 0, error: 'Open a workspace folder first.' };
   }
@@ -451,21 +452,45 @@ export async function runBackfillPaperMetadata(params: {
     const nextRows = gridState.rows.map((r) => ({ ...r }));
     const rowGroups = new Map<string, { info: ReturnType<typeof getRowPaperIdentity>; indices: number[] }>();
 
+    const targetBase = (paperContext?.fileBase || '').trim().toLowerCase();
+    const targetDoi = paperContext?.doi ? normalizeDoi(paperContext.doi).toLowerCase() : '';
+    const targetTitleKey = paperContext?.title ? normalizePaperKey(paperContext.title) : '';
+
     for (let i = 0; i < nextRows.length; i++) {
       const row = nextRows[i];
       const hasBlankMeta = metadataCols.some((c) => !String(row[c.id] ?? '').trim());
       if (!hasBlankMeta) continue;
       const info = getRowPaperIdentity(row, gridState.columns, allPapers);
       if (!info.doi && !info.fileBase && !info.title) continue;
+
+      if (paperContext) {
+        const matchesBase = Boolean(targetBase && info.fileBase.trim().toLowerCase() === targetBase);
+        const matchesDoi = Boolean(targetDoi && info.doi && normalizeDoi(info.doi).toLowerCase() === targetDoi);
+        const matchesTitle = Boolean(targetTitleKey && info.title && normalizePaperKey(info.title) === targetTitleKey);
+        if (!matchesBase && !matchesDoi && !matchesTitle) continue;
+      }
+
       const existingGroup = rowGroups.get(info.groupKey);
       if (existingGroup) existingGroup.indices.push(i);
       else rowGroups.set(info.groupKey, { info, indices: [i] });
     }
 
     let updatedRowCount = 0;
+    const totalGroups = rowGroups.size;
+    let processedGroups = 0;
 
     for (const { info, indices } of rowGroups.values()) {
       if (runId !== activeRunId || controller.signal.aborted) break;
+
+      processedGroups++;
+      const rawLabel = info.title || info.fileBase || info.doi || 'paper';
+      const shortLabel = rawLabel.length > 44 ? `${rawLabel.slice(0, 41)}...` : rawLabel;
+      const progressPrefix = totalGroups > 1 ? `(${processedGroups}/${totalGroups}) ` : '';
+      updateExtractState({ extractingLabel: `${progressPrefix}${shortLabel}` });
+      setStatusBarMessage(`Backfilling metadata ${progressPrefix}: ${shortLabel}`, {
+        kind: 'loading',
+        duration: 0,
+      });
 
       const frontMatter = info.fileBase
         ? await loadPaperFrontMatterSnippet({

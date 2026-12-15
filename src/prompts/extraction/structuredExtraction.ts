@@ -84,7 +84,7 @@ ${docContext}`;
 
   return `You are a structured data extraction engine.
 
-Extract rows from the document that match the schema. Output ONLY a valid JSON array — no markdown fences, no commentary, no explanation.
+Extract rows from the document that match the schema. Output ONLY a valid JSON object — no markdown fences, no commentary, no explanation.
 ${errorBlock}
 Schema:
 - Columns (in order): ${allColsStr}
@@ -93,13 +93,15 @@ ${doiInstruction}- Only extract rows for entities that have actual reported or m
 - Values not found, not tested, or not specified in the document must be explicitly set to "Not reported" (or a brief concise reason such as "Not tested" or "Not specified"). Never leave cells as empty strings "". Never omit a column key.
 - _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not reported", "Not tested", or "Not specified" do not need evidence quotes. Do not paraphrase or invent quotes.
 
-Output format — a JSON array, one object per unique ${rowKeyStr} combination with actual data:
-[
-  {
-    ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n    ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },
-    "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
-  }
-]
+Output format — a single JSON object containing "rows" (one object per unique ${rowKeyStr} combination with actual data):
+{
+  "rows": [
+    {
+      ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },
+      "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
+    }
+  ]
+}
 
 ${docContext}`;
 }

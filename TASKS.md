@@ -1,12 +1,11 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Check-Once Bibliographic Metadata & Dynamic LLM Fallback
+## Current Phase: Provider Dialect & Capability Registry
 
-- [x] Task 1: Persist `isOpenAccess`, `hasOnlineJson`, `onlineCheckStatus`, `onlineCheckedAt`, `checkedDoi`, and `bibliographicMetadata` in `litsift.json` (`fileSystemService.ts`, `openAccessService.ts`).
-- [x] Task 2: Add check-once resolver `resolvePaperMetadataWithCache` (DOI / PMID / title lookup, caching hits and misses), shared `applyMetadataToRow`, and `getUnresolvedMetadataColumns` (`doiMetadataService.ts`, `csvGridParser.ts`).
-- [x] Task 3: Preserve front-matter author blocks in `.llm.txt` and extract unresolved metadata via single-object `_paperMeta` + `_paperMetaEvidence` fallback (`pdfLlmContextFormatter.ts`, `documentIngestionAdapter.ts`, `structuredExtraction.ts`, `extractionSubAgent.ts`, `gridTools.ts`).
-- [x] Task 4: Reuse `applyMetadataToRow` across `BottomPanelDataGrid.tsx` and `DataGridWorkspace.tsx`, and add `Backfill Missing Metadata` to `BottomPanel.tsx` `···` menu.
-- [x] Task 5: Verify build and runtime unit checks (`npm run build` + verification script).
+- [x] Task 1: Add `ProviderDialect` (`types/agent.ts`, `types/chat.ts`) and create `src/services/providerCapabilities.ts` (`PROVIDER_CAPABILITIES`, `resolveProviderDialect`, `applyThinkingEffortToOpenAiPayload`, `resolveStructuredOutputPayload`, downgrade cache).
+- [x] Task 2: Persist `providerDialect` in `modelConfigService.ts` and `UnifiedModelSettings.tsx`.
+- [x] Task 3: Refactor `openAiCompatibleService.ts` and `extractionSubAgent.ts` to use capability registry + thinking-compatible `json_schema` for LM Studio + cached 400/empty-content downgrade.
+- [x] Task 4: Verify `npm run build` and run unit tests (`providerCapabilities`, LM Studio `json_schema`, cached downgrade).
 
 ## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
 

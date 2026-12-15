@@ -1,4 +1,5 @@
 import { parsePaperMarkdown, getPaperFileBase } from '../utils/paperReaderUtils';
+import { normalizeScientificTextForLlm } from '../utils/latexNormalization';
 import type { ManifestPaperEntry } from './fileSystemService';
 import type { PyMuPdfPage } from './pdfHelperClient';
 
@@ -133,7 +134,7 @@ export function generatePdfLlmContextFromSections(
   if (metadata.journal) lines.push(`  <journal>${escapeXml(metadata.journal)}</journal>`);
   if (metadata.year) lines.push(`  <year>${metadata.year}</year>`);
   const abstract = getAbstract(parsed.bodyMarkdown);
-  if (abstract) lines.push(`  <abstract>${escapeXml(abstract)}</abstract>`);
+  if (abstract) lines.push(`  <abstract>${escapeXml(normalizeScientificTextForLlm(abstract))}</abstract>`);
 
   lines.push('  <body_sections>');
   for (const section of sections) {
@@ -142,7 +143,9 @@ export function generatePdfLlmContextFromSections(
     if (metadata.title && cleanTitle.toLocaleLowerCase() === metadata.title.trim().toLocaleLowerCase()) continue;
     lines.push(`    <section name="${escapeAttr(cleanTitle)}" type="${classifySection(cleanTitle)}">`);
     for (const paragraph of section.paragraphs) {
-      lines.push(`      <p page="${paragraph.pageNumber}">${escapeXml(paragraph.text)}</p>`);
+      lines.push(
+        `      <p page="${paragraph.pageNumber}">${escapeXml(normalizeScientificTextForLlm(paragraph.text))}</p>`
+      );
     }
     lines.push('    </section>');
   }

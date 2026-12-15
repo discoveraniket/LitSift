@@ -4,7 +4,7 @@
  */
 
 import { AIModelOption, SavedModelPreset, QUICK_MODELS, ThinkingEffort } from '../types/chat';
-import { ModelProviderType, ModelTier } from '../types/agent';
+import { ModelProviderType, ModelTier, ProviderDialect } from '../types/agent';
 
 export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
 
@@ -155,6 +155,7 @@ export interface DedicatedExtractionConfig {
   enabled: boolean;
   modelId: string;
   provider: ModelProviderType;
+  providerDialect?: ProviderDialect;
   endpointUrl?: string;
   apiKey?: string;
 }
@@ -169,6 +170,9 @@ export function getDedicatedExtractionModelConfig(): DedicatedExtractionConfig {
     const provider =
       (localStorage.getItem(DEDICATED_EXTRACTION_PROVIDER_KEY)?.trim() as ModelProviderType) ||
       'gemini';
+    const providerDialect =
+      (localStorage.getItem('litsift_dedicated_extraction_dialect_v1')?.trim() as ProviderDialect) ||
+      undefined;
     const endpointUrl =
       localStorage.getItem(DEDICATED_EXTRACTION_ENDPOINT_KEY)?.trim() || undefined;
     const apiKey =
@@ -178,6 +182,7 @@ export function getDedicatedExtractionModelConfig(): DedicatedExtractionConfig {
       enabled,
       modelId,
       provider,
+      providerDialect,
       endpointUrl,
       apiKey,
     };
@@ -200,6 +205,9 @@ export function setDedicatedExtractionModelConfig(config: Partial<DedicatedExtra
     }
     if (config.provider !== undefined) {
       localStorage.setItem(DEDICATED_EXTRACTION_PROVIDER_KEY, config.provider);
+    }
+    if (config.providerDialect !== undefined) {
+      localStorage.setItem('litsift_dedicated_extraction_dialect_v1', config.providerDialect);
     }
     if (config.endpointUrl !== undefined) {
       localStorage.setItem(DEDICATED_EXTRACTION_ENDPOINT_KEY, config.endpointUrl.trim());
@@ -257,6 +265,7 @@ export function saveModelPreset(preset: {
   name: string;
   modelId: string;
   provider: ModelProviderType;
+  providerDialect?: ProviderDialect;
   tier: ModelTier;
   endpointUrl?: string;
   apiKey?: string;
@@ -269,6 +278,7 @@ export function saveModelPreset(preset: {
     name: preset.name.trim() || preset.modelId.trim(),
     modelId: preset.modelId.trim(),
     provider: preset.provider,
+    providerDialect: preset.providerDialect,
     tier: preset.tier,
     endpointUrl: preset.provider === 'openai-compatible' ? preset.endpointUrl?.trim() || getLocalEndpointUrl() : undefined,
     apiKey: preset.apiKey?.trim(),
@@ -329,6 +339,7 @@ export function getAllAvailableModels(): AIModelOption[] {
     name: preset.name,
     tier: preset.tier,
     provider: preset.provider,
+    providerDialect: preset.providerDialect,
     endpointUrl: preset.endpointUrl,
     description: preset.description,
     lastUsedAt: timestamps[preset.modelId] || preset.lastUsedAt || preset.createdAt,

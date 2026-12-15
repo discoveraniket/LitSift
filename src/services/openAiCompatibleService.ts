@@ -5,8 +5,15 @@
  */
 
 import { ChatMessage, PerformanceMetrics, SavedModelPreset, ThinkingEffort } from '../types/chat';
-import { ToolDefinition } from '../types/agent';
+import { ProviderDialect, ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
+import {
+  applyThinkingEffortToOpenAiPayload,
+  recordStructuredOutputDowngrade,
+  resolveProviderDialect,
+  resolveStructuredOutputPayload,
+  type OpenAiResponseFormatPayload,
+} from './providerCapabilities';
 import {
   DEFAULT_LOCAL_ENDPOINT,
   LOCAL_ENDPOINT_STORAGE_KEY,
@@ -199,6 +206,7 @@ export interface SendOpenAiMessageOptions {
   signal?: AbortSignal;
   temperature?: number;
   thinkingEffort?: ThinkingEffort;
+  responseFormat?: { type: 'json_object' };
   onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
 }
 
@@ -209,9 +217,11 @@ export interface SendOpenAiWithToolsOptions {
   apiKey?: string;
   endpointUrl?: string;
   model?: string;
+  providerDialect?: ProviderDialect;
   signal?: AbortSignal;
   temperature?: number;
   thinkingEffort?: ThinkingEffort;
+  responseFormat?: OpenAiResponseFormatPayload;
   onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
 }
 
@@ -331,23 +341,12 @@ export async function sendChatMessageToOpenAiCompatible(
   };
 
   const effort = options.thinkingEffort || getStoredThinkingEffort();
-  const isNvidia = url.includes('api.nvidia.com') || url.includes('/api/nvidia');
-  const isNemotron = (options.model || '').toLowerCase().includes('nemotron');
-
-  if (isNvidia || isNemotron) {
-    if (effort === 'off') {
-      payload.chat_template_kwargs = { enable_thinking: false };
-    } else {
-      const budgetMap: Record<string, number> = { low: 1024, med: 2048, high: 8192 };
-      payload.chat_template_kwargs = { enable_thinking: true };
-      payload.reasoning_budget = budgetMap[effort] || 2048;
-    }
-  } else if (effort !== 'off') {
-    const effortMap: Record<string, string> = { low: 'low', med: 'medium', high: 'high' };
-    if (effortMap[effort]) {
-      payload.reasoning_effort = effortMap[effort];
-    }
-  }
+  const chatDialect = resolveProviderDialect({
+    modelId: options.model,
+    endpointUrl: url,
+    knownModels: getAllAvailableModels(),
+  });
+  applyThinkingEffortToOpenAiPayload(payload, chatDialect, options.model || 'llama3.2', effort);
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -591,45 +590,35 @@ export async function sendOpenAiCompatibleWithTools(
     requestPayload.tool_choice = 'auto';
   }
 
-  // Model Thinking Effort Regulation (NVIDIA NIM, Nemotron, OpenAI o-series)
+  // Capability-driven Thinking & Structured Output Resolution
   const effort = options.thinkingEffort || getStoredThinkingEffort();
-  const isNvidia = url.includes('api.nvidia.com') || url.includes('/api/nvidia');
-  const isNemotron = model.toLowerCase().includes('nemotron');
+  const dialect = resolveProviderDialect({
+    providerDialect: options.providerDialect,
+    modelId: model,
+    endpointUrl: url,
+    knownModels: getAllAvailableModels(),
+  });
+  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, model, effort);
 
-  if (isNvidia || isNemotron) {
-    if (effort === 'off') {
-      requestPayload.chat_template_kwargs = {
-        enable_thinking: false,
-      };
-    } else {
-      const budgetMap: Record<string, number> = {
-        low: 1024,
-        med: 2048,
-        high: 8192,
-      };
-      requestPayload.chat_template_kwargs = {
-        enable_thinking: true,
-      };
-      requestPayload.reasoning_budget = budgetMap[effort] || 2048;
-    }
-  } else {
-    // OpenAI standard reasoning_effort (e.g. o1, o3-mini) or OpenRouter thinking
-    if (effort !== 'off') {
-      const effortMap: Record<string, string> = {
-        low: 'low',
-        med: 'medium',
-        high: 'high',
-      };
-      if (effortMap[effort]) {
-        requestPayload.reasoning_effort = effortMap[effort];
-      }
-    }
+  const resolvedResponseFormat =
+    !toolsPayload || toolsPayload.length === 0
+      ? resolveStructuredOutputPayload({
+          dialect,
+          endpointUrl: url,
+          model,
+          effort,
+          requestedFormat: options.responseFormat,
+        })
+      : undefined;
+  if (resolvedResponseFormat) {
+    requestPayload.response_format = resolvedResponseFormat;
   }
 
   agentLogger.api('openAiCompatibleService', `Sending request to OpenAI-compatible endpoint (${url}, model: ${model})`, {
     messageCount: messagesPayload.length,
     toolsProvided: options.tools?.map((t) => t.name),
     thinkingEffort: effort,
+    dialect,
   });
 
   const headers: Record<string, string> = {
@@ -646,22 +635,43 @@ export async function sendOpenAiCompatibleWithTools(
   const startTime = performance.now();
   let ttftMs: number | undefined;
   const targetUrl = resolveProxyUrl(url);
-  let response: Response;
-  try {
-    response = await fetch(targetUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(requestPayload),
-      signal: options.signal,
-    });
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      agentLogger.warn('openAiCompatibleService', 'Request aborted by user');
-      throw err;
+
+  const postCompletions = async (bodyPayload: Record<string, unknown>): Promise<Response> => {
+    try {
+      return await fetch(targetUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(bodyPayload),
+        signal: options.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        agentLogger.warn('openAiCompatibleService', 'Request aborted by user');
+        throw err;
+      }
+      const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
+      agentLogger.error('openAiCompatibleService', errMsg);
+      throw new Error(errMsg);
     }
-    const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
-    agentLogger.error('openAiCompatibleService', errMsg);
-    throw new Error(errMsg);
+  };
+
+  let response = await postCompletions(requestPayload);
+
+  if (!response.ok && (response.status === 400 || response.status === 422) && requestPayload.response_format) {
+    let rejectDetail = '';
+    try {
+      const errJson = await response.json();
+      rejectDetail = errJson.error?.message || errJson.message || response.statusText;
+    } catch {
+      rejectDetail = response.statusText;
+    }
+    agentLogger.warn(
+      'openAiCompatibleService',
+      `Endpoint rejected response_format (${response.status}: ${rejectDetail}); caching downgrade and retrying without response_format`
+    );
+    recordStructuredOutputDowngrade(url, model);
+    delete requestPayload.response_format;
+    response = await postCompletions(requestPayload);
   }
 
   if (!response.ok) {
@@ -861,6 +871,23 @@ export async function sendOpenAiCompatibleWithTools(
   }
 
   const parsedFinal = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
+
+  // If a reasoning endpoint returned empty content under structured response_format (e.g. grammar suppressed output),
+  // cache the downgrade and retry once without response_format.
+  if (
+    requestPayload.response_format &&
+    !parsedFinal.content.trim() &&
+    parsedToolCalls.length === 0 &&
+    finishReason !== 'length' &&
+    !options.signal?.aborted
+  ) {
+    agentLogger.warn(
+      'openAiCompatibleService',
+      'Endpoint returned empty content with response_format; caching downgrade and retrying without response_format'
+    );
+    recordStructuredOutputDowngrade(url, model);
+    return sendOpenAiCompatibleWithTools({ ...options, responseFormat: undefined });
+  }
   const finalOutputTokens = apiOutputTokens ?? (tokenCount + Math.round(accumulatedThinking.length / 4));
   const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
   const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;

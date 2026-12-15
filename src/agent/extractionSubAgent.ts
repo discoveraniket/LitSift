@@ -235,6 +235,7 @@ async function callLlmForJson(
       model: options.model,
       signal: options.signal,
       maxOutputTokens: 8192,
+      responseMimeType: 'application/json',
       onChunk: handleChunk,
     });
     return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
@@ -257,6 +258,7 @@ async function callLlmForJson(
       endpointUrl: effectiveEndpointUrl,
       model: options.model,
       signal: options.signal,
+      responseFormat: { type: 'json_object' },
       onChunk: handleChunk,
     });
     return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
@@ -283,8 +285,67 @@ function normalizeStringRecord(raw: unknown): Record<string, string> {
 }
 
 /**
- * Parses either a bare JSON array `[...]` or a wrapper object
- * `{ _paperMeta, _paperMetaEvidence, rows: [...] }`.
+ * Last-resort repair for malformed JSON emitted by local/quantized models:
+ * escapes invalid backslash escapes inside strings, escapes literal newlines
+ * inside strings, and removes trailing commas before '}' or ']'.
+ */
+export function repairMalformedJson(raw: string): string {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === '\\') {
+      const next = raw[i + 1];
+      if (next === undefined) {
+        out += '\\\\';
+        continue;
+      }
+      const isSimpleEscape =
+        next === '"' ||
+        next === '\\' ||
+        next === '/' ||
+        next === 'b' ||
+        next === 'f' ||
+        next === 'n' ||
+        next === 'r' ||
+        next === 't';
+      const isValidUnicode =
+        next === 'u' && /^[0-9a-fA-F]{4}$/.test(raw.slice(i + 2, i + 6));
+      if (isSimpleEscape || isValidUnicode) {
+        out += ch + next;
+        i++;
+      } else {
+        out += '\\\\';
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+    } else if (ch === '\n' || ch === '\r') {
+      out += ch === '\n' ? '\\n' : '\\r';
+      continue;
+    }
+    out += ch;
+  }
+  return out.replace(/,(\s*[}\]])/g, '$1');
+}
+
+function parseJsonWithRepairFallback(snippet: string): unknown {
+  try {
+    return JSON.parse(snippet);
+  } catch {
+    return JSON.parse(repairMalformedJson(snippet));
+  }
+}
+
+/**
+ * Parses either a wrapper object `{ _paperMeta, _paperMetaEvidence, rows: [...] }`
+ * or a legacy bare JSON array `[...]`, falling back to defensive JSON repair on syntax errors.
  */
 export function parseExtractionPayload(raw: string): ParsedExtractionPayload {
   let cleaned = raw.trim();
@@ -298,11 +359,11 @@ export function parseExtractionPayload(raw: string): ParsedExtractionPayload {
   const objStart = cleaned.indexOf('{');
   const arrStart = cleaned.indexOf('[');
 
-  // Wrapper object form: `{ "_paperMeta": ..., "rows": [...] }`
+  // Wrapper object form: `{ "rows": [...] }` or `{ "_paperMeta": ..., "rows": [...] }`
   if (objStart !== -1 && (arrStart === -1 || objStart < arrStart)) {
     const objEnd = cleaned.lastIndexOf('}');
     if (objEnd > objStart) {
-      const parsedObj = JSON.parse(cleaned.slice(objStart, objEnd + 1)) as unknown;
+      const parsedObj = parseJsonWithRepairFallback(cleaned.slice(objStart, objEnd + 1));
       if (parsedObj && typeof parsedObj === 'object' && !Array.isArray(parsedObj)) {
         const rec = parsedObj as Record<string, unknown>;
         return {
@@ -324,7 +385,7 @@ export function parseExtractionPayload(raw: string): ParsedExtractionPayload {
   }
 
   return {
-    rows: JSON.parse(cleaned),
+    rows: parseJsonWithRepairFallback(cleaned),
     paperMeta: {},
     paperMetaEvidence: {},
   };
@@ -709,7 +770,7 @@ export async function runExtractionSubAgent(options: {
         msg,
         unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0
           ? 'The entire response must be a valid JSON object containing "_paperMeta" and "rows".'
-          : 'The entire response must be a valid JSON array starting with [ and ending with ].',
+          : 'The entire response must be a valid JSON object containing "rows".',
       ];
       retries++;
       continue;
@@ -788,14 +849,20 @@ export async function extractPaperMetaOnly(options: {
     return { paperMeta: {}, paperMetaEvidence: {} };
   }
 
-  const excerpt =
-    options.frontMatterHint?.trim() ||
-    (options.documentSource.kind === 'text' ? options.documentSource.text.slice(0, 4500) : '');
+  let excerpt = options.frontMatterHint?.trim() || '';
+  if (!excerpt && options.documentSource.kind === 'text') {
+    const raw = options.documentSource.text;
+    if (raw.length > 5500) {
+      excerpt = `${raw.slice(0, 4000).trim()}\n\n[...]\n\n${raw.slice(-1500).trim()}`;
+    } else {
+      excerpt = raw;
+    }
+  }
 
   const docPart =
     options.documentSource.kind === 'pdf_base64'
-      ? '[The document PDF is attached. Inspect the first page / front matter, header, and correspondence footnotes.]'
-      : `Front Matter / Document Excerpt:\n${excerpt}`;
+      ? '[The document PDF is attached. Inspect the front matter, correspondence footnotes, and end-of-article author notes.]'
+      : `Front Matter & Author Notes Excerpt:\n${excerpt}`;
 
   const prompt = `Extract only these paper-level bibliographic metadata columns: ${options.unresolvedMetadataColumns.join(' | ')}
 

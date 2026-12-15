@@ -10,6 +10,7 @@
 
 import type { ManifestPaperEntry } from '../../services/fileSystemService';
 import { normalizePaperKey } from '../../utils/paperReaderUtils';
+import { normalizeScientificTextForLlm } from '../../utils/latexNormalization';
 
 export type ExtractionDocumentSource =
   | {
@@ -108,8 +109,20 @@ async function readRelativeFile(
 }
 
 /**
+ * Extracts up to ~1,500 chars right before References/Bibliography (or the end of text)
+ * so author/correspondence/ORCID blocks at the end of an article are also captured.
+ */
+function extractPreReferencesTailSnippet(raw: string, headEndIndex: number): string {
+  const refMatch = /^\s*#{1,6}\s+(?:references|bibliography|literature cited|works cited)\b/im.exec(raw);
+  const tailEnd = refMatch && refMatch.index > headEndIndex ? refMatch.index : raw.length;
+  const tailStart = Math.max(headEndIndex, tailEnd - 1500);
+  if (tailEnd - tailStart < 80) return '';
+  return raw.slice(tailStart, tailEnd).trim();
+}
+
+/**
  * Loads a compact leading front-matter excerpt (before Abstract/Introduction or page 1)
- * for lightweight DOI sniffing and unresolved author/correspondence extraction.
+ * plus a ~1,500-char pre-References tail excerpt for DOI sniffing and author metadata extraction.
  */
 export async function loadPaperFrontMatterSnippet(options: {
   handle: FileSystemDirectoryHandle;
@@ -133,8 +146,14 @@ export async function loadPaperFrontMatterSnippet(options: {
       if (!raw.trim()) continue;
       // Strip YAML frontmatter delimiter block if huge, keeping first ~3500 chars
       const bodyStart = raw.startsWith('---') ? raw.indexOf('\n---', 3) : -1;
-      const sliced = bodyStart !== -1 ? raw.slice(0, bodyStart + 4) + '\n' + raw.slice(bodyStart + 4, bodyStart + 3500) : raw.slice(0, 3500);
-      return sliced.trim();
+      const headEnd = bodyStart !== -1 ? bodyStart + 3500 : 3500;
+      const head =
+        bodyStart !== -1
+          ? raw.slice(0, bodyStart + 4) + '\n' + raw.slice(bodyStart + 4, headEnd)
+          : raw.slice(0, headEnd);
+      const tail = extractPreReferencesTailSnippet(raw, headEnd);
+      const combined = tail ? `${head.trim()}\n\n[...]\n\n${tail}` : head.trim();
+      return normalizeScientificTextForLlm(combined);
     } catch {
       // Continue trying fallback candidates
     }
@@ -155,7 +174,7 @@ export async function loadPaperFrontMatterSnippet(options: {
           .join('\n\n')
           .slice(0, 3500)
           .trim();
-        if (firstPage) return firstPage;
+        if (firstPage) return normalizeScientificTextForLlm(firstPage);
       } catch {
         // Ignore malformed mineru json
       }
@@ -196,7 +215,7 @@ export async function resolvePaperDocumentSource(
             success: true,
             source: {
               kind: 'text',
-              text,
+              text: normalizeScientificTextForLlm(text),
               sourceDescription: path,
             },
           };

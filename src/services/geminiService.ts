@@ -70,6 +70,7 @@ export interface SendGeminiWithToolsOptions {
   signal?: AbortSignal;
   thinkingEffort?: ThinkingEffort;
   maxOutputTokens?: number;
+  responseMimeType?: 'application/json' | 'text/plain';
   activeCanvas?: any;
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
@@ -369,6 +370,10 @@ export async function sendGeminiWithTools(
     temperature: 0.6,
     maxOutputTokens: options.maxOutputTokens || 8192,
   };
+
+  if (options.responseMimeType && (!toolsPayload || toolsPayload.length === 0)) {
+    generationConfig.responseMimeType = options.responseMimeType;
+  }
 
   // Configure thinking budget for reasoning Gemini models
   if (effort === 'off') {

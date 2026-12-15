@@ -43,13 +43,23 @@ import {
   AvailableFormats, 
   PaperMetadata,
   getPaperFileBase,
+  normalizePaperKey,
 } from '../../utils/paperReaderUtils';
 import { 
   loadPreferredReaderFormat, 
   savePreferredReaderFormat 
 } from '../../utils/sessionManager';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
-import { deletePaperWithCascade } from '../../services/fileSystemService';
+import {
+  deletePaperWithCascade,
+  readOrCreateWorkspaceManifest,
+  WORKSPACE_FILE_CHANGED_EVENT,
+  type ManifestPaperEntry,
+  type WorkspaceFileChangeDetail,
+} from '../../services/fileSystemService';
+import { resolvePaperMetadataWithCache } from '../../services/doiMetadataService';
+import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
+import { setStatusBarMessage } from './StatusBar';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import { loadActiveGridState, saveActiveGridState, subscribeToGridState, GridColumn } from '../../services/gridStateService';
@@ -125,6 +135,88 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     () => loadActiveGridState().columnVisibility || {}
   );
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
+  const [activePaperManifest, setActivePaperManifest] = useState<ManifestPaperEntry | null>(null);
+  const [isRefetchingPmc, setIsRefetchingPmc] = useState(false);
+
+  const activeFileBase = activeTab ? getPaperFileBase(activeTab.path || activeTab.title) : '';
+
+  const loadActivePaperManifestEntry = useCallback(async () => {
+    if (!workspaceDirHandle || !isPaperDoc || !activeFileBase) {
+      setActivePaperManifest(null);
+      return;
+    }
+    try {
+      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      const targetKey = normalizePaperKey(activeFileBase);
+      const entry = Object.values(manifest.papers || {}).find(
+        (p) =>
+          normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
+          (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey)
+      );
+      setActivePaperManifest(entry || null);
+    } catch {
+      setActivePaperManifest(null);
+    }
+  }, [workspaceDirHandle, isPaperDoc, activeFileBase]);
+
+  useEffect(() => {
+    void loadActivePaperManifestEntry();
+  }, [loadActivePaperManifestEntry]);
+
+  useEffect(() => {
+    const handleManifestChanged = (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (detail?.source === 'manifest' || detail?.path === 'litsift.json') {
+        void loadActivePaperManifestEntry();
+      }
+    };
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleManifestChanged);
+    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleManifestChanged);
+  }, [loadActivePaperManifestEntry]);
+
+  const handleRefetchPmcStatus = useCallback(async () => {
+    if (!workspaceDirHandle || !activeTab || !activeFileBase || isRefetchingPmc) return;
+    setIsRefetchingPmc(true);
+    const activeInfo = paperInfoMap[activeTab.id];
+    setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, { kind: 'loading', duration: 0 });
+    try {
+      const frontMatterText = await loadPaperFrontMatterSnippet({
+        handle: workspaceDirHandle,
+        paperBase: activeFileBase,
+        resolvedPaper: activePaperManifest,
+      });
+      const result = await resolvePaperMetadataWithCache({
+        workspaceDirHandle,
+        paperEntry: activePaperManifest || undefined,
+        doi: activeInfo?.metadata?.doi || activePaperManifest?.doi,
+        title: activeInfo?.metadata?.title || activePaperManifest?.title,
+        fileBase: activeFileBase,
+        frontMatterText,
+        forceRefresh: true,
+      });
+      if (result.paperEntry) {
+        setActivePaperManifest({ ...result.paperEntry });
+      } else {
+        await loadActivePaperManifestEntry();
+      }
+      const label =
+        result.isOpenAccess === true
+          ? 'Europe PMC: Open Access'
+          : result.status === 'resolved' || result.status === 'partial'
+          ? 'Europe PMC: Closed Access'
+          : result.status === 'not_found'
+          ? 'Europe PMC: Not Found'
+          : 'Europe PMC: No DOI/PMID found';
+      setStatusBarMessage(label, {
+        kind: result.status === 'not_found' || result.status === 'no_identifier' ? 'info' : 'success',
+        duration: 3500,
+      });
+    } catch {
+      setStatusBarMessage('Europe PMC check failed', { kind: 'error', duration: 4000 });
+    } finally {
+      setIsRefetchingPmc(false);
+    }
+  }, [workspaceDirHandle, activeTab, activeFileBase, isRefetchingPmc, paperInfoMap, activePaperManifest, loadActivePaperManifestEntry]);
 
   useEffect(() => {
     const initialState = loadActiveGridState();
@@ -504,6 +596,50 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
         {/* Tab actions on right */}
         <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative" ref={moreMenuRef}>
+          {isPaperDoc && activeTab && workspaceDirHandle && (() => {
+            const checkStatus = activePaperManifest?.onlineCheckStatus;
+            const isOa = activePaperManifest?.isOpenAccess;
+            const checkedAt = activePaperManifest?.onlineCheckedAt
+              ? new Date(activePaperManifest.onlineCheckedAt).toLocaleString()
+              : null;
+
+            let badgeLabel = 'PMC: Unchecked';
+            let dotColor = 'bg-[#666666]';
+
+            if (isOa === true) {
+              badgeLabel = 'PMC: OA';
+              dotColor = 'bg-emerald-400';
+            } else if (checkStatus === 'resolved' || checkStatus === 'partial') {
+              badgeLabel = 'PMC: Closed';
+              dotColor = 'bg-amber-400/80';
+            } else if (checkStatus === 'not_found') {
+              badgeLabel = 'PMC: Not Found';
+            } else if (checkStatus === 'no_identifier') {
+              badgeLabel = 'PMC: No ID';
+            }
+
+            const tooltip = isRefetchingPmc
+              ? 'Checking Europe PMC...'
+              : `${badgeLabel}${checkedAt ? ` · Checked ${checkedAt}` : ''} — Click to refetch from Europe PMC`;
+
+            return (
+              <button
+                type="button"
+                onClick={() => void handleRefetchPmcStatus()}
+                disabled={isRefetchingPmc}
+                title={tooltip}
+                className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
+              >
+                {isRefetchingPmc ? (
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                ) : (
+                  <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                )}
+                <span>{isRefetchingPmc ? 'Checking...' : badgeLabel}</span>
+              </button>
+            );
+          })()}
+
           {isPaperDoc && activeTab && (
             <button
               type="button"

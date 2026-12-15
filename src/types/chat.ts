@@ -91,13 +91,14 @@ export interface ChatSession {
   messages?: ChatMessage[];
 }
 
-import type { ModelTier, ModelProviderType } from './agent';
+import type { ModelTier, ModelProviderType, ProviderDialect } from './agent';
 
 export interface AIModelOption {
   id: string;
   name: string;
   tier: ModelTier;
   provider: ModelProviderType;
+  providerDialect?: ProviderDialect;
   description?: string;
   isDefault?: boolean;
   contextWindow?: number;
@@ -111,6 +112,7 @@ export interface SavedModelPreset {
   name: string;
   modelId: string;
   provider: ModelProviderType;
+  providerDialect?: ProviderDialect;
   tier: ModelTier;
   endpointUrl?: string;
   apiKey?: string;

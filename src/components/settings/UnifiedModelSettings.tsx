@@ -22,10 +22,12 @@ import {
   MODEL_CONFIG_CHANGE_EVENT,
   SAVED_MODELS_CHANGE_EVENT,
 } from '../../services/modelConfigService';
+import type { ProviderDialect } from '../../types/agent';
 interface SavedModel {
   id: string;
   name: string;
   provider: 'gemini' | 'openai-compatible';
+  providerDialect?: ProviderDialect;
   endpointUrl?: string;
 }
 
@@ -41,7 +43,7 @@ interface UnifiedModelSettingsProps {
   onFeedback: (msg: string) => void;
 }
 
-type ProviderKey = 'gemini' | 'ollama' | 'lmstudio' | 'nvidia' | 'openrouter' | 'custom';
+type ProviderKey = ProviderDialect;
 
 // Env var name mapping per provider
 const ENV_API_KEY_NAMES: Record<ProviderKey, string> = {
@@ -234,6 +236,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         modelId: finalModelId,
         name: finalName,
         provider: isGemini ? 'gemini' : 'openai-compatible',
+        providerDialect: providerKey,
         tier: isGemini ? 'frontier' : 'local',
         endpointUrl: isGemini ? undefined : endpointUrl.trim(),
       });
@@ -262,6 +265,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         modelId: finalModelId,
         name: finalName,
         provider: isGemini ? 'gemini' : 'openai-compatible',
+        providerDialect: providerKey,
         tier: isGemini ? 'frontier' : 'local',
         endpointUrl: isGemini ? undefined : endpointUrl.trim(),
       });
@@ -301,7 +305,15 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
 
   const handleExtractionModelChange = (modelId: string) => {
     setExtractionModelId(modelId);
-    const updated = { ...getDedicatedExtractionModelConfig(), modelId, enabled: true };
+    const chosen = getAllAvailableModels().find((m) => m.id === modelId);
+    const updated = {
+      ...getDedicatedExtractionModelConfig(),
+      modelId,
+      provider: chosen?.provider || 'gemini',
+      providerDialect: chosen?.providerDialect,
+      endpointUrl: chosen?.endpointUrl,
+      enabled: true,
+    };
     setDedicatedExtractionModelConfig(updated);
     setExtractionEnabled(true);
     onFeedback(`Extraction model set to ${modelId}`);

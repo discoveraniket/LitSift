@@ -382,8 +382,8 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
 
   const handleBackfillMetadata = useCallback(async () => {
     if (!canBackfill) return;
-    await runBackfillPaperMetadata({ workspaceDirHandle });
-  }, [canBackfill, workspaceDirHandle]);
+    await runBackfillPaperMetadata({ workspaceDirHandle, paperContext });
+  }, [canBackfill, workspaceDirHandle, paperContext]);
 
   useEffect(() => {
     onActionStateChange?.({
