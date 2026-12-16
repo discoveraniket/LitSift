@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AgentTurn } from '../../types/chat';
+import { AgentTurn, DEFAULT_MODEL_PRESET_ID } from '../../types/chat';
+import { getAllAvailableModels, setActivePresetId } from '../../services/modelConfigService';
 import { ToolGroupDisclosure } from './ToolGroupDisclosure';
 import { ReasoningDisclosure } from './ReasoningDisclosure';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
@@ -88,13 +89,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
               <div className="pt-1.5 border-t border-[#3a2222] flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new CustomEvent('litsift_switch_model', {
-                        detail: 'gemini-3.1-flash-lite',
-                      })
-                    )
-                  }
+                  onClick={() => setActivePresetId(DEFAULT_MODEL_PRESET_ID)}
                   className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
                   title="Switch to Google Gemini Flash Lite"
                 >
@@ -104,18 +99,19 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new CustomEvent('litsift_switch_model', {
-                        detail: 'nvidia/llama-3.1-nemotron-70b-instruct',
-                      })
-                    )
-                  }
+                  onClick={() => {
+                    const nvidiaPreset = getAllAvailableModels().find((m) => m.providerDialect === 'nvidia');
+                    if (nvidiaPreset) {
+                      setActivePresetId(nvidiaPreset.id);
+                    } else {
+                      window.dispatchEvent(new CustomEvent('litsift_open_settings'));
+                    }
+                  }}
                   className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
-                  title="Switch to NVIDIA NIM Nemotron 70B"
+                  title="Switch to NVIDIA NIM"
                 >
                   <Cpu className="w-3 h-3 text-emerald-400" />
-                  <span>Switch to Nemotron 70B (NVIDIA)</span>
+                  <span>Switch to NVIDIA NIM</span>
                   <ArrowRight className="w-2.5 h-2.5 opacity-60" />
                 </button>
               </div>

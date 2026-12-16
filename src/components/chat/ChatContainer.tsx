@@ -3,11 +3,10 @@ import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
 import { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
 import {
-  getAllAvailableModels,
   getStoredThinkingEffort,
   setStoredThinkingEffort,
   THINKING_EFFORT_CHANGE_EVENT,
-} from '../../services/openAiCompatibleService';
+} from '../../services/modelConfigService';
 import { ChatHeader } from './ChatHeader';
 import { ChatHistoryDrawer } from './ChatHistoryDrawer';
 import { AgentTimelineStream } from './AgentTimelineStream';
@@ -103,17 +102,15 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     }
   };
 
-  const currentModelId = chatHook.selectedModel;
-  const activeOption = getAllAvailableModels().find((m) => m.id === currentModelId);
+  const currentPresetId = chatHook.selectedPresetId;
   const modelLabel =
-    selectedModelName ??
-    (activeOption?.name || currentModelId);
+    selectedModelName ?? chatHook.selectedModelTarget.name;
 
-  const handleSelectModel = (modelId: string) => {
+  const handleSelectModel = (presetId: string) => {
     if (onSelectModel) {
       onSelectModel();
     }
-    chatHook.setSelectedModel(modelId);
+    chatHook.setSelectedModel(presetId);
   };
 
   const handleSelectChip = (chip: string) => {
@@ -184,7 +181,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
           agentHook.abortExecution();
         }}
         isLoading={isLoading}
-        selectedModelId={currentModelId}
+        selectedModelId={currentPresetId}
         selectedModelName={modelLabel}
         onSelectModel={handleSelectModel}
         thinkingEffort={thinkingEffort}

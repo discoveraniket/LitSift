@@ -4,7 +4,7 @@
  * discovering, and executing agent tools.
  */
 
-import { ToolDefinition, ToolExecutionResult } from '../../types/agent';
+import { ResolvedModelTarget, ToolDefinition, ToolExecutionResult } from '../../types/agent';
 
 export interface ToolExecutionContext {
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
@@ -14,6 +14,7 @@ export interface ToolExecutionContext {
     doi?: string;
     title?: string;
   } | null;
+  modelTarget?: ResolvedModelTarget;
   onRefreshWorkspace?: () => Promise<void> | void;
   [key: string]: any;
 }

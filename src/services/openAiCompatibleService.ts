@@ -4,112 +4,16 @@
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
 
-import { ChatMessage, PerformanceMetrics, SavedModelPreset, ThinkingEffort } from '../types/chat';
-import { ProviderDialect, ToolDefinition } from '../types/agent';
+import { PerformanceMetrics, ThinkingEffort } from '../types/chat';
+import { ProviderDialect, ResolvedModelTarget, ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import {
   applyThinkingEffortToOpenAiPayload,
   recordStructuredOutputDowngrade,
-  resolveProviderDialect,
   resolveStructuredOutputPayload,
   type OpenAiResponseFormatPayload,
 } from './providerCapabilities';
-import {
-  DEFAULT_LOCAL_ENDPOINT,
-  LOCAL_ENDPOINT_STORAGE_KEY,
-  OPENROUTER_API_KEY_STORAGE_KEY,
-  GENERIC_ENDPOINT_API_KEY_STORAGE_KEY,
-  SAVED_MODEL_PRESETS_STORAGE_KEY,
-  ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY,
-  MODEL_CONFIG_CHANGE_EVENT,
-  SAVED_MODELS_CHANGE_EVENT,
-  PRESET_ENDPOINTS,
-  getLocalEndpointUrl,
-  setLocalEndpointUrl,
-  getEnvOpenRouterApiKey,
-  getStoredOpenRouterApiKey,
-  getOpenRouterApiKey,
-  setOpenRouterApiKey,
-  getEnvNvidiaApiKey,
-  getEnvGenericEndpointApiKey,
-  getStoredGenericEndpointApiKey,
-  getGenericEndpointApiKey,
-  setGenericEndpointApiKey,
-  getSavedModelPresets,
-  saveModelPreset,
-  deleteModelPreset,
-  getAllAvailableModels,
-  getStoredThinkingEffort,
-  setStoredThinkingEffort,
-  THINKING_EFFORT_CHANGE_EVENT,
-} from './modelConfigService';
-
-export {
-  DEFAULT_LOCAL_ENDPOINT,
-  LOCAL_ENDPOINT_STORAGE_KEY,
-  OPENROUTER_API_KEY_STORAGE_KEY,
-  GENERIC_ENDPOINT_API_KEY_STORAGE_KEY,
-  SAVED_MODEL_PRESETS_STORAGE_KEY,
-  ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY,
-  MODEL_CONFIG_CHANGE_EVENT,
-  SAVED_MODELS_CHANGE_EVENT,
-  THINKING_EFFORT_CHANGE_EVENT,
-  PRESET_ENDPOINTS,
-  getLocalEndpointUrl,
-  setLocalEndpointUrl,
-  getEnvOpenRouterApiKey,
-  getStoredOpenRouterApiKey,
-  getOpenRouterApiKey,
-  setOpenRouterApiKey,
-  getEnvNvidiaApiKey,
-  getEnvGenericEndpointApiKey,
-  getStoredGenericEndpointApiKey,
-  getGenericEndpointApiKey,
-  setGenericEndpointApiKey,
-  getSavedModelPresets,
-  saveModelPreset,
-  deleteModelPreset,
-  getAllAvailableModels,
-  getStoredThinkingEffort,
-  setStoredThinkingEffort,
-};
-export type { SavedModelPreset };
-export type { ThinkingEffort } from '../types/chat';
-
-export function getActiveCustomModelId(): string {
-  try {
-    const stored = localStorage.getItem(ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) return stored.trim();
-  } catch {
-    // fallback
-  }
-  return '';
-}
-
-export function setActiveCustomModelId(modelId: string): void {
-  try {
-    localStorage.setItem(ACTIVE_CUSTOM_MODEL_ID_STORAGE_KEY, modelId.trim());
-  } catch (err) {
-    console.warn('Failed to store active custom model ID', err);
-  }
-}
-
-export function resolveApiKeyForEndpoint(url: string, explicitKey?: string): string {
-  if (explicitKey && explicitKey.trim().length > 0) {
-    return explicitKey.trim();
-  }
-  if (url.includes('openrouter.ai')) {
-    return getOpenRouterApiKey();
-  }
-  if (url.includes('api.nvidia.com') || url.includes('/api/nvidia')) {
-    return getGenericEndpointApiKey() || getEnvNvidiaApiKey();
-  }
-  const isLocal = (url.includes('localhost') || url.includes('127.0.0.1')) && !url.includes('/api/nvidia');
-  if (isLocal) {
-    return getGenericEndpointApiKey() || '';
-  }
-  return getGenericEndpointApiKey() || getEnvNvidiaApiKey() || getOpenRouterApiKey() || '';
-}
+import { getStoredThinkingEffort } from './modelConfigService';
 
 export interface ProviderApiErrorInfo {
   status: number;
@@ -119,7 +23,11 @@ export interface ProviderApiErrorInfo {
   suggestedAction?: string;
 }
 
-export function parseProviderHttpError(status: number, rawDetail: string, url: string): ProviderApiErrorInfo {
+export function parseProviderHttpError(
+  status: number,
+  rawDetail: string,
+  dialect: ProviderDialect
+): ProviderApiErrorInfo {
   const isRateLimit = status === 429;
   const isDailyQuotaExhausted =
     isRateLimit &&
@@ -134,14 +42,14 @@ export function parseProviderHttpError(status: number, rawDetail: string, url: s
     message = 'OpenRouter daily free-tier limit reached (50/50 requests used today).';
     suggestedAction = 'Switch to Gemini 3.1 Flash Lite or NVIDIA NIM in the model selector, or add credits to OpenRouter to continue.';
   } else if (isRateLimit) {
-    if (url.includes('api.nvidia.com')) {
+    if (dialect === 'nvidia') {
       message = `NVIDIA NIM rate limit exceeded: ${rawDetail}`;
       suggestedAction = 'Wait a moment before retrying, or switch to Gemini 3.1 Flash Lite.';
     } else {
       message = `Rate limit exceeded (HTTP 429): ${rawDetail}`;
       suggestedAction = 'Wait a few seconds before sending another request, or switch model provider.';
     }
-  } else if (status === 403 && url.includes('api.nvidia.com')) {
+  } else if (status === 403 && dialect === 'nvidia') {
     message = 'NVIDIA NIM Authorization Error (403): Your account lacks Public API Endpoint permissions or the key is not active for chat inference.';
     suggestedAction = 'Verify your API key permissions at build.nvidia.com or switch to Google Gemini.';
   } else if (status === 401) {
@@ -158,7 +66,12 @@ export function parseProviderHttpError(status: number, rawDetail: string, url: s
   };
 }
 
-export function formatNetworkErrorMessage(err: unknown, originalUrl: string, targetUrl: string): string {
+export function formatNetworkErrorMessage(
+  err: unknown,
+  originalUrl: string,
+  targetUrl: string,
+  dialect: ProviderDialect
+): string {
   if (err instanceof Error && err.name === 'AbortError') {
     return 'Request aborted by user';
   }
@@ -166,11 +79,10 @@ export function formatNetworkErrorMessage(err: unknown, originalUrl: string, tar
   const isFailedToFetch = rawMsg.toLowerCase().includes('failed to fetch');
 
   if (isFailedToFetch) {
-    if (originalUrl.includes('api.nvidia.com') || targetUrl.includes('/api/nvidia')) {
+    if (dialect === 'nvidia' || targetUrl.includes('/api/nvidia')) {
       return `Network connection to NVIDIA NIM failed (${originalUrl}). If running locally, please restart your Vite dev server so the /api/nvidia proxy takes effect. Also ensure your network has internet reachability.`;
     }
-    const isLocal = originalUrl.includes('localhost') || originalUrl.includes('127.0.0.1');
-    if (isLocal) {
+    if (dialect === 'ollama' || dialect === 'lmstudio') {
       return `Could not connect to local model server (${originalUrl}). Please ensure Ollama or LM Studio is running and accepting connections.`;
     }
     return `Network error connecting to endpoint (${originalUrl}): Failed to fetch. This may be caused by CORS restrictions, ad-blockers, or network reachability.`;
@@ -198,26 +110,11 @@ export interface OpenAiMessage {
   tool_calls?: OpenAiToolCall[];
 }
 
-export interface SendOpenAiMessageOptions {
-  apiKey?: string;
-  endpointUrl?: string;
-  model?: string;
-  systemInstruction?: string;
-  signal?: AbortSignal;
-  temperature?: number;
-  thinkingEffort?: ThinkingEffort;
-  responseFormat?: { type: 'json_object' };
-  onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
-}
-
 export interface SendOpenAiWithToolsOptions {
+  target: ResolvedModelTarget;
   messages: OpenAiMessage[];
   tools?: ToolDefinition[];
   systemInstruction?: string;
-  apiKey?: string;
-  endpointUrl?: string;
-  model?: string;
-  providerDialect?: ProviderDialect;
   signal?: AbortSignal;
   temperature?: number;
   thinkingEffort?: ThinkingEffort;
@@ -239,11 +136,14 @@ export interface OpenAiWithToolsResult {
 }
 
 /**
- * Normalizes an arbitrary endpoint URL (e.g. "http://localhost:11434" or "http://localhost:11434/v1")
- * into a full `/chat/completions` URL.
+ * Normalizes a required endpoint base URL (e.g. "http://localhost:11434/v1")
+ * into a full `/chat/completions` URL. Throws if missing rather than falling back to localhost.
  */
 export function normalizeChatCompletionsUrl(endpointUrl?: string): string {
-  const trimmed = (endpointUrl || getLocalEndpointUrl()).trim().replace(/\/+$/, '');
+  const trimmed = endpointUrl?.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    throw new Error('OpenAI-compatible endpointUrl is required and cannot be empty.');
+  }
   if (trimmed.endsWith('/chat/completions')) {
     return trimmed;
   }
@@ -298,257 +198,26 @@ export function parseOpenAiThinkingAndContent(
 }
 
 /**
- * Standard Chat Streaming against an OpenAI-compatible endpoint.
- */
-export async function sendChatMessageToOpenAiCompatible(
-  messages: ChatMessage[],
-  options: SendOpenAiMessageOptions = {}
-): Promise<{ content: string; thinking?: string; finishReason?: string; metrics: PerformanceMetrics }> {
-  const url = normalizeChatCompletionsUrl(options.endpointUrl);
-  const apiKey = resolveApiKeyForEndpoint(url, options.apiKey);
-
-  if (!apiKey && url.includes('openrouter.ai')) {
-    throw new Error('OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).');
-  }
-
-  if (!apiKey && url.includes('api.nvidia.com')) {
-    throw new Error('NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure the endpoint key in Settings.');
-  }
-
-  const openAiMessages: OpenAiMessage[] = [];
-  if (options.systemInstruction) {
-    openAiMessages.push({
-      role: 'system',
-      content: options.systemInstruction,
-    });
-  }
-
-  for (const m of messages) {
-    if (m.role === 'user' || m.role === 'assistant') {
-      openAiMessages.push({
-        role: m.role,
-        content: m.content,
-      });
-    }
-  }
-
-  const payload: Record<string, unknown> = {
-    model: options.model || 'llama3.2',
-    messages: openAiMessages,
-    stream: true,
-    stream_options: { include_usage: true },
-    temperature: options.temperature ?? 0.7,
-  };
-
-  const effort = options.thinkingEffort || getStoredThinkingEffort();
-  const chatDialect = resolveProviderDialect({
-    modelId: options.model,
-    endpointUrl: url,
-    knownModels: getAllAvailableModels(),
-  });
-  applyThinkingEffortToOpenAiPayload(payload, chatDialect, options.model || 'llama3.2', effort);
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (apiKey) {
-    headers['Authorization'] = `Bearer ${apiKey}`;
-  }
-  if (url.includes('openrouter.ai')) {
-    headers['HTTP-Referer'] = 'https://litsift.local';
-    headers['X-Title'] = 'LitSift2';
-  }
-
-  const startTime = performance.now();
-  let ttftMs: number | undefined;
-
-  const targetUrl = resolveProxyUrl(url);
-  let response: Response;
-  try {
-    response = await fetch(targetUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-      signal: options.signal,
-    });
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw err;
-    }
-    const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
-    throw new Error(errMsg);
-  }
-
-  if (!response.ok) {
-    let errorDetail = '';
-    try {
-      const errJson = await response.json();
-      errorDetail = errJson.error?.message || errJson.message || response.statusText;
-    } catch {
-      errorDetail = response.statusText;
-    }
-    const parsed = parseProviderHttpError(response.status, errorDetail, url);
-    const finalMsg = parsed.suggestedAction
-      ? `Provider Rate Limit (${response.status}): ${parsed.message} ${parsed.suggestedAction}`
-      : `Provider API Error (${response.status}): ${errorDetail}`;
-    throw new Error(finalMsg);
-  }
-
-  if (!response.body) {
-    throw new Error('No response body received from provider.');
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-
-  let accumulatedContent = '';
-  let accumulatedThinking = '';
-  let tokenCount = 0;
-  let sseBuffer = '';
-  let apiContextTokens: number | undefined;
-  let apiCachedTokens: number | undefined;
-  let apiOutputTokens: number | undefined;
-  let apiTotalTokens: number | undefined;
-  let apiReasoningTokens: number | undefined;
-  let finishReason: string | undefined;
-
-  const fallbackContextTokens = Math.round(
-    openAiMessages.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
-  );
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      sseBuffer += decoder.decode(value, { stream: true });
-      const lines = sseBuffer.split('\n');
-      // Keep incomplete trailing line in the buffer
-      sseBuffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data:')) continue;
-
-        const dataStr = trimmed.slice(5).trim();
-        if (dataStr === '[DONE]') break;
-
-        try {
-          const parsed = JSON.parse(dataStr);
-
-          if (parsed.usage) {
-            if (typeof parsed.usage.prompt_tokens === 'number') {
-              apiContextTokens = parsed.usage.prompt_tokens;
-            }
-            const cached = parsed.usage.prompt_tokens_details?.cached_tokens ?? parsed.usage.cached_tokens;
-            if (typeof cached === 'number') {
-              apiCachedTokens = cached;
-            }
-            if (typeof parsed.usage.completion_tokens === 'number') {
-              apiOutputTokens = parsed.usage.completion_tokens;
-            }
-            const reasoning = parsed.usage.completion_tokens_details?.reasoning_tokens;
-            if (typeof reasoning === 'number') {
-              apiReasoningTokens = reasoning;
-            }
-            if (typeof parsed.usage.total_tokens === 'number') {
-              apiTotalTokens = parsed.usage.total_tokens;
-            }
-          }
-
-          const choice = parsed.choices?.[0];
-          if (choice?.finish_reason) {
-            finishReason = choice.finish_reason;
-          }
-          const delta = choice?.delta;
-          if (!delta && !parsed.usage) continue;
-
-          if (ttftMs === undefined && delta) {
-            ttftMs = Math.round(performance.now() - startTime);
-          }
-
-          if (delta?.reasoning_content) {
-            accumulatedThinking += delta.reasoning_content;
-          }
-
-          if (delta?.content) {
-            accumulatedContent += delta.content;
-            tokenCount += 1;
-          }
-
-          const parsedStream = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
-          const currentDurationMs = Math.round(performance.now() - startTime);
-          const outputTokens = apiOutputTokens ?? tokenCount;
-          const contextTokens = apiContextTokens ?? fallbackContextTokens;
-          const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
-          const tokensPerSecond = activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : undefined;
-
-          options.onChunk?.(delta?.content || '', {
-            thinking: parsedStream.thinking,
-            content: parsedStream.content,
-            metrics: {
-              ttftMs,
-              totalTimeMs: currentDurationMs,
-              tokensPerSec: tokensPerSecond,
-              contextTokens,
-              cachedTokens: apiCachedTokens,
-              outputTokens,
-              totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
-            },
-          });
-        } catch {
-          // ignore chunk parse errors
-        }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const parsedFinal = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
-  const totalTimeMs = Math.round(performance.now() - startTime);
-  const finalOutputTokens = apiOutputTokens ?? tokenCount;
-  const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
-  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
-  const finalTokensPerSecond = activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : undefined;
-
-  return {
-    content: parsedFinal.content,
-    thinking: parsedFinal.thinking,
-    finishReason,
-    metrics: {
-      ttftMs: ttftMs ?? totalTimeMs,
-      totalTimeMs,
-      activeGenMs: Math.round(activeGenSec * 1000),
-      reasoningTokens: apiReasoningTokens,
-      tokensPerSec: finalTokensPerSecond,
-      contextTokens: finalContextTokens,
-      cachedTokens: apiCachedTokens,
-      outputTokens: finalOutputTokens,
-      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
-    },
-  };
-}
-
-/**
- * Executes a function-calling step against an OpenAI-compatible endpoint for the ReAct loop.
+ * Executes a function-calling step against an OpenAI-compatible endpoint for the ReAct loop
+ * or extraction sub-agent using a pre-resolved ResolvedModelTarget.
  */
 export async function sendOpenAiCompatibleWithTools(
   options: SendOpenAiWithToolsOptions
 ): Promise<OpenAiWithToolsResult> {
-  const url = normalizeChatCompletionsUrl(options.endpointUrl);
-  const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
-  const apiKey = resolveApiKeyForEndpoint(url, options.apiKey);
-  const model = options.model || (isLocal ? 'llama3.2' : 'nvidia/nemotron-3.5-lightning:free');
+  const { target } = options;
+  const url = normalizeChatCompletionsUrl(target.endpointUrl);
+  const apiKey = target.apiKey;
+  const model = target.modelId;
+  const dialect = target.dialect;
 
-  if (!apiKey && url.includes('openrouter.ai')) {
+  if (!apiKey && dialect === 'openrouter') {
     const errorMsg = 'OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).';
     agentLogger.error('openAiCompatibleService', errorMsg);
     throw new Error(errorMsg);
   }
 
-  if (!apiKey && url.includes('api.nvidia.com')) {
-    const errorMsg = 'NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure the endpoint key in Settings.';
+  if (!apiKey && dialect === 'nvidia') {
+    const errorMsg = 'NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure it in Settings.';
     agentLogger.error('openAiCompatibleService', errorMsg);
     throw new Error(errorMsg);
   }
@@ -592,13 +261,7 @@ export async function sendOpenAiCompatibleWithTools(
 
   // Capability-driven Thinking & Structured Output Resolution
   const effort = options.thinkingEffort || getStoredThinkingEffort();
-  const dialect = resolveProviderDialect({
-    providerDialect: options.providerDialect,
-    modelId: model,
-    endpointUrl: url,
-    knownModels: getAllAvailableModels(),
-  });
-  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, model, effort);
+  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, effort);
 
   const resolvedResponseFormat =
     !toolsPayload || toolsPayload.length === 0
@@ -615,6 +278,7 @@ export async function sendOpenAiCompatibleWithTools(
   }
 
   agentLogger.api('openAiCompatibleService', `Sending request to OpenAI-compatible endpoint (${url}, model: ${model})`, {
+    presetId: target.presetId,
     messageCount: messagesPayload.length,
     toolsProvided: options.tools?.map((t) => t.name),
     thinkingEffort: effort,
@@ -627,7 +291,7 @@ export async function sendOpenAiCompatibleWithTools(
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey}`;
   }
-  if (url.includes('openrouter.ai')) {
+  if (dialect === 'openrouter') {
     headers['HTTP-Referer'] = 'https://litsift.local';
     headers['X-Title'] = 'LitSift2';
   }
@@ -649,7 +313,7 @@ export async function sendOpenAiCompatibleWithTools(
         agentLogger.warn('openAiCompatibleService', 'Request aborted by user');
         throw err;
       }
-      const errMsg = formatNetworkErrorMessage(err, url, targetUrl);
+      const errMsg = formatNetworkErrorMessage(err, url, targetUrl, dialect);
       agentLogger.error('openAiCompatibleService', errMsg);
       throw new Error(errMsg);
     }
@@ -682,7 +346,7 @@ export async function sendOpenAiCompatibleWithTools(
     } catch {
       errorDetail = response.statusText;
     }
-    const parsed = parseProviderHttpError(response.status, errorDetail, url);
+    const parsed = parseProviderHttpError(response.status, errorDetail, dialect);
     const finalMsg = parsed.suggestedAction
       ? `Provider Rate Limit (${response.status}): ${parsed.message} ${parsed.suggestedAction}`
       : `Provider API Error (${response.status}): ${errorDetail}`;

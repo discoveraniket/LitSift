@@ -10,6 +10,7 @@ import { runAgentLoop } from '../agent/loop/agentLoop';
 import { GeminiContentMessage } from '../services/geminiService';
 import { ToolExecutionContext } from '../agent/tools/registry';
 import { getStoredThinkingEffort } from '../services/modelConfigService';
+import type { ResolvedModelTarget } from '../types/agent';
 
 export interface UseAgentOptions {
   context?: ToolExecutionContext;
@@ -34,7 +35,7 @@ export function useAgent(options: UseAgentOptions = {}) {
     async (
       userPrompt: string,
       currentMessages: (ChatMessage | TimelineTurn)[],
-      modelId: string,
+      modelTarget: ResolvedModelTarget,
       onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
       thinkingEffort?: ThinkingEffort
     ) => {
@@ -51,7 +52,7 @@ export function useAgent(options: UseAgentOptions = {}) {
           }));
 
         await runAgentLoop(history, userPrompt, {
-          model: modelId,
+          modelTarget,
           signal: controller.signal,
           thinkingEffort: thinkingEffort ?? optionsRef.current.thinkingEffort ?? getStoredThinkingEffort(),
           systemInstruction: optionsRef.current.systemInstruction,

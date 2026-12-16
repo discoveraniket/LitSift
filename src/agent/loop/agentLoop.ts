@@ -9,7 +9,7 @@ import {
   AgentLoopEvent,
   ToolCallInvocation,
   AgentPipelineStrategy,
-  ModelProviderType,
+  ResolvedModelTarget,
 } from '../../types/agent';
 import { ToolStep, PerformanceMetrics, ThinkingEffort } from '../../types/chat';
 import {
@@ -27,17 +27,12 @@ import {
 import {
   sendOpenAiCompatibleWithTools,
   OpenAiMessage,
-  getLocalEndpointUrl,
-  resolveApiKeyForEndpoint,
-  getAllAvailableModels,
 } from '../../services/openAiCompatibleService';
-import { getStrategyForModel } from '../strategies';
+import { getStrategyForTarget } from '../strategies';
 import { agentLogger } from '../telemetry/logger';
 
 export interface RunAgentLoopOptions {
-  apiKey?: string;
-  endpointUrl?: string;
-  model?: string;
+  modelTarget: ResolvedModelTarget;
   signal?: AbortSignal;
   maxIterations?: number;
   systemInstruction?: string;
@@ -65,31 +60,6 @@ function mapToolToIcon(name: string): ToolStep['iconType'] {
   if (name.includes('read') || name.includes('doc') || name.includes('file')) return 'code';
   if (name.includes('terminal') || name.includes('shell')) return 'terminal';
   return 'tool';
-}
-
-/**
- * Resolves the provider API protocol for a given model or endpoint.
- */
-export function resolveProviderForModel(modelId?: string, endpointUrl?: string): ModelProviderType {
-  const found = getAllAvailableModels().find((m) => m.id === modelId);
-  if (found) {
-    return found.provider;
-  }
-  if (endpointUrl && endpointUrl.trim().length > 0) {
-    return 'openai-compatible';
-  }
-  const lower = (modelId || '').toLowerCase();
-  if (
-    lower.includes('ollama') ||
-    lower.includes('lmstudio') ||
-    lower.includes('openrouter') ||
-    lower.includes('openai') ||
-    lower.includes('nemotron') ||
-    lower.includes('local')
-  ) {
-    return 'openai-compatible';
-  }
-  return 'gemini';
 }
 
 /**
@@ -162,17 +132,14 @@ export async function runAgentLoop(
   userPrompt: string,
   options: RunAgentLoopOptions
 ): Promise<AgentLoopResult> {
-  const strategy = options.strategy || getStrategyForModel(options.model);
+  const { modelTarget } = options;
+  const strategy = options.strategy || getStrategyForTarget(modelTarget);
   const maxIterations = options.maxIterations ?? strategy.maxIterations;
   const allToolDefinitions = getRegisteredToolDefinitions();
   const currentExposedTools = [...strategy.filterTools(allToolDefinitions)];
   let currentSystemInstruction =
     options.systemInstruction ||
     (strategy.getSystemPrompt ? strategy.getSystemPrompt(currentExposedTools) : strategy.systemPrompt);
-
-  const modelOption = getAllAvailableModels().find((m) => m.id === options.model);
-  const endpointUrl = options.endpointUrl || modelOption?.endpointUrl;
-  const provider = resolveProviderForModel(options.model, endpointUrl);
 
   const followUpChips: string[] = [];
   const toolSteps: ToolStep[] = [];
@@ -186,8 +153,10 @@ export async function runAgentLoop(
   let accumulatedThinking = '';
 
   agentLogger.info('agentLoop', 'Initiating Agent Loop', {
-    model: options.model,
-    provider,
+    presetId: modelTarget.presetId,
+    model: modelTarget.modelId,
+    provider: modelTarget.provider,
+    dialect: modelTarget.dialect,
     tier: strategy.tier,
     maxIterations,
     toolsExposedCount: currentExposedTools.length,
@@ -292,27 +261,24 @@ export async function runAgentLoop(
     };
 
     try {
-      if (provider === 'gemini') {
+      if (modelTarget.provider === 'gemini') {
         stepResponse = await sendGeminiWithTools({
           messages: conversationMessages,
           tools: currentExposedTools,
           systemInstruction: currentSystemInstruction,
-          apiKey: options.apiKey,
-          model: options.model,
+          apiKey: modelTarget.apiKey,
+          model: modelTarget.modelId,
           signal: options.signal,
           thinkingEffort: options.thinkingEffort,
           onChunk: handleStreamChunk,
         });
       } else {
-        const effectiveEndpointUrl = endpointUrl || getLocalEndpointUrl();
         const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
         const result = await sendOpenAiCompatibleWithTools({
+          target: modelTarget,
           messages: openAiMessages,
           tools: currentExposedTools,
           systemInstruction: currentSystemInstruction,
-          apiKey: options.apiKey || resolveApiKeyForEndpoint(effectiveEndpointUrl),
-          endpointUrl: effectiveEndpointUrl,
-          model: options.model,
           signal: options.signal,
           thinkingEffort: options.thinkingEffort,
           onChunk: handleStreamChunk,
@@ -475,9 +441,7 @@ export async function runAgentLoop(
         toolCall.args,
         {
           ...options.context,
-          model: options.model,
-          apiKey: options.apiKey,
-          endpointUrl: options.endpointUrl,
+          modelTarget,
           signal: options.signal,
           onThinking: (chunk: string) => {
             if (!subAgentThinkingStarted) {

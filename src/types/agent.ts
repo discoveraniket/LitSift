@@ -20,7 +20,7 @@ export type ModelTier = 'frontier' | 'local';
 export type ModelProviderType = 'gemini' | 'openai-compatible';
 
 /**
- * Concrete provider dialect selected by the user or inferred from endpoint/model.
+ * Concrete provider dialect explicitly configured for a model preset.
  */
 export type ProviderDialect =
   | 'gemini'
@@ -29,6 +29,21 @@ export type ProviderDialect =
   | 'nvidia'
   | 'openrouter'
   | 'custom';
+
+/**
+ * Immutable, fully resolved model execution target created once at the entry boundary.
+ * Consumed directly by the agent loop, tools, sub-agents, and transport clients.
+ */
+export interface ResolvedModelTarget {
+  presetId: string;
+  name: string;
+  modelId: string;
+  provider: ModelProviderType;
+  dialect: ProviderDialect;
+  tier: ModelTier;
+  endpointUrl?: string;
+  apiKey?: string;
+}
 
 /**
  * Strategy interface governing how the agent executes based on the active model tier.

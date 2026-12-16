@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Check, Settings } from 'lucide-react';
 import { AIModelOption } from '../../types/chat';
 import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT, MODEL_CONFIG_CHANGE_EVENT } from '../../services/modelConfigService';
+import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
 
 interface ModelSelectorPopoverProps {
   selectedModelId: string;
@@ -54,7 +55,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
 
   const filteredModels = availableModels.filter((m) =>
     m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    m.id.toLowerCase().includes(searchQuery.toLowerCase())
+    m.modelId.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const frontierModels = filteredModels.filter((m) => m.tier === 'frontier');
@@ -62,16 +63,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
 
   const renderModelItem = (model: AIModelOption) => {
     const isSelected = selectedModelId === model.id;
-    const isGemini = model.provider === 'gemini';
-    const providerTag = isGemini
-      ? 'Gemini'
-      : model.endpointUrl?.includes('nvidia')
-      ? 'NIM'
-      : model.endpointUrl?.includes('openrouter')
-      ? 'OpenRouter'
-      : model.endpointUrl?.includes('11434') || model.endpointUrl?.includes('localhost')
-      ? 'Ollama'
-      : 'Local';
+    const providerTag = PROVIDER_CAPABILITIES[model.providerDialect].badgeLabel;
 
     return (
       <button

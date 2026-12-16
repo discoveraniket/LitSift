@@ -94,16 +94,20 @@ export interface ChatSession {
 import type { ModelTier, ModelProviderType, ProviderDialect } from './agent';
 
 export interface AIModelOption {
+  /** Canonical preset identifier (unique per saved/built-in configuration) */
   id: string;
+  /** Wire model identifier sent to the provider API */
+  modelId: string;
   name: string;
   tier: ModelTier;
   provider: ModelProviderType;
-  providerDialect?: ProviderDialect;
+  providerDialect: ProviderDialect;
   description?: string;
   isDefault?: boolean;
   contextWindow?: number;
   tag?: string;
   endpointUrl?: string;
+  apiKey?: string;
   lastUsedAt?: number;
 }
 
@@ -112,7 +116,7 @@ export interface SavedModelPreset {
   name: string;
   modelId: string;
   provider: ModelProviderType;
-  providerDialect?: ProviderDialect;
+  providerDialect: ProviderDialect;
   tier: ModelTier;
   endpointUrl?: string;
   apiKey?: string;
@@ -122,23 +126,28 @@ export interface SavedModelPreset {
   createdAt: number;
 }
 
-export const DEFAULT_MODEL_ID = 'gemini-3.1-flash-lite';
+export const DEFAULT_MODEL_PRESET_ID = 'builtin:gemini-3.1-flash-lite';
+export const DEFAULT_GEMINI_WIRE_MODEL = 'gemini-3.1-flash-lite';
 
 export const QUICK_MODELS: AIModelOption[] = [
   {
-    id: 'gemini-3.1-flash-lite',
+    id: 'builtin:gemini-3.1-flash-lite',
+    modelId: 'gemini-3.1-flash-lite',
     name: 'Gemini 3.1 Flash Lite',
     tier: 'frontier',
     provider: 'gemini',
+    providerDialect: 'gemini',
     isDefault: true,
     description: 'Frontier cloud model (1M+ context window, native Google AI)',
     contextWindow: 1_000_000,
   },
   {
-    id: 'nvidia/nemotron-3.5-lightning:free',
+    id: 'builtin:openrouter-nemotron-3.5-free',
+    modelId: 'nvidia/nemotron-3.5-lightning:free',
     name: 'Nemotron 3.5 (OpenRouter)',
     tier: 'local',
     provider: 'openai-compatible',
+    providerDialect: 'openrouter',
     description: 'Fast small model via OpenRouter (daily limit 50 free requests)',
     contextWindow: 32_768,
     endpointUrl: 'https://openrouter.ai/api/v1',

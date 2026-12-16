@@ -47,18 +47,10 @@ import {
   getUnresolvedMetadataColumns,
   cacheLlmMetadataInManifest,
 } from '../../services/doiMetadataService';
-import { resolveProviderForModel } from '../loop/agentLoop';
 import { batchSetPaperStatus, getPaperStatus } from '../../services/paperTriageService';
 import { agentLogger } from '../telemetry/logger';
 import { sleepWithSignal } from '../../utils/rateLimitUtils';
-import {
-  getDedicatedExtractionModelConfig,
-  getGeminiApiKey,
-  getStoredGenericEndpointApiKey,
-  getEnvGeminiApiKey,
-  getEnvGenericEndpointApiKey,
-} from '../../services/modelConfigService';
-import { resolveApiKeyForEndpoint } from '../../services/openAiCompatibleService';
+import { resolveExtractionTarget } from '../../services/modelConfigService';
 
 function revealBottomDataGrid(): void {
   if (typeof window !== 'undefined') {
@@ -1633,30 +1625,19 @@ export const extractStructuredRowsTool: AgentTool = {
       }
 
       // 5. Execute Extraction Loop over Targets
-      // Check if a dedicated extraction sub-agent model is configured to decouple heavy extraction
-      // from the main conversational/tool-calling agent.
-      const dedicatedConfig = getDedicatedExtractionModelConfig();
-      let model = (args._model as string | undefined) || (context?.model as string | undefined);
-      let endpointUrl = (args._endpointUrl as string | undefined) || (context?.endpointUrl as string | undefined);
-      let extractionApiKey = (args._apiKey as string | undefined) || (context?.apiKey as string | undefined);
+      const { target: extractionTarget, isDedicated } = resolveExtractionTarget(context?.modelTarget);
 
-      if (dedicatedConfig.enabled && dedicatedConfig.modelId) {
-        model = dedicatedConfig.modelId;
-        endpointUrl = dedicatedConfig.provider === 'openai-compatible' ? dedicatedConfig.endpointUrl : undefined;
-        extractionApiKey =
-          dedicatedConfig.apiKey ||
-          (dedicatedConfig.provider === 'gemini'
-            ? getGeminiApiKey() || getEnvGeminiApiKey()
-            : resolveApiKeyForEndpoint(endpointUrl || '') || getStoredGenericEndpointApiKey() || getEnvGenericEndpointApiKey());
-
+      if (isDedicated) {
         agentLogger.info('gridTools', 'Routing extraction to dedicated sub-agent model', {
-          model,
-          provider: dedicatedConfig.provider,
-          endpointUrl,
+          presetId: extractionTarget.presetId,
+          model: extractionTarget.modelId,
+          provider: extractionTarget.provider,
+          dialect: extractionTarget.dialect,
+          endpointUrl: extractionTarget.endpointUrl,
         });
       }
 
-      const provider = resolveProviderForModel(model, endpointUrl);
+      const provider = extractionTarget.provider;
       const abortSignal = context?.signal as AbortSignal | undefined;
 
       const batchResults: Array<{
@@ -1760,9 +1741,7 @@ export const extractStructuredRowsTool: AgentTool = {
             resolvedMetadata: metaResolution.metadata,
             unresolvedMetadataColumns,
             frontMatterHint,
-            apiKey: extractionApiKey,
-            endpointUrl,
-            model,
+            target: extractionTarget,
             signal: abortSignal,
             onThinking: context?.onThinking as ((delta: string) => void) | undefined,
           });

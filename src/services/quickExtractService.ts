@@ -12,7 +12,10 @@ import {
   type GridColumn,
   type GridRow,
 } from './gridStateService';
-import { DEFAULT_MODEL } from './geminiService';
+import {
+  getActiveModelTarget,
+  resolveExtractionTarget,
+} from './modelConfigService';
 import { setStatusBarMessage } from '../components/layout/StatusBar';
 import type { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
 import {
@@ -35,7 +38,6 @@ import type { ProvenanceAnchor } from './provenanceService';
 
 const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
-const MODEL_STORAGE_KEY = 'litsift2_selected_model_v1';
 
 export const CHAT_SESSIONS_UPDATED_EVENT = 'litsift-chat-sessions-updated';
 export const CHAT_RUN_PROMPT_EVENT = 'litsift-chat-run-prompt';
@@ -246,13 +248,12 @@ export async function runDirectPaperExtraction(params: {
     duration: 0,
   });
 
-  const selectedModel = localStorage.getItem(MODEL_STORAGE_KEY) || DEFAULT_MODEL;
+  const modelTarget = getActiveModelTarget();
   const context: ToolExecutionContext = {
     workspaceDirHandle,
     activePaperContext: paperContext || undefined,
     onRefreshWorkspace,
-    selectedModel,
-    model: selectedModel,
+    modelTarget,
     signal: controller.signal,
   };
 
@@ -424,30 +425,8 @@ export async function runBackfillPaperMetadata(params: {
       '../agent/adapters/documentIngestionAdapter'
     );
     const { extractPaperMetaOnly } = await import('../agent/extractionSubAgent');
-    const { resolveProviderForModel } = await import('../agent/loop/agentLoop');
-    const {
-      getDedicatedExtractionModelConfig,
-      getGeminiApiKey,
-      getStoredGenericEndpointApiKey,
-      getEnvGeminiApiKey,
-      getEnvGenericEndpointApiKey,
-    } = await import('./modelConfigService');
-    const { resolveApiKeyForEndpoint } = await import('./openAiCompatibleService');
-
-    const dedicated = getDedicatedExtractionModelConfig();
-    let model = localStorage.getItem(MODEL_STORAGE_KEY) || DEFAULT_MODEL;
-    let endpointUrl: string | undefined;
-    let apiKey: string | undefined;
-    if (dedicated.enabled && dedicated.modelId) {
-      model = dedicated.modelId;
-      endpointUrl = dedicated.provider === 'openai-compatible' ? dedicated.endpointUrl : undefined;
-      apiKey =
-        dedicated.apiKey ||
-        (dedicated.provider === 'gemini'
-          ? getGeminiApiKey() || getEnvGeminiApiKey()
-          : resolveApiKeyForEndpoint(endpointUrl || '') || getStoredGenericEndpointApiKey() || getEnvGenericEndpointApiKey());
-    }
-    const provider = resolveProviderForModel(model, endpointUrl);
+    const { target: extractionTarget } = resolveExtractionTarget(getActiveModelTarget());
+    const provider = extractionTarget.provider;
 
     const nextRows = gridState.rows.map((r) => ({ ...r }));
     const rowGroups = new Map<string, { info: ReturnType<typeof getRowPaperIdentity>; indices: number[] }>();
@@ -535,9 +514,7 @@ export async function runBackfillPaperMetadata(params: {
             documentSource: docRes.source,
             frontMatterHint: frontMatter || undefined,
             unresolvedMetadataColumns: unresolvedCols.map((c) => c.name),
-            apiKey,
-            endpointUrl,
-            model,
+            target: extractionTarget,
             signal: controller.signal,
           });
           llmMeta = metaRes.paperMeta;

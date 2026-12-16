@@ -12,7 +12,12 @@ import {
 } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
-import { MODEL_CONFIG_CHANGE_EVENT, getAllAvailableModels } from '../../services/modelConfigService';
+import {
+  ACTIVE_MODEL_CHANGE_EVENT,
+  MODEL_CONFIG_CHANGE_EVENT,
+  SAVED_MODELS_CHANGE_EVENT,
+  getActiveModelTarget,
+} from '../../services/modelConfigService';
 
 export const STATUS_MESSAGE_EVENT = 'litsift-status-message';
 
@@ -63,11 +68,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 }) => {
   const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
   const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
-  const [activeModel, setActiveModel] = useState<string>(() => {
-    const modelId = localStorage.getItem('litsift_selected_model') || 'gemini-3.1-flash-lite';
-    const match = getAllAvailableModels().find((m) => m.id === modelId);
-    return match?.name || modelId;
-  });
+  const [activeModel, setActiveModel] = useState<string>(() => getActiveModelTarget().name);
   const [statusState, setStatusState] = useState<StatusBarMessageState | null>(null);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -163,16 +164,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   // Sync active model provider configuration
   useEffect(() => {
     const handleModelChange = () => {
-      const modelId = localStorage.getItem('litsift_selected_model') || 'gemini-3.1-flash-lite';
-      const match = getAllAvailableModels().find((m) => m.id === modelId);
-      setActiveModel(match?.name || modelId);
+      setActiveModel(getActiveModelTarget().name);
     };
 
     window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
-    window.addEventListener('litsift_switch_model', handleModelChange);
+    window.addEventListener(SAVED_MODELS_CHANGE_EVENT, handleModelChange);
+    window.addEventListener(ACTIVE_MODEL_CHANGE_EVENT, handleModelChange);
     return () => {
       window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
-      window.removeEventListener('litsift_switch_model', handleModelChange);
+      window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handleModelChange);
+      window.removeEventListener(ACTIVE_MODEL_CHANGE_EVENT, handleModelChange);
     };
   }, []);
 

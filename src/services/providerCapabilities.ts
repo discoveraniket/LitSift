@@ -5,13 +5,14 @@
  */
 
 import type { ProviderDialect } from '../types/agent';
-import type { AIModelOption, ThinkingEffort } from '../types/chat';
+import type { ThinkingEffort } from '../types/chat';
 
 export type StructuredOutputMode = 'json_object' | 'json_schema' | 'none';
 export type ThinkingParamMode = 'nvidia_template_kwargs' | 'openai_reasoning_effort' | 'none';
 
 export interface ProviderCapabilities {
   dialect: ProviderDialect;
+  badgeLabel: string;
   structuredOutput: StructuredOutputMode;
   thinkingParam: ThinkingParamMode;
   allowJsonWithThinking: boolean;
@@ -20,36 +21,42 @@ export interface ProviderCapabilities {
 export const PROVIDER_CAPABILITIES: Record<ProviderDialect, ProviderCapabilities> = {
   gemini: {
     dialect: 'gemini',
+    badgeLabel: 'Gemini',
     structuredOutput: 'json_object',
     thinkingParam: 'none',
     allowJsonWithThinking: true,
   },
   lmstudio: {
     dialect: 'lmstudio',
+    badgeLabel: 'LM Studio',
     structuredOutput: 'json_schema',
     thinkingParam: 'openai_reasoning_effort',
     allowJsonWithThinking: true,
   },
   ollama: {
     dialect: 'ollama',
+    badgeLabel: 'Ollama',
     structuredOutput: 'json_object',
     thinkingParam: 'openai_reasoning_effort',
     allowJsonWithThinking: true,
   },
   nvidia: {
     dialect: 'nvidia',
+    badgeLabel: 'NIM',
     structuredOutput: 'json_object',
     thinkingParam: 'nvidia_template_kwargs',
     allowJsonWithThinking: true,
   },
   openrouter: {
     dialect: 'openrouter',
+    badgeLabel: 'OpenRouter',
     structuredOutput: 'json_object',
     thinkingParam: 'openai_reasoning_effort',
     allowJsonWithThinking: true,
   },
   custom: {
     dialect: 'custom',
+    badgeLabel: 'Custom',
     structuredOutput: 'json_object',
     thinkingParam: 'openai_reasoning_effort',
     allowJsonWithThinking: true,
@@ -75,63 +82,16 @@ export function clearStructuredOutputDowngrades(): void {
 }
 
 /**
- * Resolves the concrete provider dialect from an explicit override, saved catalog entry,
- * or legacy endpoint URL / model name heuristics.
- */
-export function resolveProviderDialect(options: {
-  providerDialect?: ProviderDialect;
-  modelId?: string;
-  endpointUrl?: string;
-  knownModels?: ReadonlyArray<Pick<AIModelOption, 'id' | 'provider' | 'providerDialect' | 'endpointUrl'>>;
-}): ProviderDialect {
-  if (options.providerDialect) {
-    return options.providerDialect;
-  }
-
-  const matched = options.modelId
-    ? options.knownModels?.find((m) => m.id === options.modelId)
-    : undefined;
-  if (matched?.providerDialect) {
-    return matched.providerDialect;
-  }
-  if (matched?.provider === 'gemini') {
-    return 'gemini';
-  }
-
-  const effectiveUrl = (options.endpointUrl || matched?.endpointUrl || '').toLowerCase();
-  const modelLower = (options.modelId || '').toLowerCase();
-
-  if (effectiveUrl.includes('api.nvidia.com') || effectiveUrl.includes('/api/nvidia')) {
-    return 'nvidia';
-  }
-  if (effectiveUrl.includes('openrouter.ai')) {
-    return 'openrouter';
-  }
-  if (effectiveUrl.includes(':1234') || effectiveUrl.includes('lmstudio') || modelLower.includes('lmstudio')) {
-    return 'lmstudio';
-  }
-  if (effectiveUrl.includes(':11434') || effectiveUrl.includes('ollama') || modelLower.includes('ollama')) {
-    return 'ollama';
-  }
-  if (effectiveUrl) {
-    return 'custom';
-  }
-  return 'gemini';
-}
-
-/**
- * Applies dialect-appropriate thinking/reasoning effort parameters onto an OpenAI-compatible payload.
+ * Applies strictly dialect-driven thinking/reasoning effort parameters onto an OpenAI-compatible payload.
  */
 export function applyThinkingEffortToOpenAiPayload(
   payload: Record<string, unknown>,
   dialect: ProviderDialect,
-  model: string,
   effort: ThinkingEffort
 ): void {
   const caps = PROVIDER_CAPABILITIES[dialect];
-  const isNemotron = model.toLowerCase().includes('nemotron');
 
-  if (caps.thinkingParam === 'nvidia_template_kwargs' || isNemotron) {
+  if (caps.thinkingParam === 'nvidia_template_kwargs') {
     if (effort === 'off') {
       payload.chat_template_kwargs = { enable_thinking: false };
     } else {

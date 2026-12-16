@@ -3,40 +3,44 @@ import {
   saveModelPreset,
   deleteModel,
   getAllAvailableModels,
-  touchModelUsage,
-  setLocalEndpointUrl,
+  getActiveModelTarget,
+  setActivePresetId,
   getStoredGeminiApiKey,
   setStoredGeminiApiKey,
-  getStoredGenericEndpointApiKey,
-  setGenericEndpointApiKey,
   getStoredOpenRouterApiKey,
   setOpenRouterApiKey,
+  getStoredNvidiaApiKey,
+  setNvidiaApiKey,
+  getStoredCustomApiKey,
+  setCustomApiKey,
   getEnvGeminiApiKey,
   getEnvOpenRouterApiKey,
   getEnvNvidiaApiKey,
-  getEnvGenericEndpointApiKey,
+  getEnvCustomApiKey,
   getStoredMetaToolingEnabled,
   setStoredMetaToolingEnabled,
   getDedicatedExtractionModelConfig,
   setDedicatedExtractionModelConfig,
   MODEL_CONFIG_CHANGE_EVENT,
   SAVED_MODELS_CHANGE_EVENT,
+  ACTIVE_MODEL_CHANGE_EVENT,
 } from '../../services/modelConfigService';
 import type { ProviderDialect } from '../../types/agent';
+import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
+
 interface SavedModel {
   id: string;
+  modelId: string;
   name: string;
   provider: 'gemini' | 'openai-compatible';
-  providerDialect?: ProviderDialect;
+  providerDialect: ProviderDialect;
   endpointUrl?: string;
 }
 
 interface EditingModel {
-  id: string;        // the original model's id (to delete after new save)
-  modelId: string;   // current modelId in form
-  name: string;      // current name in form
-  modelIdBackup: string; // original modelId before edit started
-  nameBackup: string; // original name before edit started
+  id: string;
+  modelId: string;
+  name: string;
 }
 
 interface UnifiedModelSettingsProps {
@@ -93,7 +97,7 @@ function getEnvApiKey(provider: ProviderKey): string {
     case 'nvidia':
       return getEnvNvidiaApiKey();
     case 'custom':
-      return getEnvGenericEndpointApiKey();
+      return getEnvCustomApiKey();
     default:
       return '';
   }
@@ -119,43 +123,45 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   // Saved models list
   const [savedModels, setSavedModels] = useState<SavedModel[]>([]);
 
-  // Task assignments
-  const [mainModelId, setMainModelId] = useState<string>('');
-  const [extractionModelId, setExtractionModelId] = useState<string>('');
+  // Task assignments (bound to presetId)
+  const [mainPresetId, setMainPresetId] = useState<string>(() => getActiveModelTarget().presetId);
+  const [extractionPresetId, setExtractionPresetId] = useState<string>('');
   const [extractionEnabled, setExtractionEnabled] = useState(false);
   const [metaToolingEnabled, setMetaToolingEnabled] = useState(false);
 
-  // Load saved models on mount and when changes occur
+  // Load saved models and active assignments
   useEffect(() => {
     const loadModels = () => {
       const models = getAllAvailableModels();
-      setSavedModels(models.map(m => ({
+      setSavedModels(models.map((m) => ({
         id: m.id,
+        modelId: m.modelId,
         name: m.name,
         provider: m.provider,
+        providerDialect: m.providerDialect,
         endpointUrl: m.endpointUrl,
       })));
-      // Set main model to currently active if not set
-      if (!mainModelId && models.length > 0) {
-        const active = models.find(m => m.id === localStorage.getItem('litsift_active_model'));
-        setMainModelId(active?.id || models[0].id);
-      }
+      setMainPresetId(getActiveModelTarget().presetId);
     };
     loadModels();
     window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, loadModels);
     window.addEventListener(SAVED_MODELS_CHANGE_EVENT, loadModels);
+    window.addEventListener(ACTIVE_MODEL_CHANGE_EVENT, loadModels);
     return () => {
       window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, loadModels);
       window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, loadModels);
+      window.removeEventListener(ACTIVE_MODEL_CHANGE_EVENT, loadModels);
     };
-  }, [mainModelId]);
+  }, []);
 
   // Load meta-tooling and extraction config on mount
   useEffect(() => {
     setMetaToolingEnabled(getStoredMetaToolingEnabled());
     const extractionCfg = getDedicatedExtractionModelConfig();
     setExtractionEnabled(extractionCfg.enabled);
-    setExtractionModelId(extractionCfg.modelId);
+    const available = getAllAvailableModels();
+    const matched = available.find((m) => m.id === extractionCfg.presetId);
+    setExtractionPresetId(matched ? matched.id : available[0]?.id || extractionCfg.presetId);
   }, []);
 
   const currentProvider = PROVIDER_OPTIONS.find(p => p.key === providerKey)!;
@@ -200,21 +206,26 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   }, [providerKey, endpointUrl]);
   const showApiKey = currentProvider.needsApiKey;
 
-  // Update endpoint default and detect env var when provider changes
+  const loadStoredApiKeyForProvider = (key: ProviderKey): string => {
+    if (key === 'gemini') return getStoredGeminiApiKey();
+    if (key === 'openrouter') return getStoredOpenRouterApiKey();
+    if (key === 'nvidia') return getStoredNvidiaApiKey();
+    if (key === 'custom') return getStoredCustomApiKey();
+    return '';
+  };
+
+  const handleProviderChange = (nextKey: ProviderKey) => {
+    setProviderKey(nextKey);
+    const nextOption = PROVIDER_OPTIONS.find((p) => p.key === nextKey);
+    setEndpointUrl(nextOption?.defaultEndpoint || '');
+    setApiKey(loadStoredApiKeyForProvider(nextKey));
+  };
+
+  // Load initial API key for default provider on mount
   useEffect(() => {
-    if (currentProvider.defaultEndpoint) {
-      setEndpointUrl(currentProvider.defaultEndpoint);
-      setLocalEndpointUrl(currentProvider.defaultEndpoint);
-    } else {
-      setEndpointUrl('');
-    }
-    // Load API key from storage if previously saved, otherwise keep empty
-    // (env var detection happens via getEnvApiKey() on render)
-    if (providerKey === 'gemini') setApiKey(getStoredGeminiApiKey());
-    else if (providerKey === 'openrouter') setApiKey(getStoredOpenRouterApiKey());
-    else if (providerKey === 'nvidia' || providerKey === 'custom') setApiKey(getStoredGenericEndpointApiKey());
-    else setApiKey('');
-  }, [providerKey]);
+    setApiKey(loadStoredApiKeyForProvider(providerKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSaveModel = (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,101 +233,81 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     const finalName = friendlyName.trim() || finalModelId;
     if (!finalModelId) return;
 
-    // If we're editing an existing model, preserve the old one
-    // and create a new entry with the edited values
+    const isGemini = providerKey === 'gemini';
+    const trimmedEndpoint = endpointUrl.trim();
+    if (!isGemini && !trimmedEndpoint) {
+      onFeedback('Endpoint URL is required for OpenAI-compatible providers');
+      return;
+    }
+
+    if (providerKey === 'gemini' && apiKey) setStoredGeminiApiKey(apiKey);
+    if (providerKey === 'openrouter' && apiKey) setOpenRouterApiKey(apiKey);
+    if (providerKey === 'nvidia' && apiKey) setNvidiaApiKey(apiKey);
+    if (providerKey === 'custom' && apiKey) setCustomApiKey(apiKey);
+
+    const saved = saveModelPreset({
+      id: editingModel?.id,
+      modelId: finalModelId,
+      name: finalName,
+      provider: isGemini ? 'gemini' : 'openai-compatible',
+      providerDialect: providerKey,
+      tier: isGemini ? 'frontier' : 'local',
+      endpointUrl: isGemini ? undefined : trimmedEndpoint,
+    });
+
+    setActivePresetId(saved.id);
+    setMainPresetId(saved.id);
+
     if (editingModel) {
-      // Save the edited model as a new preset
-      if (providerKey === 'gemini' && apiKey) setStoredGeminiApiKey(apiKey);
-      if (providerKey === 'openrouter' && apiKey) setOpenRouterApiKey(apiKey);
-      if ((providerKey === 'nvidia' || providerKey === 'custom') && apiKey) setGenericEndpointApiKey(apiKey);
-      if (showEndpoint && endpointUrl) setLocalEndpointUrl(endpointUrl);
-
-      const isGemini = providerKey === 'gemini';
-      const saved = saveModelPreset({
-        modelId: finalModelId,
-        name: finalName,
-        provider: isGemini ? 'gemini' : 'openai-compatible',
-        providerDialect: providerKey,
-        tier: isGemini ? 'frontier' : 'local',
-        endpointUrl: isGemini ? undefined : endpointUrl.trim(),
-      });
-
-      // Keep the old model - do NOT delete it
-      // Auto-select the new model
-      setMainModelId(saved.modelId);
-      window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: saved.modelId }));
-      onFeedback(`Model "${saved.name}" saved and activated (edited version)`);
-
-      // Reset editing state and form
+      onFeedback(`Model "${saved.name}" updated and activated`);
       setEditingModel(null);
       setModelId('');
       setFriendlyName('');
-      setApiKey('');
-      setEndpointUrl('');
+      setApiKey(loadStoredApiKeyForProvider(providerKey));
+      setEndpointUrl(currentProvider.defaultEndpoint || '');
     } else {
-      // Save API key to storage
-      if (providerKey === 'gemini' && apiKey) setStoredGeminiApiKey(apiKey);
-      if (providerKey === 'openrouter' && apiKey) setOpenRouterApiKey(apiKey);
-      if ((providerKey === 'nvidia' || providerKey === 'custom') && apiKey) setGenericEndpointApiKey(apiKey);
-      if (showEndpoint && endpointUrl) setLocalEndpointUrl(endpointUrl);
-
-      const isGemini = providerKey === 'gemini';
-      const saved = saveModelPreset({
-        modelId: finalModelId,
-        name: finalName,
-        provider: isGemini ? 'gemini' : 'openai-compatible',
-        providerDialect: providerKey,
-        tier: isGemini ? 'frontier' : 'local',
-        endpointUrl: isGemini ? undefined : endpointUrl.trim(),
-      });
-
-      // Auto-select as main model
-      setMainModelId(saved.modelId);
-      window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: saved.modelId }));
       onFeedback(`Model "${saved.name}" saved and activated`);
-
-      // Reset form
       setModelId('');
       setFriendlyName('');
-      setApiKey('');
+      setApiKey(loadStoredApiKeyForProvider(providerKey));
     }
   };
 
-  const handleUseModel = (modelId: string, name: string) => {
-    touchModelUsage(modelId);
-    setMainModelId(modelId);
-    window.dispatchEvent(new CustomEvent('litsift_switch_model', { detail: modelId }));
+  const handleUseModel = (presetId: string, name: string) => {
+    setActivePresetId(presetId);
+    setMainPresetId(presetId);
     onFeedback(`Main agent set to "${name}"`);
   };
 
-  const handleDeleteModel = (modelId: string, name: string) => {
-    deleteModel(modelId);
+  const handleDeleteModel = (presetId: string, name: string) => {
+    deleteModel(presetId);
     onFeedback(`Removed "${name}"`);
-    if (mainModelId === modelId) setMainModelId('');
-    if (extractionModelId === modelId) setExtractionModelId('');
+    setMainPresetId(getActiveModelTarget().presetId);
+    const updatedExtraction = getDedicatedExtractionModelConfig();
+    setExtractionEnabled(updatedExtraction.enabled);
+    setExtractionPresetId(updatedExtraction.presetId);
   };
 
   const handleToggleExtraction = (enabled: boolean) => {
     setExtractionEnabled(enabled);
-    const updated = { ...getDedicatedExtractionModelConfig(), enabled };
-    setDedicatedExtractionModelConfig(updated);
+    const available = getAllAvailableModels();
+    const effectiveId =
+      available.find((m) => m.id === extractionPresetId)?.id || available[0]?.id || extractionPresetId;
+    if (enabled && effectiveId) {
+      setExtractionPresetId(effectiveId);
+      setDedicatedExtractionModelConfig({ enabled: true, presetId: effectiveId });
+    } else {
+      setDedicatedExtractionModelConfig({ enabled });
+    }
     onFeedback(enabled ? `Extraction sub-agent enabled` : 'Extraction sub-agent disabled');
   };
 
-  const handleExtractionModelChange = (modelId: string) => {
-    setExtractionModelId(modelId);
-    const chosen = getAllAvailableModels().find((m) => m.id === modelId);
-    const updated = {
-      ...getDedicatedExtractionModelConfig(),
-      modelId,
-      provider: chosen?.provider || 'gemini',
-      providerDialect: chosen?.providerDialect,
-      endpointUrl: chosen?.endpointUrl,
-      enabled: true,
-    };
-    setDedicatedExtractionModelConfig(updated);
+  const handleExtractionModelChange = (presetId: string) => {
+    setExtractionPresetId(presetId);
+    setDedicatedExtractionModelConfig({ enabled: true, presetId });
     setExtractionEnabled(true);
-    onFeedback(`Extraction model set to ${modelId}`);
+    const chosen = getAllAvailableModels().find((m) => m.id === presetId);
+    onFeedback(`Extraction model set to ${chosen?.name || presetId}`);
   };
 
   const handleToggleMetaTooling = (enabled: boolean) => {
@@ -335,7 +326,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           <div className="space-y-1">
             <select
               value={providerKey}
-              onChange={(e) => setProviderKey(e.target.value as ProviderKey)}
+              onChange={(e) => handleProviderChange(e.target.value as ProviderKey)}
               className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
               {PROVIDER_OPTIONS.map(p => (
@@ -474,9 +465,14 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                 className="flex items-center justify-between gap-3 py-2 text-sm"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-white truncate">{m.name}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium text-white truncate">{m.name}</p>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#222222] text-[#9aa0a6]">
+                      {PROVIDER_CAPABILITIES[m.providerDialect].badgeLabel}
+                    </span>
+                  </div>
                   <p className="text-xs text-[#666666] font-mono truncate">
-                    {m.id} {m.endpointUrl ? `· ${m.endpointUrl}` : ''}
+                    {m.modelId} {m.endpointUrl ? `· ${m.endpointUrl}` : ''}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -489,13 +485,21 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditingModel({
-                      id: m.id,
-                      modelIdBackup: m.id,
-                      nameBackup: m.name,
-                      modelId: m.id,
-                      name: m.name,
-                    })}
+                    onClick={() => {
+                      const targetProvider = m.providerDialect;
+                      const defaultEp =
+                        PROVIDER_OPTIONS.find((p) => p.key === targetProvider)?.defaultEndpoint || '';
+                      setProviderKey(targetProvider);
+                      setEndpointUrl(m.endpointUrl || defaultEp);
+                      setApiKey(loadStoredApiKeyForProvider(targetProvider));
+                      setModelId(m.modelId);
+                      setFriendlyName(m.name);
+                      setEditingModel({
+                        id: m.id,
+                        modelId: m.modelId,
+                        name: m.name,
+                      });
+                    }}
                     className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
                     title="Edit"
                   >
@@ -525,12 +529,12 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           <div className="space-y-1">
             <p className="text-xs font-medium text-white">Main Agent</p>
             <select
-              value={mainModelId}
+              value={mainPresetId}
               onChange={(e) => handleUseModel(e.target.value, savedModels.find(m => m.id === e.target.value)?.name || '')}
               className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
               {savedModels.map(m => (
-                <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                <option key={m.id} value={m.id}>{m.name} ({m.modelId})</option>
               ))}
             </select>
           </div>
@@ -568,12 +572,12 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           {extractionEnabled && (
             <div className="space-y-1">
               <select
-                value={extractionModelId}
+                value={extractionPresetId}
                 onChange={(e) => handleExtractionModelChange(e.target.value)}
                 className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
               >
                 {savedModels.map(m => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                  <option key={m.id} value={m.id}>{m.name} ({m.modelId})</option>
                 ))}
               </select>
             </div>

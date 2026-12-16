@@ -12,7 +12,7 @@
  * Provider-agnostic: works with Gemini and any OpenAI-compatible endpoint.
  */
 
-import type { ExtractionSchemaContract } from '../types/agent';
+import type { ExtractionSchemaContract, ResolvedModelTarget } from '../types/agent';
 import type { PerformanceMetrics } from '../types/chat';
 import type { GridRow } from '../services/gridStateService';
 import {
@@ -25,12 +25,7 @@ import {
   type GeminiContentMessage,
   type GeminiContentPart,
 } from '../services/geminiService';
-import {
-  sendOpenAiCompatibleWithTools,
-  getLocalEndpointUrl,
-  resolveApiKeyForEndpoint,
-} from '../services/openAiCompatibleService';
-import { resolveProviderForModel } from './loop/agentLoop';
+import { sendOpenAiCompatibleWithTools } from '../services/openAiCompatibleService';
 import { agentLogger } from './telemetry/logger';
 import type { ExtractionDocumentSource } from './adapters/documentIngestionAdapter';
 import {
@@ -188,18 +183,16 @@ function validateExtractedRows(
 async function callLlmForJson(
   prompt: string,
   options: {
+    target: ResolvedModelTarget;
     pdfBase64?: string;
-    apiKey?: string;
-    endpointUrl?: string;
-    model?: string;
     signal?: AbortSignal;
     onThinking?: (delta: string) => void;
   }
 ): Promise<{ content: string; finishReason?: string; metrics?: PerformanceMetrics }> {
-  const provider = resolveProviderForModel(options.model, options.endpointUrl);
+  const { target } = options;
 
   const parts: GeminiContentPart[] = [];
-  if (options.pdfBase64 && provider === 'gemini') {
+  if (options.pdfBase64 && target.provider === 'gemini') {
     parts.push({
       inlineData: {
         mimeType: 'application/pdf',
@@ -226,13 +219,13 @@ async function callLlmForJson(
     }
   };
 
-  if (provider === 'gemini') {
+  if (target.provider === 'gemini') {
     const result = await sendGeminiWithTools({
       messages: [userMessage],
       tools: [],  // No tools — pure generation
       systemInstruction: 'You are a structured data extraction engine. Output only valid JSON.',
-      apiKey: options.apiKey,
-      model: options.model,
+      apiKey: target.apiKey,
+      model: target.modelId,
       signal: options.signal,
       maxOutputTokens: 8192,
       responseMimeType: 'application/json',
@@ -240,8 +233,8 @@ async function callLlmForJson(
     });
     return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
   } else {
-    const effectiveEndpointUrl = options.endpointUrl || getLocalEndpointUrl();
     const result = await sendOpenAiCompatibleWithTools({
+      target,
       messages: [
         {
           role: 'system' as const,
@@ -254,9 +247,6 @@ async function callLlmForJson(
       ],
       tools: [],  // No tools — pure generation
       systemInstruction: undefined,
-      apiKey: options.apiKey || resolveApiKeyForEndpoint(effectiveEndpointUrl),
-      endpointUrl: effectiveEndpointUrl,
-      model: options.model,
       signal: options.signal,
       responseFormat: { type: 'json_object' },
       onChunk: handleChunk,
@@ -581,9 +571,7 @@ export async function runExtractionSubAgent(options: {
   resolvedMetadata?: ResolvedDoiMetadata | null;
   unresolvedMetadataColumns?: string[];
   frontMatterHint?: string;
-  apiKey?: string;
-  endpointUrl?: string;
-  model?: string;
+  target: ResolvedModelTarget;
   signal?: AbortSignal;
   onThinking?: (delta: string) => void;
 }): Promise<ExtractionSubAgentResult> {
@@ -614,12 +602,12 @@ export async function runExtractionSubAgent(options: {
     allColumns: contract.allColumns.length,
     paperDoi,
     sourceKind: docSource.kind,
-    model: options.model,
+    presetId: options.target.presetId,
+    model: options.target.modelId,
+    dialect: options.target.dialect,
   });
 
-  if (options.model) {
-    options.onThinking?.(`\n[Dispatching extraction sub-agent using model: ${options.model}]`);
-  }
+  options.onThinking?.(`\n[Dispatching extraction sub-agent using ${options.target.name} (${options.target.dialect})]`);
 
   const accumulatedMetrics: PerformanceMetrics = {
     outputTokens: 0,
@@ -685,10 +673,8 @@ export async function runExtractionSubAgent(options: {
     let finishReason: string | undefined;
     try {
       const llmResult = await callLlmForJson(prompt, {
+        target: options.target,
         pdfBase64: docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
-        apiKey: options.apiKey,
-        endpointUrl: options.endpointUrl,
-        model: options.model,
         signal: options.signal,
         onThinking: options.onThinking,
       });
@@ -840,9 +826,7 @@ export async function extractPaperMetaOnly(options: {
   documentSource: ExtractionDocumentSource;
   frontMatterHint?: string;
   unresolvedMetadataColumns: string[];
-  apiKey?: string;
-  endpointUrl?: string;
-  model?: string;
+  target: ResolvedModelTarget;
   signal?: AbortSignal;
 }): Promise<{ paperMeta: Record<string, string>; paperMetaEvidence: Record<string, string> }> {
   if (options.unresolvedMetadataColumns.length === 0) {
@@ -880,10 +864,8 @@ Output format:
 ${docPart}`;
 
   const result = await callLlmForJson(prompt, {
+    target: options.target,
     pdfBase64: options.documentSource.kind === 'pdf_base64' ? options.documentSource.base64 : undefined,
-    apiKey: options.apiKey,
-    endpointUrl: options.endpointUrl,
-    model: options.model,
     signal: options.signal,
   });
 

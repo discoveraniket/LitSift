@@ -1,4 +1,4 @@
-import { ChatMessage, DEFAULT_MODEL_ID, PerformanceMetrics, ThinkingEffort } from '../types/chat';
+import { ChatMessage, DEFAULT_GEMINI_WIRE_MODEL, PerformanceMetrics, ThinkingEffort } from '../types/chat';
 import { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
@@ -91,7 +91,7 @@ export interface GeminiWithToolsResult {
 
 
 
-export const DEFAULT_MODEL = DEFAULT_MODEL_ID;
+export const DEFAULT_MODEL = DEFAULT_GEMINI_WIRE_MODEL;
 
 export function parseThinkingAndContent(rawText: string): { thinking?: string; content: string } {
   const thoughtMatch = rawText.match(/<(?:thought|think)>([\s\S]*?)<\/(?:thought|think)>/i);
@@ -129,7 +129,7 @@ export async function sendChatMessageToGemini(
   }
 
   const rawModel = options.model || DEFAULT_MODEL;
-  const model = rawModel === 'auto' ? DEFAULT_MODEL_ID : rawModel;
+  const model = rawModel === 'auto' ? DEFAULT_GEMINI_WIRE_MODEL : rawModel;
 
   const contents = messages
     .filter((m) => m.role === 'user' || m.role === 'assistant')
@@ -346,7 +346,7 @@ export async function sendGeminiWithTools(
   }
 
   const rawModel = options.model || DEFAULT_MODEL;
-  const model = rawModel === 'auto' ? DEFAULT_MODEL_ID : rawModel;
+  const model = rawModel === 'auto' ? DEFAULT_GEMINI_WIRE_MODEL : rawModel;
 
   // Build tools declaration
   const toolsPayload =
