@@ -17,6 +17,7 @@ import {
 import type { GridColumn, GridRow } from './gridStateService';
 import { isMetadataColumn } from '../utils/gridOperations';
 import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
+import { agentLogger } from '../agent/telemetry/logger';
 
 export interface ResolvedDoiMetadata {
   doi: string;
@@ -57,6 +58,7 @@ export interface ResolvePaperMetadataResult {
   networkCalled: boolean;
   manifestUpdated: boolean;
   paperEntry?: ManifestPaperEntry;
+  error?: string;
 }
 
 const sessionCache = new Map<string, ResolvedDoiMetadata | null>();
@@ -140,22 +142,28 @@ function findManifestPaperEntry(
   manifest: WorkspaceManifest | undefined,
   opts: { paperEntry?: ManifestPaperEntry; doi?: string; fileBase?: string; title?: string }
 ): ManifestPaperEntry | undefined {
-  if (opts.paperEntry) return opts.paperEntry;
+  if (opts.paperEntry) {
+    if (manifest?.papers && opts.paperEntry.id && manifest.papers[opts.paperEntry.id]) {
+      return manifest.papers[opts.paperEntry.id];
+    }
+    if (!manifest?.papers) return opts.paperEntry;
+  }
   if (!manifest?.papers) return undefined;
   const papers = Object.values(manifest.papers);
-  const normDoi = opts.doi ? normalizeDoi(opts.doi).toLowerCase() : '';
-  if (normDoi) {
-    const byDoi = papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === normDoi);
-    if (byDoi) return byDoi;
-  }
   if (opts.fileBase) {
     const targetKey = normalizePaperKey(opts.fileBase);
     const byBase = papers.find(
       (p) =>
         normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
-        (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey)
+        (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
+        (p.pmid && p.pmid.trim() === opts.fileBase?.trim())
     );
     if (byBase) return byBase;
+  }
+  const normDoi = opts.doi ? normalizeDoi(opts.doi).toLowerCase() : '';
+  if (normDoi) {
+    const byDoi = papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === normDoi);
+    if (byDoi) return byDoi;
   }
   if (opts.title) {
     const targetKey = normalizePaperKey(opts.title);
@@ -374,7 +382,7 @@ export async function resolvePaperMetadataWithCache(
 
   const frontMatterDoi = extractDoiFromFrontMatter(options.frontMatterText);
   const initialDoi = normalizeDoi(options.doi || frontMatterDoi || '');
-  const entry = findManifestPaperEntry(manifest, {
+  let entry = findManifestPaperEntry(manifest, {
     paperEntry: options.paperEntry,
     doi: initialDoi,
     fileBase: options.fileBase,
@@ -451,6 +459,7 @@ export async function resolvePaperMetadataWithCache(
 
   const querySpec = buildEuropePmcQuery({ doi, pmcid, pmid, title });
   if (!querySpec) {
+    agentLogger.warn('Metadata', `Skipped Europe PMC lookup (no DOI, PMCID, PMID, or title) for "${options.fileBase || title || 'paper'}"`);
     let manifestUpdated = false;
     if (entry && manifest && persistToManifest && workspaceDirHandle && entry.onlineCheckStatus !== 'no_identifier') {
       entry.onlineCheckStatus = 'no_identifier';
@@ -470,18 +479,22 @@ export async function resolvePaperMetadataWithCache(
 
   // Perform single Europe PMC query
   try {
+    agentLogger.api('Metadata', `Querying Europe PMC (${querySpec.mode}: ${querySpec.query})`);
     const endpoint = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(
       querySpec.query
     )}&format=json&pageSize=1&resultType=core`;
     const response = await fetch(endpoint, { headers: { Accept: 'application/json' } });
 
     if (!response.ok) {
+      const httpError = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
+      agentLogger.warn('Metadata', `Europe PMC ${httpError} for ${querySpec.query}`);
       return {
         metadata: merged,
         status: entry?.onlineCheckStatus || 'unchecked',
         networkCalled: true,
         manifestUpdated: false,
         paperEntry: entry,
+        error: httpError,
       };
     }
 
@@ -507,36 +520,76 @@ export async function resolvePaperMetadataWithCache(
       ? 'resolved'
       : 'partial';
 
+    if (!remoteMeta) {
+      agentLogger.warn('Metadata', `Europe PMC returned no matching record for ${querySpec.query}`);
+    } else {
+      agentLogger.info(
+        'Metadata',
+        `Europe PMC resolved (${remoteMeta.isOpenAccess ? 'Open Access' : 'Closed Access'}): ${combined?.doi || remoteMeta.pmcid || remoteMeta.pmid || querySpec.query}`,
+        {
+          isOpenAccess: remoteMeta.isOpenAccess,
+          hasOnlineJson: remoteMeta.hasOnlineJson,
+          pmcid: remoteMeta.pmcid,
+          correspondingAuthor: combined?.correspondingAuthor,
+          hasEmail: Boolean(combined?.authorEmail),
+          hasInstitution: Boolean(combined?.authorInstitution),
+          hasOrcid: Boolean(combined?.authorOrcid),
+        }
+      );
+    }
+
     let manifestUpdated = false;
-    if (entry && manifest && persistToManifest && workspaceDirHandle) {
-      const prevBib: CachedBibliographicMetadata = entry.bibliographicMetadata || {};
-      entry.isOpenAccess = remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false;
-      entry.hasOnlineJson = remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false;
-      entry.onlineCheckStatus = nextStatus;
-      entry.onlineCheckedAt = Date.now();
-      entry.checkedDoi = (combined?.doi || doi || '').toLowerCase() || undefined;
-      if (combined?.doi && !entry.doi) entry.doi = combined.doi;
-      if (combined?.pmcid && !entry.pmcid) entry.pmcid = combined.pmcid;
-      if (combined?.pmid && !entry.pmid) entry.pmid = combined.pmid;
-      if (combined?.title && (!entry.title || entry.title === getPaperFileBase(entry.pdfPath))) {
-        entry.title = combined.title;
-      }
-      if (combined?.authors?.length && !entry.authors?.length) entry.authors = combined.authors;
-      if (combined?.year && !entry.year) entry.year = combined.year;
-      if (remoteMeta) {
-        entry.bibliographicMetadata = {
-          correspondingAuthor: pickFirstNonEmpty(prevBib.correspondingAuthor, remoteMeta.correspondingAuthor),
-          authorEmail: pickFirstNonEmpty(prevBib.authorEmail, remoteMeta.authorEmail),
-          authorInstitution: pickFirstNonEmpty(prevBib.authorInstitution, remoteMeta.authorInstitution),
-          authorOrcid: pickFirstNonEmpty(prevBib.authorOrcid, remoteMeta.authorOrcid),
-          journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
-          license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
-          source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
+    if (manifest && persistToManifest && workspaceDirHandle) {
+      let targetEntry = entry;
+      if (!targetEntry && options.fileBase) {
+        const now = Date.now();
+        const newId = `paper-${now}-${Math.random().toString(36).slice(2, 6)}`;
+        if (!manifest.papers) manifest.papers = {};
+        targetEntry = {
+          id: newId,
+          title: combined?.title || title || options.fileBase,
+          pdfPath: `${options.fileBase}.pdf`,
+          mdPath: `markdown/${options.fileBase}.md`,
+          addedAt: now,
+          updatedAt: now,
         };
+        manifest.papers[newId] = targetEntry;
+        entry = targetEntry;
       }
-      entry.updatedAt = Date.now();
-      await saveWorkspaceManifest(workspaceDirHandle, manifest).catch(() => {});
-      manifestUpdated = true;
+
+      if (targetEntry) {
+        const prevBib: CachedBibliographicMetadata = targetEntry.bibliographicMetadata || {};
+        targetEntry.isOpenAccess = remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false;
+        targetEntry.hasOnlineJson = remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false;
+        targetEntry.onlineCheckStatus = nextStatus;
+        targetEntry.onlineCheckedAt = Date.now();
+        targetEntry.checkedDoi = (combined?.doi || doi || '').toLowerCase() || undefined;
+        if (combined?.doi && !targetEntry.doi) targetEntry.doi = combined.doi;
+        if (combined?.pmcid && !targetEntry.pmcid) targetEntry.pmcid = combined.pmcid;
+        if (combined?.pmid && !targetEntry.pmid) targetEntry.pmid = combined.pmid;
+        if (combined?.title && (!targetEntry.title || targetEntry.title === getPaperFileBase(targetEntry.pdfPath))) {
+          targetEntry.title = combined.title;
+        }
+        if (combined?.authors?.length && !targetEntry.authors?.length) targetEntry.authors = combined.authors;
+        if (combined?.year && !targetEntry.year) targetEntry.year = combined.year;
+        if (remoteMeta) {
+          targetEntry.bibliographicMetadata = {
+            correspondingAuthor: pickFirstNonEmpty(prevBib.correspondingAuthor, remoteMeta.correspondingAuthor),
+            authorEmail: pickFirstNonEmpty(prevBib.authorEmail, remoteMeta.authorEmail),
+            authorInstitution: pickFirstNonEmpty(prevBib.authorInstitution, remoteMeta.authorInstitution),
+            authorOrcid: pickFirstNonEmpty(prevBib.authorOrcid, remoteMeta.authorOrcid),
+            journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
+            license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
+            source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
+          };
+        }
+        targetEntry.updatedAt = Date.now();
+        if (!manifest.papers) manifest.papers = {};
+        manifest.papers[targetEntry.id] = targetEntry;
+        entry = targetEntry;
+        await saveWorkspaceManifest(workspaceDirHandle, manifest).catch(() => {});
+        manifestUpdated = true;
+      }
     }
 
     return {
@@ -549,13 +602,15 @@ export async function resolvePaperMetadataWithCache(
       paperEntry: entry,
     };
   } catch (err) {
-    console.warn(`Metadata lookup failed (${querySpec.mode}):`, err);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    agentLogger.error('Metadata', `Europe PMC lookup failed (${querySpec.mode}): ${errMsg}`);
     return {
       metadata: merged,
       status: entry?.onlineCheckStatus || 'unchecked',
       networkCalled: true,
       manifestUpdated: false,
       paperEntry: entry,
+      error: errMsg,
     };
   }
 }

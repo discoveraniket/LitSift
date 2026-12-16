@@ -21,3 +21,10 @@
 - [x] Task 2: Add `responseMimeType` (`geminiService.ts`) and `responseFormat` + HTTP 400/422 retry fallback (`openAiCompatibleService.ts`).
 - [x] Task 3: Standardize `{ "rows": [...] }` output in `structuredExtraction.ts`, skip `json_object` when inline thinking is enabled on local models, and add `repairMalformedJson()` fallback in `extractionSubAgent.ts`.
 - [x] Task 4: Verify `npm run build` and automated unit checks (`latexNormalization`, `parseExtractionPayload`, HTTP 400 retry).
+
+## Completed Phase: Provider Dialect & Capability Registry (2026-12-15)
+
+- [x] Task 1: Add `ProviderDialect` (`types/agent.ts`, `types/chat.ts`) and create `src/services/providerCapabilities.ts` (`PROVIDER_CAPABILITIES`, `resolveProviderDialect`, `applyThinkingEffortToOpenAiPayload`, `resolveStructuredOutputPayload`, downgrade cache).
+- [x] Task 2: Persist `providerDialect` in `modelConfigService.ts` and `UnifiedModelSettings.tsx`.
+- [x] Task 3: Refactor `openAiCompatibleService.ts` and `extractionSubAgent.ts` to use capability registry + thinking-compatible `json_schema` for LM Studio + cached 400/empty-content downgrade.
+- [x] Task 4: Verify `npm run build` and run unit tests (`providerCapabilities`, LM Studio `json_schema`, cached downgrade).

@@ -4,6 +4,7 @@ import {
   ParsedMarkdownFile, 
   parsePaperMarkdown, 
   getPaperFileBase, 
+  normalizePaperKey,
   detectAvailableFormats, 
   readWorkspaceTextFile,
   AvailableFormats,
@@ -32,6 +33,14 @@ import {
   WORKSPACE_FILE_CHANGED_EVENT,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
+import {
+  extractDoiFromFrontMatter,
+  extractPmidFromFileBase,
+  resolvePaperMetadataWithCache,
+} from '../../services/doiMetadataService';
+import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
+import { agentLogger } from '../../agent/telemetry/logger';
+import { setStatusBarMessage } from '../layout/StatusBar';
 
 
 
@@ -635,25 +644,125 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   // Handle re-fetching article from open access sources
   const handleRefetch = async (): Promise<boolean> => {
     if (!workspaceDirHandle) return false;
-    const id = parsedMd.metadata.doi || parsedMd.metadata.pmcid || parsedMd.metadata.pmid;
-    if (!id) return false;
+    const label = manifestMetadata.title || fileBase;
+    agentLogger.info('Reader', `Re-fetching article "${label}" from Europe PMC...`);
+    setStatusBarMessage(`Re-fetching "${fileBase}"...`, { kind: 'loading', duration: 0 });
 
     try {
-      const paper = await resolveSingleIdentifier(id);
-      if (paper) {
-        await downloadPaperToWorkspaceFolder(workspaceDirHandle, paper);
-        const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
-        const fh = await papersDir.getFileHandle(`${fileBase}.md`);
-        const file = await fh.getFile();
-        const text = await file.text();
-        setRawMarkdown(text);
-        setParsedMd(parsePaperMarkdown(text));
-        return true;
+      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      const targetKey = normalizePaperKey(fileBase);
+      const existingEntry = Object.values(manifest.papers || {}).find(
+        (p) =>
+          normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
+          (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey)
+      );
+
+      const frontMatterText = await loadPaperFrontMatterSnippet({
+        handle: workspaceDirHandle,
+        paperBase: fileBase,
+        resolvedPaper: existingEntry,
+      });
+
+      const id =
+        parsedMd.metadata.doi ||
+        parsedMd.metadata.pmcid ||
+        parsedMd.metadata.pmid ||
+        manifestMetadata.doi ||
+        existingEntry?.doi ||
+        existingEntry?.pmcid ||
+        existingEntry?.pmid ||
+        extractDoiFromFrontMatter(frontMatterText) ||
+        extractPmidFromFileBase(fileBase);
+
+      // Always keep litsift.json availability and bibliographic cache synchronized
+      await resolvePaperMetadataWithCache({
+        workspaceDirHandle,
+        manifest,
+        paperEntry: existingEntry,
+        doi: parsedMd.metadata.doi || manifestMetadata.doi || existingEntry?.doi,
+        title: parsedMd.metadata.title || manifestMetadata.title || existingEntry?.title,
+        fileBase,
+        frontMatterText,
+        forceRefresh: true,
+      });
+
+      if (!id) {
+        agentLogger.warn('Reader', `Re-fetch skipped: no DOI, PMCID, or PMID found for "${fileBase}"`);
+        setStatusBarMessage('Re-fetch skipped: no DOI/PMID found', {
+          kind: 'info',
+          duration: 4500,
+          actionTarget: 'output',
+        });
+        return false;
       }
+
+      const paper = await resolveSingleIdentifier(id);
+      if (!paper) {
+        agentLogger.warn('Reader', `Europe PMC returned no record for "${id}"`);
+        setStatusBarMessage('Re-fetch: paper not found on Europe PMC', {
+          kind: 'info',
+          duration: 4500,
+          actionTarget: 'output',
+        });
+        return false;
+      }
+
+      const hasFullLocalMarkdown = Boolean(
+        parsedMd.metadata.isOfflineConverted ||
+          (!parsedMd.metadata.isAbstractOnly && parsedMd.bodyMarkdown.trim().length > 400)
+      );
+      if (!paper.hasFullTextXml && hasFullLocalMarkdown) {
+        agentLogger.warn(
+          'Reader',
+          `Europe PMC has no full-text XML for "${id}" (Closed Access); metadata synced to litsift.json and local Markdown kept intact.`
+        );
+        setStatusBarMessage('Closed Access · Metadata synced (local Markdown kept)', {
+          kind: 'info',
+          duration: 4500,
+          actionTarget: 'output',
+        });
+        return false;
+      }
+
+      const dlResult = await downloadPaperToWorkspaceFolder(workspaceDirHandle, paper, {
+        preferredFileBase: fileBase,
+        existingPaperId: existingEntry?.id,
+      });
+      if (dlResult.error || !dlResult.mdPath) {
+        throw new Error(dlResult.error || 'Could not write updated Markdown file');
+      }
+
+      const updatedFile = await readWorkspaceRelativeFile(workspaceDirHandle, dlResult.mdPath);
+      if (!updatedFile) {
+        throw new Error(`Could not reload ${dlResult.mdPath} after re-fetch`);
+      }
+      const text = await updatedFile.text();
+      setRawMarkdown(text);
+      setParsedMd(parsePaperMarkdown(text));
+      onRefreshWorkspace?.();
+
+      agentLogger.info('Reader', `Re-fetched "${paper.title}" into ${dlResult.mdPath}`, {
+        doi: paper.doi,
+        pmcid: paper.pmcid,
+        isOpenAccess: paper.isOpenAccess,
+        pdfSaved: dlResult.pdfSaved,
+      });
+      setStatusBarMessage(`Article updated from Europe PMC`, {
+        kind: 'success',
+        duration: 4500,
+        actionTarget: 'output',
+      });
+      return true;
     } catch (e) {
-      console.error('Failed to refetch paper:', e);
+      const errMsg = e instanceof Error ? e.message : String(e);
+      agentLogger.error('Reader', `Failed to re-fetch paper "${label}": ${errMsg}`);
+      setStatusBarMessage('Re-fetch failed · Check Output', {
+        kind: 'error',
+        duration: 5000,
+        actionTarget: 'output',
+      });
+      return false;
     }
-    return false;
   };
 
   return (

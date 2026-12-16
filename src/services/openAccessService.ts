@@ -293,10 +293,17 @@ import { registerPaperInManifest } from './fileSystemService';
  */
 export async function downloadPaperToWorkspaceFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  paper: SearchResultPaper
-): Promise<{ pdfSaved: boolean; mdSaved: boolean; error?: string }> {
-  const fileBase = sanitizePaperFilename(paper.title, paper.pmcid || paper.pmid || paper.id);
-  const paperId = paper.pmcid || paper.pmid || (paper.doi ? 'doi_' + paper.doi.replace(/[^a-zA-Z0-9]/g, '_') : 'p_' + Date.now());
+  paper: SearchResultPaper,
+  options: { preferredFileBase?: string; existingPaperId?: string } = {}
+): Promise<{ pdfSaved: boolean; mdSaved: boolean; mdPath?: string; error?: string }> {
+  const fileBase =
+    options.preferredFileBase?.trim() ||
+    sanitizePaperFilename(paper.title, paper.pmcid || paper.pmid || paper.id);
+  const paperId =
+    options.existingPaperId?.trim() ||
+    paper.pmcid ||
+    paper.pmid ||
+    (paper.doi ? 'doi_' + paper.doi.replace(/[^a-zA-Z0-9]/g, '_') : 'p_' + Date.now());
 
   try {
     // 1. Get or create visible "markdown/" subfolder in workspace
@@ -314,12 +321,15 @@ export async function downloadPaperToWorkspaceFolder(
     let xmlText: string | undefined;
     if (paper.xmlUrl) {
       try {
+        agentLogger.api('OpenAccess', `Fetching full-text JATS XML (${paper.pmcid || fileBase})...`);
         const xmlResp = await fetch(paper.xmlUrl);
         if (xmlResp.ok) {
           xmlText = await xmlResp.text();
+        } else {
+          agentLogger.warn('OpenAccess', `JATS XML fetch returned HTTP ${xmlResp.status}`);
         }
       } catch (e) {
-        console.warn('Could not fetch full-text JATS XML:', e);
+        agentLogger.warn('OpenAccess', `Could not fetch full-text JATS XML: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
 
@@ -332,6 +342,7 @@ export async function downloadPaperToWorkspaceFolder(
     const llmContent = generateLlmPromptFormat(doc);
 
     // 6. Write visible human-friendly Markdown: markdown/{fileBase}.md
+    const mdPath = `markdown/${fileBase}.md`;
     const mdFileHandle = await markdownDir.getFileHandle(`${fileBase}.md`, { create: true });
     const mdWritable = await (mdFileHandle as unknown as {
       createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
@@ -371,7 +382,7 @@ export async function downloadPaperToWorkspaceFolder(
           pdfSaved = true;
         }
       } catch (pdfErr) {
-        console.warn('Direct PDF download skipped (CORS/Paywall), Markdown and BioC saved:', pdfErr);
+        agentLogger.warn('OpenAccess', `Direct PDF download skipped (CORS/Paywall): ${pdfErr instanceof Error ? pdfErr.message : String(pdfErr)}`);
       }
     }
 
@@ -380,7 +391,7 @@ export async function downloadPaperToWorkspaceFolder(
       await registerPaperInManifest(workspaceDirHandle, {
         id: paperId,
         pdfPath: `${fileBase}.pdf`,
-        mdPath: `markdown/${fileBase}.md`,
+        mdPath,
         dataPath: `.litsift/data/${paperId}.json`,
         llmPath: `.litsift/llm/${paperId}.llm.txt`,
         title: paper.title,
@@ -405,15 +416,18 @@ export async function downloadPaperToWorkspaceFolder(
         },
       });
     } catch (manifestErr) {
-      console.warn('Could not register paper in manifest:', manifestErr);
+      agentLogger.warn('OpenAccess', `Could not register paper in manifest: ${manifestErr instanceof Error ? manifestErr.message : String(manifestErr)}`);
     }
 
-    return { pdfSaved, mdSaved };
+    agentLogger.info('OpenAccess', `Saved Open Access files (${mdPath}, pdfSaved=${pdfSaved})`);
+    return { pdfSaved, mdSaved, mdPath };
   } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    agentLogger.error('OpenAccess', `downloadPaperToWorkspaceFolder failed: ${errMsg}`);
     return {
       pdfSaved: false,
       mdSaved: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: errMsg,
     };
   }
 }

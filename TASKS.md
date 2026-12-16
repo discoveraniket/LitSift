@@ -1,11 +1,11 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: Provider Dialect & Capability Registry
+## Current Phase: PMC Check & Article Re-fetch Telemetry and Bug Fixes
 
-- [x] Task 1: Add `ProviderDialect` (`types/agent.ts`, `types/chat.ts`) and create `src/services/providerCapabilities.ts` (`PROVIDER_CAPABILITIES`, `resolveProviderDialect`, `applyThinkingEffortToOpenAiPayload`, `resolveStructuredOutputPayload`, downgrade cache).
-- [x] Task 2: Persist `providerDialect` in `modelConfigService.ts` and `UnifiedModelSettings.tsx`.
-- [x] Task 3: Refactor `openAiCompatibleService.ts` and `extractionSubAgent.ts` to use capability registry + thinking-compatible `json_schema` for LM Studio + cached 400/empty-content downgrade.
-- [x] Task 4: Verify `npm run build` and run unit tests (`providerCapabilities`, LM Studio `json_schema`, cached downgrade).
+- [x] Task 1: Add `agentLogger` telemetry inside `resolvePaperMetadataWithCache` (`doiMetadataService.ts`) and `preferredFileBase` / `existingPaperId` / `mdPath` support in `downloadPaperToWorkspaceFolder` (`openAccessService.ts`).
+- [x] Task 2: Add `agentLogger` + clickable StatusBar (`actionTarget: 'output'`) to `handleRefetchPmcStatus` (`EditorArea.tsx`).
+- [x] Task 3: Fix `PaperReaderContainer.handleRefetch` path (`markdown/<fileBase>.md`), identifier resolution, closed-access overwrite guard, `agentLogger`, and clickable StatusBar feedback.
+- [x] Task 4: Verify build (`npm run build`) and run targeted telemetry/path unit checks.
 
 ## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
 

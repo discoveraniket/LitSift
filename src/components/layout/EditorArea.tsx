@@ -57,7 +57,7 @@ import {
   type ManifestPaperEntry,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
-import { resolvePaperMetadataWithCache } from '../../services/doiMetadataService';
+import { normalizeDoi, resolvePaperMetadataWithCache } from '../../services/doiMetadataService';
 import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
 import { setStatusBarMessage } from './StatusBar';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
@@ -137,8 +137,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [activePaperManifest, setActivePaperManifest] = useState<ManifestPaperEntry | null>(null);
   const [isRefetchingPmc, setIsRefetchingPmc] = useState(false);
+  const [pmcErrorMap, setPmcErrorMap] = useState<Record<string, string>>({});
 
   const activeFileBase = activeTab ? getPaperFileBase(activeTab.path || activeTab.title) : '';
+  const activeTabDoi = activeTab && paperInfoMap[activeTab.id]?.metadata?.doi
+    ? normalizeDoi(paperInfoMap[activeTab.id].metadata.doi!).toLowerCase()
+    : '';
 
   const loadActivePaperManifestEntry = useCallback(async () => {
     if (!workspaceDirHandle || !isPaperDoc || !activeFileBase) {
@@ -147,17 +151,23 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     }
     try {
       const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      const papers = Object.values(manifest.papers || {});
       const targetKey = normalizePaperKey(activeFileBase);
-      const entry = Object.values(manifest.papers || {}).find(
-        (p) =>
-          normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
-          (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey)
-      );
+      const entry =
+        papers.find(
+          (p) =>
+            normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
+            (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
+            (p.pmid && p.pmid.trim() === activeFileBase.trim())
+        ) ||
+        (activeTabDoi
+          ? papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === activeTabDoi)
+          : undefined);
       setActivePaperManifest(entry || null);
     } catch {
       setActivePaperManifest(null);
     }
-  }, [workspaceDirHandle, isPaperDoc, activeFileBase]);
+  }, [workspaceDirHandle, isPaperDoc, activeFileBase, activeTabDoi]);
 
   useEffect(() => {
     void loadActivePaperManifestEntry();
@@ -178,6 +188,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     if (!workspaceDirHandle || !activeTab || !activeFileBase || isRefetchingPmc) return;
     setIsRefetchingPmc(true);
     const activeInfo = paperInfoMap[activeTab.id];
+    agentLogger.info('PMC Check', `Checking Europe PMC status for "${activeFileBase}"...`);
     setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, { kind: 'loading', duration: 0 });
     try {
       const frontMatterText = await loadPaperFrontMatterSnippet({
@@ -197,8 +208,41 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       if (result.paperEntry) {
         setActivePaperManifest({ ...result.paperEntry });
       } else {
-        await loadActivePaperManifestEntry();
+        setActivePaperManifest((prev) => ({
+          id: prev?.id || activeFileBase,
+          pdfPath: prev?.pdfPath || `${activeFileBase}.pdf`,
+          mdPath: prev?.mdPath || `markdown/${activeFileBase}.md`,
+          doi: result.metadata?.doi || prev?.doi,
+          pmcid: result.metadata?.pmcid || prev?.pmcid,
+          pmid: result.metadata?.pmid || prev?.pmid,
+          isOpenAccess: result.isOpenAccess,
+          hasOnlineJson: result.hasOnlineJson,
+          onlineCheckStatus: result.status,
+          onlineCheckedAt: Date.now(),
+          addedAt: prev?.addedAt || Date.now(),
+          updatedAt: Date.now(),
+        }));
       }
+      if (result.error) {
+        setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: result.error! }));
+        agentLogger.error('PMC Check', `Europe PMC check failed for "${activeFileBase}": ${result.error}`, {
+          doi: result.metadata?.doi,
+        });
+        setStatusBarMessage(`Europe PMC check failed: ${result.error}`, {
+          kind: 'error',
+          duration: 5000,
+          actionTarget: 'output',
+        });
+        return;
+      }
+
+      setPmcErrorMap((prev) => {
+        if (!prev[activeFileBase]) return prev;
+        const next = { ...prev };
+        delete next[activeFileBase];
+        return next;
+      });
+
       const label =
         result.isOpenAccess === true
           ? 'Europe PMC: Open Access'
@@ -207,12 +251,27 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           : result.status === 'not_found'
           ? 'Europe PMC: Not Found'
           : 'Europe PMC: No DOI/PMID found';
+      agentLogger.info('PMC Check', `${label} (${activeFileBase})`, {
+        status: result.status,
+        isOpenAccess: result.isOpenAccess,
+        hasOnlineJson: result.hasOnlineJson,
+        doi: result.metadata?.doi,
+        pmcid: result.metadata?.pmcid,
+      });
       setStatusBarMessage(label, {
         kind: result.status === 'not_found' || result.status === 'no_identifier' ? 'info' : 'success',
-        duration: 3500,
+        duration: 4500,
+        actionTarget: 'output',
       });
-    } catch {
-      setStatusBarMessage('Europe PMC check failed', { kind: 'error', duration: 4000 });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: errMsg }));
+      agentLogger.error('PMC Check', `Europe PMC check failed for "${activeFileBase}": ${errMsg}`);
+      setStatusBarMessage('Europe PMC check failed', {
+        kind: 'error',
+        duration: 4500,
+        actionTarget: 'output',
+      });
     } finally {
       setIsRefetchingPmc(false);
     }
@@ -599,6 +658,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {isPaperDoc && activeTab && workspaceDirHandle && (() => {
             const checkStatus = activePaperManifest?.onlineCheckStatus;
             const isOa = activePaperManifest?.isOpenAccess;
+            const lastCheckError = pmcErrorMap[activeFileBase];
             const checkedAt = activePaperManifest?.onlineCheckedAt
               ? new Date(activePaperManifest.onlineCheckedAt).toLocaleString()
               : null;
@@ -606,7 +666,10 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             let badgeLabel = 'PMC: Unchecked';
             let dotColor = 'bg-[#666666]';
 
-            if (isOa === true) {
+            if (lastCheckError) {
+              badgeLabel = 'PMC: Failed';
+              dotColor = 'bg-rose-400';
+            } else if (isOa === true) {
               badgeLabel = 'PMC: OA';
               dotColor = 'bg-emerald-400';
             } else if (checkStatus === 'resolved' || checkStatus === 'partial') {
@@ -620,6 +683,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
             const tooltip = isRefetchingPmc
               ? 'Checking Europe PMC...'
+              : lastCheckError
+              ? `Europe PMC check failed: ${lastCheckError} — Click to retry`
               : `${badgeLabel}${checkedAt ? ` · Checked ${checkedAt}` : ''} — Click to refetch from Europe PMC`;
 
             return (
