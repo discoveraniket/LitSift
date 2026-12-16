@@ -298,16 +298,17 @@ function normalizeMinerUMarkdown(
 ): string {
   let body = rawMarkdown.replace(/\r\n/g, '\n');
 
-  // Strip MinerU HTML page-footnote wrappers into clean italicized notes
+  // Unwrap MinerU proprietary page-footnote spans while preserving semantic <small> + <br /> line breaks
   body = body.replace(
-    /<small>\s*<span[^>]*class="[^"]*docvortex-page-footnote[^"]*"[^>]*>([\s\S]*?)<\/span>\s*<\/small>/gi,
+    /(?:<small>\s*)?<span[^>]*class="[^"]*docvortex-page-footnote[^"]*"[^>]*>([\s\S]*?)<\/span>(?:\s*<\/small>)?/gi,
     (_m, inner: string) => {
-      const cleaned = inner
-        .replace(/<br\s*\/?>/gi, ', ')
-        .replace(/<[^>]+>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      return cleaned ? `*${cleaned}*` : '';
+      const normalizedLines = inner
+        .split(/<br\s*\/?>/gi)
+        .map((segment) => segment.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+      return normalizedLines.length > 0
+        ? `<small>${normalizedLines.join('<br />')}</small>`
+        : '';
     }
   );
 

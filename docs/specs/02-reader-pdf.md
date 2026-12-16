@@ -4,7 +4,7 @@
 LitSift2 features a distraction-free, multi-representation document viewer supporting both clean typographic Markdown and continuous academic PDFs.
 
 ## 2. Key Components
-- `src/components/reader/MarkdownReaderView.tsx`: Markdown canvas with KaTeX math rendering, responsive typography (`rem`-based), and reading column width toggles.
+- `src/components/reader/MarkdownReaderView.tsx` & `src/utils/markdownRenderer.tsx`: AST-driven Markdown canvas (`react-markdown`, `remark-gfm`, `remark-math`, `rehype-raw`, `rehype-sanitize`, `rehype-katex`, configured in `src/utils/markdownAstConfig.ts`) supporting composable emphasis/math (`*$1$*`), KaTeX inside sanitized HTML (`<table>` with `colSpan`/`rowSpan`, `<small>` footnotes, `<figcaption>`), collapsed-by-default `<details>` image/VLM disclosures, semantic `h1`–`h4` headings with `tocParser.ts`-deduplicated `data-section-slug` anchors, responsive typography (`rem`-based), and reading column width toggles.
 - `src/components/reader/PdfReaderView.tsx`: Continuous vertical multi-page PDF viewer powered by `pdfjs-dist`.
 - `src/components/reader/PdfAcquisitionModal.tsx`: Minimal user-invoked modal to auto-download Open Access PDFs (PMC, Europe PMC) or manually attach local PDF files.
 

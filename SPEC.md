@@ -24,7 +24,7 @@ LitSift2 is a modern, high-performance research literature screening and synthes
 - **Explorer Triage State Coherence**: Workspace papers are classified into 4 synchronized triage states (`pending`, `done`, `review`, `deleted`). Extraction tools (`extract_structured_rows`) automatically advance papers to `done` upon row insertion (or `review` on empty/failure), updating UI accordions in real time across both frontier and local models.
 - **Abstract-Only Paper Handling**: When online lookup yields an abstract without full text, retain it and offer user-triggered local PDF extraction that adds non-duplicate extracted text.
 - **On-Demand LLM Context**: Locally extracted PDF Markdown remains the human-readable source; generate a separate page-aware semantic LLM context lazily for the reader's LLM view and agent requests.
-- **Math Engine**: KaTeX (`katex`, `@types/katex`)
+- **Markdown & Math Pipeline**: Unified AST pipeline (`react-markdown`, `remark-gfm`, `remark-math`, `rehype-raw`, `rehype-sanitize`, `rehype-katex`) + KaTeX (`katex`, `@types/katex`) with sanitized HTML support (`<table>` spans, `<details>`, `<small>`).
 - **Persistence**: Dexie.js v4 (clean local-first container) + File System Access API
 
 ---
