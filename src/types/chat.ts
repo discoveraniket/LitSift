@@ -18,7 +18,9 @@ export interface PerformanceMetrics {
 export interface ContextPill {
   id: string;
   label: string;
-  icon?: 'file' | 'claim' | 'paper' | 'tag';
+  icon?: 'file' | 'claim' | 'paper' | 'grid' | 'tag';
+  mode?: 'full' | 'reference';
+  tokensLabel?: string;
 }
 
 export interface ToolStep {
@@ -39,6 +41,7 @@ export interface UserTurn {
   content?: string;
   timestamp: number;
   contextPills?: ContextPill[];
+  attachedContextRecords?: TurnAttachmentRecord[];
   status?: MessageStatus;
   metrics?: PerformanceMetrics;
   error?: string;
@@ -80,6 +83,7 @@ export interface ChatMessage {
   toolSteps?: ToolStep[];
   followUpChips?: string[];
   contextPills?: ContextPill[];
+  attachedContextRecords?: TurnAttachmentRecord[];
 }
 
 export interface ChatSession {
@@ -92,6 +96,7 @@ export interface ChatSession {
 }
 
 import type { ModelTier, ModelProviderType, ProviderDialect } from './agent';
+import type { TurnAttachmentRecord } from './context';
 
 export interface AIModelOption {
   /** Canonical preset identifier (unique per saved/built-in configuration) */

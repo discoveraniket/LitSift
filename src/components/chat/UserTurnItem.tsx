@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { UserTurn } from '../../types/chat';
-import { Copy, Check, Trash2, FileText, Tag, BookOpen } from 'lucide-react';
+import { Copy, Check, Trash2, FileText, Tag, BookOpen, Table2 } from 'lucide-react';
 
 interface UserTurnItemProps {
   turn: UserTurn;
@@ -20,6 +20,8 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) =>
     switch (icon) {
       case 'paper':
         return <BookOpen className="w-3 h-3 text-[#38bdf8]" />;
+      case 'grid':
+        return <Table2 className="w-3 h-3 text-[#34d399]" />;
       case 'claim':
         return <Tag className="w-3 h-3 text-[#a78bfa]" />;
       default:
@@ -76,6 +78,12 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) =>
             >
               {renderContextIcon(pill.icon)}
               <span>{pill.label}</span>
+              {pill.tokensLabel && (
+                <span className="text-[10px] text-[#858585]">· {pill.tokensLabel}</span>
+              )}
+              {pill.mode === 'reference' && (
+                <span className="text-[10px] text-[#858585]">· ref</span>
+              )}
             </div>
           ))}
         </div>

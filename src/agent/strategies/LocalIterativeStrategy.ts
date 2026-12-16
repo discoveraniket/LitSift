@@ -6,7 +6,7 @@
 
 import { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
 import { getStoredMetaToolingEnabled } from '../../services/modelConfigService';
-import { LOAD_TOOL_SUITE_TOOL } from '../tools/registry';
+import { LOCAL_CORE_TOOL_NAMES } from '../tools/metaTools';
 import { buildLocalIterativeSystemPrompt, LOCAL_ITERATIVE_BASELINE_PROMPT } from '../../prompts';
 
 export class LocalIterativeStrategy implements AgentPipelineStrategy {
@@ -22,21 +22,15 @@ export class LocalIterativeStrategy implements AgentPipelineStrategy {
     const isMetaToolingActive = getStoredMetaToolingEnabled();
 
     if (isMetaToolingActive) {
-      // Initially expose only the load_tool_suite meta-tool
-      const meta = availableTools.find((t) => t.name === 'load_tool_suite');
-      return meta ? [meta] : [LOAD_TOOL_SUITE_TOOL.definition];
+      // Option B: Fixed lightweight read-only core + load_tool_suite (write/admin tools load on-demand)
+      const coreSet = new Set(LOCAL_CORE_TOOL_NAMES);
+      return availableTools.filter((t) => coreSet.has(t.name));
     }
 
     // Direct exposure mode (minus heavy full context tool)
     return availableTools.filter(
       (t) => t.name !== 'paper_read_full_context' && t.name !== 'load_tool_suite'
     );
-  }
-
-  formatContextPrompt(context: Record<string, unknown>): string {
-    const keys = Object.keys(context);
-    if (keys.length === 0) return '';
-    return `[Active Workspace Context: ${keys.join(', ')}]`;
   }
 }
 

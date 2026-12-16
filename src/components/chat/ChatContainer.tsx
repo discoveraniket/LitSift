@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
+import { useContextStaging } from '../../hooks/useContextStaging';
 import { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
 import {
   getStoredThinkingEffort,
@@ -45,6 +46,10 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort>(getStoredThinkingEffort);
   const chatHook = useChat();
   const agentHook = useAgent({ context: toolContext, thinkingEffort });
+  const contextStaging = useContextStaging({
+    toolContext,
+    modelTarget: chatHook.selectedModelTarget,
+  });
 
   useEffect(() => {
     const handleEffortChange = (e: Event) => {
@@ -75,12 +80,17 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       if (onSendMessage) {
         onSendMessage(prompt);
       } else {
-        chatHook.sendAgentMessage(prompt, agentHook.executeAgentTurn, thinkingEffort);
+        void chatHook.sendAgentMessage(
+          prompt,
+          agentHook.executeAgentTurn,
+          thinkingEffort,
+          contextStaging.buildContextForTurn
+        );
       }
     };
     window.addEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
     return () => window.removeEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
-  }, [isLoading, onSendMessage, chatHook, agentHook.executeAgentTurn, thinkingEffort]);
+  }, [isLoading, onSendMessage, chatHook, agentHook.executeAgentTurn, thinkingEffort, contextStaging.buildContextForTurn]);
 
   const handleSubmit = () => {
     const text = inputPrompt.trim();
@@ -89,7 +99,12 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     if (onSendMessage) {
       onSendMessage(text);
     } else {
-      chatHook.sendAgentMessage(text, agentHook.executeAgentTurn, thinkingEffort);
+      void chatHook.sendAgentMessage(
+        text,
+        agentHook.executeAgentTurn,
+        thinkingEffort,
+        contextStaging.buildContextForTurn
+      );
     }
     setInputPrompt('');
   };

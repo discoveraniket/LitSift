@@ -20,6 +20,7 @@ import {
   isMetadataColumn,
 } from '../../utils/gridOperations';
 import type { ProvenanceAnchor } from '../../services/provenanceService';
+import { projectGridRowsForLlm } from '../../utils/gridRowProjection';
 import {
   loadSchemaContract,
   saveSchemaContract,
@@ -161,6 +162,10 @@ export const gridGetRowsTool: AgentTool = {
           type: 'number',
           description: 'Pagination offset index (default 0).',
         },
+        includeQuotes: {
+          type: 'boolean',
+          description: 'Include compact verbatim provenance quotes under `_quotes` (default true). Set false for lightweight ID/value scans.',
+        },
       },
       required: [],
     },
@@ -186,6 +191,7 @@ export const gridGetRowsTool: AgentTool = {
 
       const limit = typeof args.limit === 'number' ? Math.max(1, Math.min(args.limit, 100)) : 20;
       const offset = typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
+      const includeQuotes = typeof args.includeQuotes === 'boolean' ? args.includeQuotes : true;
       const sliced = matched.slice(offset, offset + limit);
 
       return {
@@ -195,7 +201,7 @@ export const gridGetRowsTool: AgentTool = {
         offset,
         limit,
         hasMore: offset + limit < matched.length,
-        rows: sliced,
+        rows: projectGridRowsForLlm(sliced, state.columns, { includeQuotes }),
       };
     } catch (err: unknown) {
       return {

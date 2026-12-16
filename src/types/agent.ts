@@ -41,6 +41,7 @@ export interface ResolvedModelTarget {
   provider: ModelProviderType;
   dialect: ProviderDialect;
   tier: ModelTier;
+  contextWindow?: number;
   endpointUrl?: string;
   apiKey?: string;
 }
@@ -59,8 +60,6 @@ export interface AgentPipelineStrategy {
   getSystemPrompt?: (availableTools: ToolDefinition[]) => string;
   /** Filters or exposes tools appropriate for this execution tier */
   filterTools: (availableTools: ToolDefinition[]) => ToolDefinition[];
-  /** Optional hook to format context payloads (e.g. bulk-packing documents for frontier) */
-  formatContextPrompt?: (context: Record<string, unknown>) => string;
 }
 
 /**

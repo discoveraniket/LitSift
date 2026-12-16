@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
 import type { ResolvedModelTarget } from '../types/agent';
+import type { BuiltTurnContext } from '../types/context';
 import {
   ACTIVE_MODEL_CHANGE_EVENT,
   MODEL_CONFIG_CHANGE_EVENT,
@@ -144,12 +145,17 @@ export function useChat() {
         currentMessages: (ChatMessage | TimelineTurn)[],
         modelTarget: ResolvedModelTarget,
         onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
-        thinkingEffort?: ThinkingEffort
+        thinkingEffort?: ThinkingEffort,
+        turnContext?: BuiltTurnContext
       ) => Promise<void>,
-      thinkingEffort?: ThinkingEffort
+      thinkingEffort?: ThinkingEffort,
+      buildTurnContext?: (priorTurns: (ChatMessage | TimelineTurn)[]) => Promise<BuiltTurnContext>
     ) => {
       const trimmed = content.trim();
       if (!trimmed || isLoading) return;
+
+      const priorMessages = [...messages];
+      const turnContext = buildTurnContext ? await buildTurnContext(priorMessages) : undefined;
 
       const userTurn: ChatMessage = {
         id: `msg-user-${Date.now()}`,
@@ -158,6 +164,8 @@ export function useChat() {
         prompt: trimmed,
         content: trimmed,
         timestamp: Date.now(),
+        contextPills: turnContext?.contextPills,
+        attachedContextRecords: turnContext?.attachmentRecords,
         status: 'complete',
       };
 
@@ -199,7 +207,7 @@ export function useChat() {
       try {
         await agentExecutor(
           trimmed,
-          [...messages, userTurn],
+          [...priorMessages, userTurn],
           selectedModelTarget,
           (updater) => {
             setSessions((prev) =>
@@ -217,7 +225,8 @@ export function useChat() {
               )
             );
           },
-          thinkingEffort
+          thinkingEffort,
+          turnContext
         );
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);

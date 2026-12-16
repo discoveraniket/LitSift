@@ -35,6 +35,11 @@ import {
 } from '../services/doiMetadataService';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
 import { buildStructuredExtractionPrompt } from '../prompts';
+import {
+  computeSafeContextBudget,
+  estimateTextTokens,
+  formatTokensShort,
+} from '../services/context/tokenBudget';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -666,6 +671,29 @@ export async function runExtractionSubAgent(options: {
       frontMatterHint,
       priorErrors: priorErrorsForPrompt,
     });
+
+    if (retries === 0 && docSource.kind === 'text') {
+      const budget = computeSafeContextBudget(options.target);
+      const estPromptTokens = estimateTextTokens(prompt);
+      if (estPromptTokens > budget.maxExtractionInputTokens) {
+        const msg =
+          `Paper text (~${formatTokensShort(estPromptTokens)} tokens) exceeds the safe extraction budget ` +
+          `(${formatTokensShort(budget.maxExtractionInputTokens)} tokens for ${options.target.name}, ` +
+          `context window ${formatTokensShort(budget.contextWindow)}). ` +
+          `Switch to a larger-window or Frontier model (e.g., Gemini 3.1 Flash Lite) to extract this paper.`;
+        agentLogger.error('extractionSubAgent', msg);
+        return {
+          success: false,
+          insertedCount: 0,
+          skippedCount: 0,
+          retries: 0,
+          contract,
+          rowKeyDescription,
+          metrics: accumulatedMetrics,
+          errorSummary: msg,
+        };
+      }
+    }
 
     agentLogger.info('extractionSubAgent', `LLM call attempt ${retries + 1}/${MAX_RETRIES + 1}`);
 

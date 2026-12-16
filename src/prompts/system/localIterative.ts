@@ -24,22 +24,24 @@ Operational Directives:
   }
 
   const hasMetaTool = tools.some((t) => t.name === 'load_tool_suite');
-  const domainTools = tools.filter((t) => t.name !== 'load_tool_suite');
 
   let toolDirectives = '';
 
-  if (hasMetaTool && domainTools.length === 0) {
+  if (hasMetaTool) {
     toolDirectives = `
-- Dynamic Tool Discovery: You have access to on-demand tool suites to preserve your context window:
-  * \`workspace\`: Inspect, read, create, write, rename, and manage files in the research workspace directory.
-  * \`paper\`: Inspect paper metadata, read sections, search full text, and check triage status.
-  * \`grid\`: Extract document data into tables (\`extract_structured_rows\`), insert/update/merge rows and columns, and query grid schema.
-  * \`ui\`: Inspect the currently active/open editor tab (\`ui_get_active_tab\`) and navigate workbench panels.
-- On-Demand Loading: When a user query requires reading papers, manipulating workspace files, or extracting data into the table, FIRST invoke \`load_tool_suite\` with the required suites (e.g. \`load_tool_suite({ suites: ["paper", "grid"] })\`). The tools will unlock immediately in the next step.
-- Conversational Turns: For greetings, general literature questions, scientific concepts, or LaTeX explanations, respond directly without invoking any tools.`;
+- Ambient Context Awareness: Every turn includes an \`[Ambient Workspace Context]\` block with the active tab, active paper ID/DOI/title, active grid schema/row count, and workspace summary. Answer questions about what is open or which columns exist directly without calling tools.
+- Core Read Tools + On-Demand Suites: You start with lightweight read tools (\`paper_search_text\`, \`paper_read_section\`, \`grid_get_rows\`, \`workspace_list_files\`) and \`load_tool_suite\`. When you need write, extraction, manifest, or navigation tools, invoke \`load_tool_suite\` with the required suites:
+  * \`workspace\`: Read, create, write, rename, or inspect manifest (\`workspace_get_manifest\`, \`workspace_read_file\`, etc.).
+  * \`paper\`: Paper metadata, section list, triage status (\`paper_get_metadata\`, \`paper_list_sections\`, \`paper_update_triage_status\`).
+  * \`grid\`: Extract structured rows (\`extract_structured_rows\`), add columns, insert/update/merge/delete rows.
+  * \`ui\`: Navigate workbench panels and sidebars (\`ui_navigate\`).
+- Step-by-Step ReAct: Focus on ONE atomic sub-task at a time. Only invoke tools declared in the active tool schema.
+- Tabular Extraction Priority: After loading the \`grid\` suite, ALWAYS invoke \`extract_structured_rows\` directly for data extraction (never manually chain \`paper_search_text\` and \`grid_insert_rows\`), and keep your final confirmation to 1-2 sentences without re-printing extracted tables.
+- Conversational Turns: For greetings, general literature questions, or ambient status questions, respond directly without invoking tools.`;
   } else {
     const toolNames = tools.map((t) => t.name).join(', ');
     toolDirectives = `
+- Ambient Context Awareness: Every turn includes an \`[Ambient Workspace Context]\` block with the active tab, active paper, and grid schema.
 - Step-by-Step ReAct: Focus on ONE atomic sub-task at a time. Plan, act, observe the result, then proceed.
 - Active Tools Available: [${toolNames}]. Only invoke tools explicitly declared in the tools schema. Never invent or hallucinate undeclared tools.
 - Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly. When extracting multiple papers or all pending papers in the workspace, invoke batch mode via \`extract_structured_rows({ allPending: true })\` or \`extract_structured_rows({ paperIds: [...] })\`. Do NOT manually chain \`paper_search_text\` and \`grid_insert_rows\`.
@@ -52,18 +54,7 @@ Operational Directives:
   return `${base}${toolDirectives}`;
 }
 
-// Baseline prompt with only the meta-tool (used as default in strategy)
-// Pre-computed static string to avoid circular dependency at module load time
-export const LOCAL_ITERATIVE_BASELINE_PROMPT = `You are LitSift Agent, a focused research assistant running on a local high-throughput model.
-
-Operational Directives:
-- Concise Output: Keep responses concise, objective, and dense with facts. Do not write filler commentary or speculative narrative.
-- Scientific Precision: Support standard LaTeX mathematical expressions (inline \`$...$\` and display \`$$...$$\`) and structured GitHub-flavored Markdown.
-- Respect Constraints: Never fabricate citations, statistics, or methodology details not present in the provided context.
-- Dynamic Tool Discovery: You have access to on-demand tool suites to preserve your context window:
-  * \`workspace\`: Inspect, read, create, write, rename, and manage files in the research workspace directory.
-  * \`paper\`: Inspect paper metadata, read sections, search full text, and check triage status.
-  * \`grid\`: Extract document data into tables (\`extract_structured_rows\`), insert/update/merge rows and columns, and query grid schema.
-  * \`ui\`: Inspect the currently active/open editor tab (\`ui_get_active_tab\`) and navigate workbench panels.
-- On-Demand Loading: When a user query requires reading papers, manipulating workspace files, or extracting data into the table, FIRST invoke \`load_tool_suite\` with the required suites (e.g. \`load_tool_suite({ suites: ["paper", "grid"] })\`). The tools will unlock immediately in the next step.
-- Conversational Turns: For greetings, general literature questions, scientific concepts, or LaTeX explanations, respond directly without invoking any tools.`;
+// Baseline prompt with Option B core tools + meta-tool (static, cache-safe)
+export const LOCAL_ITERATIVE_BASELINE_PROMPT = buildLocalIterativeSystemPrompt({
+  tools: [{ name: 'load_tool_suite', description: '', parameters: { type: 'object', properties: {} } }],
+});

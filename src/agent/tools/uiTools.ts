@@ -114,30 +114,4 @@ export function getActiveTabSnapshot(): ActiveTabSnapshot | null {
   return currentActiveTabSnapshot;
 }
 
-export const uiGetActiveTabTool: AgentTool = {
-  definition: {
-    name: 'ui_get_active_tab',
-    description:
-      'Returns information about the tab the user is currently viewing in the central editor (id, title, type, filePath, paperId, and list of open tabs). Use this when the user asks about "this paper", "the current PDF", "what I am viewing", or "the open tab".',
-    parameters: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  execute: async () => {
-    if (!currentActiveTabSnapshot) {
-      return {
-        success: false,
-        error: 'No active tab state is currently available.',
-      };
-    }
-
-    return {
-      success: true,
-      activeTab: currentActiveTabSnapshot,
-    };
-  },
-};
-
-export const UI_TOOLS: AgentTool[] = [uiNavigateTool, uiGetActiveTabTool];
+export const UI_TOOLS: AgentTool[] = [uiNavigateTool];

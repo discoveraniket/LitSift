@@ -19,59 +19,7 @@ import { getPaperFileBase } from '../../utils/paperReaderUtils';
 import { getPaperStatus, type PaperTriageStatus } from '../../services/paperTriageService';
 
 /**
- * 1. workspace_get_status
- * Fast, lightweight snapshot of active project, counts, and focused paper tab.
- */
-export const workspaceGetStatusTool: AgentTool = {
-  definition: {
-    name: 'workspace_get_status',
-    description:
-      'Retrieves a lightweight environment snapshot including project name, whether a folder is open, total indexed papers, and currently focused paper tab in the editor (title, fileBase, DOI). Do NOT use this tool to inspect all papers; use workspace_get_manifest instead.',
-    parameters: {
-      type: 'object',
-      properties: {},
-      required: [],
-    },
-  },
-  execute: async (_args, context) => {
-    const handle = context?.workspaceDirHandle;
-    if (!handle) {
-      return {
-        success: true,
-        isOpen: false,
-        message: 'No active workspace directory is currently open. The researcher is on the Welcome landing screen.',
-      };
-    }
-
-    try {
-      const manifest = await readOrCreateWorkspaceManifest(handle);
-      const papers = Object.values(manifest.papers || {});
-      const activePaper = context?.activePaperContext
-        ? {
-            title: context.activePaperContext.title,
-            fileBase: context.activePaperContext.fileBase,
-            doi: context.activePaperContext.doi,
-          }
-        : null;
-
-      return {
-        success: true,
-        isOpen: true,
-        projectName: manifest.name || handle.name,
-        totalIndexedPapers: papers.length,
-        activePaperTab: activePaper,
-      };
-    } catch (err: unknown) {
-      return {
-        success: false,
-        error: `Could not read workspace status: ${err instanceof Error ? err.message : String(err)}`,
-      };
-    }
-  },
-};
-
-/**
- * 2. workspace_get_manifest
+ * 1. workspace_get_manifest
  * Returns canonical literature catalog from litsift.json with pagination and field projection.
  */
 export const workspaceGetManifestTool: AgentTool = {
@@ -915,7 +863,6 @@ export const workspaceDeleteFileTool: AgentTool = {
  * All Workspace Perception & Management tools for registration.
  */
 export const WORKSPACE_TOOLS: AgentTool[] = [
-  workspaceGetStatusTool,
   workspaceGetManifestTool,
   workspaceListFilesTool,
   workspaceReadFileTool,

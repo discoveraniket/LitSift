@@ -31,8 +31,16 @@ import {
 import { getStrategyForTarget } from '../strategies';
 import { agentLogger } from '../telemetry/logger';
 
+import type { BuiltTurnContext } from '../../types/context';
+import {
+  compactHistoryToBudget,
+  computeSafeContextBudget,
+  pruneWorkingLoopMessages,
+} from '../../services/context/tokenBudget';
+
 export interface RunAgentLoopOptions {
   modelTarget: ResolvedModelTarget;
+  turnContext?: BuiltTurnContext;
   signal?: AbortSignal;
   maxIterations?: number;
   systemInstruction?: string;
@@ -132,21 +140,48 @@ export async function runAgentLoop(
   userPrompt: string,
   options: RunAgentLoopOptions
 ): Promise<AgentLoopResult> {
-  const { modelTarget } = options;
+  const { modelTarget, turnContext } = options;
   const strategy = options.strategy || getStrategyForTarget(modelTarget);
+  const budget = computeSafeContextBudget(modelTarget);
   const maxIterations = options.maxIterations ?? strategy.maxIterations;
   const allToolDefinitions = getRegisteredToolDefinitions();
   const currentExposedTools = [...strategy.filterTools(allToolDefinitions)];
-  let currentSystemInstruction =
+  // Layer 1: Immutable system instruction (never mutated mid-loop so KV/prefix caches remain valid)
+  const currentSystemInstruction =
     options.systemInstruction ||
     (strategy.getSystemPrompt ? strategy.getSystemPrompt(currentExposedTools) : strategy.systemPrompt);
 
   const followUpChips: string[] = [];
   const toolSteps: ToolStep[] = [];
 
+  // Layer 4: Budget-aware history compaction
+  const compactedHistory = compactHistoryToBudget(history, budget.maxHistoryTokens);
+
+  // Layer 2 & 3: Build current user turn parts (PDF inlineData first for Gemini prefix stability, then attachments + ambient pointers + user prompt)
+  const userTurnParts: GeminiContentPart[] = [];
+  if (modelTarget.provider === 'gemini' && turnContext?.attachmentPdfParts.length) {
+    for (const pdfPart of turnContext.attachmentPdfParts) {
+      userTurnParts.push({
+        inlineData: {
+          mimeType: pdfPart.mimeType,
+          data: pdfPart.base64,
+        },
+      });
+    }
+  }
+  const textSections: string[] = [];
+  if (turnContext?.ambientText) {
+    textSections.push(turnContext.ambientText);
+  }
+  if (turnContext?.attachmentTextBlocks.length) {
+    textSections.push(...turnContext.attachmentTextBlocks);
+  }
+  textSections.push(userPrompt);
+  userTurnParts.push({ text: textSections.join('\n\n') });
+
   const conversationMessages: GeminiContentMessage[] = [
-    ...history,
-    { role: 'user', parts: [{ text: userPrompt }] },
+    ...compactedHistory.messages,
+    { role: 'user', parts: userTurnParts },
   ];
 
   let accumulatedContent = '';
@@ -261,9 +296,10 @@ export async function runAgentLoop(
     };
 
     try {
+      const workingMessages = pruneWorkingLoopMessages(conversationMessages, budget.maxLoopWorkingTokens);
       if (modelTarget.provider === 'gemini') {
         stepResponse = await sendGeminiWithTools({
-          messages: conversationMessages,
+          messages: workingMessages,
           tools: currentExposedTools,
           systemInstruction: currentSystemInstruction,
           apiKey: modelTarget.apiKey,
@@ -273,7 +309,7 @@ export async function runAgentLoop(
           onChunk: handleStreamChunk,
         });
       } else {
-        const openAiMessages = convertTranscriptToOpenAiMessages(conversationMessages);
+        const openAiMessages = convertTranscriptToOpenAiMessages(workingMessages);
         const result = await sendOpenAiCompatibleWithTools({
           target: modelTarget,
           messages: openAiMessages,
@@ -519,9 +555,6 @@ export async function runAgentLoop(
               existingNames.add(nt.name);
               newlyAddedCount++;
             }
-          }
-          if (strategy.getSystemPrompt) {
-            currentSystemInstruction = strategy.getSystemPrompt(currentExposedTools);
           }
           agentLogger.info(
             'agentLoop',

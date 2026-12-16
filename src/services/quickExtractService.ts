@@ -17,7 +17,7 @@ import {
   resolveExtractionTarget,
 } from './modelConfigService';
 import { setStatusBarMessage } from '../components/layout/StatusBar';
-import type { ChatMessage, ChatSession, TimelineTurn } from '../types/chat';
+import type { ChatMessage, ChatSession, ContextPill, TimelineTurn } from '../types/chat';
 import {
   readOrCreateWorkspaceManifest,
   writeDelimitedFileHandle,
@@ -130,7 +130,8 @@ export function cancelDirectPaperExtraction(): void {
  */
 export function appendOrientationTurnToActiveSession(
   content: string,
-  status: 'complete' | 'error' = 'complete'
+  status: 'complete' | 'error' = 'complete',
+  contextPills?: ContextPill[]
 ): void {
   if (typeof window === 'undefined') return;
 
@@ -159,6 +160,7 @@ export function appendOrientationTurnToActiveSession(
       kind: 'agent',
       role: 'assistant',
       content,
+      contextPills,
       timestamp: Date.now(),
       status,
     };
@@ -269,6 +271,13 @@ export async function runDirectPaperExtraction(params: {
     const insertedCount = typeof rawResult?.insertedCount === 'number' ? rawResult.insertedCount : 0;
     const targetFile = loadActiveGridState().title || gridTitle;
 
+    const orientationPills: ContextPill[] = [
+      ...(paperContext?.fileBase
+        ? [{ id: `paper:${paperContext.fileBase}`, label: paperLabel, icon: 'paper' as const, mode: 'full' as const }]
+        : []),
+      { id: `grid:${targetFile}`, label: targetFile, icon: 'grid' as const, mode: 'reference' as const },
+    ];
+
     if (success) {
       updateExtractState({
         isExtracting: false,
@@ -277,7 +286,8 @@ export async function runDirectPaperExtraction(params: {
       });
       appendOrientationTurnToActiveSession(
         `Extracted ${insertedCount} row${insertedCount === 1 ? '' : 's'} from "${paperLabel}" into \`${targetFile}\` (status: \`done\`).`,
-        'complete'
+        'complete',
+        orientationPills
       );
       setStatusBarMessage(
         `Extracted ${insertedCount} row${insertedCount === 1 ? '' : 's'} into ${targetFile}`,
@@ -302,7 +312,8 @@ export async function runDirectPaperExtraction(params: {
     });
     appendOrientationTurnToActiveSession(
       `Direct extraction for "${paperLabel}" did not complete: ${errMsg}`,
-      'error'
+      'error',
+      orientationPills
     );
     setStatusBarMessage(`Extraction failed · Check Agent panel`, {
       kind: 'error',

@@ -16,13 +16,25 @@ export interface ToolSuiteMeta {
   toolNames: string[];
 }
 
+/**
+ * Fixed lightweight read-only core tools always available to Local models at Turn 0
+ * alongside `load_tool_suite`, avoiding extra discovery turns for basic reads while
+ * keeping write/extraction/admin tools behind on-demand suite loading.
+ */
+export const LOCAL_CORE_TOOL_NAMES: readonly string[] = [
+  'paper_search_text',
+  'paper_read_section',
+  'grid_get_rows',
+  'workspace_list_files',
+  'load_tool_suite',
+];
+
 export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   workspace: {
     id: 'workspace',
     name: 'Workspace Management',
     description: 'Inspect, read, create, write, rename, and manage files in the research workspace directory.',
     toolNames: [
-      'workspace_get_status',
       'workspace_get_manifest',
       'workspace_list_files',
       'workspace_read_file',
@@ -70,9 +82,9 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   },
   ui: {
     id: 'ui',
-    name: 'UI & Active Tab',
-    description: 'Inspect the currently active/open editor tab (e.g. which PDF or file the user is viewing) and navigate workbench panels and sidebars.',
-    toolNames: ['ui_navigate', 'ui_get_active_tab'],
+    name: 'UI Navigation',
+    description: 'Navigate workbench panels and sidebars (e.g. data grid, telemetry output, search, papers list).',
+    toolNames: ['ui_navigate'],
   },
 };
 

@@ -379,6 +379,7 @@ export function getAllAvailableModels(): AIModelOption[] {
     endpointUrl: preset.endpointUrl,
     apiKey: preset.apiKey,
     description: preset.description,
+    contextWindow: preset.contextWindow,
     lastUsedAt: timestamps[preset.id] || preset.lastUsedAt || preset.createdAt,
   }));
 
@@ -423,6 +424,7 @@ export function resolveModelTargetByPresetId(presetId: string): ResolvedModelTar
     provider: option.provider,
     dialect: option.providerDialect,
     tier: option.tier,
+    contextWindow: option.contextWindow ?? (option.tier === 'frontier' ? 1_000_000 : 32_768),
     endpointUrl,
     apiKey,
   };
