@@ -325,3 +325,22 @@ export function deleteColumns(
 }
 
 export const deleteColumnsById = deleteColumns;
+
+const PLACEHOLDER_CELL_VALUES = new Set([
+  '',
+  'not reported',
+  'not tested',
+  'not specified',
+  'not available',
+  'n/a',
+  'none',
+]);
+
+/**
+ * Returns true when a cell contains reported data rather than a missing-value placeholder.
+ */
+export function isMeaningfulCellValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  const normalized = String(value).trim().toLowerCase();
+  return !PLACEHOLDER_CELL_VALUES.has(normalized);
+}

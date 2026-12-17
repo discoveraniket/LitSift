@@ -17,6 +17,7 @@ import {
   resolveExtractionTarget,
 } from './modelConfigService';
 import { setStatusBarMessage } from '../components/layout/StatusBar';
+import type { ExtractionOutcomeStatus, RejectedSummary } from '../types/agent';
 import type { ChatMessage, ChatSession, ContextPill, TimelineTurn } from '../types/chat';
 import {
   readOrCreateWorkspaceManifest,
@@ -50,6 +51,7 @@ export interface ActivePaperInfo {
 
 export interface DirectExtractionResult {
   success: boolean;
+  status?: ExtractionOutcomeStatus;
   insertedCount: number;
   targetFile: string;
   error?: string;
@@ -267,8 +269,14 @@ export async function runDirectPaperExtraction(params: {
       return { success: false, insertedCount: 0, targetFile: gridTitle };
     }
 
-    const success = Boolean(rawResult?.success);
+    const status = (typeof rawResult?.status === 'string'
+      ? rawResult.status
+      : rawResult?.success
+        ? 'clean'
+        : 'failed') as ExtractionOutcomeStatus;
     const insertedCount = typeof rawResult?.insertedCount === 'number' ? rawResult.insertedCount : 0;
+    const rejectedCount = typeof rawResult?.rejectedCount === 'number' ? rawResult.rejectedCount : 0;
+    const rejectedSummary = rawResult?.rejectedSummary as RejectedSummary | undefined;
     const targetFile = loadActiveGridState().title || gridTitle;
 
     const orientationPills: ContextPill[] = [
@@ -278,7 +286,16 @@ export async function runDirectPaperExtraction(params: {
       { id: `grid:${targetFile}`, label: targetFile, icon: 'grid' as const, mode: 'reference' as const },
     ];
 
-    if (success) {
+    const formatRejectedHint = (summary?: RejectedSummary): string => {
+      if (!summary || summary.samples.length === 0) return '';
+      const first = summary.samples[0];
+      const previewStr = Object.entries(first.entityPreview)
+        .map(([k, v]) => `${k}: "${v}"`)
+        .join(', ');
+      return ` Example: ${previewStr ? `[${previewStr}] — ` : ''}${first.message}`;
+    };
+
+    if (status === 'clean') {
       updateExtractState({
         isExtracting: false,
         extractingLabel: null,
@@ -297,31 +314,63 @@ export async function runDirectPaperExtraction(params: {
           actionTarget: 'chat',
         }
       );
-      return { success: true, insertedCount, targetFile };
+      return { success: true, status, insertedCount, targetFile };
+    }
+
+    if (status === 'partial') {
+      updateExtractState({
+        isExtracting: false,
+        extractingLabel: null,
+        extractError: null,
+      });
+      const detail = `${insertedCount} inserted, ${rejectedCount} quarantined (status: \`review\`).${formatRejectedHint(rejectedSummary)}`;
+      appendOrientationTurnToActiveSession(
+        `Partial extraction for "${paperLabel}" into \`${targetFile}\`: ${detail}`,
+        'complete',
+        orientationPills
+      );
+      setStatusBarMessage(
+        `Inserted ${insertedCount} row${insertedCount === 1 ? '' : 's'}; ${rejectedCount} quarantined · Review`,
+        {
+          kind: 'info',
+          duration: 5500,
+          actionTarget: 'chat',
+        }
+      );
+      return { success: true, status, insertedCount, targetFile };
     }
 
     const errMsg =
       (typeof rawResult?.errorSummary === 'string' && rawResult.errorSummary) ||
       (typeof rawResult?.error === 'string' && rawResult.error) ||
       'Extraction did not insert any rows.';
+    const detail = `${errMsg}${formatRejectedHint(rejectedSummary)}`;
+    const needsReviewStatus = status === 'blocked_by_schema' || status === 'empty';
 
     updateExtractState({
       isExtracting: false,
       extractingLabel: null,
-      extractError: errMsg,
+      extractError: needsReviewStatus ? null : errMsg,
     });
     appendOrientationTurnToActiveSession(
-      `Direct extraction for "${paperLabel}" did not complete: ${errMsg}`,
+      needsReviewStatus
+        ? `Extraction for "${paperLabel}" needs review (status: \`review\`, ${status}): ${detail}`
+        : `Direct extraction for "${paperLabel}" failed: ${detail}`,
       'error',
       orientationPills
     );
-    setStatusBarMessage(`Extraction failed · Check Agent panel`, {
-      kind: 'error',
-      duration: 6000,
-      actionTarget: 'chat',
-    });
+    setStatusBarMessage(
+      needsReviewStatus
+        ? `Extraction needs review (${status}) · Check Agent panel`
+        : `Extraction failed · Check Agent panel`,
+      {
+        kind: needsReviewStatus ? 'info' : 'error',
+        duration: 6000,
+        actionTarget: 'chat',
+      }
+    );
 
-    return { success: false, insertedCount: 0, targetFile, error: errMsg };
+    return { success: false, status, insertedCount: 0, targetFile, error: detail };
   } catch (err) {
     if (runId !== activeRunId || controller.signal.aborted) {
       return { success: false, insertedCount: 0, targetFile: gridTitle };

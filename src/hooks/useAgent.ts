@@ -63,7 +63,15 @@ export function useAgent(options: UseAgentOptions = {}) {
           onEvent: (event) => {
             switch (event.type) {
               case 'thinking':
-                onUpdateAgentTurn((t) => ({ ...t, thinking: event.thinking }));
+                onUpdateAgentTurn((t) => ({
+                  ...t,
+                  thinking: event.thinking,
+                  reasoning: {
+                    ...(t.reasoning || { thinking: event.thinking }),
+                    thinking: event.thinking,
+                    segments: event.segments,
+                  },
+                }));
                 break;
 
               case 'message_chunk':

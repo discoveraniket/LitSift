@@ -1,57 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronRight, Brain, Loader2, Copy, Check } from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
+import type { ThinkingSegment } from '../../types/chat';
 
 interface ReasoningDisclosureProps {
   thinking: string;
+  segments?: ThinkingSegment[];
   durationMs?: number;
   durationText?: string;
   isStreaming?: boolean;
 }
 
-interface ThinkingSegment {
-  type: 'main' | 'subagent';
-  content: string;
-}
-
-function parseThinkingSegments(rawText: string): ThinkingSegment[] {
-  if (!rawText.includes(':::subagent')) {
-    return [{ type: 'main', content: rawText }];
-  }
-
-  const segments: ThinkingSegment[] = [];
-  const parts = rawText.split(':::subagent');
-
-  if (parts[0] && parts[0].trim()) {
-    segments.push({ type: 'main', content: parts[0].trim() });
-  }
-
-  for (let idx = 1; idx < parts.length; idx++) {
-    const part = parts[idx];
-    const endIdx = part.indexOf(':::');
-    if (endIdx !== -1) {
-      const subContent = part.slice(0, endIdx).trim();
-      if (subContent) {
-        segments.push({ type: 'subagent', content: subContent });
-      }
-      const remainder = part.slice(endIdx + 3).trim();
-      if (remainder) {
-        segments.push({ type: 'main', content: remainder });
-      }
-    } else {
-      // Unclosed block while actively streaming
-      const subContent = part.trim();
-      if (subContent) {
-        segments.push({ type: 'subagent', content: subContent });
-      }
-    }
-  }
-
-  return segments.length > 0 ? segments : [{ type: 'main', content: rawText }];
+function serializeSegmentsForCopy(segments: ThinkingSegment[]): string {
+  return segments
+    .map((seg) => {
+      const body = seg.text.trim();
+      if (seg.label && body) return `[${seg.label}]\n${body}`;
+      if (seg.label) return `[${seg.label}]`;
+      return body;
+    })
+    .filter(Boolean)
+    .join('\n\n---\n\n');
 }
 
 export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
   thinking,
+  segments: providedSegments,
   durationMs,
   durationText,
   isStreaming = false,
@@ -69,19 +43,23 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
     prevStreamingRef.current = isStreaming;
   }, [isStreaming]);
 
+  const resolvedSegments: ThinkingSegment[] =
+    providedSegments && providedSegments.length > 0
+      ? providedSegments
+      : thinking
+        ? [{ source: 'main', text: thinking }]
+        : [];
+
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!thinking) return;
-    const cleanForCopy = thinking
-      .replace(/:::subagent\n?/g, '')
-      .replace(/:::\n?/g, '')
-      .trim();
-    navigator.clipboard.writeText(cleanForCopy);
+    const copyText = serializeSegmentsForCopy(resolvedSegments) || thinking;
+    if (!copyText) return;
+    navigator.clipboard.writeText(copyText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (!thinking && !isStreaming) return null;
+  if (resolvedSegments.length === 0 && !thinking && !isStreaming) return null;
 
   const displayDuration = durationText
     ? durationText
@@ -89,7 +67,10 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
     ? `${(durationMs / 1000).toFixed(1)}s`
     : undefined;
 
-  const segments = parseThinkingSegments(thinking || 'Formulating epistemic problem decomposition...');
+  const segments: ThinkingSegment[] =
+    resolvedSegments.length > 0
+      ? resolvedSegments
+      : [{ source: 'main', text: 'Formulating epistemic problem decomposition...' }];
 
   return (
     <div className="mb-2 text-xs">
@@ -121,7 +102,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
           )}
         </button>
 
-        {thinking && (
+        {(thinking || resolvedSegments.length > 0) && (
           <button
             type="button"
             onClick={handleCopy}
@@ -144,13 +125,18 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
             <div
               key={sIdx}
               className={
-                seg.type === 'subagent'
+                seg.source === 'subagent'
                   ? 'text-[#a899cf] text-[11.5px] space-y-1.5 [&_*]:!text-[#a899cf] [&_p]:leading-relaxed [&_strong]:!text-[#d4c8f0] [&_code]:!text-[#d4c8f0] [&_em]:!text-[#c4b5e8] [&_span]:!text-[#a899cf] [&_li]:!text-[#a899cf] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
                   : 'text-[#8e8e93] text-[11.5px] space-y-1.5 [&_*]:!text-[#8e8e93] [&_p]:leading-relaxed [&_strong]:!text-[#cccccc] [&_code]:!text-[#bbbbbb] [&_em]:!text-[#a8a8ad] [&_span]:!text-[#8e8e93] [&_li]:!text-[#8e8e93] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
               }
             >
+              {seg.source === 'subagent' && (
+                <div className="text-[10px] font-medium uppercase tracking-wider text-[#b794f4] opacity-80">
+                  {seg.label || 'Sub-agent'}
+                </div>
+              )}
               <MarkdownAndLatexRenderer
-                content={seg.content}
+                content={seg.text.trim() || (isStreaming ? 'Dispatching sub-agent...' : '')}
                 className="space-y-1.5"
               />
             </div>

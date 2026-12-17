@@ -13,7 +13,8 @@ export interface StructuredExtractionPromptParams {
   paperDoi?: string;
   unresolvedMetadataColumns?: string[];
   frontMatterHint?: string;
-  priorErrors?: string[];
+  priorSyntaxError?: string;
+  guidance?: string;
 }
 
 /**
@@ -27,7 +28,8 @@ export function buildStructuredExtractionPrompt({
   paperDoi,
   unresolvedMetadataColumns,
   frontMatterHint,
-  priorErrors,
+  priorSyntaxError,
+  guidance,
 }: StructuredExtractionPromptParams): string {
   const rowKeyStr = contract.rowKey.join(' + ');
   const allColsStr = contract.allColumns.join(' | ');
@@ -35,8 +37,13 @@ export function buildStructuredExtractionPrompt({
   const metaColsStr = unresolvedMetadataColumns?.join(' | ') || '';
 
   const errorBlock =
-    priorErrors && priorErrors.length > 0
-      ? `\nThe previous output had validation errors. Fix only the failing items and re-output the complete valid JSON.\n\nErrors:\n${priorErrors.join('\n')}\n`
+    priorSyntaxError && priorSyntaxError.trim()
+      ? `\nYour previous output could not be parsed as complete valid JSON (${priorSyntaxError.trim()}). Output ONLY complete, syntactically valid JSON with no truncation, markdown fences, or commentary.\n`
+      : '';
+
+  const guidanceBlock =
+    guidance && guidance.trim()
+      ? `\n<orchestrator_guidance>\n${guidance.trim()}\n</orchestrator_guidance>\n`
       : '';
 
   const frontMatterSection =
@@ -57,24 +64,24 @@ export function buildStructuredExtractionPrompt({
     return `You are a structured data extraction engine.
 
 Extract rows and unresolved paper-level metadata from the document that match the schema. Output ONLY a valid JSON object — no markdown fences, no commentary, no explanation.
-${errorBlock}
+${errorBlock}${guidanceBlock}
 Schema:
 - Paper-level metadata columns (extract once in "_paperMeta"): ${metaColsStr}
 - Observation row columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
-${doiInstruction}- For "_paperMeta": include ONLY these exact keys [${metaColsStr}] using exact values from the front matter, affiliation notes, correspondence footnotes, or header/footer. Do not add extra keys. Set any unavailable field to "Not reported".
-- For "_paperMetaEvidence": include verbatim supporting quotes ONLY for populated "_paperMeta" fields; omit keys whose value is "Not reported" (use {} if none are populated).
+${doiInstruction}- For "_paperMeta": include ONLY these exact keys [${metaColsStr}] using exact values from the front matter, affiliation notes, correspondence footnotes, or header/footer. Do not add extra keys. Set any unavailable field to "Not Reported".
+- For "_paperMetaEvidence": include verbatim supporting quotes ONLY for populated "_paperMeta" fields; omit keys whose value is "Not Reported" (use {} if none are populated).
 - Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
-- Values not found, not tested, or not specified in the document must be explicitly set to "Not reported" (or a brief concise reason such as "Not tested" or "Not specified"). Never leave cells as empty strings "". Never omit a column key.
-- _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not reported", "Not tested", or "Not specified" do not need evidence quotes. Do not paraphrase or invent quotes.
+- For each cell, extract the actual reported value, word, or line from the paper; return "Not Reported" when it is actually not present in the paper. Never leave cells as empty strings "". Never omit a column key.
+- _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not Reported" do not need evidence quotes. Do not paraphrase or invent quotes.
 
 Output format — a single JSON object:
 {
-  "_paperMeta": { "<metadata column name>": "<extracted value or Not reported>" },
+  "_paperMeta": { "<metadata column name>": "<extracted value or Not Reported>" },
   "_paperMetaEvidence": { "<populated metadata column name>": "<verbatim quote supporting that field>" },
   "rows": [
     {
-      ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },
+      ${!paperDoi ? '"_doi": "<canonical DOI or Not Reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not Reported>" },
       "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
     }
   ]
@@ -86,19 +93,19 @@ ${docContext}`;
   return `You are a structured data extraction engine.
 
 Extract rows from the document that match the schema. Output ONLY a valid JSON object — no markdown fences, no commentary, no explanation.
-${errorBlock}
+${errorBlock}${guidanceBlock}
 Schema:
 - Columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
 ${doiInstruction}- Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
-- Values not found, not tested, or not specified in the document must be explicitly set to "Not reported" (or a brief concise reason such as "Not tested" or "Not specified"). Never leave cells as empty strings "". Never omit a column key.
-- _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not reported", "Not tested", or "Not specified" do not need evidence quotes. Do not paraphrase or invent quotes.
+- For each cell, extract the actual reported value, word, or line from the paper; return "Not Reported" when it is actually not present in the paper. Never leave cells as empty strings "". Never omit a column key.
+- _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not Reported" do not need evidence quotes. Do not paraphrase or invent quotes.
 
 Output format — a single JSON object containing "rows" (one object per unique ${rowKeyStr} combination with actual data):
 {
   "rows": [
     {
-      ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },
+      ${!paperDoi ? '"_doi": "<canonical DOI or Not Reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not Reported>" },
       "_evidence": { "<column name>": "<verbatim quote supporting that cell>" }
     }
   ]

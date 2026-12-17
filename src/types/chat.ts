@@ -47,6 +47,12 @@ export interface UserTurn {
   error?: string;
 }
 
+export interface ThinkingSegment {
+  source: 'main' | 'subagent';
+  label?: string;
+  text: string;
+}
+
 export interface AgentTurn {
   id: string;
   kind: 'agent';
@@ -56,6 +62,7 @@ export interface AgentTurn {
   toolSteps?: ToolStep[];
   reasoning?: {
     thinking: string;
+    segments?: ThinkingSegment[];
     durationText?: string;
   };
   thinking?: string;
@@ -76,6 +83,7 @@ export interface ChatMessage {
   prompt?: string;
   content: string;
   thinking?: string;
+  reasoning?: AgentTurn['reasoning'];
   timestamp: number;
   status?: MessageStatus;
   error?: string;

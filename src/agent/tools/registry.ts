@@ -4,7 +4,13 @@
  * discovering, and executing agent tools.
  */
 
-import { ResolvedModelTarget, ToolDefinition, ToolExecutionResult } from '../../types/agent';
+import {
+  ResolvedModelTarget,
+  TOOL_METRICS_SIDEBAND_KEY,
+  ToolDefinition,
+  ToolExecutionResult,
+} from '../../types/agent';
+import type { PerformanceMetrics } from '../../types/chat';
 
 export interface ToolExecutionContext {
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
@@ -16,6 +22,7 @@ export interface ToolExecutionContext {
   } | null;
   modelTarget?: ResolvedModelTarget;
   onRefreshWorkspace?: () => Promise<void> | void;
+  onThinking?: (delta: string, meta?: { label?: string }) => void;
   [key: string]: any;
 }
 
@@ -123,12 +130,30 @@ export async function executeToolCall(
   }
 
   try {
-    const result = await tool.execute(args, context);
+    const rawResult = (await tool.execute(args, context)) || {};
+    let sidebandMetrics: PerformanceMetrics | undefined;
+    let sanitizedResult = rawResult;
+
+    if (TOOL_METRICS_SIDEBAND_KEY in rawResult) {
+      const candidate = rawResult[TOOL_METRICS_SIDEBAND_KEY];
+      if (candidate && typeof candidate === 'object') {
+        sidebandMetrics = candidate as PerformanceMetrics;
+      }
+      const { [TOOL_METRICS_SIDEBAND_KEY]: _omitted, ...rest } = rawResult;
+      sanitizedResult = rest;
+    }
+
+    const toolSuccess =
+      typeof (sanitizedResult as { success?: unknown }).success === 'boolean'
+        ? Boolean((sanitizedResult as { success?: boolean }).success)
+        : true;
+
     return {
       callId,
       toolName: name,
-      success: true,
-      result: result || {},
+      success: toolSuccess,
+      result: sanitizedResult,
+      ...(sidebandMetrics ? { metrics: sidebandMetrics } : {}),
     };
   } catch (err: unknown) {
     return {

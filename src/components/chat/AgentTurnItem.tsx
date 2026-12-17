@@ -38,9 +38,10 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       )}
 
       {/* 2. Reasoning Disclosure */}
-      {(turn.reasoning?.thinking || turn.thinking) && (
+      {(turn.reasoning?.segments?.length || turn.reasoning?.thinking || turn.thinking) && (
         <ReasoningDisclosure
           thinking={turn.reasoning?.thinking || turn.thinking || ''}
+          segments={turn.reasoning?.segments}
           durationText={turn.reasoning?.durationText}
           durationMs={turn.metrics?.totalTimeMs}
           isStreaming={turn.status === 'streaming' && !turn.content}
@@ -51,7 +52,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       <div className="text-[#cccccc] select-text">
         <MarkdownAndLatexRenderer content={turn.content} />
         {turn.status === 'streaming' &&
-          (Boolean(turn.content) || !(turn.reasoning?.thinking || turn.thinking)) && (
+          (Boolean(turn.content) || !(turn.reasoning?.segments?.length || turn.reasoning?.thinking || turn.thinking)) && (
             <span className="inline-block w-1.5 h-3.5 ml-1 bg-[#38bdf8] animate-pulse align-middle" />
           )}
       </div>

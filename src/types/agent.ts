@@ -5,7 +5,7 @@
  * for structured multi-row extraction.
  */
 
-import type { ToolStep, PerformanceMetrics } from './chat';
+import type { ToolStep, PerformanceMetrics, ThinkingSegment } from './chat';
 
 /**
  * Model execution tiers for dual-pipeline routing.
@@ -104,6 +104,48 @@ export interface ToolCallInvocation {
 }
 
 /**
+ * Structured worker outcome classification for extraction runs.
+ */
+export type ExtractionOutcomeStatus =
+  | 'clean'
+  | 'partial'
+  | 'blocked_by_schema'
+  | 'empty'
+  | 'failed';
+
+/**
+ * Categorized per-row validation rejection causes.
+ */
+export type RejectionReasonCategory =
+  | 'row_key_missing'
+  | 'no_measurement_data'
+  | 'missing_columns'
+  | 'invalid_shape';
+
+/**
+ * Diagnostic metadata for a single quarantined candidate row.
+ */
+export interface RejectedRowDiagnostic {
+  rowIndex: number;
+  entityPreview: Record<string, string>;
+  reasonCategory: RejectionReasonCategory;
+  missingFields: string[];
+  message: string;
+}
+
+/**
+ * Capped diagnostic summary returned to the Main Agent when rows are quarantined.
+ */
+export interface RejectedSummary {
+  totalRejected: number;
+  byCategory: Record<RejectionReasonCategory, number>;
+  samples: RejectedRowDiagnostic[];
+  truncated: boolean;
+}
+
+export const TOOL_METRICS_SIDEBAND_KEY = '_metrics' as const;
+
+/**
  * Output returned from executing a tool.
  */
 export interface ToolExecutionResult {
@@ -111,6 +153,8 @@ export interface ToolExecutionResult {
   toolName: string;
   success: boolean;
   result: Record<string, unknown>;
+  /** Internal sub-agent/tool telemetry stripped from `result` before LLM serialization. */
+  metrics?: PerformanceMetrics;
   error?: string;
 }
 
@@ -119,7 +163,7 @@ export interface ToolExecutionResult {
  */
 export type AgentLoopEvent =
   | { type: 'step_start'; stepIndex: number; maxSteps: number }
-  | { type: 'thinking'; thinking: string }
+  | { type: 'thinking'; thinking: string; segments: ThinkingSegment[] }
   | { type: 'tool_call'; toolStep: ToolStep; invocation: ToolCallInvocation }
   | { type: 'tool_result'; toolStep: ToolStep; result: ToolExecutionResult }
   | { type: 'message_chunk'; text: string }

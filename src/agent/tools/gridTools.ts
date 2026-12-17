@@ -6,6 +6,14 @@
 
 import type { AgentTool } from './registry';
 import {
+  TOOL_METRICS_SIDEBAND_KEY,
+  type ExtractionOutcomeStatus,
+  type RejectedRowDiagnostic,
+  type RejectedSummary,
+  type RejectionReasonCategory,
+} from '../../types/agent';
+import type { PerformanceMetrics } from '../../types/chat';
+import {
   loadActiveGridState,
   saveActiveGridState,
   GridColumn,
@@ -18,7 +26,9 @@ import {
   mergeColumns,
   deleteColumns,
   isMetadataColumn,
+  isMeaningfulCellValue,
 } from '../../utils/gridOperations';
+import { aggregatePerformanceMetrics } from '../../utils/performanceMetrics';
 import type { ProvenanceAnchor } from '../../services/provenanceService';
 import { projectGridRowsForLlm } from '../../utils/gridRowProjection';
 import {
@@ -527,7 +537,7 @@ export const gridInsertRowsTool: AgentTool = {
           const rowProvenance: Record<string, ProvenanceAnchor> = {};
 
           for (const col of columns) {
-            if (!col.isMetadata && row[col.id] && anchor.quote) {
+            if (!col.isMetadata && isMeaningfulCellValue(row[col.id]) && anchor.quote) {
               rowProvenance[col.id] = {
                 ...anchor,
                 cellValue: String(row[col.id]),
@@ -1347,6 +1357,36 @@ export const gridDeleteColumnsTool: AgentTool = {
   },
 };
 
+export const REJECTED_DIAGNOSTICS_CAP = 15;
+
+/**
+ * Compacts quarantined row diagnostics for Main Agent consumption without bloating smaller local contexts.
+ */
+export function buildRejectedSummary(
+  rejected: RejectedRowDiagnostic[],
+  cap = REJECTED_DIAGNOSTICS_CAP
+): RejectedSummary | undefined {
+  if (rejected.length === 0) return undefined;
+
+  const byCategory: Record<RejectionReasonCategory, number> = {
+    row_key_missing: 0,
+    no_measurement_data: 0,
+    missing_columns: 0,
+    invalid_shape: 0,
+  };
+
+  for (const item of rejected) {
+    byCategory[item.reasonCategory] = (byCategory[item.reasonCategory] || 0) + 1;
+  }
+
+  return {
+    totalRejected: rejected.length,
+    byCategory,
+    samples: rejected.slice(0, cap),
+    truncated: rejected.length > cap,
+  };
+}
+
 /**
  * 12. extract_structured_rows
  * Delegates multi-row structured extraction to the Extraction Sub-Agent.
@@ -1390,6 +1430,11 @@ export const extractStructuredRowsTool: AgentTool = {
           description:
             'Set true to re-infer the row structure from the current column layout, ignoring any previously saved contract. ' +
             'Use this when columns have been reordered, added, or removed since the last extraction.',
+        },
+        guidance: {
+          type: 'string',
+          description:
+            'Optional domain/layout clarification passed directly to the extraction worker (e.g. resolving a table-level host strain or schema ambiguity after a partial/blocked run).',
         },
       },
       required: [],
@@ -1645,14 +1690,23 @@ export const extractStructuredRowsTool: AgentTool = {
 
       const provider = extractionTarget.provider;
       const abortSignal = context?.signal as AbortSignal | undefined;
+      const guidance = typeof args.guidance === 'string' && args.guidance.trim() ? args.guidance.trim() : undefined;
 
-      const batchResults: Array<{
+      interface BatchPaperResult {
         paper: string;
         fileBase: string;
+        status: ExtractionOutcomeStatus;
         insertedCount: number;
+        skippedCount: number;
+        insertedRowKeys: Array<Record<string, string>>;
+        rejectedCount: number;
+        rejectedSummary?: RejectedSummary;
         triageStatus: 'done' | 'review';
         error?: string;
-      }> = [];
+      }
+
+      const batchResults: BatchPaperResult[] = [];
+      const collectedMetrics: Array<PerformanceMetrics | undefined> = [];
 
       let totalInserted = 0;
       let totalSkipped = 0;
@@ -1676,7 +1730,11 @@ export const extractStructuredRowsTool: AgentTool = {
             batchResults.push({
               paper: target.title,
               fileBase: target.fileBase,
+              status: 'failed',
               insertedCount: 0,
+              skippedCount: 0,
+              insertedRowKeys: [],
+              rejectedCount: 0,
               triageStatus: 'review',
               error: resolvedDoc.error || 'Could not resolve document source',
             });
@@ -1747,69 +1805,75 @@ export const extractStructuredRowsTool: AgentTool = {
             resolvedMetadata: metaResolution.metadata,
             unresolvedMetadataColumns,
             frontMatterHint,
+            guidance,
             target: extractionTarget,
             signal: abortSignal,
-            onThinking: context?.onThinking as ((delta: string) => void) | undefined,
+            onThinking: context?.onThinking,
           });
 
-          if (result.success && result.insertedCount > 0) {
-            totalInserted += result.insertedCount;
-            totalSkipped += result.skippedCount;
-
-            if (result.extractedPaperMeta && Object.keys(result.extractedPaperMeta).length > 0) {
-              await cacheLlmMetadataInManifest({
-                workspaceDirHandle: handle,
-                paperId: target.resolvedEntry?.id || target.id,
-                paperFileBase: target.fileBase,
-                doi: result.extractedDoi || target.doi,
-                paperMeta: result.extractedPaperMeta,
-                columns: currentGridState.columns,
-              });
-            }
-
-            // If a DOI was extracted from the paper and manifest has no DOI, propagate it to manifest
-            if (result.extractedDoi) {
-              target.doi = result.extractedDoi;
-              if (target.resolvedEntry && !target.resolvedEntry.doi) {
-                try {
-                  await updatePaperInManifest(handle, target.resolvedEntry.id, {
-                    doi: result.extractedDoi,
-                  });
-                } catch (manifestErr) {
-                  agentLogger.warn('gridTools', 'Failed to update DOI in manifest:', manifestErr);
-                }
-              }
-              // Also update activePaperContext if this was the active paper
-              if (context?.activePaperContext && context.activePaperContext.fileBase === target.fileBase) {
-                context.activePaperContext.doi = result.extractedDoi;
-              }
-            }
-
-            batchResults.push({
-              paper: target.title,
-              fileBase: target.fileBase,
-              insertedCount: result.insertedCount,
-              triageStatus: 'done',
-            });
-            await batchSetPaperStatus(workspaceId, [target.fileBase], 'done', handle);
-            context?.onRefreshWorkspace?.();
-          } else {
-            batchResults.push({
-              paper: target.title,
-              fileBase: target.fileBase,
-              insertedCount: 0,
-              triageStatus: 'review',
-              error: result.errorSummary || (result.success ? 'No matching rows found in document' : 'Extraction validation failed'),
-            });
-            await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
-            context?.onRefreshWorkspace?.();
+          if (result.metrics) {
+            collectedMetrics.push(result.metrics);
           }
+
+          if (result.extractedPaperMeta && Object.keys(result.extractedPaperMeta).length > 0) {
+            await cacheLlmMetadataInManifest({
+              workspaceDirHandle: handle,
+              paperId: target.resolvedEntry?.id || target.id,
+              paperFileBase: target.fileBase,
+              doi: result.extractedDoi || target.doi,
+              paperMeta: result.extractedPaperMeta,
+              columns: currentGridState.columns,
+            });
+          }
+
+          // Propagate newly discovered DOI even on partial/blocked outcomes
+          if (result.extractedDoi) {
+            target.doi = result.extractedDoi;
+            if (target.resolvedEntry && !target.resolvedEntry.doi) {
+              try {
+                await updatePaperInManifest(handle, target.resolvedEntry.id, {
+                  doi: result.extractedDoi,
+                });
+              } catch (manifestErr) {
+                agentLogger.warn('gridTools', 'Failed to update DOI in manifest:', manifestErr);
+              }
+            }
+            if (context?.activePaperContext && context.activePaperContext.fileBase === target.fileBase) {
+              context.activePaperContext.doi = result.extractedDoi;
+            }
+          }
+
+          totalInserted += result.insertedCount;
+          totalSkipped += result.skippedCount;
+
+          // Strictly advance triage to 'done' ONLY when status === 'clean' (0 quarantined rows)
+          const triageStatus: 'done' | 'review' = result.status === 'clean' ? 'done' : 'review';
+          const rejectedSummary = buildRejectedSummary(result.rejectedCandidates);
+
+          batchResults.push({
+            paper: target.title,
+            fileBase: target.fileBase,
+            status: result.status,
+            insertedCount: result.insertedCount,
+            skippedCount: result.skippedCount,
+            insertedRowKeys: result.insertedRowKeys,
+            rejectedCount: result.rejectedCandidates.length,
+            ...(rejectedSummary ? { rejectedSummary } : {}),
+            triageStatus,
+            ...(result.errorSummary ? { error: result.errorSummary } : {}),
+          });
+          await batchSetPaperStatus(workspaceId, [target.fileBase], triageStatus, handle);
+          context?.onRefreshWorkspace?.();
         } catch (err: unknown) {
           const errText = err instanceof Error ? err.message : String(err);
           batchResults.push({
             paper: target.title,
             fileBase: target.fileBase,
+            status: 'failed',
             insertedCount: 0,
+            skippedCount: 0,
+            insertedRowKeys: [],
+            rejectedCount: 0,
             triageStatus: 'review',
             error: errText,
           });
@@ -1845,11 +1909,12 @@ export const extractStructuredRowsTool: AgentTool = {
         }
       }
 
-      // Persist schema contract if at least one paper succeeded
-      if (batchResults.some((r) => r.triageStatus === 'done')) {
+      // Persist schema contract if at least one paper yielded valid rows
+      if (batchResults.some((r) => r.status === 'clean' || r.status === 'partial')) {
         saveSchemaContract(contract);
       }
 
+      const aggregatedMetrics = aggregatePerformanceMetrics(collectedMetrics);
       const doneCount = batchResults.filter((r) => r.triageStatus === 'done').length;
       const reviewCount = batchResults.filter((r) => r.triageStatus === 'review').length;
       const isBatch = targets.length > 1 || Boolean(args.allPending) || (Array.isArray(args.paperIds) && args.paperIds.length > 0);
@@ -1857,22 +1922,39 @@ export const extractStructuredRowsTool: AgentTool = {
       if (!isBatch && batchResults.length === 1) {
         const single = batchResults[0];
         return {
-          success: single.triageStatus === 'done',
+          success: single.status !== 'failed',
+          status: single.status,
           paper: { doi: targets[0].doi, title: targets[0].title, fileBase: targets[0].fileBase },
           insertedCount: single.insertedCount,
+          skippedCount: single.skippedCount,
+          insertedRowKeys: single.insertedRowKeys,
+          rejectedCount: single.rejectedCount,
+          ...(single.rejectedSummary ? { rejectedSummary: single.rejectedSummary } : {}),
           triageStatus: single.triageStatus,
           contractInferred: describeContract(contract),
           entityLevelColumns: contract.entityLevelColumns,
           interactionLevelColumns: contract.interactionLevelColumns,
           ...(single.error ? { errorSummary: single.error } : {}),
+          ...(aggregatedMetrics ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics } : {}),
         };
       }
 
+      const cleanCount = batchResults.filter((r) => r.status === 'clean').length;
+      const partialCount = batchResults.filter((r) => r.status === 'partial').length;
+      const blockedCount = batchResults.filter((r) => r.status === 'blocked_by_schema').length;
+      const emptyCount = batchResults.filter((r) => r.status === 'empty').length;
+      const failedCount = batchResults.filter((r) => r.status === 'failed').length;
+
       return {
-        success: batchResults.length > 0 && doneCount > 0,
+        success: batchResults.length > 0 && failedCount < batchResults.length,
         batchMode: true,
         totalTargets: targets.length,
         processedCount: batchResults.length,
+        cleanCount,
+        partialCount,
+        blockedCount,
+        emptyCount,
+        failedCount,
         doneCount,
         reviewCount,
         totalRowsInserted: totalInserted,
@@ -1880,6 +1962,7 @@ export const extractStructuredRowsTool: AgentTool = {
         abortedEarly: Boolean(abortSignal?.aborted),
         contractInferred: describeContract(contract),
         details: batchResults,
+        ...(aggregatedMetrics ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics } : {}),
       };
     } catch (err: unknown) {
       return {

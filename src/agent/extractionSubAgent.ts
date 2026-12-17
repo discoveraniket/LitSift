@@ -1,18 +1,24 @@
 /**
  * Extraction Sub-Agent for LitSift2.
  *
- * Performs a single focused LLM call to extract multi-row structured data
+ * Performs a focused single-pass extraction to produce multi-row structured data
  * from a research paper using the active Schema Contract. Handles:
- *   - Prompt construction from the schema contract (no domain-specific text)
- *   - Single JSON-output LLM call (no tool use in this sub-agent)
- *   - Deterministic validation of extracted rows
- *   - Up to 2 targeted retries on validation failure (appends errors to prompt)
- *   - Insertion of validated rows via the grid state service
+ *   - Prompt construction from the schema contract + optional orchestrator guidance
+ *   - Single JSON-output LLM call (no tool use; mechanical-only retries for 429s / JSON syntax)
+ *   - Deterministic per-row validation (quarantining failing rows without dropping valid siblings)
+ *   - Insertion of validated rows with provenance hygiene
+ *   - Lossless reporting of outcome status and rejected diagnostics back to the Main Agent
  *
  * Provider-agnostic: works with Gemini and any OpenAI-compatible endpoint.
  */
 
-import type { ExtractionSchemaContract, ResolvedModelTarget } from '../types/agent';
+import type {
+  ExtractionOutcomeStatus,
+  ExtractionSchemaContract,
+  RejectedRowDiagnostic,
+  RejectionReasonCategory,
+  ResolvedModelTarget,
+} from '../types/agent';
 import type { PerformanceMetrics } from '../types/chat';
 import type { GridRow } from '../services/gridStateService';
 import {
@@ -40,6 +46,8 @@ import {
   estimateTextTokens,
   formatTokensShort,
 } from '../services/context/tokenBudget';
+import { isMeaningfulCellValue } from '../utils/gridOperations';
+import { aggregatePerformanceMetrics } from '../utils/performanceMetrics';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -53,9 +61,13 @@ interface RawExtractedRow {
 
 export interface ExtractionSubAgentResult {
   success: boolean;
+  status: ExtractionOutcomeStatus;
   insertedCount: number;
   skippedCount: number;
-  retries: number;
+  insertedRowKeys: Array<Record<string, string>>;
+  rejectedCandidates: RejectedRowDiagnostic[];
+  syntacticRetries: number;
+  rateLimitRetries: number;
   contract: ExtractionSchemaContract;
   rowKeyDescription: string;
   extractedDoi?: string;
@@ -65,108 +77,160 @@ export interface ExtractionSubAgentResult {
 }
 
 // ---------------------------------------------------------------------------
-// Deterministic Validator
+// Deterministic Per-Row Validator
 // ---------------------------------------------------------------------------
 
-interface ValidationResult {
+export interface ValidationResult {
   valid: RawExtractedRow[];
-  errors: string[];
+  rejected: RejectedRowDiagnostic[];
 }
 
-function validateExtractedRows(
+function buildEntityPreview(
+  data: Record<string, unknown>,
+  contract: ExtractionSchemaContract
+): Record<string, string> {
+  const preview: Record<string, string> = {};
+  for (const key of contract.rowKey) {
+    if (isMeaningfulCellValue(data[key])) {
+      preview[key] = String(data[key]).trim();
+    }
+  }
+  if (Object.keys(preview).length > 0) return preview;
+
+  for (const col of contract.allColumns) {
+    if (isMeaningfulCellValue(data[col])) {
+      preview[col] = String(data[col]).trim();
+      return preview;
+    }
+  }
+  return preview;
+}
+
+function createRejectedDiagnostic(
+  rowIndex: number,
+  entityPreview: Record<string, string>,
+  reasonCategory: RejectionReasonCategory,
+  missingFields: string[],
+  message: string
+): RejectedRowDiagnostic {
+  return {
+    rowIndex,
+    entityPreview,
+    reasonCategory,
+    missingFields,
+    message,
+  };
+}
+
+export function validateExtractedRows(
   raw: unknown,
   contract: ExtractionSchemaContract
 ): ValidationResult {
-  const errors: string[] = [];
   const valid: RawExtractedRow[] = [];
+  const rejected: RejectedRowDiagnostic[] = [];
 
   if (!Array.isArray(raw)) {
-    errors.push('Output is not a JSON array. The entire response must be a JSON array of row objects.');
-    return { valid, errors };
+    rejected.push(
+      createRejectedDiagnostic(
+        0,
+        {},
+        'invalid_shape',
+        [],
+        'Extraction payload "rows" is not a JSON array.'
+      )
+    );
+    return { valid, rejected };
   }
 
   raw.forEach((item: unknown, idx: number) => {
-    const rowLabel = `Row ${idx + 1}`;
+    const rowNumber = idx + 1;
+    const rowLabel = `Row ${rowNumber}`;
 
     if (!item || typeof item !== 'object') {
-      errors.push(`${rowLabel}: Not an object.`);
+      rejected.push(
+        createRejectedDiagnostic(rowNumber, {}, 'invalid_shape', [], `${rowLabel}: Not an object.`)
+      );
       return;
     }
 
     const row = item as Record<string, unknown>;
 
-    // 1. data object must exist
     if (!row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
-      errors.push(`${rowLabel}: Missing or invalid "data" object.`);
+      rejected.push(
+        createRejectedDiagnostic(
+          rowNumber,
+          {},
+          'invalid_shape',
+          [],
+          `${rowLabel}: Missing or invalid "data" object.`
+        )
+      );
       return;
     }
 
     const data = row.data as Record<string, unknown>;
+    const entityPreview = buildEntityPreview(data, contract);
 
-    // 2. _evidence must be present and non-empty
     const rawEvidence = row._evidence;
-    const evidence = rawEvidence && typeof rawEvidence === 'object' && !Array.isArray(rawEvidence)
-      ? Object.fromEntries(Object.entries(rawEvidence).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : '']))
-      : {};
+    const evidence =
+      rawEvidence && typeof rawEvidence === 'object' && !Array.isArray(rawEvidence)
+        ? Object.fromEntries(
+            Object.entries(rawEvidence).map(([key, value]) => [
+              key,
+              typeof value === 'string' ? value.trim() : '',
+            ])
+          )
+        : {};
     if (!Object.keys(evidence).length) {
-      errors.push(
-        `${rowLabel}: Missing cell-level "_evidence" object. Provide quotes keyed by column name.`
-      );
-      // Don't return — continue validating other fields
+      agentLogger.warn('extractionSubAgent', `${rowLabel}: Empty "_evidence" object.`);
     }
 
-    // Helper to distinguish genuine scientific data from absent/unreported markers
-    const isMeaningfulData = (v: unknown): boolean => {
-      if (v === null || v === undefined) return false;
-      const str = String(v).trim().toLowerCase();
-      return (
-        str !== '' &&
-        str !== 'not reported' &&
-        str !== 'not tested' &&
-        str !== 'not specified' &&
-        str !== 'not available' &&
-        str !== 'n/a' &&
-        str !== 'none'
-      );
-    };
-
-    // 3. All rowKey columns must have actual identifying data (noise gate 1)
-    const missingKeys = contract.rowKey.filter(
-      (k) => !isMeaningfulData(data[k])
-    );
+    const missingKeys = contract.rowKey.filter((k) => !isMeaningfulCellValue(data[k]));
     if (missingKeys.length > 0) {
-      errors.push(
-        `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported. Only rows with actual entity identity data should be extracted.`
+      rejected.push(
+        createRejectedDiagnostic(
+          rowNumber,
+          entityPreview,
+          'row_key_missing',
+          missingKeys,
+          `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported.`
+        )
       );
       return;
     }
 
-    // 4. At least one interaction-level column must have actual reported data (noise gate 2)
-    // Skip this check if there are no interaction-level columns defined
     if (contract.interactionLevelColumns.length > 0) {
-      const hasInteractionData = contract.interactionLevelColumns.some(
-        (k) => isMeaningfulData(data[k])
+      const hasInteractionData = contract.interactionLevelColumns.some((k) =>
+        isMeaningfulCellValue(data[k])
       );
       if (!hasInteractionData) {
-        errors.push(
-          `${rowLabel}: No interaction-level data present (all of [${contract.interactionLevelColumns.join(', ')}] are empty or not reported). This row is likely noise.`
+        rejected.push(
+          createRejectedDiagnostic(
+            rowNumber,
+            entityPreview,
+            'no_measurement_data',
+            contract.interactionLevelColumns,
+            `${rowLabel}: No interaction-level measurement data present across [${contract.interactionLevelColumns.join(', ')}].`
+          )
         );
         return;
       }
     }
 
-    // 5. All expected columns must be present as keys
-    const missingCols = contract.allColumns.filter(
-      (col) => !(col in data)
-    );
+    const missingCols = contract.allColumns.filter((col) => !(col in data));
     if (missingCols.length > 0) {
-      errors.push(
-        `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data". Use "Not reported" for values not found in the document.`
+      rejected.push(
+        createRejectedDiagnostic(
+          rowNumber,
+          entityPreview,
+          'missing_columns',
+          missingCols,
+          `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data".`
+        )
       );
       return;
     }
 
-    // Row passed all gates
     const rawItem = item as Record<string, unknown>;
     const rawDoi = typeof rawItem._doi === 'string' ? rawItem._doi.trim() : undefined;
     valid.push({
@@ -178,7 +242,7 @@ function validateExtractedRows(
     });
   });
 
-  return { valid, errors };
+  return { valid, rejected };
 }
 
 // ---------------------------------------------------------------------------
@@ -398,8 +462,14 @@ function insertValidatedRows(
   resolvedMetadata?: ResolvedDoiMetadata | null,
   unresolvedMetadataColumns?: string[],
   paperMeta: Record<string, string> = {},
-  paperMetaEvidence: Record<string, string> = {}
-): { insertedCount: number; skippedCount: number; extractedDoi?: string } {
+  paperMetaEvidence: Record<string, string> = {},
+  rowKeyCols: string[] = []
+): {
+  insertedCount: number;
+  skippedCount: number;
+  insertedRowKeys: Array<Record<string, string>>;
+  extractedDoi?: string;
+} {
   const state = loadActiveGridState();
   const columns = [...state.columns];
 
@@ -434,6 +504,7 @@ function insertValidatedRows(
   }
 
   const newRows: GridRow[] = [];
+  const insertedRowKeys: Array<Record<string, string>> = [];
   let skippedCount = 0;
 
   for (let i = 0; i < rows.length; i++) {
@@ -497,19 +568,22 @@ function insertValidatedRows(
 
     const rowProvenance: Record<string, ProvenanceAnchor> = {};
     for (const col of columns) {
-      if (!row[col.id]) continue;
+      const cellVal = row[col.id];
+      if (!isMeaningfulCellValue(cellVal)) continue;
+
       if (!col.isMetadata) {
-        const quote = extracted._evidence[col.name];
+        const quote = extracted._evidence[col.name]?.trim();
+        if (!quote) continue;
         rowProvenance[col.id] = {
           ...baseAnchor,
-          quote: quote ? { exact: quote } : undefined,
-          cellValue: String(row[col.id]),
+          quote: { exact: quote },
+          cellValue: String(cellVal),
           columnName: col.name,
         };
       } else {
         const metaMatched = metaLookup.get(col.name.trim().toLowerCase());
-        const cellText = String(row[col.id]).trim();
-        if (metaMatched?.quote && cellText.toLowerCase() !== 'not reported') {
+        const cellText = String(cellVal).trim();
+        if (metaMatched?.quote) {
           rowProvenance[col.id] = {
             ...baseAnchor,
             quote: { exact: metaMatched.quote },
@@ -535,6 +609,13 @@ function insertValidatedRows(
       continue;
     }
 
+    const rowKeyTuple: Record<string, string> = {};
+    for (const keyCol of rowKeyCols) {
+      if (extracted.data[keyCol] !== undefined) {
+        rowKeyTuple[keyCol] = extracted.data[keyCol];
+      }
+    }
+    insertedRowKeys.push(rowKeyTuple);
     newRows.push(row);
   }
 
@@ -559,7 +640,12 @@ function insertValidatedRows(
     }
   }
 
-  return { insertedCount: newRows.length, skippedCount, extractedDoi: canonicalDoi || undefined };
+  return {
+    insertedCount: newRows.length,
+    skippedCount,
+    insertedRowKeys,
+    extractedDoi: canonicalDoi || undefined,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -576,9 +662,10 @@ export async function runExtractionSubAgent(options: {
   resolvedMetadata?: ResolvedDoiMetadata | null;
   unresolvedMetadataColumns?: string[];
   frontMatterHint?: string;
+  guidance?: string;
   target: ResolvedModelTarget;
   signal?: AbortSignal;
-  onThinking?: (delta: string) => void;
+  onThinking?: (delta: string, meta?: { label?: string }) => void;
 }): Promise<ExtractionSubAgentResult> {
   const {
     paperDoi,
@@ -588,6 +675,7 @@ export async function runExtractionSubAgent(options: {
     resolvedMetadata,
     unresolvedMetadataColumns,
     frontMatterHint,
+    guidance,
   } = options;
 
   const docSource: ExtractionDocumentSource =
@@ -610,69 +698,56 @@ export async function runExtractionSubAgent(options: {
     presetId: options.target.presetId,
     model: options.target.modelId,
     dialect: options.target.dialect,
+    hasGuidance: Boolean(guidance?.trim()),
   });
 
-  options.onThinking?.(`\n[Dispatching extraction sub-agent using ${options.target.name} (${options.target.dialect})]`);
-
-  const accumulatedMetrics: PerformanceMetrics = {
-    outputTokens: 0,
-    contextTokens: 0,
-    totalTokens: 0,
-    totalTimeMs: 0,
-    activeGenMs: 0,
-    reasoningTokens: 0,
-    cachedTokens: 0,
+  const subAgentLabel = `Extraction Sub-agent · ${options.target.name} (${options.target.dialect})`;
+  const emitThinking = (delta: string) => {
+    options.onThinking?.(delta, { label: subAgentLabel });
   };
+  emitThinking('');
 
-  const updateAccumulatedMetrics = (stepMetrics?: PerformanceMetrics) => {
-    if (!stepMetrics) return;
-    accumulatedMetrics.outputTokens = (accumulatedMetrics.outputTokens || 0) + (stepMetrics.outputTokens || 0);
-    accumulatedMetrics.contextTokens = Math.max(accumulatedMetrics.contextTokens || 0, stepMetrics.contextTokens || 0);
-    accumulatedMetrics.totalTimeMs = (accumulatedMetrics.totalTimeMs || 0) + (stepMetrics.totalTimeMs || 0);
-    accumulatedMetrics.cachedTokens = (accumulatedMetrics.cachedTokens || 0) + (stepMetrics.cachedTokens || 0);
-    accumulatedMetrics.reasoningTokens = (accumulatedMetrics.reasoningTokens || 0) + (stepMetrics.reasoningTokens || 0);
-    const activeMs = stepMetrics.activeGenMs ?? (
-      stepMetrics.totalTimeMs && stepMetrics.ttftMs !== undefined
-        ? Math.max(0, stepMetrics.totalTimeMs - stepMetrics.ttftMs)
-        : stepMetrics.totalTimeMs || 0
-    );
-    accumulatedMetrics.activeGenMs = (accumulatedMetrics.activeGenMs || 0) + activeMs;
-    const activeSec = (accumulatedMetrics.activeGenMs || 0) / 1000;
-    if (activeSec > 0.05 && accumulatedMetrics.outputTokens) {
-      accumulatedMetrics.tokensPerSec = Math.round((accumulatedMetrics.outputTokens / activeSec) * 10) / 10;
-    }
-    accumulatedMetrics.totalTokens = (accumulatedMetrics.contextTokens || 0) + (accumulatedMetrics.outputTokens || 0);
-  };
+  const attemptMetrics: PerformanceMetrics[] = [];
+  const MAX_RATE_LIMIT_RETRIES = 2;
+  const MAX_SYNTAX_RETRIES = 1;
+  let rateLimitRetries = 0;
+  let syntacticRetries = 0;
+  let priorSyntaxError: string | undefined;
+  let attemptCount = 0;
+  let budgetChecked = false;
 
-  const MAX_RETRIES = 2;
-  let retries = 0;
-  let priorErrors: string[] = [];
+  const buildFailedResult = (errorSummary: string): ExtractionSubAgentResult => ({
+    success: false,
+    status: 'failed',
+    insertedCount: 0,
+    skippedCount: 0,
+    insertedRowKeys: [],
+    rejectedCandidates: [],
+    syntacticRetries,
+    rateLimitRetries,
+    contract,
+    rowKeyDescription,
+    metrics: aggregatePerformanceMetrics(attemptMetrics),
+    errorSummary,
+  });
 
-  while (retries <= MAX_RETRIES) {
+  while (true) {
     if (options.signal?.aborted) {
-      return {
-        success: false,
-        insertedCount: 0,
-        skippedCount: 0,
-        retries,
-        contract,
-        rowKeyDescription,
-        metrics: accumulatedMetrics,
-        errorSummary: 'Extraction aborted by user.',
-      };
+      return buildFailedResult('Extraction aborted by user.');
     }
 
-    const priorErrorsForPrompt = retries > 0 ? priorErrors : undefined;
     const prompt = buildStructuredExtractionPrompt({
       contract,
       documentSource: docSource,
       paperDoi,
       unresolvedMetadataColumns,
       frontMatterHint,
-      priorErrors: priorErrorsForPrompt,
+      priorSyntaxError,
+      guidance,
     });
 
-    if (retries === 0 && docSource.kind === 'text') {
+    if (!budgetChecked && docSource.kind === 'text') {
+      budgetChecked = true;
       const budget = computeSafeContextBudget(options.target);
       const estPromptTokens = estimateTextTokens(prompt);
       if (estPromptTokens > budget.maxExtractionInputTokens) {
@@ -682,20 +757,12 @@ export async function runExtractionSubAgent(options: {
           `context window ${formatTokensShort(budget.contextWindow)}). ` +
           `Switch to a larger-window or Frontier model (e.g., Gemini 3.1 Flash Lite) to extract this paper.`;
         agentLogger.error('extractionSubAgent', msg);
-        return {
-          success: false,
-          insertedCount: 0,
-          skippedCount: 0,
-          retries: 0,
-          contract,
-          rowKeyDescription,
-          metrics: accumulatedMetrics,
-          errorSummary: msg,
-        };
+        return buildFailedResult(msg);
       }
     }
 
-    agentLogger.info('extractionSubAgent', `LLM call attempt ${retries + 1}/${MAX_RETRIES + 1}`);
+    attemptCount++;
+    agentLogger.info('extractionSubAgent', `LLM call attempt ${attemptCount}`);
 
     let rawContent: string;
     let finishReason: string | undefined;
@@ -704,145 +771,134 @@ export async function runExtractionSubAgent(options: {
         target: options.target,
         pdfBase64: docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
         signal: options.signal,
-        onThinking: options.onThinking,
+        onThinking: emitThinking,
       });
       rawContent = llmResult.content;
       finishReason = llmResult.finishReason;
-      updateAccumulatedMetrics(llmResult.metrics);
+      if (llmResult.metrics) {
+        attemptMetrics.push(llmResult.metrics);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       agentLogger.error('extractionSubAgent', `LLM call failed: ${msg}`);
 
-      // If rate limited, sleep and retry without failing immediately
-      // Enforce at least 60 seconds cooldown to allow rolling 1-minute token/request quotas to clear
-      const rateInfo = parseRateLimitDelay(msg, retries, { minCooldownMs: 60000 });
-      if (rateInfo.isRateLimit && retries < MAX_RETRIES) {
+      // Mechanical rate-limit backoff (independent counter, up to 2 attempts)
+      const rateInfo = parseRateLimitDelay(msg, rateLimitRetries, { minCooldownMs: 60000 });
+      if (rateInfo.isRateLimit && rateLimitRetries < MAX_RATE_LIMIT_RETRIES) {
         const delayMs = Math.max(60000, rateInfo.retryAfterMs || 60000);
         const delaySec = Math.round(delayMs / 1000);
-        options.onThinking?.(`\n[Rate limit encountered (429). Waiting ${delaySec}s for quota window to reset before retrying extraction...]`);
-        agentLogger.warn('extractionSubAgent', `Rate limit hit. Waiting full ${delaySec}s cooldown before retry ${retries + 1}/${MAX_RETRIES}...`);
+        emitThinking(`\n\n[Rate limit encountered (429). Waiting ${delaySec}s for quota window to reset before retrying extraction...]\n\n`);
+        agentLogger.warn('extractionSubAgent', `Rate limit hit. Waiting ${delaySec}s cooldown before retry ${rateLimitRetries + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
         try {
           await sleepWithSignal(delayMs, options.signal);
-          retries++;
+          rateLimitRetries++;
           continue;
         } catch {
-          return {
-            success: false,
-            insertedCount: 0,
-            skippedCount: 0,
-            retries,
-            contract,
-            rowKeyDescription,
-            metrics: accumulatedMetrics,
-            errorSummary: 'Extraction aborted during rate limit pause.',
-          };
+          return buildFailedResult('Extraction aborted during rate limit pause.');
         }
       }
 
-      return {
-        success: false,
-        insertedCount: 0,
-        skippedCount: 0,
-        retries,
-        contract,
-        rowKeyDescription,
-        metrics: accumulatedMetrics,
-        errorSummary: `LLM call failed: ${msg}`,
-      };
-    }
-
-    // Direct check of model finish reason from provider
-    const isTokenLimit = finishReason === 'MAX_TOKENS' || finishReason === 'length';
-    if (isTokenLimit) {
-      const msg = `Extraction generation halted by provider: maximum output token limit reached (finishReason: "${finishReason}"). The response was cut off before closing the JSON structure.`;
-      agentLogger.warn('extractionSubAgent', msg);
-      priorErrors = [
-        msg,
-        'CRITICAL: Your previous generation exceeded the token limit and was cut off. Output strictly the JSON array, keep descriptive cell values concise, and omit any commentary so all rows fit within the output limit.',
-      ];
-      retries++;
-      continue;
+      return buildFailedResult(`LLM call failed: ${msg}`);
     }
 
     const isBlocked = finishReason === 'SAFETY' || finishReason === 'RECITATION' || finishReason === 'content_filter';
     if (isBlocked) {
       const msg = `Extraction response was blocked by provider safety/content filter (finishReason: "${finishReason}").`;
       agentLogger.warn('extractionSubAgent', msg);
-      priorErrors = [msg];
-      retries++;
-      continue;
+      return buildFailedResult(msg);
     }
 
-    // Parse JSON (supports wrapper object { _paperMeta, rows } and bare array [...])
+    const isTokenLimit = finishReason === 'MAX_TOKENS' || finishReason === 'length';
+    if (isTokenLimit) {
+      const msg = `Extraction generation halted by provider at max output tokens (finishReason: "${finishReason}") before closing JSON.`;
+      agentLogger.warn('extractionSubAgent', msg);
+      if (syntacticRetries < MAX_SYNTAX_RETRIES) {
+        priorSyntaxError = 'Response was truncated at max output tokens. Keep values concise and close the JSON object completely.';
+        syntacticRetries++;
+        continue;
+      }
+      return buildFailedResult(msg);
+    }
+
     let parsedPayload: ParsedExtractionPayload;
     try {
       parsedPayload = parseExtractionPayload(rawContent);
     } catch (parseErr: unknown) {
       const msg = `JSON syntax error: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`;
       agentLogger.warn('extractionSubAgent', msg);
-      priorErrors = [
-        msg,
-        unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0
-          ? 'The entire response must be a valid JSON object containing "_paperMeta" and "rows".'
-          : 'The entire response must be a valid JSON object containing "rows".',
-      ];
-      retries++;
-      continue;
+      if (syntacticRetries < MAX_SYNTAX_RETRIES) {
+        priorSyntaxError = msg;
+        syntacticRetries++;
+        continue;
+      }
+      return buildFailedResult(msg);
     }
 
-    // Validate
-    const { valid, errors } = validateExtractedRows(parsedPayload.rows, contract);
+    // Single-pass per-row validation: partition valid rows from quarantined diagnostics (no semantic retries)
+    const { valid, rejected } = validateExtractedRows(parsedPayload.rows, contract);
 
-    if (errors.length > 0) {
-      agentLogger.warn('extractionSubAgent', `Validation errors on attempt ${retries + 1}`, { errors });
-      priorErrors = errors;
-      retries++;
-      continue;
+    const insertOutcome =
+      valid.length > 0
+        ? insertValidatedRows(
+            valid,
+            paperDoi,
+            paperTitle,
+            paperFileBase,
+            resolvedMetadata,
+            unresolvedMetadataColumns,
+            parsedPayload.paperMeta,
+            parsedPayload.paperMetaEvidence,
+            contract.rowKey
+          )
+        : {
+            insertedCount: 0,
+            skippedCount: 0,
+            insertedRowKeys: [] as Array<Record<string, string>>,
+            extractedDoi: normalizeDoi(paperDoi) || undefined,
+          };
+
+    let status: ExtractionOutcomeStatus;
+    let errorSummary: string | undefined;
+    if (valid.length > 0 && rejected.length === 0) {
+      status = 'clean';
+    } else if (valid.length > 0 && rejected.length > 0) {
+      status = 'partial';
+      errorSummary = `${rejected.length} extracted candidate row(s) were quarantined due to schema/rowKey validation rules.`;
+    } else if (rejected.length > 0) {
+      status = 'blocked_by_schema';
+      errorSummary = `All ${rejected.length} extracted candidate row(s) were blocked by schema validation (0 inserted).`;
+    } else {
+      status = 'empty';
+      errorSummary = 'Extraction returned 0 observation rows matching the schema.';
     }
-
-    // Insert validated rows
-    const { insertedCount, skippedCount, extractedDoi } = insertValidatedRows(
-      valid,
-      paperDoi,
-      paperTitle,
-      paperFileBase,
-      resolvedMetadata,
-      unresolvedMetadataColumns,
-      parsedPayload.paperMeta,
-      parsedPayload.paperMetaEvidence
-    );
 
     agentLogger.info('extractionSubAgent', 'Extraction complete', {
-      insertedCount,
-      skippedCount,
-      retries,
-      extractedDoi,
+      status,
+      insertedCount: insertOutcome.insertedCount,
+      skippedCount: insertOutcome.skippedCount,
+      rejectedCount: rejected.length,
+      syntacticRetries,
+      rateLimitRetries,
+      extractedDoi: insertOutcome.extractedDoi,
     });
 
     return {
       success: true,
-      insertedCount,
-      skippedCount,
-      retries,
+      status,
+      insertedCount: insertOutcome.insertedCount,
+      skippedCount: insertOutcome.skippedCount,
+      insertedRowKeys: insertOutcome.insertedRowKeys,
+      rejectedCandidates: rejected,
+      syntacticRetries,
+      rateLimitRetries,
       contract,
       rowKeyDescription,
-      extractedDoi,
+      extractedDoi: insertOutcome.extractedDoi,
       extractedPaperMeta: parsedPayload.paperMeta,
-      metrics: accumulatedMetrics,
+      metrics: aggregatePerformanceMetrics(attemptMetrics),
+      errorSummary,
     };
   }
-
-  // All retries exhausted
-  return {
-    success: false,
-    insertedCount: 0,
-    skippedCount: 0,
-    retries,
-    contract,
-    rowKeyDescription,
-    metrics: accumulatedMetrics,
-    errorSummary: `Extraction failed after ${MAX_RETRIES} retries. Last errors:\n${priorErrors.join('\n')}`,
-  };
 }
 
 /**

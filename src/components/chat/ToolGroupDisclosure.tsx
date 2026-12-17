@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Wrench, Loader2, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
 import { ToolStep } from '../../types/chat';
-import { ToolExecutionBadge } from './ToolExecutionBadge';
+import { ToolExecutionBadge, formatToolStepLog } from './ToolExecutionBadge';
 
 interface ToolGroupDisclosureProps {
   toolSteps: ToolStep[];
@@ -67,14 +67,7 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const allLogs = toolSteps
-      .map((t) => {
-        const header = `${t.label}${t.durationText ? ` (${t.durationText})` : ''} [${t.status}]`;
-        const cmd = t.command ? `\n$ ${t.command}` : '';
-        const out = t.output ? `\n${t.output}` : '';
-        return `${header}${cmd}${out}`;
-      })
-      .join('\n\n---\n\n');
+    const allLogs = toolSteps.map(formatToolStepLog).join('\n\n---\n\n');
 
     if (!allLogs) return;
     navigator.clipboard.writeText(allLogs);

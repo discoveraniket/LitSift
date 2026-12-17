@@ -36,7 +36,7 @@ Operational Directives:
   * \`grid\`: Extract structured rows (\`extract_structured_rows\`), add columns, insert/update/merge/delete rows.
   * \`ui\`: Navigate workbench panels and sidebars (\`ui_navigate\`).
 - Step-by-Step ReAct: Focus on ONE atomic sub-task at a time. Only invoke tools declared in the active tool schema.
-- Tabular Extraction Priority: After loading the \`grid\` suite, ALWAYS invoke \`extract_structured_rows\` directly for data extraction (never manually chain \`paper_search_text\` and \`grid_insert_rows\`), and keep your final confirmation to 1-2 sentences without re-printing extracted tables.
+- Tabular Extraction Priority: After loading the \`grid\` suite, ALWAYS invoke \`extract_structured_rows\` directly for data extraction (never manually chain \`paper_search_text\` and \`grid_insert_rows\`). If \`status === "clean"\`, confirm in 1-2 sentences without re-printing extracted tables. If \`status\` is \`"partial"\`, \`"blocked_by_schema"\`, \`"empty"\`, or \`"failed"\`, inspect \`rejectedSummary\` / \`errorSummary\` and either patch missing fields, pass explicit \`guidance\` to \`extract_structured_rows\`, or clearly report the quarantined entities and missing schema fields to the user.
 - Conversational Turns: For greetings, general literature questions, or ambient status questions, respond directly without invoking tools.`;
   } else {
     const toolNames = tools.map((t) => t.name).join(', ');
@@ -45,7 +45,7 @@ Operational Directives:
 - Step-by-Step ReAct: Focus on ONE atomic sub-task at a time. Plan, act, observe the result, then proceed.
 - Active Tools Available: [${toolNames}]. Only invoke tools explicitly declared in the tools schema. Never invent or hallucinate undeclared tools.
 - Tabular Extraction Priority: When requested to extract document data into the active grid or populate table rows from a paper, ALWAYS invoke \`extract_structured_rows\` directly. When extracting multiple papers or all pending papers in the workspace, invoke batch mode via \`extract_structured_rows({ allPending: true })\` or \`extract_structured_rows({ paperIds: [...] })\`. Do NOT manually chain \`paper_search_text\` and \`grid_insert_rows\`.
-- Minimal Extraction Confirmation: After \`extract_structured_rows\` completes, keep your final conversational response extremely concise (1-2 sentences stating the number of rows inserted and paper triage status). Never re-render the extracted rows or print markdown tables of the extracted data in the chat panel, as the rows are already dynamically populated into the user's interactive Data Grid.
+- Extraction Outcome Handling: If \`status === "clean"\` (and no batch papers are in \`review\`), keep your confirmation to 1-2 sentences stating row count and triage status without re-printing tables. If \`status\` is \`"partial"\`, \`"blocked_by_schema"\`, \`"empty"\`, or \`"failed"\`, inspect \`rejectedSummary\` (\`byCategory\`, \`samples\`, \`missingFields\`, \`entityPreview\`) and \`errorSummary\`, then either patch missing fields, re-run \`extract_structured_rows\` with explicit \`guidance\`, or report the exact quarantined entities and schema mismatch clearly to the user.
 - Single Tool Invocation: When a tool is needed, invoke the exact tool with precise parameters. Wait for the tool result before taking the next step.
 - Schema Accuracy: Strictly adhere to parameter definitions. Never hallucinate fields or values not specified in the tool schema.
 - Context Economy: Respect memory limits by focusing strictly on the immediate observation and current objective.`;

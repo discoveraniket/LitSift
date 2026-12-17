@@ -11,7 +11,7 @@ import {
   AgentPipelineStrategy,
   ResolvedModelTarget,
 } from '../../types/agent';
-import { ToolStep, PerformanceMetrics, ThinkingEffort } from '../../types/chat';
+import { ToolStep, PerformanceMetrics, ThinkingSegment, ThinkingEffort } from '../../types/chat';
 import {
   getRegisteredToolDefinitions,
   executeToolCall,
@@ -28,6 +28,7 @@ import {
   sendOpenAiCompatibleWithTools,
   OpenAiMessage,
 } from '../../services/openAiCompatibleService';
+import { resolveActiveGenMs } from '../../utils/performanceMetrics';
 import { getStrategyForTarget } from '../strategies';
 import { agentLogger } from '../telemetry/logger';
 
@@ -53,10 +54,23 @@ export interface RunAgentLoopOptions {
 export interface AgentLoopResult {
   finalContent: string;
   thinking?: string;
+  thinkingSegments?: ThinkingSegment[];
   toolSteps: ToolStep[];
   followUpChips?: string[];
   finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted';
   metrics?: PerformanceMetrics;
+}
+
+function serializeThinkingSegments(segments: ThinkingSegment[]): string {
+  return segments
+    .map((seg) => {
+      const body = seg.text.trim();
+      if (seg.label && body) return `[${seg.label}]\n${body}`;
+      if (seg.label) return `[${seg.label}]`;
+      return body;
+    })
+    .filter(Boolean)
+    .join('\n\n---\n\n');
 }
 
 function mapToolToBadge(name: string): string {
@@ -185,7 +199,15 @@ export async function runAgentLoop(
   ];
 
   let accumulatedContent = '';
-  let accumulatedThinking = '';
+  const thinkingSegments: ThinkingSegment[] = [];
+
+  const snapshotThinking = (pendingMainText?: string): ThinkingSegment[] => {
+    const copy = thinkingSegments.map((s) => ({ ...s }));
+    if (pendingMainText) {
+      copy.push({ source: 'main', text: pendingMainText });
+    }
+    return copy;
+  };
 
   agentLogger.info('agentLoop', 'Initiating Agent Loop', {
     presetId: modelTarget.presetId,
@@ -235,7 +257,8 @@ export async function runAgentLoop(
       options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
       return {
         finalContent: accumulatedContent,
-        thinking: accumulatedThinking,
+        thinking: serializeThinkingSegments(thinkingSegments),
+        thinkingSegments,
         toolSteps,
         followUpChips,
         finishReason: 'aborted',
@@ -277,10 +300,12 @@ export async function runAgentLoop(
       }
 
       if (streamState.thinking) {
-        const fullThinking = accumulatedThinking
-          ? `${accumulatedThinking}\n${streamState.thinking}`
-          : streamState.thinking;
-        options.onEvent({ type: 'thinking', thinking: fullThinking });
+        const snapshot = snapshotThinking(streamState.thinking);
+        options.onEvent({
+          type: 'thinking',
+          thinking: serializeThinkingSegments(snapshot),
+          segments: snapshot,
+        });
       }
 
       if (streamState.content.length > lastDispatchedContentLength) {
@@ -337,7 +362,8 @@ export async function runAgentLoop(
         options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
         return {
           finalContent: accumulatedContent,
-          thinking: accumulatedThinking,
+          thinking: serializeThinkingSegments(thinkingSegments),
+          thinkingSegments,
           toolSteps,
           followUpChips,
           finishReason: 'aborted',
@@ -350,7 +376,8 @@ export async function runAgentLoop(
       options.onEvent({ type: 'error', error: errMsg });
       return {
         finalContent: accumulatedContent,
-        thinking: accumulatedThinking,
+        thinking: serializeThinkingSegments(thinkingSegments),
+        thinkingSegments,
         toolSteps,
         followUpChips,
         finishReason: 'blocked',
@@ -392,8 +419,13 @@ export async function runAgentLoop(
     }
 
     if (stepResponse.thinking) {
-      accumulatedThinking = (accumulatedThinking ? `${accumulatedThinking}\n` : '') + stepResponse.thinking;
-      options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
+      thinkingSegments.push({ source: 'main', text: stepResponse.thinking });
+      const snapshot = snapshotThinking();
+      options.onEvent({
+        type: 'thinking',
+        thinking: serializeThinkingSegments(snapshot),
+        segments: snapshot,
+      });
     }
 
     if (stepResponse.content) {
@@ -407,7 +439,8 @@ export async function runAgentLoop(
       options.onEvent({ type: 'complete', finishReason: 'completed', metrics: finalMetrics });
       return {
         finalContent: accumulatedContent,
-        thinking: accumulatedThinking,
+        thinking: serializeThinkingSegments(thinkingSegments),
+        thinkingSegments,
         toolSteps,
         followUpChips,
         finishReason: 'completed',
@@ -444,7 +477,8 @@ export async function runAgentLoop(
         options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
         return {
           finalContent: accumulatedContent,
-          thinking: accumulatedThinking,
+          thinking: serializeThinkingSegments(thinkingSegments),
+          thinkingSegments,
           toolSteps,
           followUpChips,
           finishReason: 'aborted',
@@ -469,7 +503,7 @@ export async function runAgentLoop(
         invocation: toolCall as ToolCallInvocation,
       });
 
-      let subAgentThinkingStarted = false;
+      let activeSubAgentSegment: ThinkingSegment | null = null;
       const startTime = performance.now();
       const execResult = await executeToolCall(
         toolCall.id,
@@ -479,46 +513,47 @@ export async function runAgentLoop(
           ...options.context,
           modelTarget,
           signal: options.signal,
-          onThinking: (chunk: string) => {
-            if (!subAgentThinkingStarted) {
-              subAgentThinkingStarted = true;
-              accumulatedThinking += (accumulatedThinking ? '\n\n' : '') + ':::subagent\n';
+          onThinking: (chunk: string, meta?: { label?: string }) => {
+            if (!activeSubAgentSegment) {
+              activeSubAgentSegment = {
+                source: 'subagent',
+                label: meta?.label || `Sub-agent · ${toolCall.name}`,
+                text: '',
+              };
+              thinkingSegments.push(activeSubAgentSegment);
+            } else if (meta?.label) {
+              activeSubAgentSegment.label = meta.label;
             }
-            accumulatedThinking += chunk;
-            options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
+            if (chunk) {
+              activeSubAgentSegment.text += chunk;
+            }
+            const snapshot = snapshotThinking();
+            options.onEvent({
+              type: 'thinking',
+              thinking: serializeThinkingSegments(snapshot),
+              segments: snapshot,
+            });
           },
         }
       );
-      if (subAgentThinkingStarted) {
-        accumulatedThinking += '\n:::\n';
-        options.onEvent({ type: 'thinking', thinking: accumulatedThinking });
-      }
       const elapsed = Math.round(performance.now() - startTime);
 
-      // Roll up sub-agent execution metrics into the turn's aggregated performance
-      if (execResult.result && typeof execResult.result === 'object') {
-        const resObj = execResult.result as Record<string, unknown>;
-        if (resObj.metrics && typeof resObj.metrics === 'object') {
-          const m = resObj.metrics as PerformanceMetrics;
-          if (m.outputTokens) {
-            cumulativeOutputTokens += m.outputTokens;
-          }
-          if (m.contextTokens && (!latestContextTokens || m.contextTokens > latestContextTokens)) {
-            latestContextTokens = m.contextTokens;
-          }
-          if (m.cachedTokens) {
-            latestCachedTokens = (latestCachedTokens || 0) + m.cachedTokens;
-          }
-          if (m.reasoningTokens) {
-            cumulativeReasoningTokens += m.reasoningTokens;
-          }
-          const subGenMs = m.activeGenMs ?? (
-            m.totalTimeMs && m.ttftMs !== undefined
-              ? Math.max(0, m.totalTimeMs - m.ttftMs)
-              : m.totalTimeMs || elapsed
-          );
-          cumulativeActiveGenMs += subGenMs;
+      // Roll up sub-agent/tool sideband telemetry into the turn's aggregated performance
+      if (execResult.metrics) {
+        const m = execResult.metrics;
+        if (m.outputTokens) {
+          cumulativeOutputTokens += m.outputTokens;
         }
+        if (m.contextTokens && (!latestContextTokens || m.contextTokens > latestContextTokens)) {
+          latestContextTokens = m.contextTokens;
+        }
+        if (m.cachedTokens) {
+          latestCachedTokens = (latestCachedTokens || 0) + m.cachedTokens;
+        }
+        if (m.reasoningTokens) {
+          cumulativeReasoningTokens += m.reasoningTokens;
+        }
+        cumulativeActiveGenMs += resolveActiveGenMs(m, elapsed);
       }
 
       toolStep.status = execResult.success ? 'completed' : 'error';
@@ -569,7 +604,8 @@ export async function runAgentLoop(
         options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
         return {
           finalContent: accumulatedContent,
-          thinking: accumulatedThinking,
+          thinking: serializeThinkingSegments(thinkingSegments),
+          thinkingSegments,
           toolSteps,
           followUpChips,
           finishReason: 'aborted',
@@ -589,7 +625,8 @@ export async function runAgentLoop(
   options.onEvent({ type: 'complete', finishReason: 'max_iterations', metrics: finalMetrics });
   return {
     finalContent: accumulatedContent,
-    thinking: accumulatedThinking,
+    thinking: serializeThinkingSegments(thinkingSegments),
+    thinkingSegments,
     toolSteps,
     followUpChips,
     finishReason: 'max_iterations',

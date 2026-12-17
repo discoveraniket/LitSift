@@ -8,11 +8,19 @@ import {
   ChevronRight,
   ChevronDown,
   CheckCircle2,
+  AlertCircle,
   Loader2,
   Copy,
   Check,
 } from 'lucide-react';
 import { ToolStep } from '../../types/chat';
+
+export function formatToolStepLog(step: ToolStep): string {
+  const header = `${step.label}${step.durationText ? ` (${step.durationText})` : ''} [${step.status}]`;
+  const cmd = step.command ? `\n$ ${step.command}` : '';
+  const out = step.output ? `\n${step.output}` : '';
+  return `${header}${cmd}${out}`;
+}
 
 interface ToolExecutionBadgeProps {
   tool: ToolStep;
@@ -24,10 +32,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const copyText =
-      tool.command && tool.output
-        ? `$ ${tool.command}\n${tool.output}`
-        : tool.output || tool.command || tool.label;
+    const copyText = formatToolStepLog(tool);
     if (!copyText) return;
     navigator.clipboard.writeText(copyText);
     setCopied(true);
@@ -75,6 +80,8 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
             <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
           ) : tool.status === 'running' ? (
             <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8] ml-0.5 shrink-0" />
+          ) : tool.status === 'error' ? (
+            <AlertCircle className="w-3 h-3 text-amber-400 ml-0.5 shrink-0" />
           ) : null}
 
           {isOpen ? (
