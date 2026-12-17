@@ -201,6 +201,14 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         onSelectModel={handleSelectModel}
         thinkingEffort={thinkingEffort}
         onChangeThinkingEffort={handleEffortChange}
+        stagedItems={contextStaging.stagedItems}
+        availableContextItems={contextStaging.availableItems}
+        hasContextOverrides={contextStaging.hasOverrides}
+        onToggleContextMode={contextStaging.setItemMode}
+        onExcludeContextItem={(itemId) => contextStaging.setItemExcluded(itemId, true)}
+        onAddManualContextItem={(item) => void contextStaging.addManualItem(item)}
+        onReenableContextItem={(itemId) => contextStaging.setItemExcluded(itemId, false)}
+        onResetContextOverrides={contextStaging.resetOverrides}
       />
     </div>
   );

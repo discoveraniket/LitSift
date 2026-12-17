@@ -32,10 +32,7 @@ import { aggregatePerformanceMetrics } from '../../utils/performanceMetrics';
 import type { ProvenanceAnchor } from '../../services/provenanceService';
 import { projectGridRowsForLlm } from '../../utils/gridRowProjection';
 import {
-  loadSchemaContract,
-  saveSchemaContract,
-  clearSchemaContract,
-  inferContractFromColumns,
+  resolveSchemaContract,
   describeContract,
 } from '../../services/schemaContractService';
 import { runExtractionSubAgent } from '../extractionSubAgent';
@@ -122,12 +119,16 @@ export const gridGetSchemaTool: AgentTool = {
       }
 
       const state = loadActiveGridState();
+      const contract = resolveSchemaContract(state);
       return {
         success: true,
         title: state.title,
         filePath: state.filePath,
         totalColumns: state.columns.length,
         totalRows: state.rows.length,
+        rowKey: contract.rowKey,
+        granularityMode: contract.granularityMode || 'per_combination',
+        schemaContract: describeContract(contract),
         columns: state.columns.map((c) => ({
           id: c.id,
           name: c.name,
@@ -1425,12 +1426,6 @@ export const extractStructuredRowsTool: AgentTool = {
           type: 'string',
           description: 'Optional relative path of the target CSV/TSV file in the workspace to extract data into (e.g. "phages.csv"). Use when extracting to a specific table or designating the extraction target.',
         },
-        resetContract: {
-          type: 'boolean',
-          description:
-            'Set true to re-infer the row structure from the current column layout, ignoring any previously saved contract. ' +
-            'Use this when columns have been reordered, added, or removed since the last extraction.',
-        },
         guidance: {
           type: 'string',
           description:
@@ -1520,14 +1515,8 @@ export const extractStructuredRowsTool: AgentTool = {
         };
       }
 
-      // 4. Resolve or infer Schema Contract
-      const shouldReset = Boolean(args.resetContract);
-      if (shouldReset) clearSchemaContract();
-
-      let contract = loadSchemaContract();
-      if (!contract) {
-        contract = inferContractFromColumns(gridState.columns);
-      }
+      // 4. Resolve grid-bound Schema Contract
+      const contract = resolveSchemaContract(gridState);
 
       if (contract.allColumns.length === 0) {
         return {
@@ -1907,11 +1896,6 @@ export const extractStructuredRowsTool: AgentTool = {
         } catch (persistErr) {
           agentLogger.warn('gridTools', 'Failed to auto-persist grid to disk:', persistErr);
         }
-      }
-
-      // Persist schema contract if at least one paper yielded valid rows
-      if (batchResults.some((r) => r.status === 'clean' || r.status === 'partial')) {
-        saveSchemaContract(contract);
       }
 
       const aggregatedMetrics = aggregatePerformanceMetrics(collectedMetrics);

@@ -263,7 +263,7 @@ export async function runDirectPaperExtraction(params: {
 
   try {
     const { extractStructuredRowsTool } = await import('../agent/tools/gridTools');
-    const rawResult = await extractStructuredRowsTool.execute({ resetContract: false }, context);
+    const rawResult = await extractStructuredRowsTool.execute({}, context);
 
     if (runId !== activeRunId || controller.signal.aborted) {
       return { success: false, insertedCount: 0, targetFile: gridTitle };

@@ -54,6 +54,16 @@ export interface StagedContextItem {
   estimatedTokens: number;
 }
 
+export interface ManualContextItem {
+  id: string;
+  kind: 'paper' | 'file';
+  label: string;
+  fileBase?: string;
+  doi?: string;
+  filePath?: string;
+  estimatedTokens?: number;
+}
+
 export interface ContextStagingOverride {
   pinned?: boolean;
   excluded?: boolean;

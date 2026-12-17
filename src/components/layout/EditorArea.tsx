@@ -27,8 +27,10 @@ import {
   Columns3,
   RotateCcw,
   RefreshCw,
+  KeyRound,
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
+import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
 import { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -140,6 +142,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     () => loadActiveGridState().columnVisibility || {}
   );
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
+  const [isSchemaKeyModalOpen, setIsSchemaKeyModalOpen] = useState(false);
   const [activePaperManifest, setActivePaperManifest] = useState<ManifestPaperEntry | null>(null);
   const [isRefetchingPmc, setIsRefetchingPmc] = useState(false);
   const [pmcErrorMap, setPmcErrorMap] = useState<Record<string, string>>({});
@@ -885,6 +888,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
+                      setIsSchemaKeyModalOpen(true);
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
+                    <span>Configure Schema Row Key...</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
                       window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'reset_dimensions' } }));
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
@@ -1350,6 +1364,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onConfirmDelete={handleConfirmDeletePaper}
           />
         )}
+
+        <SchemaKeyConfigModal
+          isOpen={isSchemaKeyModalOpen}
+          onClose={() => setIsSchemaKeyModalOpen(false)}
+        />
       </div>
     </div>
   );

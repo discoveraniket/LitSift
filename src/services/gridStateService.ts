@@ -1,6 +1,8 @@
 import { gridHistoryManager, SaveGridOptions } from './gridHistoryManager';
 import type { ProvenanceAnchor } from './provenanceService';
 
+export type ExtractionGranularityMode = 'per_combination' | 'one_per_primary';
+
 export interface GridColumn {
   id: string;
   name: string;
@@ -21,6 +23,10 @@ export interface ActiveGridState {
   columns: GridColumn[];
   rows: GridRow[];
   columnVisibility?: Record<string, boolean>;
+  /** User-configured ordered column IDs forming the schema rowKey; unset triggers auto-inference. */
+  rowKeyColumnIds?: string[];
+  /** Controls whether multi-entity observations split per rowKey combo or consolidate per primary entity. */
+  rowGranularity?: ExtractionGranularityMode;
 }
 
 export const STORAGE_KEY = 'litsift_active_grid';
@@ -37,6 +43,11 @@ export function loadActiveGridState(): ActiveGridState {
         columns: Array.isArray(parsed.columns) ? parsed.columns : [],
         rows: Array.isArray(parsed.rows) ? parsed.rows : [],
         columnVisibility: parsed.columnVisibility || undefined,
+        rowKeyColumnIds: Array.isArray(parsed.rowKeyColumnIds) ? parsed.rowKeyColumnIds : undefined,
+        rowGranularity:
+          parsed.rowGranularity === 'one_per_primary' || parsed.rowGranularity === 'per_combination'
+            ? parsed.rowGranularity
+            : undefined,
       };
     }
   } catch (err) {

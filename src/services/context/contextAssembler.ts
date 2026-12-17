@@ -36,6 +36,26 @@ function simpleHash(input: string): string {
   return (hash >>> 0).toString(16);
 }
 
+async function readWorkspaceRelativeText(
+  root: FileSystemDirectoryHandle,
+  relPath: string
+): Promise<string | null> {
+  try {
+    const parts = relPath.split('/').filter(Boolean);
+    const name = parts.pop();
+    if (!name) return null;
+    let dir = root;
+    for (const seg of parts) {
+      dir = await dir.getDirectoryHandle(seg);
+    }
+    const fh = await dir.getFileHandle(name);
+    const file = await fh.getFile();
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
+
 function findRelatedGridRows(
   rows: GridRow[],
   columns: GridColumn[],
@@ -303,6 +323,72 @@ export async function assembleTurnContext(options: {
           tokensLabel: formatTokensShort(itemTokens),
         });
       }
+      continue;
+    }
+
+    // --- Manual Workspace File Attachment ---
+    if (item.kind === 'file' && item.filePath && workspaceDirHandle) {
+      const fileText = await readWorkspaceRelativeText(workspaceDirHandle, item.filePath);
+      if (fileText === null) {
+        contextPills.push({
+          id: item.id,
+          label: item.label,
+          icon: 'file',
+          mode: 'reference',
+        });
+        continue;
+      }
+
+      const itemTokens = estimateTextTokens(fileText);
+      const contentHash = simpleHash(
+        `file:${item.filePath}:${fileText.length}:${fileText.slice(0, 128)}`
+      );
+      const priorMatch = priorAttachmentRecords.find(
+        (r) => r.id === item.id && r.contentHash === contentHash && r.mode === 'full'
+      );
+
+      if (priorMatch) {
+        attachmentTextBlocks.push(
+          `[Context Attachment "${item.label}" (${item.filePath}) was already provided verbatim in Turn #${priorMatch.turnIndex} of this session — reuse that content directly.]`
+        );
+        contextPills.push({
+          id: item.id,
+          label: item.label,
+          icon: 'file',
+          mode: 'full',
+          tokensLabel: 'cached',
+        });
+        continue;
+      }
+
+      if (usedAttachmentTokens + itemTokens > budget.maxAttachmentTokens) {
+        attachmentTextBlocks.push(
+          `[Context Attachment "${item.label}" (~${formatTokensShort(itemTokens)} tok) skipped from inline attachment to stay within the ${formatTokensShort(budget.maxAttachmentTokens)}-token attachment budget.]`
+        );
+        contextPills.push({
+          id: item.id,
+          label: item.label,
+          icon: 'file',
+          mode: 'reference',
+        });
+        continue;
+      }
+
+      usedAttachmentTokens += itemTokens;
+      attachmentRecords.push({
+        id: item.id,
+        contentHash,
+        turnIndex: currentTurnIndex,
+        mode: 'full',
+      });
+      attachmentTextBlocks.push(`<attached_file path="${item.filePath}">\n${fileText}\n</attached_file>`);
+      contextPills.push({
+        id: item.id,
+        label: item.label,
+        icon: 'file',
+        mode: 'full',
+        tokensLabel: formatTokensShort(itemTokens),
+      });
     }
   }
 

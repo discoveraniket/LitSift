@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, SlidersHorizontal, ArrowUp, Square, Brain } from 'lucide-react';
+import { Plus, ArrowUp, Square, Brain } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 import { ThinkingEffortPopover } from './ThinkingEffortPopover';
+import { ContextAttachmentChipBar } from './ContextAttachmentChipBar';
+import { AddContextPopover } from './AddContextPopover';
 import { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
+import type { ContextAttachmentMode, ManualContextItem, StagedContextItem } from '../../types/context';
 import { getActiveModelTarget } from '../../services/modelConfigService';
 import {
   getDefaultReasoningCapability,
@@ -20,6 +23,14 @@ interface ChatPromptInputProps {
   onSelectModel?: (modelId: string) => void;
   thinkingEffort?: ThinkingEffort;
   onChangeThinkingEffort?: (effort: ThinkingEffort) => void;
+  stagedItems?: StagedContextItem[];
+  availableContextItems?: ManualContextItem[];
+  hasContextOverrides?: boolean;
+  onToggleContextMode?: (itemId: string, nextMode: ContextAttachmentMode) => void;
+  onExcludeContextItem?: (itemId: string) => void;
+  onAddManualContextItem?: (item: ManualContextItem) => void;
+  onReenableContextItem?: (itemId: string) => void;
+  onResetContextOverrides?: () => void;
   disabled?: boolean;
   isLoading?: boolean;
   placeholder?: string;
@@ -35,12 +46,21 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   onSelectModel,
   thinkingEffort = 'med',
   onChangeThinkingEffort,
+  stagedItems = [],
+  availableContextItems = [],
+  hasContextOverrides = false,
+  onToggleContextMode,
+  onExcludeContextItem,
+  onAddManualContextItem,
+  onReenableContextItem,
+  onResetContextOverrides,
   disabled = false,
   isLoading = false,
   placeholder = 'Ask LitSift Agent a research question, hypothesis, or methodology query...',
 }) => {
   const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false);
   const [isThinkingPopoverOpen, setIsThinkingPopoverOpen] = useState(false);
+  const [isAddContextOpen, setIsAddContextOpen] = useState(false);
   const [reasoningCapability, setReasoningCapability] = useState<ReasoningCapability>({ mode: 'level' });
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -155,6 +175,17 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
     <div className="p-3 bg-[#181818] flex-shrink-0 relative">
       <div className="bg-[#252525] border border-[#383838] focus-within:border-[#58a6ff] rounded-lg transition-colors relative">
         <div className="p-2.5 space-y-2">
+          {/* Interactive Context Chips Bar */}
+          {onToggleContextMode && onExcludeContextItem && onResetContextOverrides && (
+            <ContextAttachmentChipBar
+              items={stagedItems}
+              hasOverrides={hasContextOverrides}
+              onToggleMode={onToggleContextMode}
+              onExcludeItem={onExcludeContextItem}
+              onResetOverrides={onResetContextOverrides}
+            />
+          )}
+
           {/* Text input area */}
           <textarea
             ref={textareaRef}
@@ -171,13 +202,29 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
           <div className="flex items-center justify-between pt-1 text-[#858585] select-none">
             <div className="flex items-center space-x-2">
               {/* 1. Add Context Button */}
-              <button 
-                type="button"
-                title="Add Context"
-                className="hover:text-white hover:bg-[#2b2b2b] transition-colors cursor-pointer p-1 rounded flex items-center justify-center text-[#858585]"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
+              <div className="relative">
+                {isAddContextOpen && onAddManualContextItem && onReenableContextItem && (
+                  <AddContextPopover
+                    stagedItems={stagedItems}
+                    availableItems={availableContextItems}
+                    onReenableExcluded={onReenableContextItem}
+                    onAddManualItem={onAddManualContextItem}
+                    onClose={() => setIsAddContextOpen(false)}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsAddContextOpen((prev) => !prev)}
+                  title="Attach Paper or Workspace File to Context"
+                  className={`transition-colors cursor-pointer p-1 rounded flex items-center justify-center ${
+                    isAddContextOpen
+                      ? 'bg-[#2b2b2b] text-white'
+                      : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b]'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
 
               {/* 2. Model Selector */}
               <div className="relative">
@@ -241,15 +288,6 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   <span>{getEffortLabel(thinkingEffort)}</span>
                 </button>
               </div>
-
-              {/* 4. Configure Parameters */}
-              <button 
-                type="button"
-                title="Configure Parameters"
-                className="hover:text-white hover:bg-[#2b2b2b] transition-colors cursor-pointer p-1 rounded flex items-center justify-center text-[#858585]"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-              </button>
             </div>
 
             {/* 4. Send / Stop Button */}

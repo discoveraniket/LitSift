@@ -7,6 +7,7 @@ import type { ResolvedModelTarget } from '../../types/agent';
 import type {
   AmbientContextSnapshot,
   ContextStagingOverride,
+  ManualContextItem,
   StagedContextItem,
 } from '../../types/context';
 import type { ActiveTabSnapshot } from '../../agent/tools/uiTools';
@@ -243,7 +244,8 @@ export function computeStagedItems(
   snapshot: AmbientContextSnapshot,
   target: ResolvedModelTarget,
   overrides: Record<string, ContextStagingOverride> = {},
-  paperTokenEstimate = 0
+  paperTokenEstimate = 0,
+  manualItems: ManualContextItem[] = []
 ): StagedContextItem[] {
   const items: StagedContextItem[] = [];
   const defaultMode = target.tier === 'frontier' ? 'full' : 'reference';
@@ -278,6 +280,26 @@ export function computeStagedItems(
       excluded: Boolean(ov?.excluded),
       filePath: snapshot.activeGrid.filePath,
       estimatedTokens: mode === 'full' ? 400 : 0,
+    });
+  }
+
+  const seenIds = new Set(items.map((it) => it.id));
+  for (const m of manualItems) {
+    if (seenIds.has(m.id)) continue;
+    seenIds.add(m.id);
+    const ov = overrides[m.id];
+    const mode = ov?.mode ?? 'full';
+    items.push({
+      id: m.id,
+      kind: m.kind,
+      label: m.label,
+      mode,
+      source: 'manual',
+      excluded: Boolean(ov?.excluded),
+      fileBase: m.fileBase,
+      doi: m.doi,
+      filePath: m.filePath,
+      estimatedTokens: mode === 'full' ? m.estimatedTokens ?? 0 : 0,
     });
   }
 

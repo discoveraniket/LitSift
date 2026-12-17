@@ -16,6 +16,7 @@ The bottom panel and editor workspace house a high-density, MS Access / Excel-st
 
 ## 3. Grid Invariants
 - **Editable Cells with Fast Keyboard Flow**: Click-to-edit with Enter/Tab navigation, instant auto-persistence, and focus restoration.
+- **Grid-Bound Schema Key & Row Granularity**: `ActiveGridState` owns optional `rowKeyColumnIds` and `rowGranularity` (`'per_combination' | 'one_per_primary'`), configurable via `Configure Schema Row Key...` inside the main Data Grid's `[...]` overflow menu (`SchemaKeyConfigModal.tsx`) and resolved via `resolveSchemaContract()` with automatic left-to-right identifier inference as fallback.
 - **Dynamic Columns & Pruning**: User or agent can dynamically add columns (`grid_add_columns`), delete columns (`grid_delete_columns`), reorder via drag-and-drop, filter values, and resize widths.
 - **Paper Provenance Linking & Standalone Tables**: Extraction grids default to including `Article DOI` as the primary provenance identifier (`isMetadata: true`). `Paper Title` is optional and never automatically forced. Users can also create pure standalone tables without any paper provenance (`includeProvenance: false`).
 - **Reactive Persistence**: Any cell change or row addition syncs immediately to local storage and dispatches UI state updates.

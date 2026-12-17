@@ -192,30 +192,28 @@ export type AgentLoopEvent =
   | { type: 'error'; error: string };
 
 /**
- * Inferred structural contract for multi-row extraction.
- * Derived automatically from grid column order — never user-configured directly.
- *
- * Lifecycle:
- *  - Created by inferContractFromColumns() in schemaContractService.ts
- *  - Persisted to localStorage after first successful extraction
- *  - Reused for subsequent papers without re-inference
- *  - Invalidated explicitly via resetContract flag on extract_structured_rows tool
+ * Structural contract for multi-row extraction.
+ * Resolved from grid-owned configuration (`rowKeyColumnIds`, `rowGranularity`)
+ * with left-to-right column inference fallback via resolveSchemaContract().
  */
 export interface ExtractionSchemaContract {
-  /** Column names (in order) that together uniquely identify one row.
-   *  Inferred from the leftmost non-metadata identifier-type columns. */
+  /** Column names (in order) that together uniquely identify one row. */
   rowKey: string[];
 
   /** All non-metadata column names in left-to-right grid order. */
   allColumns: string[];
 
   /** Column names belonging to the top-level entity — repeated across
-   *  interaction rows. Inferred as attribute/descriptor columns between
-   *  the primary and secondary identifier columns. */
+   *  interaction rows. */
   entityLevelColumns: string[];
 
   /** Column names specific to each row-key combination — the "interaction"
-   *  or measurement layer. Inferred as columns to the right of the last
-   *  identifier column. */
+   *  or measurement layer. */
   interactionLevelColumns: string[];
+
+  /** Whether rows split per unique rowKey combo or consolidate per primary entity. */
+  granularityMode?: 'per_combination' | 'one_per_primary';
+
+  /** True when explicitly selected by the user on the active grid. */
+  isUserConfigured?: boolean;
 }

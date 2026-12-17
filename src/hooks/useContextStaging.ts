@@ -12,11 +12,14 @@ import type {
   BuiltTurnContext,
   ContextAttachmentMode,
   ContextStagingOverride,
+  ManualContextItem,
   StagedContextItem,
   TurnAttachmentRecord,
 } from '../types/context';
 import type { ToolExecutionContext } from '../agent/tools/registry';
 import { EVENT_NAME as GRID_STATE_CHANGE_EVENT } from '../services/gridStateService';
+import { readOrCreateWorkspaceManifest, scanWorkspaceFiles } from '../services/fileSystemService';
+import { getPaperFileBase } from '../utils/paperReaderUtils';
 import {
   collectAmbientSnapshot,
   computeStagedItems,
@@ -32,6 +35,8 @@ export interface UseContextStagingOptions {
 export function useContextStaging({ toolContext, modelTarget }: UseContextStagingOptions) {
   const [snapshot, setSnapshot] = useState<AmbientContextSnapshot>({ workspaceOpen: false });
   const [overrides, setOverrides] = useState<Record<string, ContextStagingOverride>>({});
+  const [manualItems, setManualItems] = useState<ManualContextItem[]>([]);
+  const [availableItems, setAvailableItems] = useState<ManualContextItem[]>([]);
   const [paperTokenEstimate, setPaperTokenEstimate] = useState(0);
 
   const refreshSnapshot = useCallback(async () => {
@@ -42,7 +47,13 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     });
     setSnapshot(nextSnapshot);
 
-    if (nextSnapshot.activePaper?.fileBase && modelTarget.tier === 'frontier') {
+    const activePaperId = nextSnapshot.activePaper?.fileBase
+      ? `paper:${nextSnapshot.activePaper.fileBase}`
+      : undefined;
+    const isPaperFull =
+      modelTarget.tier === 'frontier' || (activePaperId ? overrides[activePaperId]?.mode === 'full' : false);
+
+    if (nextSnapshot.activePaper?.fileBase && isPaperFull) {
       const est = await estimateActivePaperAttachmentTokens(
         toolContext?.workspaceDirHandle,
         nextSnapshot.activePaper.fileBase,
@@ -52,12 +63,48 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     } else {
       setPaperTokenEstimate(0);
     }
+
+    if (toolContext?.workspaceDirHandle) {
+      try {
+        const [manifest, scanned] = await Promise.all([
+          readOrCreateWorkspaceManifest(toolContext.workspaceDirHandle),
+          scanWorkspaceFiles(toolContext.workspaceDirHandle),
+        ]);
+        const candidates: ManualContextItem[] = [];
+        for (const p of Object.values(manifest.papers || {})) {
+          const base = p.pdfPath ? getPaperFileBase(p.pdfPath) : p.id;
+          candidates.push({
+            id: `paper:${base}`,
+            kind: 'paper',
+            label: p.title || base,
+            fileBase: base,
+            doi: p.doi,
+          });
+        }
+        const attachableExts = new Set(['md', 'txt', 'csv', 'tsv']);
+        for (const f of scanned) {
+          if (f.kind !== 'file' || !f.extension || !attachableExts.has(f.extension)) continue;
+          candidates.push({
+            id: `file:${f.relativePath}`,
+            kind: 'file',
+            label: f.relativePath,
+            filePath: f.relativePath,
+          });
+        }
+        setAvailableItems(candidates);
+      } catch {
+        setAvailableItems([]);
+      }
+    } else {
+      setAvailableItems([]);
+    }
   }, [
     toolContext?.workspaceDirHandle,
     toolContext?.workspaceId,
     toolContext?.activePaperContext,
     modelTarget.tier,
     modelTarget.provider,
+    overrides,
   ]);
 
   useEffect(() => {
@@ -80,15 +127,20 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     snapshot,
     modelTarget,
     overrides,
-    paperTokenEstimate
+    paperTokenEstimate,
+    manualItems
   );
 
   const setItemExcluded = useCallback((itemId: string, excluded: boolean) => {
+    if (manualItems.some((m) => m.id === itemId) && excluded) {
+      setManualItems((prev) => prev.filter((m) => m.id !== itemId));
+      return;
+    }
     setOverrides((prev) => ({
       ...prev,
       [itemId]: { ...prev[itemId], excluded },
     }));
-  }, []);
+  }, [manualItems]);
 
   const setItemMode = useCallback((itemId: string, mode: ContextAttachmentMode) => {
     setOverrides((prev) => ({
@@ -97,9 +149,33 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     }));
   }, []);
 
+  const addManualItem = useCallback(async (item: ManualContextItem) => {
+    let estimatedTokens = item.estimatedTokens ?? 0;
+    if (item.kind === 'paper' && item.fileBase && estimatedTokens === 0) {
+      estimatedTokens = await estimateActivePaperAttachmentTokens(
+        toolContext?.workspaceDirHandle,
+        item.fileBase,
+        modelTarget.provider
+      );
+    }
+    setOverrides((prev) => ({
+      ...prev,
+      [item.id]: { mode: 'full', pinned: true, excluded: false },
+    }));
+    const activeId = snapshot.activePaper?.fileBase ? `paper:${snapshot.activePaper.fileBase}` : undefined;
+    if (item.id !== activeId) {
+      setManualItems((prev) =>
+        prev.some((m) => m.id === item.id) ? prev : [...prev, { ...item, estimatedTokens }]
+      );
+    }
+  }, [toolContext?.workspaceDirHandle, modelTarget.provider, snapshot.activePaper?.fileBase]);
+
   const resetOverrides = useCallback(() => {
     setOverrides({});
+    setManualItems([]);
   }, []);
+
+  const hasOverrides = Object.keys(overrides).length > 0 || manualItems.length > 0;
 
   const buildContextForTurn = useCallback(
     async (priorTurns: (ChatMessage | TimelineTurn)[]): Promise<BuiltTurnContext> => {
@@ -113,7 +189,8 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
         freshSnapshot,
         modelTarget,
         overrides,
-        paperTokenEstimate
+        paperTokenEstimate,
+        manualItems
       );
 
       const priorRecords: TurnAttachmentRecord[] = [];
@@ -142,14 +219,18 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
       modelTarget,
       overrides,
       paperTokenEstimate,
+      manualItems,
     ]
   );
 
   return {
     snapshot,
     stagedItems,
+    availableItems,
+    hasOverrides,
     setItemExcluded,
     setItemMode,
+    addManualItem,
     resetOverrides,
     buildContextForTurn,
   };

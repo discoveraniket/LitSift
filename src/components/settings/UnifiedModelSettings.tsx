@@ -25,7 +25,7 @@ import {
   SAVED_MODELS_CHANGE_EVENT,
   ACTIVE_MODEL_CHANGE_EVENT,
 } from '../../services/modelConfigService';
-import type { ProviderDialect, ReasoningCapability } from '../../types/agent';
+import type { ModelTier, ProviderDialect, ReasoningCapability } from '../../types/agent';
 import {
   fetchLmStudioModelsWithCapabilities,
   PROVIDER_CAPABILITIES,
@@ -38,6 +38,7 @@ interface SavedModel {
   name: string;
   provider: 'gemini' | 'openai-compatible';
   providerDialect: ProviderDialect;
+  tier: ModelTier;
   endpointUrl?: string;
 }
 
@@ -45,6 +46,11 @@ interface EditingModel {
   id: string;
   modelId: string;
   name: string;
+  tier: ModelTier;
+}
+
+function getDefaultTierForProvider(provider: ProviderKey): ModelTier {
+  return provider === 'gemini' || provider === 'openrouter' ? 'frontier' : 'local';
 }
 
 interface UnifiedModelSettingsProps {
@@ -115,6 +121,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   const [friendlyName, setFriendlyName] = useState<string>('');
   const [endpointUrl, setEndpointUrl] = useState<string>('');
   const [apiKey, setApiKey] = useState<string>('');
+  const [modelTier, setModelTier] = useState<ModelTier>('frontier');
 
   // Editing model state - when user clicks "Edit" on a saved model
   const [editingModel, setEditingModel] = useState<EditingModel | null>(null);
@@ -144,6 +151,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         name: m.name,
         provider: m.provider,
         providerDialect: m.providerDialect,
+        tier: m.tier,
         endpointUrl: m.endpointUrl,
       })));
       setMainPresetId(getActiveModelTarget().presetId);
@@ -243,6 +251,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     const nextOption = PROVIDER_OPTIONS.find((p) => p.key === nextKey);
     setEndpointUrl(nextOption?.defaultEndpoint || '');
     setApiKey(loadStoredApiKeyForProvider(nextKey));
+    if (!editingModel) {
+      setModelTier(getDefaultTierForProvider(nextKey));
+    }
   };
 
   // Load initial API key for default provider on mount
@@ -280,7 +291,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
       name: finalName,
       provider: isGemini ? 'gemini' : 'openai-compatible',
       providerDialect: providerKey,
-      tier: isGemini ? 'frontier' : 'local',
+      tier: modelTier,
       endpointUrl: isGemini ? undefined : trimmedEndpoint,
     });
 
@@ -467,6 +478,36 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
             </div>
           )}
 
+          <div className="space-y-1">
+            <label className="block text-[10px] font-mono text-[#888888]">Pipeline Tier:</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setModelTier('frontier')}
+                className={`px-3 py-1.5 rounded text-xs border text-left transition-colors cursor-pointer ${
+                  modelTier === 'frontier'
+                    ? 'bg-[#1c2938] border-[#58a6ff] text-white'
+                    : 'bg-[#141414] border-[#333333] text-[#888888] hover:text-[#cccccc]'
+                }`}
+              >
+                <div className="font-medium">Frontier</div>
+                <div className="text-[10px] opacity-75">Full paper + tools in turn</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setModelTier('local')}
+                className={`px-3 py-1.5 rounded text-xs border text-left transition-colors cursor-pointer ${
+                  modelTier === 'local'
+                    ? 'bg-[#1c2938] border-[#58a6ff] text-white'
+                    : 'bg-[#141414] border-[#333333] text-[#888888] hover:text-[#cccccc]'
+                }`}
+              >
+                <div className="font-medium">Local / Iterative</div>
+                <div className="text-[10px] opacity-75">Reference pointers + tools JIT</div>
+              </button>
+            </div>
+          </div>
+
           <button
             type="submit"
             className="w-full py-2 px-3 rounded bg-[#238636] hover:bg-[#2ea043] text-white text-sm font-medium transition-colors cursor-pointer"
@@ -499,6 +540,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#222222] text-[#9aa0a6]">
                       {PROVIDER_CAPABILITIES[m.providerDialect].badgeLabel}
                     </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1d2530] text-[#7dd3fc]">
+                      {m.tier === 'frontier' ? 'Frontier' : 'Local'}
+                    </span>
                   </div>
                   <p className="text-xs text-[#666666] font-mono truncate">
                     {m.modelId} {m.endpointUrl ? `· ${m.endpointUrl}` : ''}
@@ -523,10 +567,12 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                       setApiKey(loadStoredApiKeyForProvider(targetProvider));
                       setModelId(m.modelId);
                       setFriendlyName(m.name);
+                      setModelTier(m.tier);
                       setEditingModel({
                         id: m.id,
                         modelId: m.modelId,
                         name: m.name,
+                        tier: m.tier,
                       });
                     }}
                     className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
