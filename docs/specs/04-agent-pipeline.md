@@ -60,7 +60,8 @@ Tools are registered in `src/agent/tools/registry.ts` and made available to both
 - **Settings Toggle**: Configurable in Workbench Settings under `litsift_meta_tooling_enabled` with `localStorage` persistence.
 
 ## 9. Model Thinking Effort Regulation
-- **User-Facing Control**: Subtle chat-level effort selector pill (`ThinkingEffortPopover.tsx`) in the chat prompt bar next to the Model Selector, supporting 4 effort tiers: `Off`, `Low (1k)`, `Med (2k)`, and `High (8k)`.
-- **NVIDIA NIM / Nemotron Adaptation**: Regulated via `chat_template_kwargs.enable_thinking` (`boolean`) and `reasoning_budget` (`number` tokens: 1024, 2048, 8192). When `Off`, disables reasoning traces for rapid direct output; when enabled, bounds reasoning token consumption.
-- **Cross-Provider Generalization**: Maps to `reasoning_effort` (`'low' | 'medium' | 'high'`) for OpenAI/OpenRouter models and `generationConfig.thinkingConfig.thinkingBudget` for Google Gemini reasoning models.
-- **Persistence**: Remembers selected effort in `localStorage` under `litsift_thinking_effort_v1`.
+- **Capability-Driven Control**: Thinking/reasoning controls adapt to the active model's `ReasoningCapability` (`mode`: `'budget' | 'level' | 'toggle' | 'effort' | 'none'`), while persisting canonical user intent (`'off' | 'low' | 'med' | 'high'`) in `localStorage` under `litsift_thinking_effort_v1`.
+- **Google Gemini 3+**: Uses `generationConfig.thinkingConfig.thinkingLevel` (`'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH'`).
+- **NVIDIA NIM (Nemotron)**: Regulated via `chat_template_kwargs.enable_thinking` (`boolean`) and `reasoning_budget` (`1024`, `2048`, `8192`).
+- **LM Studio**: Dynamically discovers `capabilities.reasoning` (`allowed_options`, `default`) via `GET /api/v1/models` (cached per endpoint/model and stored on presets). Sends `reasoning_effort` strictly within `allowed_options` (e.g., `'off' | 'on'` for binary models like Gemma 4, or `'low' | 'medium' | 'high'` for graded models).
+- **Other Providers**: `ollama`, `openrouter`, and `custom` endpoints omit thinking/reasoning parameters so the server falls back to its own default.

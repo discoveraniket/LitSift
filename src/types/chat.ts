@@ -103,7 +103,7 @@ export interface ChatSession {
   messages?: ChatMessage[];
 }
 
-import type { ModelTier, ModelProviderType, ProviderDialect } from './agent';
+import type { ModelTier, ModelProviderType, ProviderDialect, ReasoningCapability } from './agent';
 import type { TurnAttachmentRecord } from './context';
 
 export interface AIModelOption {
@@ -121,6 +121,7 @@ export interface AIModelOption {
   tag?: string;
   endpointUrl?: string;
   apiKey?: string;
+  reasoningCapability?: ReasoningCapability;
   lastUsedAt?: number;
 }
 
@@ -135,6 +136,7 @@ export interface SavedModelPreset {
   apiKey?: string;
   description?: string;
   contextWindow?: number;
+  reasoningCapability?: ReasoningCapability;
   lastUsedAt?: number;
   createdAt: number;
 }

@@ -139,18 +139,17 @@ export async function sendChatMessageToGemini(
     }));
 
   const effort = options.thinkingEffort || getStoredThinkingEffort();
+  const thinkingLevelMap: Record<ThinkingEffort, string> = {
+    off: 'MINIMAL',
+    low: 'LOW',
+    med: 'MEDIUM',
+    high: 'HIGH',
+  };
   const generationConfig: Record<string, unknown> = {
     temperature: 0.7,
     maxOutputTokens: options.maxOutputTokens || 8192,
+    thinkingConfig: { thinkingLevel: thinkingLevelMap[effort] || 'MEDIUM' },
   };
-
-  if (effort === 'off') {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  } else if (effort === 'low') {
-    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
-  } else if (effort === 'high') {
-    generationConfig.thinkingConfig = { thinkingBudget: 8192 };
-  }
 
   const payload = {
     system_instruction: {
@@ -375,14 +374,14 @@ export async function sendGeminiWithTools(
     generationConfig.responseMimeType = options.responseMimeType;
   }
 
-  // Configure thinking budget for reasoning Gemini models
-  if (effort === 'off') {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  } else if (effort === 'low') {
-    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
-  } else if (effort === 'high') {
-    generationConfig.thinkingConfig = { thinkingBudget: 8192 };
-  }
+  // Configure thinkingLevel for Gemini 3+ models
+  const thinkingLevelMap: Record<ThinkingEffort, string> = {
+    off: 'MINIMAL',
+    low: 'LOW',
+    med: 'MEDIUM',
+    high: 'HIGH',
+  };
+  generationConfig.thinkingConfig = { thinkingLevel: thinkingLevelMap[effort] || 'MEDIUM' };
 
   const payload: Record<string, unknown> = {
     system_instruction: {

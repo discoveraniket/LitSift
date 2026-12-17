@@ -15,6 +15,7 @@ import {
   ModelProviderType,
   ModelTier,
   ProviderDialect,
+  ReasoningCapability,
   ResolvedModelTarget,
 } from '../types/agent';
 
@@ -293,6 +294,8 @@ export function saveModelPreset(preset: {
   endpointUrl?: string;
   apiKey?: string;
   description?: string;
+  contextWindow?: number;
+  reasoningCapability?: ReasoningCapability;
 }): SavedModelPreset {
   const trimmedEndpoint = preset.endpointUrl?.trim();
   if (preset.provider === 'openai-compatible' && !trimmedEndpoint) {
@@ -313,6 +316,8 @@ export function saveModelPreset(preset: {
     endpointUrl: preset.provider === 'openai-compatible' ? trimmedEndpoint : undefined,
     apiKey: preset.apiKey?.trim() || undefined,
     description: preset.description?.trim() || `${preset.providerDialect} model: ${preset.modelId}`,
+    contextWindow: preset.contextWindow ?? existingEntry?.contextWindow,
+    reasoningCapability: preset.reasoningCapability ?? existingEntry?.reasoningCapability,
     createdAt: existingEntry?.createdAt ?? Date.now(),
     lastUsedAt: Date.now(),
   };
@@ -380,6 +385,7 @@ export function getAllAvailableModels(): AIModelOption[] {
     apiKey: preset.apiKey,
     description: preset.description,
     contextWindow: preset.contextWindow,
+    reasoningCapability: preset.reasoningCapability,
     lastUsedAt: timestamps[preset.id] || preset.lastUsedAt || preset.createdAt,
   }));
 
@@ -427,6 +433,7 @@ export function resolveModelTargetByPresetId(presetId: string): ResolvedModelTar
     contextWindow: option.contextWindow ?? (option.tier === 'frontier' ? 1_000_000 : 32_768),
     endpointUrl,
     apiKey,
+    reasoningCapability: option.reasoningCapability,
   };
 }
 

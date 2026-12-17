@@ -3,6 +3,12 @@ import { Plus, SlidersHorizontal, ArrowUp, Square, Brain } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 import { ThinkingEffortPopover } from './ThinkingEffortPopover';
 import { ThinkingEffort } from '../../types/chat';
+import type { ReasoningCapability } from '../../types/agent';
+import { getActiveModelTarget } from '../../services/modelConfigService';
+import {
+  getDefaultReasoningCapability,
+  resolveLmStudioReasoningCapability,
+} from '../../services/providerCapabilities';
 
 interface ChatPromptInputProps {
   value: string;
@@ -35,9 +41,65 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
 }) => {
   const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false);
   const [isThinkingPopoverOpen, setIsThinkingPopoverOpen] = useState(false);
+  const [reasoningCapability, setReasoningCapability] = useState<ReasoningCapability>({ mode: 'level' });
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const target = getActiveModelTarget();
+      if (target.dialect === 'lmstudio' && target.endpointUrl) {
+        if (target.reasoningCapability) {
+          setReasoningCapability(target.reasoningCapability);
+        } else {
+          resolveLmStudioReasoningCapability(target.endpointUrl, target.modelId).then((cap) => {
+            if (!cancelled) setReasoningCapability(cap);
+          });
+        }
+      } else {
+        setReasoningCapability(target.reasoningCapability ?? getDefaultReasoningCapability(target.dialect));
+      }
+    } catch {
+      setReasoningCapability({ mode: 'none' });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedModelId]);
+
   const getEffortLabel = (effort: ThinkingEffort): string => {
+    if (reasoningCapability.mode === 'none') {
+      return 'Default';
+    }
+    if (reasoningCapability.mode === 'toggle') {
+      return effort === 'off' ? 'Off' : 'On';
+    }
+    if (reasoningCapability.mode === 'level') {
+      switch (effort) {
+        case 'off':
+          return 'Min';
+        case 'low':
+          return 'Low';
+        case 'high':
+          return 'High';
+        case 'med':
+        default:
+          return 'Med';
+      }
+    }
+    if (reasoningCapability.mode === 'effort') {
+      switch (effort) {
+        case 'off':
+          return 'Off';
+        case 'low':
+          return 'Low';
+        case 'high':
+          return 'High';
+        case 'med':
+        default:
+          return 'Med';
+      }
+    }
     switch (effort) {
       case 'off':
         return 'Off';
@@ -146,9 +208,10 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
 
               {/* 3. Thinking Effort Selector */}
               <div className="relative">
-                {isThinkingPopoverOpen && (
+                {isThinkingPopoverOpen && reasoningCapability.mode !== 'none' && (
                   <ThinkingEffortPopover
                     value={thinkingEffort}
+                    capability={reasoningCapability}
                     onChange={(effort) => {
                       onChangeThinkingEffort?.(effort);
                       setIsThinkingPopoverOpen(false);
@@ -159,12 +222,19 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
 
                 <button 
                   type="button"
+                  disabled={reasoningCapability.mode === 'none'}
                   onClick={() => setIsThinkingPopoverOpen((prev) => !prev)}
-                  title={`Thinking Effort: ${getEffortLabel(thinkingEffort)} (Click to configure reasoning budget)`}
-                  className={`flex items-center space-x-1 text-xs transition-colors cursor-pointer font-normal rounded px-1.5 py-0.5 ${
-                    isThinkingPopoverOpen
-                      ? 'bg-[#2b2b2b] text-white'
-                      : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b]'
+                  title={
+                    reasoningCapability.mode === 'none'
+                      ? 'Active model uses server default reasoning'
+                      : `Thinking Effort: ${getEffortLabel(thinkingEffort)} (Click to configure)`
+                  }
+                  className={`flex items-center space-x-1 text-xs transition-colors font-normal rounded px-1.5 py-0.5 ${
+                    reasoningCapability.mode === 'none'
+                      ? 'text-[#555555] cursor-default'
+                      : isThinkingPopoverOpen
+                        ? 'bg-[#2b2b2b] text-white cursor-pointer'
+                        : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b] cursor-pointer'
                   }`}
                 >
                   <Brain className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[#666666]' : 'text-[#58a6ff]'}`} />

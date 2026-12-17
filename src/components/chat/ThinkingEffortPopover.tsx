@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Check, Brain, Zap, Sparkles, Flame, Ban } from 'lucide-react';
 import { ThinkingEffort } from '../../types/chat';
+import type { ReasoningCapability } from '../../types/agent';
 
 interface ThinkingEffortPopoverProps {
   value: ThinkingEffort;
+  capability?: ReasoningCapability;
   onChange: (effort: ThinkingEffort) => void;
   onClose: () => void;
 }
@@ -47,11 +49,91 @@ const EFFORT_OPTIONS: EffortOption[] = [
   },
 ];
 
+function getOptionsForCapability(capability?: ReasoningCapability): EffortOption[] {
+  const mode = capability?.mode ?? 'budget';
+  if (mode === 'toggle') {
+    return [
+      {
+        id: 'off',
+        label: 'Off',
+        description: 'Disable internal thinking · Direct responses',
+        budget: 'off',
+        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+      },
+      {
+        id: 'med',
+        label: 'On',
+        description: 'Enable model reasoning',
+        budget: 'on',
+        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+      },
+    ];
+  }
+  if (mode === 'level') {
+    return [
+      {
+        id: 'off',
+        label: 'Minimal',
+        description: 'Minimal reasoning · Fastest Gemini 3+ response',
+        budget: 'MINIMAL',
+        icon: <Zap className="w-3.5 h-3.5 text-[#888888]" />,
+      },
+      {
+        id: 'low',
+        label: 'Low',
+        description: 'Quick deductions & fast responses',
+        budget: 'LOW',
+        icon: <Zap className="w-3.5 h-3.5 text-amber-400" />,
+      },
+      {
+        id: 'med',
+        label: 'Medium',
+        description: 'Balanced reasoning & synthesis (Default)',
+        budget: 'MEDIUM',
+        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+      },
+      {
+        id: 'high',
+        label: 'High',
+        description: 'Deep multi-step logic & synthesis',
+        budget: 'HIGH',
+        icon: <Flame className="w-3.5 h-3.5 text-rose-400" />,
+      },
+    ];
+  }
+  if (mode === 'effort') {
+    const allowed = capability?.allowedOptions ?? ['low', 'medium', 'high'];
+    const opts: EffortOption[] = [];
+    if (allowed.includes('off') || allowed.includes('none')) {
+      opts.push({
+        id: 'off',
+        label: 'Off',
+        description: 'Disable internal thinking',
+        budget: allowed.includes('off') ? 'off' : 'none',
+        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+      });
+    }
+    if (allowed.includes('low')) {
+      opts.push({ id: 'low', label: 'Low', description: 'Light reasoning effort', budget: 'low', icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> });
+    }
+    if (allowed.includes('medium')) {
+      opts.push({ id: 'med', label: 'Medium', description: 'Balanced reasoning effort', budget: 'medium', icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" /> });
+    }
+    if (allowed.includes('high')) {
+      opts.push({ id: 'high', label: 'High', description: 'Deep reasoning effort', budget: 'high', icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> });
+    }
+    return opts.length > 0 ? opts : EFFORT_OPTIONS;
+  }
+  return EFFORT_OPTIONS;
+}
+
 export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
   value,
+  capability,
   onChange,
   onClose,
 }) => {
+  const options = getOptionsForCapability(capability);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,8 +170,11 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
       </div>
 
       <div className="space-y-0.5">
-        {EFFORT_OPTIONS.map((opt) => {
-          const isSelected = value === opt.id;
+        {options.map((opt) => {
+          const isSelected =
+            capability?.mode === 'toggle'
+              ? (opt.id === 'off' ? value === 'off' : value !== 'off')
+              : value === opt.id;
           return (
             <button
               key={opt.id}
@@ -130,7 +215,11 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
       </div>
 
       <div className="mt-1 pt-1.5 border-t border-[#2d2d2d] px-2 text-[10px] text-[#777777] leading-relaxed">
-        Configures reasoning budget for NVIDIA NIM, Nemotron, OpenAI o-series, and Gemini.
+        {capability?.mode === 'toggle'
+          ? 'This model supports binary reasoning (On / Off).'
+          : capability?.mode === 'level'
+            ? 'Configures Gemini 3+ thinkingLevel.'
+            : 'Configures reasoning for the active model.'}
       </div>
     </div>
   );

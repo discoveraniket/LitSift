@@ -4,7 +4,7 @@
  * and maintains a session-level downgrade cache so rejected parameters never repeat.
  */
 
-import type { ProviderDialect } from '../types/agent';
+import type { ProviderDialect, ReasoningCapability } from '../types/agent';
 import type { ThinkingEffort } from '../types/chat';
 
 export type StructuredOutputMode = 'json_object' | 'json_schema' | 'none';
@@ -64,9 +64,127 @@ export const PROVIDER_CAPABILITIES: Record<ProviderDialect, ProviderCapabilities
 };
 
 const downgradedJsonEndpoints = new Set<string>();
+const discoveredReasoningCache = new Map<string, ReasoningCapability>();
 
 function getDowngradeCacheKey(endpointUrl: string, model: string): string {
   return `${endpointUrl.trim().replace(/\/+$/, '').toLowerCase()}::${model.trim().toLowerCase()}`;
+}
+
+export function getDefaultReasoningCapability(dialect: ProviderDialect): ReasoningCapability {
+  switch (dialect) {
+    case 'gemini':
+      return { mode: 'level', allowedOptions: ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'] };
+    case 'nvidia':
+      return { mode: 'budget', allowedOptions: ['off', 'low', 'med', 'high'] };
+    case 'lmstudio':
+    case 'ollama':
+    case 'openrouter':
+    case 'custom':
+    default:
+      return { mode: 'none' };
+  }
+}
+
+export function parseLmStudioReasoningCapability(rawReasoning: unknown): ReasoningCapability {
+  if (!rawReasoning || typeof rawReasoning !== 'object') {
+    return { mode: 'none' };
+  }
+  const obj = rawReasoning as { allowed_options?: unknown; default?: unknown };
+  if (!Array.isArray(obj.allowed_options) || obj.allowed_options.length === 0) {
+    return { mode: 'none' };
+  }
+  const allowedOptions = obj.allowed_options
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().toLowerCase());
+
+  if (allowedOptions.length === 0) {
+    return { mode: 'none' };
+  }
+
+  const defaultOption = typeof obj.default === 'string' ? obj.default.trim().toLowerCase() : undefined;
+  const isBinaryToggle = allowedOptions.every((opt) => opt === 'off' || opt === 'on');
+
+  return {
+    mode: isBinaryToggle ? 'toggle' : 'effort',
+    allowedOptions,
+    defaultOption,
+  };
+}
+
+export interface DiscoveredLmStudioModel {
+  id: string;
+  reasoningCapability: ReasoningCapability;
+  contextWindow?: number;
+}
+
+function getLmStudioBaseHost(endpointUrl: string): string {
+  return endpointUrl
+    .trim()
+    .replace(/\/chat\/completions\/?$/i, '')
+    .replace(/\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+}
+
+/**
+ * Queries LM Studio's native `/api/v1/models` endpoint to discover per-model
+ * reasoning capabilities (`allowed_options`) and context window.
+ */
+export async function fetchLmStudioModelsWithCapabilities(
+  endpointUrl: string,
+  signal?: AbortSignal
+): Promise<DiscoveredLmStudioModel[] | null> {
+  const baseHost = getLmStudioBaseHost(endpointUrl);
+  if (!baseHost) return null;
+
+  try {
+    const res = await fetch(`${baseHost}/api/v1/models`, { method: 'GET', signal });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const rawList = Array.isArray(json?.models) ? json.models : Array.isArray(json?.data) ? json.data : [];
+    const results: DiscoveredLmStudioModel[] = [];
+
+    for (const item of rawList) {
+      if (!item || typeof item !== 'object') continue;
+      const m = item as Record<string, unknown>;
+      const id = typeof m.key === 'string' ? m.key : typeof m.id === 'string' ? m.id : '';
+      if (!id) continue;
+
+      const capsObj = m.capabilities as Record<string, unknown> | undefined;
+      const reasoningCapability = parseLmStudioReasoningCapability(capsObj?.reasoning);
+      const contextWindow = typeof m.max_context_length === 'number' ? m.max_context_length : undefined;
+
+      discoveredReasoningCache.set(getDowngradeCacheKey(endpointUrl, id), reasoningCapability);
+      results.push({ id, reasoningCapability, contextWindow });
+    }
+    return results;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveLmStudioReasoningCapability(
+  endpointUrl: string,
+  model: string,
+  presetCapability?: ReasoningCapability
+): Promise<ReasoningCapability> {
+  if (presetCapability) {
+    return presetCapability;
+  }
+  const cacheKey = getDowngradeCacheKey(endpointUrl, model);
+  const cached = discoveredReasoningCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1000);
+  try {
+    await fetchLmStudioModelsWithCapabilities(endpointUrl, controller.signal);
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  return discoveredReasoningCache.get(cacheKey) ?? { mode: 'none' };
 }
 
 export function recordStructuredOutputDowngrade(endpointUrl: string, model: string): void {
@@ -82,12 +200,17 @@ export function clearStructuredOutputDowngrades(): void {
 }
 
 /**
- * Applies strictly dialect-driven thinking/reasoning effort parameters onto an OpenAI-compatible payload.
+ * Applies strictly dialect- and model-capability-driven thinking/reasoning effort
+ * parameters onto an OpenAI-compatible payload.
+ * - `nvidia`: `chat_template_kwargs.enable_thinking` + `reasoning_budget`
+ * - `lmstudio`: `reasoning_effort` strictly within discovered `allowedOptions`
+ * - Other dialects (`ollama`, `openrouter`, `custom`): omitted so the server uses its default.
  */
 export function applyThinkingEffortToOpenAiPayload(
   payload: Record<string, unknown>,
   dialect: ProviderDialect,
-  effort: ThinkingEffort
+  effort: ThinkingEffort,
+  reasoningCapability?: ReasoningCapability
 ): void {
   const caps = PROVIDER_CAPABILITIES[dialect];
 
@@ -102,10 +225,37 @@ export function applyThinkingEffortToOpenAiPayload(
     return;
   }
 
-  if (caps.thinkingParam === 'openai_reasoning_effort' && effort !== 'off') {
+  if (dialect !== 'lmstudio' || !reasoningCapability || reasoningCapability.mode === 'none') {
+    return;
+  }
+
+  const allowed = reasoningCapability.allowedOptions ?? [];
+  if (allowed.length === 0) return;
+
+  if (reasoningCapability.mode === 'toggle') {
+    if (effort === 'off') {
+      if (allowed.includes('off')) {
+        payload.reasoning_effort = 'off';
+      }
+    } else if (allowed.includes('on')) {
+      payload.reasoning_effort = 'on';
+    }
+    return;
+  }
+
+  if (reasoningCapability.mode === 'effort') {
+    if (effort === 'off') {
+      if (allowed.includes('off')) {
+        payload.reasoning_effort = 'off';
+      } else if (allowed.includes('none')) {
+        payload.reasoning_effort = 'none';
+      }
+      return;
+    }
     const effortMap: Record<string, string> = { low: 'low', med: 'medium', high: 'high' };
-    if (effortMap[effort]) {
-      payload.reasoning_effort = effortMap[effort];
+    const mapped = effortMap[effort];
+    if (mapped && allowed.includes(mapped)) {
+      payload.reasoning_effort = mapped;
     }
   }
 }

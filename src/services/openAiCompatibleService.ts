@@ -10,6 +10,7 @@ import { agentLogger } from '../agent/telemetry/logger';
 import {
   applyThinkingEffortToOpenAiPayload,
   recordStructuredOutputDowngrade,
+  resolveLmStudioReasoningCapability,
   resolveStructuredOutputPayload,
   type OpenAiResponseFormatPayload,
 } from './providerCapabilities';
@@ -261,7 +262,11 @@ export async function sendOpenAiCompatibleWithTools(
 
   // Capability-driven Thinking & Structured Output Resolution
   const effort = options.thinkingEffort || getStoredThinkingEffort();
-  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, effort);
+  const resolvedReasoningCap =
+    dialect === 'lmstudio'
+      ? await resolveLmStudioReasoningCapability(url, model, target.reasoningCapability)
+      : target.reasoningCapability;
+  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, effort, resolvedReasoningCap);
 
   const resolvedResponseFormat =
     !toolsPayload || toolsPayload.length === 0

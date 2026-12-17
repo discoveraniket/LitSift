@@ -25,8 +25,12 @@ import {
   SAVED_MODELS_CHANGE_EVENT,
   ACTIVE_MODEL_CHANGE_EVENT,
 } from '../../services/modelConfigService';
-import type { ProviderDialect } from '../../types/agent';
-import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
+import type { ProviderDialect, ReasoningCapability } from '../../types/agent';
+import {
+  fetchLmStudioModelsWithCapabilities,
+  PROVIDER_CAPABILITIES,
+  type DiscoveredLmStudioModel,
+} from '../../services/providerCapabilities';
 
 interface SavedModel {
   id: string;
@@ -117,6 +121,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
 
   // Auto-discovered local models (LM Studio / Ollama)
   const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
+  const [discoveredMeta, setDiscoveredMeta] = useState<Record<string, DiscoveredLmStudioModel>>({});
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [modelFetchError, setModelFetchError] = useState<string | null>(null);
 
@@ -174,6 +179,23 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     setIsFetchingModels(true);
     setModelFetchError(null);
     try {
+      if (providerKey === 'lmstudio') {
+        const lmModels = await fetchLmStudioModelsWithCapabilities(cleanUrl);
+        if (lmModels && lmModels.length > 0) {
+          const metaMap: Record<string, DiscoveredLmStudioModel> = {};
+          const ids = lmModels.map((m) => {
+            metaMap[m.id] = m;
+            return m.id;
+          });
+          setDiscoveredMeta(metaMap);
+          setDiscoveredModels(ids);
+          if (!modelId.trim() && !editingModel) {
+            setModelId(ids[0]);
+          }
+          return;
+        }
+      }
+
       const res = await fetch(`${cleanUrl}/models`, { method: 'GET' });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -182,6 +204,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
       const ids: string[] = Array.isArray(json?.data)
         ? json.data.map((m: { id?: unknown }) => (typeof m?.id === 'string' ? m.id : '')).filter(Boolean)
         : [];
+      setDiscoveredMeta({});
       setDiscoveredModels(ids);
       if (ids.length === 0) {
         setModelFetchError('No models loaded in server.');
@@ -189,6 +212,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         setModelId(ids[0]);
       }
     } catch {
+      setDiscoveredMeta({});
       setDiscoveredModels([]);
       setModelFetchError(`Could not reach ${cleanUrl}/models — enter model ID manually or start server.`);
     } finally {
@@ -245,9 +269,14 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     if (providerKey === 'nvidia' && apiKey) setNvidiaApiKey(apiKey);
     if (providerKey === 'custom' && apiKey) setCustomApiKey(apiKey);
 
+    const meta = discoveredMeta[finalModelId];
+    const reasoningCapability: ReasoningCapability | undefined = meta?.reasoningCapability;
+
     const saved = saveModelPreset({
       id: editingModel?.id,
       modelId: finalModelId,
+      contextWindow: meta?.contextWindow,
+      reasoningCapability,
       name: finalName,
       provider: isGemini ? 'gemini' : 'openai-compatible',
       providerDialect: providerKey,

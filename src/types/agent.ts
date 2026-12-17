@@ -31,6 +31,25 @@ export type ProviderDialect =
   | 'custom';
 
 /**
+ * Reasoning control mode supported by a provider or discovered model.
+ */
+export type ReasoningMode =
+  | 'none'
+  | 'toggle'
+  | 'effort'
+  | 'level'
+  | 'budget';
+
+/**
+ * Per-model or per-dialect reasoning capability metadata.
+ */
+export interface ReasoningCapability {
+  mode: ReasoningMode;
+  allowedOptions?: string[];
+  defaultOption?: string;
+}
+
+/**
  * Immutable, fully resolved model execution target created once at the entry boundary.
  * Consumed directly by the agent loop, tools, sub-agents, and transport clients.
  */
@@ -44,6 +63,7 @@ export interface ResolvedModelTarget {
   contextWindow?: number;
   endpointUrl?: string;
   apiKey?: string;
+  reasoningCapability?: ReasoningCapability;
 }
 
 /**
