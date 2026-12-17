@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { BookOpen, Mail, Check, RefreshCw, Cpu, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
 import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
@@ -29,6 +29,39 @@ interface MarkdownReaderViewProps {
   resolveImageUrl?: (src: string) => string | undefined;
 }
 
+function normalizeHeadingText(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Removes a duplicate leading Markdown title heading when it matches the UI header title,
+ * scanning past front-matter banners (e.g. "ORIGINAL ARTICLE") before the first "##" section.
+ */
+function deduplicateLeadingTitleHeading(markdown: string, headerTitle?: string): string {
+  if (!markdown || !headerTitle) return markdown;
+  const normalizedHeader = normalizeHeadingText(headerTitle);
+  if (!normalizedHeader) return markdown;
+
+  const lines = markdown.split(/\r?\n/);
+  const scanLimit = Math.min(lines.length, 15);
+  for (let i = 0; i < scanLimit; i++) {
+    const line = lines[i].trim();
+    if (/^##\s+/.test(line)) break;
+    const match = line.match(/^#\s+(.+)$/);
+    if (match && normalizeHeadingText(match[1]) === normalizedHeader) {
+      const nextIsBlank = i + 1 < lines.length && lines[i + 1].trim() === '';
+      lines.splice(i, nextIsBlank ? 2 : 1);
+      return lines.join('\n');
+    }
+  }
+  return markdown;
+}
+
 export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   parsed,
   onRefetch,
@@ -38,6 +71,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   resolveImageUrl,
 }) => {
   const { metadata, bodyMarkdown } = parsed;
+  const displayMarkdown = useMemo(
+    () => deduplicateLeadingTitleHeading(bodyMarkdown, metadata.title),
+    [bodyMarkdown, metadata.title]
+  );
   const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
   const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
@@ -577,7 +614,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
           )}
           <div className="relative z-[2]">
             <MarkdownAndLatexRenderer
-              content={bodyMarkdown}
+              content={displayMarkdown}
               className="text-base"
               resolveImageUrl={resolveImageUrl}
             />
