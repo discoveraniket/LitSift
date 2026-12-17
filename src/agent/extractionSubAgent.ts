@@ -746,18 +746,17 @@ export async function runExtractionSubAgent(options: {
       guidance,
     });
 
-    if (!budgetChecked && docSource.kind === 'text') {
+    if (!budgetChecked && docSource.kind === 'text' && options.target.contextWindow !== undefined) {
       budgetChecked = true;
       const budget = computeSafeContextBudget(options.target);
       const estPromptTokens = estimateTextTokens(prompt);
       if (estPromptTokens > budget.maxExtractionInputTokens) {
         const msg =
-          `Paper text (~${formatTokensShort(estPromptTokens)} tokens) exceeds the safe extraction budget ` +
+          `Paper text (~${formatTokensShort(estPromptTokens)} tokens) may exceed the safe extraction budget ` +
           `(${formatTokensShort(budget.maxExtractionInputTokens)} tokens for ${options.target.name}, ` +
-          `context window ${formatTokensShort(budget.contextWindow)}). ` +
-          `Switch to a larger-window or Frontier model (e.g., Gemini 3.1 Flash Lite) to extract this paper.`;
-        agentLogger.error('extractionSubAgent', msg);
-        return buildFailedResult(msg);
+          `context window ${formatTokensShort(budget.contextWindow)}). Proceeding anyway.`;
+        agentLogger.warn('extractionSubAgent', msg);
+        emitThinking(`\n\n[Warning: ${msg}]\n\n`);
       }
     }
 
