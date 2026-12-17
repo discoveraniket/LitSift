@@ -4,7 +4,7 @@ import {
   pickWorkspaceDirectory, 
   scanWorkspaceFiles, 
   readOrCreateWorkspaceManifest, 
-  saveWorkspaceManifest, 
+  mutateWorkspaceManifest, 
   isFileSystemAccessSupported, 
   verifyHandlePermission,
   renamePaperWithCascade,
@@ -179,15 +179,12 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
       });
     }
 
-    // Update on disk if handle exists
+    // Update on disk if handle exists without overwriting existing papers/triage
     if (workspaceFolder.handle) {
       try {
-        await saveWorkspaceManifest(workspaceFolder.handle, {
-          version: 1,
-          id: workspaceFolder.id || `ws-${Date.now()}`,
-          name: trimmed,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
+        await mutateWorkspaceManifest(workspaceFolder.handle, (manifest) => {
+          manifest.name = trimmed;
+          return { save: true, result: undefined };
         });
       } catch (err) {
         console.warn('Could not update manifest on disk:', err);

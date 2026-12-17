@@ -1,4 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type {
+  CachedBibliographicMetadata,
+  OnlineMetadataCheckStatus,
+} from './fileSystemService';
 
 export interface WorkspaceRecord {
   id: string;                      // Unique ID, e.g. "ws-1738..."
@@ -19,12 +23,30 @@ export interface PaperTriageRecord {
   updatedAt: number;
 }
 
+export interface PaperOnlineMetadataRecord {
+  id?: number;
+  workspaceId: string;
+  fileBase: string;
+  doi?: string;
+  pmcid?: string;
+  pmid?: string;
+  title?: string;
+  checkedDoi?: string;
+  isOpenAccess?: boolean;
+  hasOnlineJson?: boolean;
+  onlineCheckStatus: OnlineMetadataCheckStatus;
+  onlineCheckedAt: number;
+  bibliographicMetadata?: CachedBibliographicMetadata;
+  updatedAt: number;
+}
+
 /**
  * LitSift2 Dexie.js v4 Database Container
  */
 export class LitSiftDatabase extends Dexie {
   workspaces!: EntityTable<WorkspaceRecord, 'id'>;
   paperTriage!: EntityTable<PaperTriageRecord, 'id'>;
+  paperOnlineMetadata!: EntityTable<PaperOnlineMetadataRecord, 'id'>;
 
   constructor() {
     super('LitSift2Database');
@@ -34,6 +56,11 @@ export class LitSiftDatabase extends Dexie {
     this.version(2).stores({
       workspaces: 'id, name, folderName, createdAt, updatedAt',
       paperTriage: '++id, workspaceId, fileBase, status, updatedAt, [workspaceId+fileBase]',
+    });
+    this.version(3).stores({
+      workspaces: 'id, name, folderName, createdAt, updatedAt',
+      paperTriage: '++id, workspaceId, fileBase, status, updatedAt, [workspaceId+fileBase]',
+      paperOnlineMetadata: '++id, workspaceId, fileBase, doi, pmid, pmcid, [workspaceId+fileBase]',
     });
   }
 }

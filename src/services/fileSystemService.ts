@@ -230,49 +230,27 @@ export async function scanWorkspaceFiles(
   return items;
 }
 
-/**
- * Read the workspace manifest (litsift.json). If it does not exist,
- * creates a new default manifest initialized from the directory name.
- */
-export async function readOrCreateWorkspaceManifest(
-  dirHandle: FileSystemDirectoryHandle
-): Promise<WorkspaceManifest> {
-  const iterableDir = dirHandle as unknown as {
-    getFileHandle: (name: string, opts?: { create: boolean }) => Promise<FileSystemFileHandle>;
-  };
+// Serialize all manifest reads/writes in-process so concurrent callers never observe truncated .crswap states
+let manifestIoTail: Promise<void> = Promise.resolve();
 
-  try {
-    const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, { create: false });
-    const file = await fileHandle.getFile();
-    const text = await file.text();
-    const parsed = JSON.parse(text) as WorkspaceManifest;
-    if (parsed && parsed.name) {
-      return parsed;
-    }
-  } catch {
-    // File doesn't exist or is invalid JSON; fallback to creating one
-  }
-
-  // Create new default manifest based on the directory name
-  const newManifest: WorkspaceManifest = {
-    version: 1,
-    id: `ws-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    name: dirHandle.name || 'Untitled Workspace',
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-
-  await saveWorkspaceManifest(dirHandle, newManifest);
-  return newManifest;
+function withManifestLock<T>(operation: () => Promise<T>): Promise<T> {
+  const next = manifestIoTail.then(operation, operation);
+  manifestIoTail = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
 }
 
-/**
- * Save / update the workspace manifest (litsift.json) on disk.
- */
-export async function saveWorkspaceManifest(
+async function writeManifestUnlocked(
   dirHandle: FileSystemDirectoryHandle,
   manifest: WorkspaceManifest
 ): Promise<void> {
+  const hasWritePerm = await verifyHandlePermission(dirHandle, true, false);
+  if (!hasWritePerm) {
+    throw new Error('File System write permission is not granted for this workspace folder.');
+  }
+
   const iterableDir = dirHandle as unknown as {
     getFileHandle: (name: string, opts?: { create: boolean }) => Promise<FileSystemFileHandle>;
   };
@@ -293,6 +271,83 @@ export async function saveWorkspaceManifest(
     action: 'write',
     path: MANIFEST_FILE_NAME,
     source: 'manifest',
+  });
+}
+
+async function readManifestUnlocked(dirHandle: FileSystemDirectoryHandle): Promise<WorkspaceManifest> {
+  const iterableDir = dirHandle as unknown as {
+    getFileHandle: (name: string, opts?: { create: boolean }) => Promise<FileSystemFileHandle>;
+  };
+
+  let shouldInitialize = false;
+  try {
+    const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, { create: false });
+    const file = await fileHandle.getFile();
+    const text = await file.text();
+    if (text.trim().length > 0) {
+      const parsed = JSON.parse(text) as WorkspaceManifest;
+      if (parsed && parsed.name) {
+        return parsed;
+      }
+      throw new Error('Workspace manifest (litsift.json) is missing required workspace metadata.');
+    }
+    shouldInitialize = true;
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : '';
+    if (errName === 'NotFoundError') {
+      shouldInitialize = true;
+    } else if (!shouldInitialize) {
+      throw err;
+    }
+  }
+
+  // Create new default manifest ONLY when litsift.json genuinely does not exist or is empty
+  const newManifest: WorkspaceManifest = {
+    version: 1,
+    id: `ws-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    name: dirHandle.name || 'Untitled Workspace',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  await writeManifestUnlocked(dirHandle, newManifest);
+  return newManifest;
+}
+
+/**
+ * Read the workspace manifest (litsift.json). Creates a default manifest only
+ * if it does not exist (never on parse or permission errors).
+ */
+export function readOrCreateWorkspaceManifest(
+  dirHandle: FileSystemDirectoryHandle
+): Promise<WorkspaceManifest> {
+  return withManifestLock(() => readManifestUnlocked(dirHandle));
+}
+
+/**
+ * Save / update the workspace manifest (litsift.json) on disk.
+ */
+export function saveWorkspaceManifest(
+  dirHandle: FileSystemDirectoryHandle,
+  manifest: WorkspaceManifest
+): Promise<void> {
+  return withManifestLock(() => writeManifestUnlocked(dirHandle, manifest));
+}
+
+/**
+ * Atomically read, mutate, and persist litsift.json under the in-process lock.
+ */
+export function mutateWorkspaceManifest<T>(
+  dirHandle: FileSystemDirectoryHandle,
+  mutator: (manifest: WorkspaceManifest) => { save: boolean; result: T } | Promise<{ save: boolean; result: T }>
+): Promise<T> {
+  return withManifestLock(async () => {
+    const manifest = await readManifestUnlocked(dirHandle);
+    const { save, result } = await mutator(manifest);
+    if (save) {
+      await writeManifestUnlocked(dirHandle, manifest);
+    }
+    return result;
   });
 }
 
@@ -376,50 +431,46 @@ export function findPaperInManifestByPdf(
 /**
  * Register or update a paper entry in the workspace manifest.
  */
-export async function registerPaperInManifest(
+export function registerPaperInManifest(
   dirHandle: FileSystemDirectoryHandle,
   entry: Omit<ManifestPaperEntry, 'addedAt' | 'updatedAt'> & { addedAt?: number }
 ): Promise<ManifestPaperEntry> {
-  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
-  if (!manifest.papers) {
-    manifest.papers = {};
-  }
-
-  const now = Date.now();
-  const existing = manifest.papers[entry.id];
-  const fullEntry: ManifestPaperEntry = {
-    ...entry,
-    addedAt: existing?.addedAt || entry.addedAt || now,
-    updatedAt: now,
-  };
-
-  manifest.papers[entry.id] = fullEntry;
-  await saveWorkspaceManifest(dirHandle, manifest);
-  return fullEntry;
+  return mutateWorkspaceManifest(dirHandle, (manifest) => {
+    if (!manifest.papers) {
+      manifest.papers = {};
+    }
+    const now = Date.now();
+    const existing = manifest.papers[entry.id];
+    const fullEntry: ManifestPaperEntry = {
+      ...entry,
+      addedAt: existing?.addedAt || entry.addedAt || now,
+      updatedAt: now,
+    };
+    manifest.papers[entry.id] = fullEntry;
+    return { save: true, result: fullEntry };
+  });
 }
 
 /**
  * Update a paper entry's dynamic paths (e.g. after rename).
  */
-export async function updatePaperInManifest(
+export function updatePaperInManifest(
   dirHandle: FileSystemDirectoryHandle,
   paperId: string,
   updates: Partial<ManifestPaperEntry>
 ): Promise<ManifestPaperEntry | undefined> {
-  const manifest = await readOrCreateWorkspaceManifest(dirHandle);
-  if (!manifest.papers || !manifest.papers[paperId]) {
-    return undefined;
-  }
-
-  const updatedEntry: ManifestPaperEntry = {
-    ...manifest.papers[paperId],
-    ...updates,
-    updatedAt: Date.now(),
-  };
-
-  manifest.papers[paperId] = updatedEntry;
-  await saveWorkspaceManifest(dirHandle, manifest);
-  return updatedEntry;
+  return mutateWorkspaceManifest(dirHandle, (manifest) => {
+    if (!manifest.papers || !manifest.papers[paperId]) {
+      return { save: false, result: undefined };
+    }
+    const updatedEntry: ManifestPaperEntry = {
+      ...manifest.papers[paperId],
+      ...updates,
+      updatedAt: Date.now(),
+    };
+    manifest.papers[paperId] = updatedEntry;
+    return { save: true, result: updatedEntry };
+  });
 }
 
 /**

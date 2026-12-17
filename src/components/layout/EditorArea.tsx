@@ -53,11 +53,16 @@ import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import {
   deletePaperWithCascade,
   readOrCreateWorkspaceManifest,
+  verifyHandlePermission,
   WORKSPACE_FILE_CHANGED_EVENT,
   type ManifestPaperEntry,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
-import { normalizeDoi, resolvePaperMetadataWithCache } from '../../services/doiMetadataService';
+import {
+  hydrateManifestEntryWithOnlineCache,
+  normalizeDoi,
+  resolvePaperMetadataWithCache,
+} from '../../services/doiMetadataService';
 import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
 import { setStatusBarMessage } from './StatusBar';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
@@ -149,11 +154,14 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       setActivePaperManifest(null);
       return;
     }
+    let manifestId: string | undefined;
+    let entry: ManifestPaperEntry | undefined;
     try {
       const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      manifestId = manifest.id;
       const papers = Object.values(manifest.papers || {});
       const targetKey = normalizePaperKey(activeFileBase);
-      const entry =
+      entry =
         papers.find(
           (p) =>
             normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
@@ -163,9 +171,21 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         (activeTabDoi
           ? papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === activeTabDoi)
           : undefined);
-      setActivePaperManifest(entry || null);
     } catch {
-      setActivePaperManifest(null);
+      // Fallback to Dexie cache below if litsift.json cannot be read yet
+    }
+
+    try {
+      const hydrated = await hydrateManifestEntryWithOnlineCache({
+        workspaceDirHandle,
+        workspaceId: manifestId,
+        entry,
+        fileBase: activeFileBase,
+        doi: activeTabDoi,
+      });
+      setActivePaperManifest(hydrated);
+    } catch {
+      setActivePaperManifest(entry || null);
     }
   }, [workspaceDirHandle, isPaperDoc, activeFileBase, activeTabDoi]);
 
@@ -191,6 +211,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     agentLogger.info('PMC Check', `Checking Europe PMC status for "${activeFileBase}"...`);
     setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, { kind: 'loading', duration: 0 });
     try {
+      // Request write permission on user gesture so restored read-only handles can persist litsift.json
+      await verifyHandlePermission(workspaceDirHandle, true, true).catch(() => false);
       const frontMatterText = await loadPaperFrontMatterSnippet({
         handle: workspaceDirHandle,
         paperBase: activeFileBase,

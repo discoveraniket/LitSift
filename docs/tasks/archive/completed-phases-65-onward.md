@@ -35,3 +35,11 @@
 - [x] Task 2: Add `agentLogger` + clickable StatusBar (`actionTarget: 'output'`) to `handleRefetchPmcStatus` (`EditorArea.tsx`).
 - [x] Task 3: Fix `PaperReaderContainer.handleRefetch` path (`markdown/<fileBase>.md`), identifier resolution, closed-access overwrite guard, `agentLogger`, and clickable StatusBar feedback.
 - [x] Task 4: Verify build (`npm run build`) and run targeted telemetry/path unit checks.
+
+## Completed Phase: AST Markdown, Math & Sanitized HTML Architecture
+
+- [x] Task 1: Install `react-markdown`, `remark-gfm`, `remark-math`, `rehype-raw`, `rehype-sanitize`, and `rehype-katex` (`package.json`).
+- [x] Task 2: Add `src/utils/markdownAstConfig.ts` with extended academic sanitize schema (`colSpan`/`rowSpan`, `<details>`, `<small>`, `<figure>`, `<figcaption>`) and `rehypeMathInSanitizedHtml` for `$...$` / `$$...$$` inside HTML subtrees.
+- [x] Task 3: Rewrite `src/utils/markdownRenderer.tsx` on top of `react-markdown` with semantic `h1`–`h4` ToC anchors, `CodeBlockView`, responsive tables, and collapsed-by-default `<details>`.
+- [x] Task 4: Fix `normalizeMinerUMarkdown` in `src/services/mineruImportService.ts` to preserve `<small>` / `<br />` footnotes without wrapping math in `*...*`.
+- [x] Task 5: Verify strict TypeScript (`npx tsc --noEmit`), production Vite build (`npm run build`), and AST rendering behavior across edge cases.

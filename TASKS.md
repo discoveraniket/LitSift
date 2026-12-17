@@ -1,12 +1,12 @@
 # LitSift2 Implementation Checklist
 
-## Current Phase: AST Markdown, Math & Sanitized HTML Architecture
+## Current Phase: Persistent PMC Status & Manifest Write Serialization
 
-- [x] Task 1: Install `react-markdown`, `remark-gfm`, `remark-math`, `rehype-raw`, `rehype-sanitize`, and `rehype-katex` (`package.json`).
-- [x] Task 2: Add `src/utils/markdownAstConfig.ts` with extended academic sanitize schema (`colSpan`/`rowSpan`, `<details>`, `<small>`, `<figure>`, `<figcaption>`) and `rehypeMathInSanitizedHtml` for `$...$` / `$$...$$` inside HTML subtrees.
-- [x] Task 3: Rewrite `src/utils/markdownRenderer.tsx` on top of `react-markdown` with semantic `h1`–`h4` ToC anchors, `CodeBlockView`, responsive tables, and collapsed-by-default `<details>`.
-- [x] Task 4: Fix `normalizeMinerUMarkdown` in `src/services/mineruImportService.ts` to preserve `<small>` / `<br />` footnotes without wrapping math in `*...*`.
-- [x] Task 5: Verify strict TypeScript (`npx tsc --noEmit`), production Vite build (`npm run build`), and AST rendering behavior across edge cases.
+- [x] Task 1: Serialize `litsift.json` I/O (`withManifestLock`, `mutateWorkspaceManifest`), guard against overwriting non-missing files, enforce write permissions, and preserve `papers`/`triage` during `handleRenameWorkspace`.
+- [x] Task 2: Add `paperOnlineMetadata` table (v3) in `src/services/db.ts`.
+- [x] Task 3: Persist and resolve `onlineCheckStatus` / `isOpenAccess` / `bibliographicMetadata` across both `litsift.json` and Dexie in `src/services/doiMetadataService.ts`.
+- [x] Task 4: Hydrate `activePaperManifest` from Dexie fallback and request write permission on user-triggered PMC refetch in `src/components/layout/EditorArea.tsx`.
+- [x] Task 5: Verify `npx tsc --noEmit` and `npm run build`.
 
 ## Next Phase: Human-Agent Collaborative Artifacts & In-App File/Folder Management
 

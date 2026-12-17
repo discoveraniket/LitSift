@@ -7,13 +7,15 @@
 
 import {
   readOrCreateWorkspaceManifest,
-  saveWorkspaceManifest,
+  mutateWorkspaceManifest,
   readWorkspaceRelativeFile,
+  verifyHandlePermission,
   type ManifestPaperEntry,
   type WorkspaceManifest,
   type OnlineMetadataCheckStatus,
   type CachedBibliographicMetadata,
 } from './fileSystemService';
+import { db, type PaperOnlineMetadataRecord } from './db';
 import type { GridColumn, GridRow } from './gridStateService';
 import { isMetadataColumn } from '../utils/gridOperations';
 import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
@@ -38,6 +40,7 @@ export interface ResolvedDoiMetadata {
 
 export interface ResolvePaperMetadataOptions {
   workspaceDirHandle?: FileSystemDirectoryHandle;
+  workspaceId?: string;
   manifest?: WorkspaceManifest;
   paperEntry?: ManifestPaperEntry;
   doi?: string;
@@ -62,6 +65,207 @@ export interface ResolvePaperMetadataResult {
 }
 
 const sessionCache = new Map<string, ResolvedDoiMetadata | null>();
+
+function resolveWorkspaceId(manifest?: WorkspaceManifest, explicitId?: string): string {
+  if (explicitId) return explicitId;
+  if (manifest?.id) return manifest.id;
+  try {
+    return localStorage.getItem('litsift2_active_workspace_id') || 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+async function getCachedOnlineMetadataFromDb(params: {
+  workspaceId: string;
+  fileBase?: string;
+  doi?: string;
+  pmcid?: string;
+  pmid?: string;
+}): Promise<PaperOnlineMetadataRecord | undefined> {
+  try {
+    const fileKey = params.fileBase ? normalizePaperKey(params.fileBase) : '';
+    if (fileKey) {
+      const byBase = await db.paperOnlineMetadata
+        .where('[workspaceId+fileBase]')
+        .equals([params.workspaceId, fileKey])
+        .first();
+      if (byBase) return byBase;
+    }
+    const normDoi = params.doi ? normalizeDoi(params.doi).toLowerCase() : '';
+    if (normDoi) {
+      const candidates = await db.paperOnlineMetadata.where('doi').equals(normDoi).toArray();
+      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      if (match) return match;
+    }
+    if (params.pmcid) {
+      const candidates = await db.paperOnlineMetadata.where('pmcid').equals(params.pmcid.toUpperCase()).toArray();
+      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      if (match) return match;
+    }
+    if (params.pmid) {
+      const candidates = await db.paperOnlineMetadata.where('pmid').equals(params.pmid.trim()).toArray();
+      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      if (match) return match;
+    }
+  } catch {
+    // IndexedDB unavailable in non-browser/SSR environments
+  }
+  return undefined;
+}
+
+async function saveOnlineMetadataToDb(
+  record: Omit<PaperOnlineMetadataRecord, 'id' | 'updatedAt'>
+): Promise<void> {
+  try {
+    const fileKey = record.fileBase ? normalizePaperKey(record.fileBase) : '';
+    const normDoi = record.doi ? normalizeDoi(record.doi).toLowerCase() : undefined;
+    const normCheckedDoi = record.checkedDoi ? normalizeDoi(record.checkedDoi).toLowerCase() : undefined;
+    const normPmcid = record.pmcid ? record.pmcid.toUpperCase() : undefined;
+    const existing = await getCachedOnlineMetadataFromDb({
+      workspaceId: record.workspaceId,
+      fileBase: fileKey,
+      doi: normDoi,
+      pmcid: normPmcid,
+      pmid: record.pmid,
+    });
+
+    const payload: PaperOnlineMetadataRecord = {
+      ...existing,
+      ...record,
+      fileBase: fileKey || existing?.fileBase || '',
+      doi: normDoi || existing?.doi,
+      checkedDoi: normCheckedDoi || existing?.checkedDoi,
+      pmcid: normPmcid || existing?.pmcid,
+      pmid: record.pmid || existing?.pmid,
+      updatedAt: Date.now(),
+    };
+
+    if (existing?.id !== undefined) {
+      await db.paperOnlineMetadata.update(existing.id, payload);
+    } else {
+      await db.paperOnlineMetadata.add(payload);
+    }
+  } catch {
+    // Ignore Dexie persistence errors in non-browser environments
+  }
+}
+
+function mergeManifestEntryWithDbRecord(
+  entry: ManifestPaperEntry | undefined,
+  dbRec: PaperOnlineMetadataRecord,
+  fallbackFileBase: string
+): ManifestPaperEntry {
+  const now = Date.now();
+  return {
+    id: entry?.id || fallbackFileBase || dbRec.fileBase || `paper-${now}`,
+    pdfPath: entry?.pdfPath || `${fallbackFileBase || dbRec.fileBase}.pdf`,
+    mdPath: entry?.mdPath,
+    dataPath: entry?.dataPath,
+    llmPath: entry?.llmPath,
+    mineruJsonPath: entry?.mineruJsonPath,
+    isOfflineConverted: entry?.isOfflineConverted,
+    conversionSource: entry?.conversionSource,
+    title: entry?.title || dbRec.title || fallbackFileBase,
+    doi: entry?.doi || dbRec.doi,
+    pmcid: entry?.pmcid || dbRec.pmcid,
+    pmid: entry?.pmid || dbRec.pmid,
+    authors: entry?.authors,
+    year: entry?.year,
+    isOpenAccess: dbRec.isOpenAccess ?? entry?.isOpenAccess,
+    hasOnlineJson: dbRec.hasOnlineJson ?? entry?.hasOnlineJson,
+    onlineCheckStatus: dbRec.onlineCheckStatus,
+    onlineCheckedAt: dbRec.onlineCheckedAt ?? entry?.onlineCheckedAt,
+    checkedDoi: dbRec.checkedDoi ?? entry?.checkedDoi,
+    bibliographicMetadata: dbRec.bibliographicMetadata || entry?.bibliographicMetadata,
+    addedAt: entry?.addedAt || now,
+    updatedAt: entry?.updatedAt || dbRec.updatedAt || now,
+  };
+}
+
+/**
+ * Hydrates a paper manifest entry with Dexie's persistent online check cache
+ * so PMC status survives restarts even when litsift.json was not yet writable.
+ */
+export async function hydrateManifestEntryWithOnlineCache(options: {
+  workspaceDirHandle?: FileSystemDirectoryHandle;
+  workspaceId?: string;
+  entry?: ManifestPaperEntry | null;
+  fileBase?: string;
+  doi?: string;
+}): Promise<ManifestPaperEntry | null> {
+  const entry = options.entry || undefined;
+  const fileBase = options.fileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+  const workspaceId = resolveWorkspaceId(undefined, options.workspaceId);
+  const entryHasStatus = Boolean(
+    entry?.onlineCheckStatus && entry.onlineCheckStatus !== 'unchecked'
+  );
+
+  // Mirror authoritative manifest entry into Dexie if present
+  if (entry && entryHasStatus) {
+    void saveOnlineMetadataToDb({
+      workspaceId,
+      fileBase,
+      doi: entry.doi || options.doi,
+      pmcid: entry.pmcid,
+      pmid: entry.pmid,
+      title: entry.title,
+      checkedDoi: entry.checkedDoi,
+      isOpenAccess: entry.isOpenAccess,
+      hasOnlineJson: entry.hasOnlineJson,
+      onlineCheckStatus: entry.onlineCheckStatus!,
+      onlineCheckedAt: entry.onlineCheckedAt || entry.updatedAt || Date.now(),
+      bibliographicMetadata: entry.bibliographicMetadata,
+    });
+    return entry;
+  }
+
+  const dbRec = await getCachedOnlineMetadataFromDb({
+    workspaceId,
+    fileBase,
+    doi: options.doi || entry?.doi,
+    pmcid: entry?.pmcid,
+    pmid: entry?.pmid,
+  });
+  if (!dbRec || dbRec.onlineCheckStatus === 'unchecked') {
+    return entry || null;
+  }
+
+  const hydrated = mergeManifestEntryWithDbRecord(entry, dbRec, fileBase);
+
+  // Best-effort backfill into litsift.json if write permission is already granted
+  if (options.workspaceDirHandle) {
+    const canWrite = await verifyHandlePermission(options.workspaceDirHandle, true, false).catch(() => false);
+    if (canWrite) {
+      await mutateWorkspaceManifest(options.workspaceDirHandle, (latestManifest) => {
+        const target = findManifestPaperEntry(latestManifest, {
+          paperEntry: entry,
+          doi: hydrated.doi,
+          fileBase,
+          title: hydrated.title,
+        });
+        if (!target || (target.onlineCheckStatus && target.onlineCheckStatus !== 'unchecked')) {
+          return { save: false, result: undefined };
+        }
+        target.isOpenAccess = hydrated.isOpenAccess;
+        target.hasOnlineJson = hydrated.hasOnlineJson;
+        target.onlineCheckStatus = hydrated.onlineCheckStatus;
+        target.onlineCheckedAt = hydrated.onlineCheckedAt;
+        target.checkedDoi = hydrated.checkedDoi;
+        if (hydrated.doi && !target.doi) target.doi = hydrated.doi;
+        if (hydrated.pmcid && !target.pmcid) target.pmcid = hydrated.pmcid;
+        if (hydrated.pmid && !target.pmid) target.pmid = hydrated.pmid;
+        if (hydrated.bibliographicMetadata && !target.bibliographicMetadata) {
+          target.bibliographicMetadata = hydrated.bibliographicMetadata;
+        }
+        target.updatedAt = Date.now();
+        return { save: true, result: undefined };
+      }).catch(() => {});
+    }
+  }
+
+  return hydrated;
+}
 
 const DOI_EXTRACT_REGEX = /\b(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)\b/i;
 const PMID_REGEX = /^\d{6,9}$/;
@@ -400,6 +604,10 @@ export async function resolvePaperMetadataWithCache(
     merged = mergeResolvedMetadata(dataMeta ? { doi, ...dataMeta } : null, merged);
   }
 
+  const workspaceId = resolveWorkspaceId(manifest, options.workspaceId);
+  const fileBaseForDb =
+    options.fileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+
   // Determine whether litsift.json already recorded an authoritative check for this identifier
   const normalizedDoiLower = doi ? doi.toLowerCase() : '';
   const entryStatus = entry?.onlineCheckStatus;
@@ -408,6 +616,20 @@ export async function resolvePaperMetadataWithCache(
     Boolean(entryStatus && entryStatus !== 'unchecked' && entryStatus !== 'no_identifier' && sameDoiOrEmpty);
 
   if (alreadyCheckedInManifest && !forceRefresh) {
+    void saveOnlineMetadataToDb({
+      workspaceId,
+      fileBase: fileBaseForDb,
+      doi: entry?.doi || doi,
+      pmcid: entry?.pmcid || pmcid,
+      pmid: entry?.pmid || pmid,
+      title: entry?.title || title,
+      checkedDoi: entry?.checkedDoi || normalizedDoiLower || undefined,
+      isOpenAccess: entry?.isOpenAccess ?? merged?.isOpenAccess,
+      hasOnlineJson: entry?.hasOnlineJson ?? merged?.hasOnlineJson,
+      onlineCheckStatus: entryStatus!,
+      onlineCheckedAt: entry?.onlineCheckedAt || entry?.updatedAt || Date.now(),
+      bibliographicMetadata: entry?.bibliographicMetadata,
+    });
     return {
       metadata: merged,
       status: entryStatus!,
@@ -430,6 +652,83 @@ export async function resolvePaperMetadataWithCache(
       manifestUpdated: false,
       paperEntry: entry,
     };
+  }
+
+  // Check persistent Dexie cache before hitting memory sessionCache or network
+  if (!forceRefresh) {
+    const dbRec = await getCachedOnlineMetadataFromDb({
+      workspaceId,
+      fileBase: fileBaseForDb,
+      doi,
+      pmcid,
+      pmid,
+    });
+    const sameDbDoiOrEmpty =
+      !normalizedDoiLower || !dbRec?.checkedDoi || dbRec.checkedDoi === normalizedDoiLower;
+    if (
+      dbRec &&
+      dbRec.onlineCheckStatus !== 'unchecked' &&
+      dbRec.onlineCheckStatus !== 'no_identifier' &&
+      sameDbDoiOrEmpty
+    ) {
+      const dbOverlay: Partial<ResolvedDoiMetadata> = {
+        doi: dbRec.doi,
+        title: dbRec.title,
+        pmcid: dbRec.pmcid,
+        pmid: dbRec.pmid,
+        isOpenAccess: dbRec.isOpenAccess,
+        hasOnlineJson: dbRec.hasOnlineJson,
+        correspondingAuthor: dbRec.bibliographicMetadata?.correspondingAuthor,
+        authorEmail: dbRec.bibliographicMetadata?.authorEmail,
+        authorInstitution: dbRec.bibliographicMetadata?.authorInstitution,
+        authorOrcid: dbRec.bibliographicMetadata?.authorOrcid,
+        journal: dbRec.bibliographicMetadata?.journal,
+        license: dbRec.bibliographicMetadata?.license,
+      };
+      const combined = mergeResolvedMetadata(merged, dbOverlay);
+      const hydratedEntry = mergeManifestEntryWithDbRecord(entry, dbRec, fileBaseForDb);
+      let backfilledManifest = false;
+
+      if (persistToManifest && workspaceDirHandle) {
+        const canWrite = await verifyHandlePermission(workspaceDirHandle, true, false).catch(() => false);
+        if (canWrite) {
+          backfilledManifest = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
+            const target = findManifestPaperEntry(latestManifest, {
+              paperEntry: entry,
+              doi: hydratedEntry.doi,
+              fileBase: fileBaseForDb,
+              title: hydratedEntry.title,
+            });
+            if (!target || (target.onlineCheckStatus && target.onlineCheckStatus !== 'unchecked')) {
+              return { save: false, result: false };
+            }
+            target.isOpenAccess = dbRec.isOpenAccess;
+            target.hasOnlineJson = dbRec.hasOnlineJson;
+            target.onlineCheckStatus = dbRec.onlineCheckStatus;
+            target.onlineCheckedAt = dbRec.onlineCheckedAt;
+            target.checkedDoi = dbRec.checkedDoi;
+            if (dbRec.doi && !target.doi) target.doi = dbRec.doi;
+            if (dbRec.pmcid && !target.pmcid) target.pmcid = dbRec.pmcid;
+            if (dbRec.pmid && !target.pmid) target.pmid = dbRec.pmid;
+            if (dbRec.bibliographicMetadata && !target.bibliographicMetadata) {
+              target.bibliographicMetadata = dbRec.bibliographicMetadata;
+            }
+            target.updatedAt = Date.now();
+            return { save: true, result: true };
+          }).catch(() => false);
+        }
+      }
+
+      return {
+        metadata: combined,
+        status: dbRec.onlineCheckStatus,
+        isOpenAccess: hydratedEntry.isOpenAccess,
+        hasOnlineJson: hydratedEntry.hasOnlineJson,
+        networkCalled: false,
+        manifestUpdated: backfilledManifest,
+        paperEntry: hydratedEntry,
+      };
+    }
   }
 
   // Check session cache when manifest entry isn't checked yet (or manual DOI without entry)
@@ -460,13 +759,45 @@ export async function resolvePaperMetadataWithCache(
   const querySpec = buildEuropePmcQuery({ doi, pmcid, pmid, title });
   if (!querySpec) {
     agentLogger.warn('Metadata', `Skipped Europe PMC lookup (no DOI, PMCID, PMID, or title) for "${options.fileBase || title || 'paper'}"`);
+    const now = Date.now();
+    await saveOnlineMetadataToDb({
+      workspaceId,
+      fileBase: fileBaseForDb,
+      doi: doi || undefined,
+      pmcid: pmcid || undefined,
+      pmid: pmid || undefined,
+      title,
+      onlineCheckStatus: 'no_identifier',
+      onlineCheckedAt: now,
+    });
     let manifestUpdated = false;
-    if (entry && manifest && persistToManifest && workspaceDirHandle && entry.onlineCheckStatus !== 'no_identifier') {
-      entry.onlineCheckStatus = 'no_identifier';
-      entry.onlineCheckedAt = Date.now();
-      entry.updatedAt = Date.now();
-      await saveWorkspaceManifest(workspaceDirHandle, manifest).catch(() => {});
-      manifestUpdated = true;
+    if (entry && persistToManifest && workspaceDirHandle && entry.onlineCheckStatus !== 'no_identifier') {
+      try {
+        const updatedEntry = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
+          const target = findManifestPaperEntry(latestManifest, {
+            paperEntry: entry,
+            doi,
+            fileBase: fileBaseForDb,
+            title,
+          });
+          if (!target || target.onlineCheckStatus === 'no_identifier') {
+            return { save: false, result: target };
+          }
+          target.onlineCheckStatus = 'no_identifier';
+          target.onlineCheckedAt = now;
+          target.updatedAt = now;
+          return { save: true, result: { ...target } };
+        });
+        if (updatedEntry) {
+          entry = updatedEntry;
+          manifestUpdated = true;
+        }
+      } catch (err) {
+        agentLogger.warn(
+          'Metadata',
+          `Cached "no_identifier" status in browser DB only (litsift.json not writable): ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
     }
     return {
       metadata: merged,
@@ -538,58 +869,127 @@ export async function resolvePaperMetadataWithCache(
       );
     }
 
-    let manifestUpdated = false;
-    if (manifest && persistToManifest && workspaceDirHandle) {
-      let targetEntry = entry;
-      if (!targetEntry && options.fileBase) {
-        const now = Date.now();
-        const newId = `paper-${now}-${Math.random().toString(36).slice(2, 6)}`;
-        if (!manifest.papers) manifest.papers = {};
-        targetEntry = {
-          id: newId,
-          title: combined?.title || title || options.fileBase,
-          pdfPath: `${options.fileBase}.pdf`,
-          mdPath: `markdown/${options.fileBase}.md`,
-          addedAt: now,
-          updatedAt: now,
-        };
-        manifest.papers[newId] = targetEntry;
-        entry = targetEntry;
-      }
+    const now = Date.now();
+    const resolvedBib: CachedBibliographicMetadata | undefined = remoteMeta
+      ? {
+          correspondingAuthor: pickFirstNonEmpty(entry?.bibliographicMetadata?.correspondingAuthor, remoteMeta.correspondingAuthor),
+          authorEmail: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorEmail, remoteMeta.authorEmail),
+          authorInstitution: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorInstitution, remoteMeta.authorInstitution),
+          authorOrcid: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorOrcid, remoteMeta.authorOrcid),
+          journal: pickFirstNonEmpty(entry?.bibliographicMetadata?.journal, remoteMeta.journal),
+          license: pickFirstNonEmpty(entry?.bibliographicMetadata?.license, remoteMeta.license),
+          source: entry?.bibliographicMetadata?.source === 'llm' ? 'merged' : 'europepmc',
+        }
+      : entry?.bibliographicMetadata;
 
-      if (targetEntry) {
-        const prevBib: CachedBibliographicMetadata = targetEntry.bibliographicMetadata || {};
-        targetEntry.isOpenAccess = remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false;
-        targetEntry.hasOnlineJson = remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false;
-        targetEntry.onlineCheckStatus = nextStatus;
-        targetEntry.onlineCheckedAt = Date.now();
-        targetEntry.checkedDoi = (combined?.doi || doi || '').toLowerCase() || undefined;
-        if (combined?.doi && !targetEntry.doi) targetEntry.doi = combined.doi;
-        if (combined?.pmcid && !targetEntry.pmcid) targetEntry.pmcid = combined.pmcid;
-        if (combined?.pmid && !targetEntry.pmid) targetEntry.pmid = combined.pmid;
-        if (combined?.title && (!targetEntry.title || targetEntry.title === getPaperFileBase(targetEntry.pdfPath))) {
-          targetEntry.title = combined.title;
+    await saveOnlineMetadataToDb({
+      workspaceId,
+      fileBase: fileBaseForDb,
+      doi: combined?.doi || doi || entry?.doi,
+      pmcid: combined?.pmcid || entry?.pmcid,
+      pmid: combined?.pmid || entry?.pmid,
+      title: combined?.title || title || entry?.title,
+      checkedDoi: (combined?.doi || doi || '').toLowerCase() || undefined,
+      isOpenAccess: remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false,
+      hasOnlineJson: remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false,
+      onlineCheckStatus: nextStatus,
+      onlineCheckedAt: now,
+      bibliographicMetadata: resolvedBib,
+    });
+
+    let manifestUpdated = false;
+    if (persistToManifest && workspaceDirHandle) {
+      try {
+        const savedEntry = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
+          if (!latestManifest.papers) latestManifest.papers = {};
+          let targetEntry = findManifestPaperEntry(latestManifest, {
+            paperEntry: entry,
+            doi: combined?.doi || doi,
+            fileBase: options.fileBase || fileBaseForDb,
+            title: combined?.title || title,
+          });
+          if (!targetEntry && (options.fileBase || fileBaseForDb)) {
+            const base = options.fileBase || fileBaseForDb;
+            const newId = `paper-${now}-${Math.random().toString(36).slice(2, 6)}`;
+            targetEntry = {
+              id: newId,
+              title: combined?.title || title || base,
+              pdfPath: `${base}.pdf`,
+              mdPath: `markdown/${base}.md`,
+              addedAt: now,
+              updatedAt: now,
+            };
+            latestManifest.papers[newId] = targetEntry;
+          }
+          if (!targetEntry) {
+            return { save: false, result: undefined };
+          }
+          const prevBib: CachedBibliographicMetadata = targetEntry.bibliographicMetadata || {};
+          targetEntry.isOpenAccess = remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false;
+          targetEntry.hasOnlineJson = remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false;
+          targetEntry.onlineCheckStatus = nextStatus;
+          targetEntry.onlineCheckedAt = now;
+          targetEntry.checkedDoi = (combined?.doi || doi || '').toLowerCase() || undefined;
+          if (combined?.doi && !targetEntry.doi) targetEntry.doi = combined.doi;
+          if (combined?.pmcid && !targetEntry.pmcid) targetEntry.pmcid = combined.pmcid;
+          if (combined?.pmid && !targetEntry.pmid) targetEntry.pmid = combined.pmid;
+          if (combined?.title && (!targetEntry.title || targetEntry.title === getPaperFileBase(targetEntry.pdfPath))) {
+            targetEntry.title = combined.title;
+          }
+          if (combined?.authors?.length && !targetEntry.authors?.length) targetEntry.authors = combined.authors;
+          if (combined?.year && !targetEntry.year) targetEntry.year = combined.year;
+          if (remoteMeta) {
+            targetEntry.bibliographicMetadata = {
+              correspondingAuthor: pickFirstNonEmpty(prevBib.correspondingAuthor, remoteMeta.correspondingAuthor),
+              authorEmail: pickFirstNonEmpty(prevBib.authorEmail, remoteMeta.authorEmail),
+              authorInstitution: pickFirstNonEmpty(prevBib.authorInstitution, remoteMeta.authorInstitution),
+              authorOrcid: pickFirstNonEmpty(prevBib.authorOrcid, remoteMeta.authorOrcid),
+              journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
+              license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
+              source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
+            };
+          }
+          targetEntry.updatedAt = now;
+          latestManifest.papers[targetEntry.id] = targetEntry;
+          return { save: true, result: { ...targetEntry } };
+        });
+        if (savedEntry) {
+          entry = savedEntry;
+          manifestUpdated = true;
         }
-        if (combined?.authors?.length && !targetEntry.authors?.length) targetEntry.authors = combined.authors;
-        if (combined?.year && !targetEntry.year) targetEntry.year = combined.year;
-        if (remoteMeta) {
-          targetEntry.bibliographicMetadata = {
-            correspondingAuthor: pickFirstNonEmpty(prevBib.correspondingAuthor, remoteMeta.correspondingAuthor),
-            authorEmail: pickFirstNonEmpty(prevBib.authorEmail, remoteMeta.authorEmail),
-            authorInstitution: pickFirstNonEmpty(prevBib.authorInstitution, remoteMeta.authorInstitution),
-            authorOrcid: pickFirstNonEmpty(prevBib.authorOrcid, remoteMeta.authorOrcid),
-            journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
-            license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
-            source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
-          };
-        }
-        targetEntry.updatedAt = Date.now();
-        if (!manifest.papers) manifest.papers = {};
-        manifest.papers[targetEntry.id] = targetEntry;
-        entry = targetEntry;
-        await saveWorkspaceManifest(workspaceDirHandle, manifest).catch(() => {});
-        manifestUpdated = true;
+      } catch (writeErr) {
+        agentLogger.warn(
+          'Metadata',
+          `Saved Europe PMC status in browser DB; could not write litsift.json: ${writeErr instanceof Error ? writeErr.message : String(writeErr)}`
+        );
       }
+    }
+
+    if (!manifestUpdated) {
+      entry = {
+        id: entry?.id || fileBaseForDb || `paper-${now}`,
+        pdfPath: entry?.pdfPath || `${fileBaseForDb}.pdf`,
+        mdPath: entry?.mdPath,
+        dataPath: entry?.dataPath,
+        llmPath: entry?.llmPath,
+        mineruJsonPath: entry?.mineruJsonPath,
+        isOfflineConverted: entry?.isOfflineConverted,
+        conversionSource: entry?.conversionSource,
+        title: entry?.title || combined?.title || title || fileBaseForDb,
+        doi: entry?.doi || combined?.doi || doi,
+        pmcid: entry?.pmcid || combined?.pmcid,
+        pmid: entry?.pmid || combined?.pmid,
+        authors: entry?.authors || combined?.authors,
+        year: entry?.year || combined?.year,
+        isOpenAccess: remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false,
+        hasOnlineJson: remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false,
+        onlineCheckStatus: nextStatus,
+        onlineCheckedAt: now,
+        checkedDoi: (combined?.doi || doi || '').toLowerCase() || undefined,
+        bibliographicMetadata: resolvedBib,
+        addedAt: entry?.addedAt || now,
+        updatedAt: now,
+      };
     }
 
     return {
@@ -735,51 +1135,51 @@ export async function cacheLlmMetadataInManifest(options: {
   if (!workspaceDirHandle || !paperMeta || Object.keys(paperMeta).length === 0) return false;
 
   try {
-    const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
-    if (!manifest.papers) return false;
+    return await mutateWorkspaceManifest(workspaceDirHandle, (manifest) => {
+      if (!manifest.papers) return { save: false, result: false };
 
-    const entry =
-      (options.paperId ? manifest.papers[options.paperId] : undefined) ||
-      findManifestPaperEntry(manifest, { doi: options.doi, fileBase: options.paperFileBase });
-    if (!entry) return false;
+      const entry =
+        (options.paperId ? manifest.papers[options.paperId] : undefined) ||
+        findManifestPaperEntry(manifest, { doi: options.doi, fileBase: options.paperFileBase });
+      if (!entry) return { save: false, result: false };
 
-    const bib: CachedBibliographicMetadata = { ...(entry.bibliographicMetadata || {}) };
-    let updated = false;
+      const bib: CachedBibliographicMetadata = { ...(entry.bibliographicMetadata || {}) };
+      let updated = false;
 
-    for (const [colName, rawVal] of Object.entries(paperMeta)) {
-      if (isUnreportedMarker(rawVal)) continue;
-      const val = rawVal.trim();
-      const col = columns.find((c) => c.name.trim().toLowerCase() === colName.trim().toLowerCase());
-      const lower = (col?.name || colName).trim().toLowerCase();
-      const lowerId = (col?.id || '').trim().toLowerCase();
+      for (const [colName, rawVal] of Object.entries(paperMeta)) {
+        if (isUnreportedMarker(rawVal)) continue;
+        const val = rawVal.trim();
+        const col = columns.find((c) => c.name.trim().toLowerCase() === colName.trim().toLowerCase());
+        const lower = (col?.name || colName).trim().toLowerCase();
+        const lowerId = (col?.id || '').trim().toLowerCase();
 
-      if ((lower.includes('title') || lowerId === 'title') && (!entry.title || entry.title === getPaperFileBase(entry.pdfPath))) {
-        entry.title = val;
-        updated = true;
-      } else if (lower.includes('orcid') || lowerId.includes('orcid')) {
-        if (!bib.authorOrcid) { bib.authorOrcid = val; updated = true; }
-      } else if (lower.includes('email') || lowerId.includes('email')) {
-        if (!bib.authorEmail) { bib.authorEmail = val; updated = true; }
-      } else if (lower.includes('institution') || lower.includes('affiliation') || lowerId.includes('institution')) {
-        if (!bib.authorInstitution) { bib.authorInstitution = val; updated = true; }
-      } else if (lower.includes('corresponding author') || lower === 'author' || lower === 'authors' || lowerId === 'author') {
-        if (!bib.correspondingAuthor) { bib.correspondingAuthor = val; updated = true; }
-      } else if (lower.includes('journal') || lowerId === 'journal') {
-        if (!bib.journal) { bib.journal = val; updated = true; }
-      } else if (lower.includes('year') || lowerId === 'year') {
-        const y = parseInt(val, 10);
-        if (!Number.isNaN(y) && !entry.year) { entry.year = y; updated = true; }
-      } else if (lower.includes('license') || lowerId === 'license') {
-        if (!bib.license) { bib.license = val; updated = true; }
+        if ((lower.includes('title') || lowerId === 'title') && (!entry.title || entry.title === getPaperFileBase(entry.pdfPath))) {
+          entry.title = val;
+          updated = true;
+        } else if (lower.includes('orcid') || lowerId.includes('orcid')) {
+          if (!bib.authorOrcid) { bib.authorOrcid = val; updated = true; }
+        } else if (lower.includes('email') || lowerId.includes('email')) {
+          if (!bib.authorEmail) { bib.authorEmail = val; updated = true; }
+        } else if (lower.includes('institution') || lower.includes('affiliation') || lowerId.includes('institution')) {
+          if (!bib.authorInstitution) { bib.authorInstitution = val; updated = true; }
+        } else if (lower.includes('corresponding author') || lower === 'author' || lower === 'authors' || lowerId === 'author') {
+          if (!bib.correspondingAuthor) { bib.correspondingAuthor = val; updated = true; }
+        } else if (lower.includes('journal') || lowerId === 'journal') {
+          if (!bib.journal) { bib.journal = val; updated = true; }
+        } else if (lower.includes('year') || lowerId === 'year') {
+          const y = parseInt(val, 10);
+          if (!Number.isNaN(y) && !entry.year) { entry.year = y; updated = true; }
+        } else if (lower.includes('license') || lowerId === 'license') {
+          if (!bib.license) { bib.license = val; updated = true; }
+        }
       }
-    }
 
-    if (!updated) return false;
-    bib.source = bib.source === 'europepmc' || bib.source === 'jats' ? 'merged' : 'llm';
-    entry.bibliographicMetadata = bib;
-    entry.updatedAt = Date.now();
-    await saveWorkspaceManifest(workspaceDirHandle, manifest);
-    return true;
+      if (!updated) return { save: false, result: false };
+      bib.source = bib.source === 'europepmc' || bib.source === 'jats' ? 'merged' : 'llm';
+      entry.bibliographicMetadata = bib;
+      entry.updatedAt = Date.now();
+      return { save: true, result: true };
+    });
   } catch {
     return false;
   }
