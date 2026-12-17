@@ -76,12 +76,14 @@ export async function collectAmbientSnapshot(params: {
     }
   }
 
+  const activeBase = matchedPaper?.pdfPath ? getPaperFileBase(matchedPaper.pdfPath) : activePaperContext?.fileBase;
   const activePaper = activePaperContext?.fileBase
     ? {
         id: matchedPaper?.id,
         fileBase: activePaperContext.fileBase,
         title: matchedPaper?.title || activePaperContext.title || activePaperContext.fileBase,
         doi: matchedPaper?.doi || activePaperContext.doi || undefined,
+        triageStatus: activeBase ? getPaperStatus(workspaceId, activeBase) : undefined,
         formats: {
           hasPdf: Boolean(matchedPaper?.pdfPath),
           hasMarkdown: Boolean(matchedPaper?.mdPath),
@@ -159,7 +161,7 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
       .filter(Boolean)
       .join(', ');
     lines.push(
-      `ActivePaper: "${p.title}" | fileBase: "${p.fileBase}"${p.id ? ` | id: "${p.id}"` : ''}${p.doi ? ` | doi: "${p.doi}"` : ''}${formats ? ` | formats: [${formats}]` : ''}`
+      `ActivePaper: "${p.title}" | fileBase: "${p.fileBase}"${p.id ? ` | id: "${p.id}"` : ''}${p.doi ? ` | doi: "${p.doi}"` : ''}${p.triageStatus ? ` | triage: ${p.triageStatus}` : ''}${formats ? ` | formats: [${formats}]` : ''}`
     );
   } else {
     lines.push('ActivePaper: None focused');

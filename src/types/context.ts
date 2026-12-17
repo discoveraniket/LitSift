@@ -15,6 +15,7 @@ export interface AmbientPaperPointer {
   fileBase: string;
   title: string;
   doi?: string;
+  triageStatus?: 'pending' | 'done' | 'review' | 'deleted';
   formats: {
     hasPdf: boolean;
     hasMarkdown: boolean;

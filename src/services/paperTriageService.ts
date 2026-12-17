@@ -32,18 +32,47 @@ const triageCache = new Map<string, Map<string, PaperTriageStatus>>();
 const undoStack: TriageHistoryAction[] = [];
 const redoStack: TriageHistoryAction[] = [];
 
+/**
+ * Returns true for temporary swap/lock/manifest filenames (e.g. Chromium `*.crswap`)
+ * that must never be indexed or persisted as paper triage records.
+ */
+export function isNonPaperTriageKey(fileBase: string): boolean {
+  const trimmed = fileBase.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return (
+    trimmed.startsWith('.') ||
+    trimmed.startsWith('~$') ||
+    lower === 'litsift.json' ||
+    lower.startsWith('litsift.json.') ||
+    lower.endsWith('.crswap') ||
+    lower.endsWith('.tmp') ||
+    lower.endsWith('.part') ||
+    lower.endsWith('.swp') ||
+    lower.endsWith('.meta.json')
+  );
+}
+
 function getCache(workspaceId: string): Map<string, PaperTriageStatus> {
   let cache = triageCache.get(workspaceId);
   if (!cache) {
     cache = new Map<string, PaperTriageStatus>();
     triageCache.set(workspaceId, cache);
-    // Hydrate from localStorage
+    // Hydrate from localStorage while purging any stale non-paper keys
     try {
       const raw = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}${workspaceId}`);
       if (raw) {
         const parsed = JSON.parse(raw) as Record<string, PaperTriageStatus>;
+        let prunedStale = false;
         for (const [k, v] of Object.entries(parsed)) {
+          if (isNonPaperTriageKey(k)) {
+            prunedStale = true;
+            continue;
+          }
           cache.set(k, v);
+        }
+        if (prunedStale) {
+          persistToLocalStorage(workspaceId, cache);
         }
       }
     } catch {
@@ -74,13 +103,22 @@ export async function initWorkspaceTriage(
 ): Promise<Record<string, PaperTriageStatus>> {
   const cache = getCache(workspaceId);
 
-  // 1. Try reading from litsift.json inside folder
+  // 1. Try reading from litsift.json inside folder and purge stale non-paper entries
   if (dirHandle) {
     try {
       const manifest = await readOrCreateWorkspaceManifest(dirHandle);
       if (manifest.triage) {
+        let manifestPruned = false;
         for (const [fileBase, status] of Object.entries(manifest.triage)) {
+          if (isNonPaperTriageKey(fileBase)) {
+            delete manifest.triage[fileBase];
+            manifestPruned = true;
+            continue;
+          }
           cache.set(fileBase, status);
+        }
+        if (manifestPruned) {
+          await saveWorkspaceManifest(dirHandle, manifest);
         }
       }
     } catch (err) {
@@ -88,13 +126,21 @@ export async function initWorkspaceTriage(
     }
   }
 
-  // 2. Hydrate any Dexie records not already present
+  // 2. Hydrate any Dexie records not already present and purge stale non-paper rows
   try {
     const records = await db.paperTriage.where('workspaceId').equals(workspaceId).toArray();
+    const staleDbIds: number[] = [];
     for (const rec of records) {
+      if (isNonPaperTriageKey(rec.fileBase)) {
+        if (rec.id !== undefined) staleDbIds.push(rec.id);
+        continue;
+      }
       if (!cache.has(rec.fileBase)) {
         cache.set(rec.fileBase, rec.status);
       }
+    }
+    if (staleDbIds.length > 0) {
+      await db.paperTriage.bulkDelete(staleDbIds);
     }
   } catch (err) {
     console.warn('Could not read triage from Dexie:', err);
@@ -112,7 +158,9 @@ export function getAllPaperStatuses(workspaceId: string): Record<string, PaperTr
   const cache = getCache(workspaceId);
   const result: Record<string, PaperTriageStatus> = {};
   for (const [k, v] of cache.entries()) {
-    result[k] = v;
+    if (!isNonPaperTriageKey(k)) {
+      result[k] = v;
+    }
   }
   return result;
 }
@@ -132,6 +180,7 @@ export async function batchSetPaperStatus(
   const changes: TriageChange[] = [];
 
   for (const fileBase of fileBases) {
+    if (isNonPaperTriageKey(fileBase)) continue;
     const previousStatus = cache.get(fileBase) || 'pending';
     if (previousStatus !== newStatus) {
       cache.set(fileBase, newStatus);

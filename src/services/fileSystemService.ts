@@ -161,6 +161,22 @@ export async function verifyHandlePermission(
   return false;
 }
 
+export function isIgnoredWorkspaceFileName(name: string): boolean {
+  const lowerName = name.toLowerCase();
+  return (
+    IGNORED_NAMES.has(lowerName) ||
+    IGNORED_NAMES.has(name) ||
+    name.startsWith('.') ||
+    name.startsWith('~$') ||
+    lowerName.endsWith('.meta.json') ||
+    lowerName === 'litsift.json' ||
+    lowerName.endsWith('.crswap') ||
+    lowerName.endsWith('.tmp') ||
+    lowerName.endsWith('.part') ||
+    lowerName.endsWith('.swp')
+  );
+}
+
 /**
  * Recursively scan the selected directory for research files (.pdf, .csv, .tsv, .md, .txt).
  */
@@ -177,14 +193,7 @@ export async function scanWorkspaceFiles(
   };
 
   for await (const [name, handle] of iterableDir.entries()) {
-    const lowerName = name.toLowerCase();
-    if (
-      IGNORED_NAMES.has(lowerName) ||
-      IGNORED_NAMES.has(name) ||
-      name.startsWith('.') ||
-      lowerName.endsWith('.meta.json') ||
-      lowerName === 'litsift.json'
-    ) {
+    if (isIgnoredWorkspaceFileName(name)) {
       continue;
     }
 
