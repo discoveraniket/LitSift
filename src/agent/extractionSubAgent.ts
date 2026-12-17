@@ -510,7 +510,7 @@ function insertValidatedRows(
   for (let i = 0; i < rows.length; i++) {
     const extracted = rows[i];
     const rowId = `row_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`;
-    const row: GridRow = { id: rowId };
+    let row: GridRow = { id: rowId };
 
     // Initialize all columns with empty string
     for (const col of columns) {
@@ -524,7 +524,7 @@ function insertValidatedRows(
 
     // Fill programmatic metadata (Paper Title, Author, Email, Institution, ORCID, Journal, Year, etc.)
     if (resolvedMetadata) {
-      applyMetadataToRow(row, columns, resolvedMetadata);
+      row = applyMetadataToRow(row, columns, resolvedMetadata).updatedRow;
     }
 
     // Attach paper-level LLM fallback metadata (_paperMeta) for unresolved metadata columns

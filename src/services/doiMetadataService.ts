@@ -1031,11 +1031,10 @@ export async function resolveDoiMetadata(
 /**
  * Maps a ResolvedDoiMetadata field onto a specific GridColumn by normalized name/id/type.
  */
-export function resolveMetadataValueForColumn(
+function resolveRawMetadataValueForColumn(
   col: GridColumn,
-  meta?: ResolvedDoiMetadata | null
+  meta: ResolvedDoiMetadata
 ): string | undefined {
-  if (!meta) return undefined;
   const lowerName = col.name.trim().toLowerCase();
   const lowerId = col.id.trim().toLowerCase();
 
@@ -1073,6 +1072,22 @@ export function resolveMetadataValueForColumn(
     return meta.pmid;
   }
   return undefined;
+}
+
+/**
+ * Maps a ResolvedDoiMetadata field onto a specific GridColumn by normalized name/id/type.
+ * Returns undefined for empty/whitespace-only or "Not reported" placeholder values.
+ */
+export function resolveMetadataValueForColumn(
+  col: GridColumn,
+  meta?: ResolvedDoiMetadata | null
+): string | undefined {
+  if (!meta) return undefined;
+  const raw = resolveRawMetadataValueForColumn(col, meta);
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || isUnreportedMarker(trimmed)) return undefined;
+  return trimmed;
 }
 
 /**
