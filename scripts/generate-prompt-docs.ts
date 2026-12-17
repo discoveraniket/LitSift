@@ -8,7 +8,7 @@ import { promptRegistry, baselinePrompts, listPromptIds, listPromptsByTag } from
 
 function generateMarkdown(): string {
   const lines: string[] = [
-    '# LitSift2 Prompt Registry Documentation',
+    '# litsift Prompt Registry Documentation',
     '',
     '> Auto-generated from `src/prompts/registry.ts`. Do not edit manually.',
     '',

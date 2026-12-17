@@ -1,7 +1,7 @@
-# LitSift2 Actionable UI Roadmap: Interactive Controls & Workflows
+# litsift Actionable UI Roadmap: Interactive Controls & Workflows
 
 > **Document Status**: Living multi-phase implementation roadmap.  
-> **Scope**: Detailed functional specifications, design options, user flows, and phase breakdown for the retained interactive buttons and controls in LitSift2.
+> **Scope**: Detailed functional specifications, design options, user flows, and phase breakdown for the retained interactive buttons and controls in litsift.
 
 ---
 
@@ -65,7 +65,7 @@ Clicking the hamburger icon opens a floating, accessible VS Code-style dropdown 
 └── Help
     ├── Keyboard Shortcuts Reference  (Ctrl+/)
     ├── Open Documentation (docs/)
-    └── About LitSift2
+    └── About litsift
 ```
 
 ### Technical Design

@@ -1,5 +1,5 @@
 /**
- * Clean, Modular Tool Registry for the LitSift2 Agent Engine.
+ * Clean, Modular Tool Registry for the litsift Agent Engine.
  * Provides the foundational contract and registry for declaring,
  * discovering, and executing agent tools.
  */

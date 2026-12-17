@@ -1,5 +1,5 @@
 /**
- * LitSift2 File System Service
+ * litsift File System Service
  * Native W3C File System Access API integration for local-first research workspace folders.
  */
 

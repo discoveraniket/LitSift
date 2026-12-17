@@ -1,5 +1,5 @@
 /**
- * Local Iterative Strategy for LitSift2.
+ * Local Iterative Strategy for litsift.
  * Tailored for local and fast open-weight models (Ollama, LM Studio, local vLLM, Nemotron, OpenRouter)
  * featuring smaller context windows (8k-32k) and unlimited or generous RPM.
  */

@@ -1,5 +1,5 @@
 /**
- * Prompt type definitions for the LitSift2 Prompt Registry.
+ * Prompt type definitions for the litsift Prompt Registry.
  * Provides type-safe prompt templates with metadata.
  */
 

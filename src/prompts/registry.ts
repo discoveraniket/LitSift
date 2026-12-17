@@ -1,5 +1,5 @@
 /**
- * Prompt Registry for LitSift2.
+ * Prompt Registry for litsift.
  * Central registry of all prompt templates with metadata for versioning,
  * documentation generation, and tooling support.
  */

@@ -1,5 +1,5 @@
 /**
- * Core agent domain types for the LitSift2 Agentic Engine.
+ * Core agent domain types for the litsift Agentic Engine.
  * Provides strict typing for the Tool System, ReAct Agent Loop events,
  * the Dual-Pipeline Model Tiering Strategy, and the Schema Contract
  * for structured multi-row extraction.

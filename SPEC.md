@@ -1,7 +1,7 @@
-# LitSift2 Product Specification
+# litsift Product Specification
 
 ## 1. Product Summary
-LitSift2 is a modern, high-performance research literature screening and synthesis workbench. It provides researchers with an interactive tabular literature review environment, integrated continuous PDF inspection, local-first IndexedDB persistence, KaTeX math rendering, and AI-assisted screening capabilities.
+litsift is a modern, high-performance research literature screening and synthesis workbench. It provides researchers with an interactive tabular literature review environment, integrated continuous PDF inspection, local-first IndexedDB persistence, KaTeX math rendering, and AI-assisted screening capabilities.
 
 ---
 

@@ -1,5 +1,5 @@
 /**
- * Typography & Interface Scaling Manager for LitSift2.
+ * Typography & Interface Scaling Manager for litsift.
  * Manages global font family and workbench scaling across the application.
  */
 

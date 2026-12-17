@@ -1,5 +1,5 @@
 /**
- * Agent Hook for LitSift2.
+ * Agent Hook for litsift.
  * Coordinates execution of the multi-turn ReAct agent loop
  * against the workspace and tool registry.
  */

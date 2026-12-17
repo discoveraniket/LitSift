@@ -1,5 +1,5 @@
 /**
- * Multi-Turn ReAct Agent Loop for LitSift2.
+ * Multi-Turn ReAct Agent Loop for litsift.
  * Coordinates iterative tool execution and inference with telemetry logging
  * across multi-provider backends (Google Gemini and OpenAI-compatible endpoints)
  * using the Strategy Pattern.

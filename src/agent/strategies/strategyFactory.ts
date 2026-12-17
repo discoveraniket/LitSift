@@ -1,5 +1,5 @@
 /**
- * Strategy Resolver Factory for LitSift2.
+ * Strategy Resolver Factory for litsift.
  * Resolves the appropriate pipeline strategy based on the active model configuration.
  */
 

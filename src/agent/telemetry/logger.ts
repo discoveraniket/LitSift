@@ -43,7 +43,7 @@ class AgentTelemetryLogger {
     }
 
     // Mirror to browser console for easy inspection during dev
-    const prefix = `[LitSift2::${source}][${level}]`;
+    const prefix = `[litsift::${source}][${level}]`;
     if (level === 'ERROR') {
       console.error(prefix, message, details ?? '');
     } else if (level === 'WARN') {

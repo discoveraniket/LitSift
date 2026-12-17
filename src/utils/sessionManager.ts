@@ -57,9 +57,9 @@ export interface WorkspaceSessionState {
   updatedAt: number;
 }
 
-const SESSION_PREFIX = 'litsift2_session_';
-const READER_FORMAT_KEY = 'litsift2_preferred_reader_format';
-const WORKBENCH_LAYOUT_KEY = 'litsift2_workbench_layout';
+const SESSION_PREFIX = 'litsift_session_';
+const READER_FORMAT_KEY = 'litsift_preferred_reader_format';
+const WORKBENCH_LAYOUT_KEY = 'litsift_workbench_layout';
 
 /**
  * Synchronously load workbench layout from localStorage with safe defaults.

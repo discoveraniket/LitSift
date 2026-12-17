@@ -1,4 +1,4 @@
-# LitSift2 Task Backlog & Roadmap
+# litsift Task Backlog & Roadmap
 
 This file holds high-level upcoming phases. When starting a phase, promote it into root `TASKS.md` with detailed, testable subtasks.
 

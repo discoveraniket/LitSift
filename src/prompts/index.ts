@@ -1,5 +1,5 @@
 /**
- * LitSift2 Prompt Registry - Public API
+ * litsift Prompt Registry - Public API
  * Single import point for all prompt templates and registry utilities.
  */
 

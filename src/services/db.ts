@@ -41,7 +41,7 @@ export interface PaperOnlineMetadataRecord {
 }
 
 /**
- * LitSift2 Dexie.js v4 Database Container
+ * litsift Dexie.js v4 Database Container
  */
 export class LitSiftDatabase extends Dexie {
   workspaces!: EntityTable<WorkspaceRecord, 'id'>;
@@ -49,7 +49,7 @@ export class LitSiftDatabase extends Dexie {
   paperOnlineMetadata!: EntityTable<PaperOnlineMetadataRecord, 'id'>;
 
   constructor() {
-    super('LitSift2Database');
+    super('litsiftDatabase');
     this.version(1).stores({
       workspaces: 'id, name, folderName, createdAt, updatedAt',
     });

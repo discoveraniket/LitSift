@@ -1,5 +1,5 @@
 /**
- * Paper Reading and Section Inspection Tools for LitSift2.
+ * Paper Reading and Section Inspection Tools for litsift.
  * Adheres to Atomic-First, active tab fallback, constructive self-healing errors,
  * token budgeting, and defensive runtime parsing.
  */

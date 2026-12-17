@@ -1,4 +1,4 @@
-# LitSift2 Implementation Checklist
+# litsift Implementation Checklist
 
 ## Current Phase: Persistent PMC Status & Manifest Write Serialization
 

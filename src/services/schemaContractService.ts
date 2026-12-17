@@ -1,5 +1,5 @@
 /**
- * Schema Contract Service for LitSift2.
+ * Schema Contract Service for litsift.
  *
  * Resolves the ExtractionSchemaContract directly from the active Data Grid:
  * honors user-configured `rowKeyColumnIds` + `rowGranularity` on `ActiveGridState`,

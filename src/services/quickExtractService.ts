@@ -37,8 +37,8 @@ import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
 import { exportGridToDelimitedText } from '../utils/csvGridParser';
 import type { ProvenanceAnchor } from './provenanceService';
 
-const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
-const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
+const SESSIONS_STORAGE_KEY = 'litsift_chat_sessions_v1';
+const ACTIVE_SESSION_STORAGE_KEY = 'litsift_active_session_id_v1';
 
 export const CHAT_SESSIONS_UPDATED_EVENT = 'litsift-chat-sessions-updated';
 export const CHAT_RUN_PROMPT_EVENT = 'litsift-chat-run-prompt';

@@ -1,8 +1,8 @@
-# LitSift2 (`project_litsift`)
+# litsift (`project_litsift`)
 
 > **The Agent-Driven Literature Screening & Synthesis Workspace for Researchers**
 
-*LitSift2* is a modern, high-performance literature review and synthesis workbench designed to support systematic literature screening, evidence extraction, and intellectual inquiry. Built with React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, AG Grid, PDF.js, KaTeX, and Dexie.js v4.
+*litsift* is a modern, high-performance literature review and synthesis workbench designed to support systematic literature screening, evidence extraction, and intellectual inquiry. Built with React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, AG Grid, PDF.js, KaTeX, and Dexie.js v4.
 
 ---
 
@@ -15,11 +15,11 @@
 ## 💡 Core Philosophical Tenets
 
 1. **Domain-Agnostic Epistemology**  
-   LitSift2 models universal primitives of literature inquiry (*Papers, Prior Art, Hypotheses, Methodologies, Evidence/Data, Inferences*) rather than building discipline-specific silos.
+   litsift models universal primitives of literature inquiry (*Papers, Prior Art, Hypotheses, Methodologies, Evidence/Data, Inferences*) rather than building discipline-specific silos.
 2. **Asymmetric Agency ("AI Proposes, Human Disposes")**  
    The human researcher remains the sovereign supervisor. The agent cannot unilaterally mutate project state; transformations, parameter tweaks, and hypothesis pivots are staged as explicit diffs with rationales for human review.
 3. **Research Partner over Ghostwriter**  
-   Rather than acting as an auto-complete generative text generator, LitSift2 functions as a critical synthesis collaborator—probing unstated assumptions, testing falsifiability, and detecting logical gaps.
+   Rather than acting as an auto-complete generative text generator, litsift functions as a critical synthesis collaborator—probing unstated assumptions, testing falsifiability, and detecting logical gaps.
 4. **Intellectual Leverage over Secretarial Bloat**  
    Rejects generic to-do lists, calendar countdowns, and administrative overhead to focus purely on intellectual synthesis and rigor.
 
@@ -121,4 +121,4 @@ project_r/
   - Left pane: Interactive Socratic interrogation stream.
   - Right pane: Real-time dynamic Project Dossier with proposal staging.
 - [ ] Implement local state persistence (IndexedDB / File System Access API).
-- [ ] Connect agent runtime endpoints for LitSift2 literature screening and synthesis.
+- [ ] Connect agent runtime endpoints for litsift literature screening and synthesis.

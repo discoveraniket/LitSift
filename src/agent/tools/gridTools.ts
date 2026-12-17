@@ -1,5 +1,5 @@
 /**
- * Data Grid & Tabular Extraction Tools for LitSift2.
+ * Data Grid & Tabular Extraction Tools for litsift.
  * Adheres to Atomic-First, reactive state persistence via gridStateService,
  * paper provenance linking, constructive self-healing errors, and row pruning.
  */

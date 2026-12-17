@@ -1,5 +1,5 @@
 /**
- * OpenAI-Compatible Provider Client for LitSift2.
+ * OpenAI-Compatible Provider Client for litsift.
  * Supports standard /v1/chat/completions API with streaming and tool-calling
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
@@ -298,7 +298,7 @@ export async function sendOpenAiCompatibleWithTools(
   }
   if (dialect === 'openrouter') {
     headers['HTTP-Referer'] = 'https://litsift.local';
-    headers['X-Title'] = 'LitSift2';
+    headers['X-Title'] = 'litsift';
   }
 
   const startTime = performance.now();

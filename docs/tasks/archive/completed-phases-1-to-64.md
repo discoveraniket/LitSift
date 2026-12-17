@@ -1,4 +1,4 @@
-# LitSift2 Implementation Checklist
+# litsift Implementation Checklist
 
 ## Phase 1: Project Rebranding & Scaffolding Cleanup
 - [x] Task 1.1: Rebrand package metadata and HTML shell (`package.json`, `index.html`, favicon).
@@ -46,7 +46,7 @@
 
 ## Phase 9: Git Repository Initialization & Initial Commit
 - [x] Task 9.1: Initialize fresh git repository on `main` branch with clean `.gitignore`.
-- [x] Task 9.2: Stage all project files and create the 1st initial commit for LitSift2.
+- [x] Task 9.2: Stage all project files and create the 1st initial commit for litsift.
 - [x] Task 9.3: Verify git log and repository status.
 
 ## Phase 10: Minimal Welcome Page & Local Folder-Driven Workspace Flow
@@ -255,7 +255,7 @@
 - [x] Task 39.7: Lock row index `#` and `+` column widths strictly to compact fixed sizes (36px) via `<colgroup>` and trailing space-absorber filler column to prevent auto-expanding.
 
 ## Phase 40: Legacy Idea Crystallizer Purge & Clean Agent Architecture
-- [x] Task 40.1: Remove legacy Crystallizer tool definitions and handlers from `src/agent/tools/registry.ts`, establishing a clean, modular tool registry structure for LitSift2.
+- [x] Task 40.1: Remove legacy Crystallizer tool definitions and handlers from `src/agent/tools/registry.ts`, establishing a clean, modular tool registry structure for litsift.
 - [x] Task 40.2: Cleanse `src/types/agent.ts` and `src/types/chat.ts` to remove `ConceptCanvas`, `CrystallizedDocument`, `DiagnosticQuestion`, and legacy crystallization events, keeping clean agent execution and tool calling types.
 - [x] Task 40.3: Update `src/services/geminiService.ts` to remove `SOCRATIC_SYSTEM_PROMPT`, personas, and `activeCanvas`, establishing a neutral, clean-state baseline prompt and tool-calling execution.
 - [x] Task 40.4: Refactor `src/agent/loop/agentLoop.ts` and `src/hooks/useAgent.ts` into a clean, decoupled agent loop and hook.

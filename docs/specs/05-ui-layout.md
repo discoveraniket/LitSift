@@ -1,7 +1,7 @@
 # Domain Spec: UI Shell, Theme & Typography
 
 ## 1. Overview
-The LitSift2 workbench provides a VS Code-inspired dark UI optimized for density, visual cohesion, and long-session reading comfort.
+The litsift workbench provides a VS Code-inspired dark UI optimized for density, visual cohesion, and long-session reading comfort.
 
 ## 2. Shell Geometry & Panels
 - **Full-Width Bottom Panel**: Spans edge-to-edge across the screen underneath the top three panels (Left Sidebar, Editor Area, Right Sidebar) and above the Status Bar.

@@ -13,7 +13,7 @@ export const LitSiftLogo: React.FC<LitSiftLogoProps> = ({
 }) => {
   return (
     <div className={`inline-flex items-center space-x-2 select-none ${className}`}>
-      {/* LitSift2 Vector Icon: Sieve & Paper/Insight Node */}
+      {/* litsift Vector Icon: Sieve & Paper/Insight Node */}
       <svg
         width={size}
         height={size}
@@ -49,7 +49,7 @@ export const LitSiftLogo: React.FC<LitSiftLogoProps> = ({
 
       {/* Brand Wordmark */}
       {showText && (
-        <span className="font-bold text-white text-sm tracking-wide">LitSift2</span>
+        <span className="font-bold text-white text-sm tracking-wide">litsift</span>
       )}
     </div>
   );

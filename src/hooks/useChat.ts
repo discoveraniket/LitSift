@@ -14,8 +14,8 @@ import {
 } from '../services/modelConfigService';
 import { CHAT_SESSIONS_UPDATED_EVENT } from '../services/quickExtractService';
 
-const SESSIONS_STORAGE_KEY = 'litsift2_chat_sessions_v1';
-const ACTIVE_SESSION_STORAGE_KEY = 'litsift2_active_session_id_v1';
+const SESSIONS_STORAGE_KEY = 'litsift_chat_sessions_v1';
+const ACTIVE_SESSION_STORAGE_KEY = 'litsift_active_session_id_v1';
 
 function createInitialSession(): ChatSession {
   return {

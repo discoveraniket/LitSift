@@ -1,5 +1,5 @@
 /**
- * Frontier Dense Strategy for LitSift2.
+ * Frontier Dense Strategy for litsift.
  * Tailored for cloud frontier models (Google Gemini Pro/Flash, Claude, OpenRouter Frontier)
  * featuring large context windows (1M+ tokens) and strict API rate limits (RPM/RPD quotas).
  */

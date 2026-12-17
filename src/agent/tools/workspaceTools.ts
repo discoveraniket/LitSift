@@ -1,5 +1,5 @@
 /**
- * Workspace Perception and Management Tools for LitSift2.
+ * Workspace Perception and Management Tools for litsift.
  * Adheres to Atomic-First, flat schemas, constructive self-healing errors,
  * context economy, and defensive runtime input parsing.
  */

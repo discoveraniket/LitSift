@@ -70,7 +70,7 @@ function resolveWorkspaceId(manifest?: WorkspaceManifest, explicitId?: string): 
   if (explicitId) return explicitId;
   if (manifest?.id) return manifest.id;
   try {
-    return localStorage.getItem('litsift2_active_workspace_id') || 'default';
+    return localStorage.getItem('litsift_active_workspace_id') || 'default';
   } catch {
     return 'default';
   }

@@ -1,6 +1,6 @@
 # Future Feature Concepts & Discussion Points
 
-This document captures upcoming feature concepts for LitSift2. These points are refined at a high level and ready for detailed, one-by-one discussion and prioritization.
+This document captures upcoming feature concepts for litsift. These points are refined at a high level and ready for detailed, one-by-one discussion and prioritization.
 
 ---
 

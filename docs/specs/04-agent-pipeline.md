@@ -1,7 +1,7 @@
 # Domain Spec: Agent Pipeline & Tool Ecosystem
 
 ## 1. Overview
-LitSift2 incorporates an autonomous AI research partner capable of reading paper corpora, inspecting schemas, extracting structured data, and modifying the active data grid.
+litsift incorporates an autonomous AI research partner capable of reading paper corpora, inspecting schemas, extracting structured data, and modifying the active data grid.
 
 ## 2. Multi-Provider Architecture
 - **Provider Support**: Google Gemini (native Google AI API with in-app API key and env fallback) and OpenAI-compatible endpoints (Ollama, LM Studio, vLLM, OpenRouter, and NVIDIA NIM `https://integrate.api.nvidia.com`).

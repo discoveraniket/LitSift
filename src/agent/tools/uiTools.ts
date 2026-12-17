@@ -1,5 +1,5 @@
 /**
- * UI & Workbench Navigation Tools for LitSift2.
+ * UI & Workbench Navigation Tools for litsift.
  * Allows the agent to explicitly focus or reveal specific panels, sidebars,
  * and workspaces (e.g. bottom data grid, telemetry console, full spreadsheet)
  * in response to user requests.

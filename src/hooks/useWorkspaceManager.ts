@@ -35,7 +35,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   useEffect(() => {
     const restoreLastWorkspace = async () => {
       try {
-        const lastId = localStorage.getItem('litsift2_active_workspace_id');
+        const lastId = localStorage.getItem('litsift_active_workspace_id');
         if (!lastId) return;
 
         const record = await db.workspaces.get(lastId);
@@ -111,7 +111,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
           handle: dirHandle,
         });
 
-        localStorage.setItem('litsift2_active_workspace_id', manifest.id);
+        localStorage.setItem('litsift_active_workspace_id', manifest.id);
 
         setWorkspaceFolder(newFolder);
         await syncWorkspacePdfRegistry(dirHandle, files);
@@ -220,7 +220,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
 
   const handleCloseFolder = () => {
     setWorkspaceFolder(null);
-    localStorage.removeItem('litsift2_active_workspace_id');
+    localStorage.removeItem('litsift_active_workspace_id');
     if (onWorkspaceClosed) {
       onWorkspaceClosed();
     }

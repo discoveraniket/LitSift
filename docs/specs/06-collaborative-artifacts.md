@@ -1,7 +1,7 @@
 # Domain Spec: Collaborative Artifacts & In-App File Management
 
 ## 1. Overview
-Researchers and AI agents co-author project documents (synthesis reports, screening criteria, experiment protocols, literature summaries) directly within the LitSift2 workbench. Users can create, organize, and edit files and folders locally without switching to an OS explorer or external editor.
+Researchers and AI agents co-author project documents (synthesis reports, screening criteria, experiment protocols, literature summaries) directly within the litsift workbench. Users can create, organize, and edit files and folders locally without switching to an OS explorer or external editor.
 
 ## 2. Core Architecture
 - `src/services/fileSystemService.ts`: File System Access API operations for creating files, creating folders, writing content, deleting items, and renaming entries.

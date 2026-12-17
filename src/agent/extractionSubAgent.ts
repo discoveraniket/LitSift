@@ -1,5 +1,5 @@
 /**
- * Extraction Sub-Agent for LitSift2.
+ * Extraction Sub-Agent for litsift.
  *
  * Performs a focused single-pass extraction to produce multi-row structured data
  * from a research paper using the active Schema Contract. Handles:

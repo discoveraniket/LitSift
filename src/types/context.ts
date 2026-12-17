@@ -1,5 +1,5 @@
 /**
- * Canonical Context Engine Domain Types for LitSift2.
+ * Canonical Context Engine Domain Types for litsift.
  * Separates Layer 2 (Ambient Pointers), Layer 3 (Staged Attachments),
  * and Layer 4 (Turn Deduplication & Assembled Payload).
  */

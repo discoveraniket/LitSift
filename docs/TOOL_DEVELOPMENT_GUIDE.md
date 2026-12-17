@@ -1,8 +1,8 @@
-# LitSift2 Agent Tool Development Guide
+# litsift Agent Tool Development Guide
 
 ## 1. Guiding Philosophy: Atomic-First & Local-Friendly
 
-LitSift2 operates on a **Dual-Pipeline Architecture** supporting both Cloud Frontier models (Gemini Pro/Flash, Claude) and Local/Fast models (Ollama, LM Studio, Llama 3, Qwen 2.5).
+litsift operates on a **Dual-Pipeline Architecture** supporting both Cloud Frontier models (Gemini Pro/Flash, Claude) and Local/Fast models (Ollama, LM Studio, Llama 3, Qwen 2.5).
 
 To minimize cognitive overhead and avoid premature abstraction, all tools are built following the **Atomic-First Pattern**:
 1. **Develop for Local First**: If a tool is designed to be simple, predictable, and robust enough for an 8B local open-weight model, it will run reliably on frontier models as well.
@@ -86,7 +86,7 @@ Tools are organized into 5 orthogonal domains matching the researcher's workflow
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                        LitSift2 Agent Engine                           │
+│                        litsift Agent Engine                           │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │
     ┌────────────────┬──────────────┴─────┬───────────────┬──────────────┐

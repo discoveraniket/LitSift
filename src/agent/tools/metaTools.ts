@@ -1,5 +1,5 @@
 /**
- * Meta-Tools and Tool Suite Definitions for LitSift2.
+ * Meta-Tools and Tool Suite Definitions for litsift.
  * Enables on-demand tool discovery for local and open-weight models,
  * reducing prompt context from ~6.6k to ~420 tokens.
  */
