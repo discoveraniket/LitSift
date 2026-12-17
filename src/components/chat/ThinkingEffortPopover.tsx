@@ -102,27 +102,14 @@ function getOptionsForCapability(capability?: ReasoningCapability): EffortOption
     ];
   }
   if (mode === 'effort') {
-    const allowed = capability?.allowedOptions ?? ['low', 'medium', 'high'];
-    const opts: EffortOption[] = [];
-    if (allowed.includes('off') || allowed.includes('none')) {
-      opts.push({
-        id: 'off',
-        label: 'Off',
-        description: 'Disable internal thinking',
-        budget: allowed.includes('off') ? 'off' : 'none',
-        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
-      });
-    }
-    if (allowed.includes('low')) {
-      opts.push({ id: 'low', label: 'Low', description: 'Light reasoning effort', budget: 'low', icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> });
-    }
-    if (allowed.includes('medium')) {
-      opts.push({ id: 'med', label: 'Medium', description: 'Balanced reasoning effort', budget: 'medium', icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" /> });
-    }
-    if (allowed.includes('high')) {
-      opts.push({ id: 'high', label: 'High', description: 'Deep reasoning effort', budget: 'high', icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> });
-    }
-    return opts.length > 0 ? opts : EFFORT_OPTIONS;
+    return [
+      { id: 'none', label: 'None', description: 'Disable reasoning (none)', budget: 'none', icon: <Ban className="w-3.5 h-3.5 text-[#888888]" /> },
+      { id: 'minimal', label: 'Minimal', description: 'Minimal reasoning effort', budget: 'minimal', icon: <Zap className="w-3.5 h-3.5 text-[#888888]" /> },
+      { id: 'low', label: 'Low', description: 'Light reasoning effort', budget: 'low', icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> },
+      { id: 'medium', label: 'Medium', description: 'Balanced reasoning effort', budget: 'medium', icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" /> },
+      { id: 'high', label: 'High', description: 'Deep reasoning effort', budget: 'high', icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> },
+      { id: 'xhigh', label: 'XHigh', description: 'Maximum reasoning effort', budget: 'xhigh', icon: <Flame className="w-3.5 h-3.5 text-rose-500" /> },
+    ];
   }
   return EFFORT_OPTIONS;
 }

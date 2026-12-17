@@ -168,7 +168,16 @@ export function setStoredMetaToolingEnabled(enabled: boolean): void {
 export function getStoredThinkingEffort(): ThinkingEffort {
   try {
     const val = localStorage.getItem(THINKING_EFFORT_STORAGE_KEY) as ThinkingEffort;
-    if (val === 'off' || val === 'low' || val === 'med' || val === 'high') {
+    if (
+      val === 'off' ||
+      val === 'low' ||
+      val === 'med' ||
+      val === 'high' ||
+      val === 'none' ||
+      val === 'minimal' ||
+      val === 'medium' ||
+      val === 'xhigh'
+    ) {
       return val;
     }
     return 'med';

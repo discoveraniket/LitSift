@@ -77,6 +77,10 @@ export function getDefaultReasoningCapability(dialect: ProviderDialect): Reasoni
     case 'nvidia':
       return { mode: 'budget', allowedOptions: ['off', 'low', 'med', 'high'] };
     case 'lmstudio':
+      return {
+        mode: 'effort',
+        allowedOptions: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'],
+      };
     case 'ollama':
     case 'openrouter':
     case 'custom':
@@ -210,7 +214,7 @@ export function applyThinkingEffortToOpenAiPayload(
   payload: Record<string, unknown>,
   dialect: ProviderDialect,
   effort: ThinkingEffort,
-  reasoningCapability?: ReasoningCapability
+  _reasoningCapability?: ReasoningCapability
 ): void {
   const caps = PROVIDER_CAPABILITIES[dialect];
 
@@ -225,38 +229,16 @@ export function applyThinkingEffortToOpenAiPayload(
     return;
   }
 
-  if (dialect !== 'lmstudio' || !reasoningCapability || reasoningCapability.mode === 'none') {
-    return;
-  }
-
-  const allowed = reasoningCapability.allowedOptions ?? [];
-  if (allowed.length === 0) return;
-
-  if (reasoningCapability.mode === 'toggle') {
-    if (effort === 'off') {
-      if (allowed.includes('off')) {
-        payload.reasoning_effort = 'off';
-      }
-    } else if (allowed.includes('on')) {
-      payload.reasoning_effort = 'on';
+  if (dialect === 'lmstudio') {
+    const lmAllowed = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
+    if (lmAllowed.includes(effort)) {
+      payload.reasoning_effort = effort;
+    } else if (effort === 'off') {
+      payload.reasoning_effort = 'none';
+    } else if (effort === 'med') {
+      payload.reasoning_effort = 'medium';
     }
     return;
-  }
-
-  if (reasoningCapability.mode === 'effort') {
-    if (effort === 'off') {
-      if (allowed.includes('off')) {
-        payload.reasoning_effort = 'off';
-      } else if (allowed.includes('none')) {
-        payload.reasoning_effort = 'none';
-      }
-      return;
-    }
-    const effortMap: Record<string, string> = { low: 'low', med: 'medium', high: 'high' };
-    const mapped = effortMap[effort];
-    if (mapped && allowed.includes(mapped)) {
-      payload.reasoning_effort = mapped;
-    }
   }
 }
 

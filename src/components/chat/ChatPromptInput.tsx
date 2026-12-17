@@ -8,10 +8,7 @@ import { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
 import type { ContextAttachmentMode, ManualContextItem, StagedContextItem } from '../../types/context';
 import { getActiveModelTarget } from '../../services/modelConfigService';
-import {
-  getDefaultReasoningCapability,
-  resolveLmStudioReasoningCapability,
-} from '../../services/providerCapabilities';
+import { getDefaultReasoningCapability } from '../../services/providerCapabilities';
 
 interface ChatPromptInputProps {
   value: string;
@@ -65,26 +62,12 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
     try {
       const target = getActiveModelTarget();
-      if (target.dialect === 'lmstudio' && target.endpointUrl) {
-        if (target.reasoningCapability) {
-          setReasoningCapability(target.reasoningCapability);
-        } else {
-          resolveLmStudioReasoningCapability(target.endpointUrl, target.modelId).then((cap) => {
-            if (!cancelled) setReasoningCapability(cap);
-          });
-        }
-      } else {
-        setReasoningCapability(target.reasoningCapability ?? getDefaultReasoningCapability(target.dialect));
-      }
+      setReasoningCapability(target.dialect === 'lmstudio' ? getDefaultReasoningCapability('lmstudio') : (target.reasoningCapability ?? getDefaultReasoningCapability(target.dialect)));
     } catch {
       setReasoningCapability({ mode: 'none' });
     }
-    return () => {
-      cancelled = true;
-    };
   }, [selectedModelId]);
 
   const getEffortLabel = (effort: ThinkingEffort): string => {
@@ -110,14 +93,20 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
     if (reasoningCapability.mode === 'effort') {
       switch (effort) {
         case 'off':
-          return 'Off';
+        case 'none':
+          return 'none';
+        case 'minimal':
+          return 'minimal';
         case 'low':
-          return 'Low';
+          return 'low';
         case 'high':
-          return 'High';
+          return 'high';
+        case 'xhigh':
+          return 'xhigh';
         case 'med':
+        case 'medium':
         default:
-          return 'Med';
+          return 'medium';
       }
     }
     switch (effort) {

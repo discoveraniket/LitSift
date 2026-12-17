@@ -141,9 +141,13 @@ export async function sendChatMessageToGemini(
   const effort = options.thinkingEffort || getStoredThinkingEffort();
   const thinkingLevelMap: Record<ThinkingEffort, string> = {
     off: 'MINIMAL',
+    none: 'MINIMAL',
+    minimal: 'MINIMAL',
     low: 'LOW',
     med: 'MEDIUM',
+    medium: 'MEDIUM',
     high: 'HIGH',
+    xhigh: 'HIGH',
   };
   const generationConfig: Record<string, unknown> = {
     temperature: 0.7,
@@ -377,9 +381,13 @@ export async function sendGeminiWithTools(
   // Configure thinkingLevel for Gemini 3+ models
   const thinkingLevelMap: Record<ThinkingEffort, string> = {
     off: 'MINIMAL',
+    none: 'MINIMAL',
+    minimal: 'MINIMAL',
     low: 'LOW',
     med: 'MEDIUM',
+    medium: 'MEDIUM',
     high: 'HIGH',
+    xhigh: 'HIGH',
   };
   generationConfig.thinkingConfig = { thinkingLevel: thinkingLevelMap[effort] || 'MEDIUM' };
 
