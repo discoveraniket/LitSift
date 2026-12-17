@@ -62,7 +62,8 @@ Schema:
 - Paper-level metadata columns (extract once in "_paperMeta"): ${metaColsStr}
 - Observation row columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
-${doiInstruction}- For "_paperMeta": extract exact bibliographic/author values from the front matter, affiliation notes, correspondence footnotes, or header/footer (e.g. corresponding author name marked with *, email, affiliation/institution, ORCID). Set any unavailable field to "Not reported". Include supporting verbatim quotes in "_paperMetaEvidence" for populated fields.
+${doiInstruction}- For "_paperMeta": include ONLY these exact keys [${metaColsStr}] using exact values from the front matter, affiliation notes, correspondence footnotes, or header/footer. Do not add extra keys. Set any unavailable field to "Not reported".
+- For "_paperMetaEvidence": include verbatim supporting quotes ONLY for populated "_paperMeta" fields; omit keys whose value is "Not reported" (use {} if none are populated).
 - Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
 - Values not found, not tested, or not specified in the document must be explicitly set to "Not reported" (or a brief concise reason such as "Not tested" or "Not specified"). Never leave cells as empty strings "". Never omit a column key.
 - _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not reported", "Not tested", or "Not specified" do not need evidence quotes. Do not paraphrase or invent quotes.
@@ -70,7 +71,7 @@ ${doiInstruction}- For "_paperMeta": extract exact bibliographic/author values f
 Output format — a single JSON object:
 {
   "_paperMeta": { "<metadata column name>": "<extracted value or Not reported>" },
-  "_paperMetaEvidence": { "<metadata column name>": "<verbatim quote supporting that field>" },
+  "_paperMetaEvidence": { "<populated metadata column name>": "<verbatim quote supporting that field>" },
   "rows": [
     {
       ${!paperDoi ? '"_doi": "<canonical DOI or Not reported>",\n      ' : ''}"data": { "<column name>": "<extracted value or Not reported>" },

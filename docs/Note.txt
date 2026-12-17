@@ -1,4 +1,14 @@
-Workspace Context Awareness (giving the agent awareness of the active folder, library files, and open paper tab)?
-Literature Search & Ingestion Tool (agent searches Europe PMC / Open Access and downloads papers into the workspace)?
-Paper Reading / Section Inspection Tool (agent reads active paper content or .litsift/llm/{id}.llm.txt)?
-Data Grid Extraction Tool (agent extracts observations and populates columns/rows in the Data Grid)?
+### Phase B Checklist (UI/UX & Extraction Controls)
+
+1. **Chat Prompt Bar Context Controls (`ChatPromptInput` + `useContextStaging`):**
+   - Render live staged context chips (Active Paper, Active Grid) showing `· ref` vs `· Xk` / `· cached`, with click-to-toggle (`full` ↔ `reference`) and `×` exclude.
+   - Wire up the **`+` ("Add Context")** button to manually pin/attach other papers, workspace files, or grid slices.
+   - Show a live estimated context token indicator before sending.
+2. **Model Preset Context Tier Selector (`UnifiedModelSettings`):**
+   - Allow choosing **Context Strategy (`Frontier / Dense` vs. `Local / Iterative`)** per preset in Settings (so large cloud models like Nemotron 550B on NIM aren't locked into `local`).
+3. **User-Configurable `rowKey` / Required Columns Control:**
+   - Surface the inferred `rowKey` columns in the Data Grid / Extraction UI so the user can see which columns are strict extraction gates and toggle any column between **Required** and **Optional** (persisted in `schemaContractService`).
+4. **Extraction Prompt & Classifier Cleanup:**
+   - Fix `Phage type` (`type`, `lifestyle`, `lifecycle`, `class`) in `schemaContractService` default inference.
+   - Clarify the strict `rowKey` skip rule in `structuredExtraction.ts` so the model skips incomplete rows on Attempt 1 instead of wasting a retry.
+   - Fix the `_paperMeta` / `_paperMetaEvidence` prompt contradiction (Problem 2 below).
