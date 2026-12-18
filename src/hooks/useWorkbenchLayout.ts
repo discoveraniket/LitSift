@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { ActivityBarItem } from '../types/layout';
-import { 
-  loadWorkbenchLayout, 
-  saveWorkbenchLayout, 
-  type WorkbenchLayoutState 
+import type { ActivityBarItem } from '../types/layout';
+import {
+  loadWorkbenchLayout,
+  saveWorkbenchLayout,
+  type WorkbenchLayoutState
 } from '../utils/sessionManager';
 
 export interface UseWorkbenchLayoutOptions {

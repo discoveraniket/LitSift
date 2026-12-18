@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Folder, 
-  Target, 
-  Cpu, 
-  Sparkles, 
-  CheckCircle2, 
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
+import {
+  Folder,
+  Target,
+  Cpu,
+  Sparkles,
+  CheckCircle2,
   CircleDot,
   Check,
   Loader2,
@@ -182,7 +183,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       {/* Left: LitSift Workspace & Target Telemetry */}
       <div className="flex items-center space-x-3 h-full">
         {/* Workspace Folder Name */}
-        <div 
+        <div
           className="flex items-center space-x-1.5 text-[#cccccc] hover:text-white transition-colors cursor-pointer"
           title={folderName ? `Workspace Folder: ${folderName}` : 'No Workspace Folder Open'}
           onClick={() => {
@@ -199,7 +200,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
         {/* Active Extraction Target */}
         {extractionTarget && (
-          <div 
+          <div
             className="flex items-center space-x-1 text-[#4ec9b0] hover:text-[#5eead4] transition-colors cursor-pointer"
             title={`Active Extraction Target: ${extractionTarget}`}
             onClick={() => {
@@ -261,7 +262,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       {/* Right: Companion Helper & Active AI Model */}
       <div className="flex items-center space-x-3 h-full">
         {/* Local PDF Companion Helper Status */}
-        <div 
+        <div
           onClick={() => {
             if (!isHelperOnline) {
               launchHelper();
@@ -289,7 +290,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </div>
 
         {/* Active AI Model */}
-        <div 
+        <div
           onClick={() => {
             window.dispatchEvent(new CustomEvent('litsift_open_settings'));
           }}

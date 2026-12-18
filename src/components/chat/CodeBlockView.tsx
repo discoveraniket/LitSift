@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { AtSign, Copy, Check } from 'lucide-react';
 
 interface CodeBlockViewProps {

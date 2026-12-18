@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { 
-  X, 
-  Split, 
-  MoreHorizontal, 
+import type React from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  X,
+  Split,
+  MoreHorizontal,
   FileCode,
   File,
   FileText,
@@ -32,24 +33,24 @@ import {
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
 import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
-import { EditorTab } from '../../types/layout';
+import type { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
 import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
 import { SettingsPage } from '../settings/SettingsPage';
 import { DataGridWorkspace } from '../grid/DataGridWorkspace';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 import { PaperReaderContainer } from '../reader/PaperReaderContainer';
-import { WorkspaceDocumentEditor, DocumentViewMode } from '../editor/WorkspaceDocumentEditor';
-import { 
-  ReaderViewFormat, 
-  AvailableFormats, 
-  PaperMetadata,
+import { WorkspaceDocumentEditor, type DocumentViewMode } from '../editor/WorkspaceDocumentEditor';
+import {
+  type ReaderViewFormat,
+  type AvailableFormats,
+  type PaperMetadata,
   getPaperFileBase,
   normalizePaperKey,
 } from '../../utils/paperReaderUtils';
-import { 
-  loadPreferredReaderFormat, 
-  savePreferredReaderFormat 
+import {
+  loadPreferredReaderFormat,
+  savePreferredReaderFormat
 } from '../../utils/sessionManager';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import {
@@ -69,12 +70,12 @@ import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngest
 import { setStatusBarMessage } from './StatusBar';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
-import { loadActiveGridState, saveActiveGridState, subscribeToGridState, GridColumn } from '../../services/gridStateService';
+import { loadActiveGridState, saveActiveGridState, subscribeToGridState, type GridColumn } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { agentLogger } from '../../agent/telemetry/logger';
 
-import { type ActivePaperContext } from './BottomPanelDataGrid';
+import type { ActivePaperContext } from './BottomPanelDataGrid';
 
 interface EditorAreaProps {
   openTabs: EditorTab[];
@@ -638,7 +639,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
                 {/* Bottom-right concave fillet curve */}
                 {isActive && (
-                  <svg 
+                  <svg
                     style={{
                       position: 'absolute',
                       right: -8,
@@ -657,7 +658,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
                 {/* Bottom-left concave fillet curve */}
                 {isActive && !isFirst && (
-                  <svg 
+                  <svg
                     style={{
                       position: 'absolute',
                       left: -8,
@@ -843,9 +844,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             </div>
           )}
 
-          <button 
+          <button
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-            title="More Actions & Formats" 
+            title="More Actions & Formats"
             className={`p-1 rounded transition-colors cursor-pointer ${
               isMoreMenuOpen ? 'text-white bg-[#383838]' : 'hover:text-white hover:bg-[#333333]'
             }`}
@@ -1285,7 +1286,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
       {!isWelcomeActive && !isSearchActive && !isSettingsActive && !isDataGridActive && activeTab && !isPaperDoc && (
         <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
-          <span 
+          <span
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent('litsift-workbench-navigate', { detail: { target: 'papers_sidebar' } })

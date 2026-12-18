@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { agentLogger, TelemetryLogEntry, LogLevel } from '../../agent/telemetry/logger';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { agentLogger, type TelemetryLogEntry, type LogLevel } from '../../agent/telemetry/logger';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 
 export interface AgentTelemetryConsoleProps {

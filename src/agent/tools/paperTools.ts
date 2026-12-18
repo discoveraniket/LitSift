@@ -8,19 +8,19 @@ import type { AgentTool, ToolExecutionContext } from './registry';
 import {
   readOrCreateWorkspaceManifest,
   readTextFileHandle,
-  ManifestPaperEntry,
+  type ManifestPaperEntry,
 } from '../../services/fileSystemService';
 import {
   parsePaperMarkdown,
   getPaperFileBase,
   normalizePaperKey,
 } from '../../utils/paperReaderUtils';
-import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
+import { extractTocFromMarkdown, type TocItem } from '../../utils/tocParser';
 import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
 import {
   batchSetPaperStatus,
   getAllPaperStatuses,
-  PaperTriageStatus,
+  type PaperTriageStatus,
 } from '../../services/paperTriageService';
 
 /**

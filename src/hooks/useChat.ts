@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
+import type { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
 import type { ResolvedModelTarget } from '../types/agent';
 import type { BuiltTurnContext } from '../types/context';
 import {

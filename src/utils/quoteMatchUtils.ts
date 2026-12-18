@@ -625,10 +625,10 @@ function findSectionTextBounds(
   if (matchedIdx < 0) return null;
 
   const startHeading = headings[matchedIdx];
-  const startLevel = parseInt(startHeading.tagName.replace(/\D/g, ''), 10) || 3;
+  const startLevel = Number.parseInt(startHeading.tagName.replace(/\D/g, ''), 10) || 3;
   let endHeading: HTMLElement | null = null;
   for (let i = matchedIdx + 1; i < headings.length; i++) {
-    const level = parseInt(headings[i].tagName.replace(/\D/g, ''), 10) || 3;
+    const level = Number.parseInt(headings[i].tagName.replace(/\D/g, ''), 10) || 3;
     if (level <= startLevel) {
       endHeading = headings[i];
       break;

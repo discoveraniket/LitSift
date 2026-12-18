@@ -1,15 +1,16 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Loader2 } from 'lucide-react';
 import { PdfPageItem, type PdfProvenanceHighlight } from './pdf/PdfPageItem';
 import { PdfFloatingControls } from './pdf/PdfFloatingControls';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
-import { TocItem } from '../../utils/tocParser';
+import type { TocItem } from '../../utils/tocParser';
 import {
   PROVENANCE_NAVIGATE_EVENT,
-  ProvenanceAnchor,
-  ProvenanceNavigateEventDetail,
+  type ProvenanceAnchor,
+  type ProvenanceNavigateEventDetail,
   normalizeText,
   provenanceService,
 } from '../../services/provenanceService';
@@ -274,7 +275,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
     const nearbyPages: number[] = [];
     let activePage = 1;
-    let minDistance = Infinity;
+    let minDistance = Number.POSITIVE_INFINITY;
 
     pageElements.forEach((el) => {
       const rect = el.getBoundingClientRect();

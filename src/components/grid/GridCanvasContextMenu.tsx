@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Plus,
   Trash2,
@@ -16,7 +17,7 @@ import {
   EyeOff,
   Lock,
 } from 'lucide-react';
-import { GridColumn, GridRow } from './DataGridWorkspace';
+import type { GridColumn, GridRow } from './DataGridWorkspace';
 
 export interface GridCanvasContextMenuPosition {
   x: number;

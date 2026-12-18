@@ -1,5 +1,5 @@
-import { ChatMessage, DEFAULT_GEMINI_WIRE_MODEL, PerformanceMetrics, ThinkingEffort } from '../types/chat';
-import { ToolDefinition } from '../types/agent';
+import { type ChatMessage, DEFAULT_GEMINI_WIRE_MODEL, type PerformanceMetrics, type ThinkingEffort } from '../types/chat';
+import type { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
 import {
@@ -202,7 +202,7 @@ export async function sendChatMessageToGemini(
         const delayMs = rateInfo.retryAfterMs || 15000;
         const delaySec = Math.round(delayMs / 1000);
         agentLogger.warn('geminiService', `Gemini rate limit 429 encountered in stream. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
-        
+
         options.onChunk?.('', {
           thinking: `[Rate limit reached on Gemini API. Automatically pausing for ${delaySec}s before retrying...]`,
           content: '',
@@ -450,7 +450,7 @@ export async function sendGeminiWithTools(
         const delayMs = rateInfo.retryAfterMs || 15000;
         const delaySec = Math.round(delayMs / 1000);
         agentLogger.warn('geminiService', `Gemini rate limit 429 encountered. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
-        
+
         // Push visual thinking status to UI stream if onChunk is listening
         options.onChunk?.('', {
           thinking: `[Rate limit reached on Gemini API. Automatically pausing for ${delaySec}s before retrying request...]`,

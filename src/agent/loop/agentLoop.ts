@@ -5,28 +5,28 @@
  * using the Strategy Pattern.
  */
 
-import {
+import type {
   AgentLoopEvent,
   ToolCallInvocation,
   AgentPipelineStrategy,
   ResolvedModelTarget,
 } from '../../types/agent';
-import { ToolStep, PerformanceMetrics, ThinkingSegment, ThinkingEffort } from '../../types/chat';
+import type { ToolStep, PerformanceMetrics, ThinkingSegment, ThinkingEffort } from '../../types/chat';
 import {
   getRegisteredToolDefinitions,
   executeToolCall,
-  ToolExecutionContext,
+  type ToolExecutionContext,
   filterToolsBySuites,
-  ToolSuiteId,
+  type ToolSuiteId,
 } from '../tools/registry';
 import {
   sendGeminiWithTools,
-  GeminiContentMessage,
-  GeminiContentPart,
+  type GeminiContentMessage,
+  type GeminiContentPart,
 } from '../../services/geminiService';
 import {
   sendOpenAiCompatibleWithTools,
-  OpenAiMessage,
+  type OpenAiMessage,
 } from '../../services/openAiCompatibleService';
 import { resolveActiveGenMs } from '../../utils/performanceMetrics';
 import { getStrategyForTarget } from '../strategies';

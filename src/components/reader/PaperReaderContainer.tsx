@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  ReaderViewFormat, 
-  ParsedMarkdownFile, 
-  parsePaperMarkdown, 
-  getPaperFileBase, 
+import type React from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  type ReaderViewFormat,
+  type ParsedMarkdownFile,
+  parsePaperMarkdown,
+  getPaperFileBase,
   normalizePaperKey,
-  detectAvailableFormats, 
+  detectAvailableFormats,
   readWorkspaceTextFile,
-  AvailableFormats,
-  PaperMetadata,
+  type AvailableFormats,
+  type PaperMetadata,
 } from '../../utils/paperReaderUtils';
 import { MarkdownReaderView } from './MarkdownReaderView';
 import { PdfReaderView } from './PdfReaderView';
@@ -20,8 +21,8 @@ import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextServi
 import { CodeTextView } from './CodeTextView';
 import { Loader2, FileText, RefreshCw } from 'lucide-react';
 import { loadPreferredReaderFormat, savePreferredReaderFormat } from '../../utils/sessionManager';
-import { 
-  resolveSingleIdentifier, 
+import {
+  resolveSingleIdentifier,
   downloadPaperToWorkspaceFolder,
   downloadPaperPdfToWorkspace,
 } from '../../services/openAccessService';

@@ -5,10 +5,10 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { TimelineTurn, ChatMessage, ThinkingEffort } from '../types/chat';
+import type { TimelineTurn, ChatMessage, ThinkingEffort } from '../types/chat';
 import { runAgentLoop } from '../agent/loop/agentLoop';
-import { GeminiContentMessage } from '../services/geminiService';
-import { ToolExecutionContext } from '../agent/tools/registry';
+import type { GeminiContentMessage } from '../services/geminiService';
+import type { ToolExecutionContext } from '../agent/tools/registry';
 import { getStoredThinkingEffort } from '../services/modelConfigService';
 import type { ResolvedModelTarget } from '../types/agent';
 import type { BuiltTurnContext } from '../types/context';

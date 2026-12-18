@@ -4,7 +4,7 @@
  */
 
 import { getPaperFileBase } from '../utils/paperReaderUtils';
-import { WorkspaceFile } from '../types/layout';
+import type { WorkspaceFile } from '../types/layout';
 import { agentLogger } from '../agent/telemetry/logger';
 
 export interface ScannedFileItem {
@@ -909,7 +909,7 @@ export async function createWorkspaceFile(
 }> {
   await verifyHandlePermission(workspaceDirHandle, true, false);
 
-  let cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
+  const cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
   if (!cleanPath) {
     throw new Error('File path cannot be empty.');
   }

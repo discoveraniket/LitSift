@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  FileText, 
-  Cpu, 
-  Loader2, 
-  AlertCircle, 
-  Check, 
+import type React from 'react';
+import { useState, useEffect } from 'react';
+import {
+  X,
+  FileText,
+  Cpu,
+  Loader2,
+  AlertCircle,
+  Check,
   Sparkles
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -14,16 +15,16 @@ import { resolveSingleIdentifier } from '../../services/openAccessService';
 import { parseJatsToDocument } from '../../services/jatsParser';
 import { generateHumanMarkdown } from '../../services/paperFormatService';
 import { extractDoiFromPdf } from '../../utils/pdfMarkdownExtractor';
-import { 
-  parsePdfWithHelper, 
-  checkHelperStatus, 
-  launchHelper, 
-  HelperOfflineError 
+import {
+  parsePdfWithHelper,
+  checkHelperStatus,
+  launchHelper,
+  HelperOfflineError
 } from '../../services/pdfHelperClient';
-import { 
-  readOrCreateWorkspaceManifest, 
-  saveWorkspaceManifest, 
-  findPaperInManifestByPdf 
+import {
+  readOrCreateWorkspaceManifest,
+  saveWorkspaceManifest,
+  findPaperInManifestByPdf
 } from '../../services/fileSystemService';
 
 export interface MarkdownAcquisitionModalProps {
@@ -35,7 +36,7 @@ export interface MarkdownAcquisitionModalProps {
   onMarkdownAcquired: (markdownContent: string, isOffline: boolean) => void;
 }
 
-type AcquisitionStage = 
+type AcquisitionStage =
   | 'idle'
   | 'scanning'
   | 'querying-online'
@@ -187,7 +188,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
       if (!isCancelled) {
         setStage('confirm-offline');
         setStatusMessage(
-          doi 
+          doi
             ? `Online full-text was not available for DOI ${doi}.`
             : 'No DOI was detected in this document.'
         );
@@ -333,7 +334,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none">
-      <div 
+      <div
         className="w-full max-w-md bg-[#252526] border border-[#3c3c3c] rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
@@ -399,7 +400,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                       Online Full-Text Not Available
                     </span>
                     <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
-                      {detectedDoi 
+                      {detectedDoi
                         ? `The article with DOI ${detectedDoi} is not freely available in Open Access repositories.`
                         : 'No standard digital identifier was detected in the document text.'}
                     </p>

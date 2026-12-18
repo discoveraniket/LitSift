@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TitleBar } from './components/layout/TitleBar';
 import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
@@ -61,10 +62,10 @@ export const App: React.FC = () => {
       />
 
       {/* 2. 3-TILE FLOATING WORKBENCH BODY */}
-      <WorkbenchTiles 
-        layout={layout} 
-        workspace={workspace} 
-        tabs={tabs} 
+      <WorkbenchTiles
+        layout={layout}
+        workspace={workspace}
+        tabs={tabs}
         evidencePreview={evidencePreview}
         onCloseEvidence={() => setEvidencePreview(null)}
       />
@@ -109,7 +110,7 @@ export const App: React.FC = () => {
       )}
 
       {/* 5. STATUS BAR */}
-      <StatusBar 
+      <StatusBar
         folderName={workspace.workspaceFolder?.name}
         workspaceDirHandle={workspace.workspaceFolder?.handle}
       />

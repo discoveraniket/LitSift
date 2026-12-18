@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Link2, Pencil, Search, X } from 'lucide-react';
-import { WorkspaceFile, WorkspaceFolder } from '../../types/layout';
-import { groupWorkspaceFilesIntoPapers, UnifiedPaperItem } from '../../utils/paperReaderUtils';
+import type { WorkspaceFile, WorkspaceFolder } from '../../types/layout';
+import { groupWorkspaceFilesIntoPapers, type UnifiedPaperItem } from '../../utils/paperReaderUtils';
 import {
   readOrCreateWorkspaceManifest,
   WORKSPACE_FILE_CHANGED_EVENT,

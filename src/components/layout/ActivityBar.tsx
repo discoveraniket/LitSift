@@ -1,14 +1,14 @@
-import React from 'react';
-import { 
+import type React from 'react';
+import {
   Menu,
-  Files, 
-  FileSearch, 
+  Files,
+  FileSearch,
   Table2,
   ArrowLeftRight,
-  User, 
-  Settings 
+  User,
+  Settings
 } from 'lucide-react';
-import { ActivityBarItem } from '../../types/layout';
+import type { ActivityBarItem } from '../../types/layout';
 
 interface ActivityBarProps {
   activeItem: ActivityBarItem;
@@ -48,8 +48,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
               onClick={() => onSelectItem(item.id)}
               title={item.label}
               className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                isActive 
-                  ? 'bg-[#383838] text-white shadow-sm' 
+                isActive
+                  ? 'bg-[#383838] text-white shadow-sm'
                   : 'text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50'
               }`}
             >

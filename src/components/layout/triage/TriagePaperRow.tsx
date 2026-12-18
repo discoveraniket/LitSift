@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -8,8 +8,8 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
-import { PaperTriageStatus } from '../../../services/paperTriageService';
+import type { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
 
 interface TriagePaperRowProps {
   item: UnifiedPaperItem;

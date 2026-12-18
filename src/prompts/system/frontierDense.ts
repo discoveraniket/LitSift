@@ -4,7 +4,7 @@
  * featuring large context windows (1M+ tokens) and strict API rate limits (RPM/RPD quotas).
  */
 
-import { ToolDefinition } from '../../types/agent';
+import type { ToolDefinition } from '../../types/agent';
 
 export interface FrontierDensePromptParams {
   tools: ToolDefinition[];

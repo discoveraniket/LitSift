@@ -1,6 +1,7 @@
-import React, { useRef, useEffect } from 'react';
+import type React from 'react';
+import { useRef, useEffect } from 'react';
 import { Eye, Plus, Check } from 'lucide-react';
-import { GridColumn } from '../../services/gridStateService';
+import type { GridColumn } from '../../services/gridStateService';
 import { BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
 
 interface ColumnVisibilityPopoverProps {

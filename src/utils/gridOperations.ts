@@ -1,4 +1,4 @@
-import { ActiveGridState, GridColumn, GridRow } from '../services/gridStateService';
+import type { ActiveGridState, GridColumn, GridRow } from '../services/gridStateService';
 
 /**
  * Common paper metadata column identifiers.

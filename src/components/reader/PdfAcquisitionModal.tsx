@@ -1,14 +1,15 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { 
-  X, 
-  FileUp, 
-  ExternalLink, 
-  RefreshCw, 
-  Loader2, 
-  AlertCircle, 
-  Globe 
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
+import {
+  X,
+  FileUp,
+  ExternalLink,
+  RefreshCw,
+  Loader2,
+  AlertCircle,
+  Globe
 } from 'lucide-react';
-import { PaperMetadata } from '../../utils/paperReaderUtils';
+import type { PaperMetadata } from '../../utils/paperReaderUtils';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import { agentLogger } from '../../agent/telemetry/logger';
 
@@ -116,11 +117,11 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
   };
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
-      <div 
+      <div
         className="bg-[#252526] border border-[#3c3c3c] rounded-xl shadow-2xl w-full max-w-md overflow-hidden relative flex flex-col text-xs text-[#cccccc]"
         onClick={(e) => e.stopPropagation()}
       >

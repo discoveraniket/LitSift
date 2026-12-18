@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { BookOpen, Mail, Check, RefreshCw, Cpu, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
-import { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
+import type { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
-import { 
-  getStoredReaderPreferences, 
-  SETTINGS_CHANGE_EVENT, 
-  ReaderPreferences 
+import {
+  getStoredReaderPreferences,
+  SETTINGS_CHANGE_EVENT,
+  type ReaderPreferences
 } from '../settings/SettingsPage';
 import {
   PROVENANCE_NAVIGATE_EVENT,
-  ProvenanceAnchor,
-  ProvenanceNavigateEventDetail,
+  type ProvenanceAnchor,
+  type ProvenanceNavigateEventDetail,
   provenanceService,
 } from '../../services/provenanceService';
 import {

@@ -120,8 +120,8 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
   const title = (item.title as string)?.replace(/<[^>]+>/g, '') || 'Untitled Article';
   const authorString = (item.authorString as string) || '';
   const authors = authorString ? authorString.split(',').map((a) => a.trim()) : [];
-  
-  const pubYear = item.pubYear ? parseInt(String(item.pubYear), 10) : undefined;
+
+  const pubYear = item.pubYear ? Number.parseInt(String(item.pubYear), 10) : undefined;
   const isOpenAccess = item.isOpenAccess === 'Y';
 
   let pdfUrl: string | undefined;

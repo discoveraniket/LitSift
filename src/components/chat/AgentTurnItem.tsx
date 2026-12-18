@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { AgentTurn, DEFAULT_MODEL_PRESET_ID } from '../../types/chat';
+import type React from 'react';
+import { useState } from 'react';
+import { type AgentTurn, DEFAULT_MODEL_PRESET_ID } from '../../types/chat';
 import { getAllAvailableModels, setActivePresetId } from '../../services/modelConfigService';
 import { ToolGroupDisclosure } from './ToolGroupDisclosure';
 import { ReasoningDisclosure } from './ReasoningDisclosure';

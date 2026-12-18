@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Check, Settings } from 'lucide-react';
-import { AIModelOption } from '../../types/chat';
+import type { AIModelOption } from '../../types/chat';
 import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT, MODEL_CONFIG_CHANGE_EVENT } from '../../services/modelConfigService';
 import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
 

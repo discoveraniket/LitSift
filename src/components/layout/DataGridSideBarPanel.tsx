@@ -1,26 +1,27 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  FileSpreadsheet, 
+import type React from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  FileSpreadsheet,
   Search,
   X,
-  Target 
+  Target
 } from 'lucide-react';
-import { 
-  loadActiveGridState, 
-  saveActiveGridState, 
-  subscribeToGridState 
+import {
+  loadActiveGridState,
+  saveActiveGridState,
+  subscribeToGridState
 } from '../../services/gridStateService';
-import { WorkspaceFolder, WorkspaceFile } from '../../types/layout';
-import { 
-  readBlobFileHandle, 
-  deleteWorkspaceFileOrFolder, 
+import type { WorkspaceFolder, WorkspaceFile } from '../../types/layout';
+import {
+  readBlobFileHandle,
+  deleteWorkspaceFileOrFolder,
   createWorkspaceFile,
   readOrCreateWorkspaceManifest,
   setWorkspaceExtractionTarget
 } from '../../services/fileSystemService';
 import { parseTabularText } from '../../utils/csvGridParser';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
-import { DataGridSideBarContextMenu, DataGridSideBarContextMenuPosition } from './DataGridSideBarContextMenu';
+import { DataGridSideBarContextMenu, type DataGridSideBarContextMenuPosition } from './DataGridSideBarContextMenu';
 
 interface DataGridSideBarPanelProps {
   workspaceFolder: WorkspaceFolder | null;
@@ -215,7 +216,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
   }, []);
 
   return (
-    <div 
+    <div
       onContextMenu={(e) => {
         e.preventDefault();
         setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: null });
@@ -271,8 +272,8 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                   setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: file });
                 }}
                 className={`flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition-colors group ${
-                  isCurrent 
-                    ? 'bg-[#007acc]/20 text-[#38bdf8] font-medium' 
+                  isCurrent
+                    ? 'bg-[#007acc]/20 text-[#38bdf8] font-medium'
                     : 'hover:bg-[#252526] text-[#cccccc]'
                 }`}
                 title={`Click to open "${file.name}" (Right-click for options)`}

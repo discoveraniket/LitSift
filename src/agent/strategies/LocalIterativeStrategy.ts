@@ -4,7 +4,7 @@
  * featuring smaller context windows (8k-32k) and unlimited or generous RPM.
  */
 
-import { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
+import type { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
 import { getStoredMetaToolingEnabled } from '../../services/modelConfigService';
 import { LOCAL_CORE_TOOL_NAMES } from '../tools/metaTools';
 import { buildLocalIterativeSystemPrompt, LOCAL_ITERATIVE_BASELINE_PROMPT } from '../../prompts';

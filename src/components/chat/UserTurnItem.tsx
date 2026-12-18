@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { UserTurn } from '../../types/chat';
+import type React from 'react';
+import { useState } from 'react';
+import type { UserTurn } from '../../types/chat';
 import { Copy, Check, Trash2, FileText, Tag, BookOpen, Table2 } from 'lucide-react';
 
 interface UserTurnItemProps {

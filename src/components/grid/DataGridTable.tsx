@@ -1,21 +1,22 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import type React from 'react';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
   getFilteredRowModel,
   flexRender,
-  ColumnDef,
-  SortingState,
-  ColumnFiltersState,
+  type ColumnDef,
+  type SortingState,
+  type ColumnFiltersState,
 } from '@tanstack/react-table';
-import { 
-  Plus, 
-  Trash2, 
-  ArrowUp, 
-  ArrowDown, 
-  ArrowLeft, 
-  ArrowRight, 
+import {
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Edit2,
   Filter,
   Check,
@@ -25,13 +26,13 @@ import {
   EyeOff,
   Lock,
 } from 'lucide-react';
-import { GridColumn, GridRow } from './DataGridWorkspace';
+import type { GridColumn, GridRow } from './DataGridWorkspace';
 import { GridCell } from './GridCell';
-import { GridSelectionToolbar, ActiveCellInfo } from './GridSelectionToolbar';
+import { GridSelectionToolbar, type ActiveCellInfo } from './GridSelectionToolbar';
 import { MergeColumnsModal } from './MergeColumnsModal';
-import { GridCanvasContextMenu, GridCanvasContextMenuPosition } from './GridCanvasContextMenu';
+import { GridCanvasContextMenu, type GridCanvasContextMenuPosition } from './GridCanvasContextMenu';
 import { useAgentDiff } from '../../hooks/useAgentDiff';
-import { MergeColumnsOptions } from '../../utils/gridOperations';
+import type { MergeColumnsOptions } from '../../utils/gridOperations';
 
 interface DataGridTableProps {
   columns: GridColumn[];
@@ -391,7 +392,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const rowCount = info.table.getRowCount();
           const isAllSelected = meta.selectedRowIds?.size === rowCount && rowCount > 0;
           return (
-            <div 
+            <div
               onClick={meta.handleToggleSelectAllRows}
               title={isAllSelected ? "Deselect all rows" : "Select all rows"}
               className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[#777777] hover:text-[#cccccc] transition-colors"
@@ -410,15 +411,15 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const meta = (info.table.options.meta as any) || {};
           const isRowSelected = meta.selectedRowIds?.has(info.row.original.id);
           return (
-            <div 
+            <div
               onClick={(e) => {
                 e.stopPropagation();
                 meta.handleToggleSelectRow?.(info.row.original.id, e.shiftKey, e.ctrlKey || e.metaKey);
               }}
               title={isRowSelected ? "Row selected (Click to deselect)" : "Click to select row (Shift+Click range, Ctrl+Click multi)"}
               className={`flex items-center justify-center w-full h-full font-mono text-[11px] select-none cursor-pointer transition-colors ${
-                isRowSelected 
-                  ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold' 
+                isRowSelected
+                  ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold'
                   : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
               }`}
             >
@@ -446,7 +447,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const isRenaming = meta.renamingColId === col.id;
 
           return (
-            <div 
+            <div
               onClick={(e) => {
                 if (isRenaming) return;
                 meta.handleToggleSelectCol?.(col.id, e.shiftKey, e.ctrlKey || e.metaKey);
@@ -478,12 +479,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
                   />
                 ) : (
-                  <span 
+                  <span
                     onDoubleClick={(e) => {
                       e.stopPropagation();
                       meta.handleStartRename?.(col);
                     }}
-                    className="font-medium text-[11px] leading-none text-left overflow-hidden whitespace-nowrap select-none" 
+                    className="font-medium text-[11px] leading-none text-left overflow-hidden whitespace-nowrap select-none"
                     title={`${col.name} (Double-click to rename, right-click for options)`}
                   >
                     {col.name}
@@ -590,7 +591,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
   });
 
   return (
-    <div 
+    <div
       onClick={() => {
         setActiveMenuColId(null);
         if (renamingColId) setRenamingColId(null);
@@ -602,7 +603,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       className="h-full w-full flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans"
     >
       <div className="flex-1 overflow-auto">
-        <table 
+        <table
           onClick={(e) => e.stopPropagation()}
           className="w-max min-w-full border-collapse text-left border-spacing-0 table-fixed"
         >
@@ -671,17 +672,17 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                         setDraggedColId(null);
                         setDragOverColId(null);
                       }}
-                      style={{ 
-                        width: colWidth, 
+                      style={{
+                        width: colWidth,
                         minWidth: colWidth,
                         maxWidth: colWidth,
                         left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
                       }}
                       className={`relative border-r border-[#2b2b2b] font-normal text-xs text-[#858585] p-0 select-none h-[26px] ${
-                        isIndex 
-                          ? 'text-center bg-[#1f1f1f] sticky z-30' 
-                          : isPinned 
-                          ? 'text-left bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]' 
+                        isIndex
+                          ? 'text-center bg-[#1f1f1f] sticky z-30'
+                          : isPinned
+                          ? 'text-left bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
                           : 'text-left bg-[#1f1f1f]'
                       } ${isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#232323]' : ''} ${
                         draggedColId === header.id ? 'opacity-40' : ''
@@ -701,7 +702,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 })}
                 {/* Minimalist In-Grid + Column Header */}
                 {onAddColumn && (
-                  <th 
+                  <th
                     style={{ width: 40, minWidth: 40 }}
                     className="border-r border-[#2b2b2b] p-0 text-center bg-[#1f1f1f] select-none h-[26px]"
                   >
@@ -725,8 +726,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               const rowHeight = rowHeights[row.original.id] || 30;
 
               return (
-                <tr 
-                  key={row.id} 
+                <tr
+                  key={row.id}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     setCanvasContextMenuPos({
@@ -793,8 +794,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                           left: stickyLeft !== undefined ? `${stickyLeft}px` : undefined,
                         }}
                         className={`relative border-r border-[#242424] p-0 align-top select-text ${
-                          isIndex 
-                            ? 'sticky z-10 bg-[#1f1f1f]' 
+                          isIndex
+                            ? 'sticky z-10 bg-[#1f1f1f]'
                             : isPinned
                             ? 'sticky z-10 bg-[#1f1f1f] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
                             : ''

@@ -1,12 +1,12 @@
-import React from 'react';
+import type React from 'react';
 import { ActivityBar } from './ActivityBar';
 import { PrimarySideBar } from './PrimarySideBar';
 import { EditorArea } from './EditorArea';
 import { SecondarySideBar } from './SecondarySideBar';
-import { useWorkbenchLayout } from '../../hooks/useWorkbenchLayout';
-import { useWorkspaceManager } from '../../hooks/useWorkspaceManager';
-import { useEditorTabs } from '../../hooks/useEditorTabs';
-import { type ProvenanceAnchor } from '../../services/provenanceService';
+import type { useWorkbenchLayout } from '../../hooks/useWorkbenchLayout';
+import type { useWorkspaceManager } from '../../hooks/useWorkspaceManager';
+import type { useEditorTabs } from '../../hooks/useEditorTabs';
+import type { ProvenanceAnchor } from '../../services/provenanceService';
 import { CellEvidenceViewer } from '../reader/CellEvidenceViewer';
 
 export interface WorkbenchTilesProps {
@@ -17,9 +17,9 @@ export interface WorkbenchTilesProps {
   onCloseEvidence?: () => void;
 }
 
-export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({ 
-  layout, 
-  workspace, 
+export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
+  layout,
+  workspace,
   tabs,
   evidencePreview,
   onCloseEvidence,
@@ -38,7 +38,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
     <div className={`flex-1 flex overflow-hidden p-1 ${layout.isBottomPanelOpen ? 'pb-0' : ''} relative bg-[#1f1f1f] min-h-0`}>
       {/* TILE 1: UNIFIED LEFT TILE (ACTIVITY BAR + PRIMARY SIDE BAR) */}
       {layout.isActivityBarVisible && (
-        <div 
+        <div
           style={{ width: layout.isPrimarySidebarOpen ? `${48 + layout.primaryWidth}px` : '48px' }}
           className="h-full flex-shrink-0 rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-row relative transition-[width] duration-150 ease-out"
         >
@@ -158,7 +158,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
 
       {/* TILE 3: RIGHT TILE (AUXILIARY BAR / CHAT) */}
       {layout.isSecondarySidebarOpen && (
-        <div 
+        <div
           style={layout.isSecondaryMaximized ? undefined : { width: `${layout.secondaryWidth}px` }}
           className={`h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative transition-all duration-150 ease-out ${
             layout.isSecondaryMaximized ? 'flex-1 min-w-0' : 'flex-shrink-0'

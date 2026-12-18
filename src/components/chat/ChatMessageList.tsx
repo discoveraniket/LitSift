@@ -1,5 +1,5 @@
-import React from 'react';
-import { TimelineTurn } from '../../types/chat';
+import type React from 'react';
+import type { TimelineTurn } from '../../types/chat';
 import { AgentTimelineStream } from './AgentTimelineStream';
 
 interface ChatMessageListProps {

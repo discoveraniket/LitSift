@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Columns, X, Check, ArrowRight } from 'lucide-react';
-import { GridColumn, GridRow } from '../../services/gridStateService';
-import { MergeColumnsOptions, previewMergedRow } from '../../utils/gridOperations';
+import type { GridColumn, GridRow } from '../../services/gridStateService';
+import { type MergeColumnsOptions, previewMergedRow } from '../../utils/gridOperations';
 
 interface MergeColumnsModalProps {
   isOpen: boolean;

@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { Settings, Cpu, Type, RotateCcw } from 'lucide-react';
 import { UnifiedModelSettings } from './UnifiedModelSettings';
 import { setStatusBarMessage } from '../layout/StatusBar';
 import {
   AppearanceSettingsSection,
-  ColumnWidth,
-  ReaderPreferences,
+  type ColumnWidth,
+  type ReaderPreferences,
   DEFAULT_READER_PREFERENCES,
   SETTINGS_CHANGE_EVENT,
   getStoredReaderPreferences,

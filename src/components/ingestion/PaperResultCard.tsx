@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -9,7 +9,7 @@ import {
   ExternalLink,
   BookOpen,
 } from 'lucide-react';
-import { SearchResultPaper } from '../../services/openAccessService';
+import type { SearchResultPaper } from '../../services/openAccessService';
 import { parseAbstractSections, cleanPaperText } from '../../utils/abstractParser';
 
 interface PaperResultCardProps {

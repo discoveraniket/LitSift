@@ -1,4 +1,4 @@
-import { EditorTab, WorkspaceFile } from '../types/layout';
+import type { EditorTab, WorkspaceFile } from '../types/layout';
 import { readTextFileHandle } from '../services/fileSystemService';
 import { getPaperFileBase } from './paperReaderUtils';
 
@@ -49,7 +49,7 @@ export async function restoreTabsFromSession(
   files: WorkspaceFile[]
 ): Promise<EditorTab[]> {
   const restoredTabs: EditorTab[] = [];
-  
+
   for (const savedTab of savedTabs) {
     if (savedTab.id === 'search-import') {
       restoredTabs.push({ id: 'search-import', title: 'Search & Import' });

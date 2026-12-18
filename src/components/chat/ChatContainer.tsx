@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import type React from 'react';
+import { useState, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
 import { useContextStaging } from '../../hooks/useContextStaging';
-import { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
+import type { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
 import {
   getStoredThinkingEffort,
   setStoredThinkingEffort,
@@ -14,7 +15,7 @@ import { AgentTimelineStream } from './AgentTimelineStream';
 import { ChatPromptInput } from './ChatPromptInput';
 import { CHAT_RUN_PROMPT_EVENT } from '../../services/quickExtractService';
 
-import { ToolExecutionContext } from '../../agent/tools/registry';
+import type { ToolExecutionContext } from '../../agent/tools/registry';
 
 interface ChatContainerProps {
   isMaximized?: boolean;

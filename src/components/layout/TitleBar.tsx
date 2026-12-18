@@ -1,10 +1,10 @@
-import React from 'react';
-import { 
+import type React from 'react';
+import {
   ArrowLeft,
   ArrowRight,
-  PanelLeft, 
-  PanelBottom, 
-  PanelRight, 
+  PanelLeft,
+  PanelBottom,
+  PanelRight,
   Search
 } from 'lucide-react';
 import { LitSiftLogo } from '../brand/LitSiftLogo';

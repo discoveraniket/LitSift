@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FolderOpen,
@@ -17,9 +18,9 @@ import {
   FileText,
   FileSpreadsheet,
 } from 'lucide-react';
-import { UnifiedPaperItem } from '../../utils/paperReaderUtils';
-import { WorkspaceFile } from '../../types/layout';
-import { PaperTriageStatus } from '../../services/paperTriageService';
+import type { UnifiedPaperItem } from '../../utils/paperReaderUtils';
+import type { WorkspaceFile } from '../../types/layout';
+import type { PaperTriageStatus } from '../../services/paperTriageService';
 
 export interface ContextMenuPosition {
   x: number;

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronRight, Brain, Loader2, Copy, Check } from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import type { ThinkingSegment } from '../../types/chat';

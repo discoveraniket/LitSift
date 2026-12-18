@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { WorkspaceFolder, WorkspaceFile } from '../types/layout';
-import { 
-  pickWorkspaceDirectory, 
-  scanWorkspaceFiles, 
-  readOrCreateWorkspaceManifest, 
-  mutateWorkspaceManifest, 
-  isFileSystemAccessSupported, 
+import type { WorkspaceFolder, WorkspaceFile } from '../types/layout';
+import {
+  pickWorkspaceDirectory,
+  scanWorkspaceFiles,
+  readOrCreateWorkspaceManifest,
+  mutateWorkspaceManifest,
+  isFileSystemAccessSupported,
   verifyHandlePermission,
   renamePaperWithCascade,
-  syncWorkspacePdfRegistry 
+  syncWorkspacePdfRegistry
 } from '../services/fileSystemService';
 import { db } from '../services/db';
 

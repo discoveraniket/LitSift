@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Wrench, Loader2, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
-import { ToolStep } from '../../types/chat';
+import type { ToolStep } from '../../types/chat';
 import { ToolExecutionBadge, formatToolStepLog } from './ToolExecutionBadge';
 
 interface ToolGroupDisclosureProps {
@@ -17,19 +18,19 @@ function calculateTotalDuration(steps: ToolStep[]): string {
     const text = step.durationText.trim();
     const matchMs = text.match(/^([\d.]+)\s*ms$/i);
     if (matchMs) {
-      totalMs += parseFloat(matchMs[1]) || 0;
+      totalMs += Number.parseFloat(matchMs[1]) || 0;
       hasValidDuration = true;
       continue;
     }
     const matchS = text.match(/^([\d.]+)\s*s$/i);
     if (matchS) {
-      totalMs += (parseFloat(matchS[1]) || 0) * 1000;
+      totalMs += (Number.parseFloat(matchS[1]) || 0) * 1000;
       hasValidDuration = true;
       continue;
     }
     const matchM = text.match(/^([\d.]+)\s*m$/i);
     if (matchM) {
-      totalMs += (parseFloat(matchM[1]) || 0) * 60000;
+      totalMs += (Number.parseFloat(matchM[1]) || 0) * 60000;
       hasValidDuration = true;
       continue;
     }

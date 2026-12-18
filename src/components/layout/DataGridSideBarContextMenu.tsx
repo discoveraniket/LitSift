@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
@@ -11,7 +12,7 @@ import {
   Files,
   Target,
 } from 'lucide-react';
-import { WorkspaceFile } from '../../types/layout';
+import type { WorkspaceFile } from '../../types/layout';
 
 export interface DataGridSideBarContextMenuPosition {
   x: number;

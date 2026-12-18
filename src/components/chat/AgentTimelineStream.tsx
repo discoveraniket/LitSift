@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { TimelineTurn, UserTurn, AgentTurn, ChatMessage } from '../../types/chat';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { TimelineTurn, UserTurn, AgentTurn, ChatMessage } from '../../types/chat';
 import { UserTurnItem } from './UserTurnItem';
 import { AgentTurnItem } from './AgentTurnItem';
 import { ChatEmptyState } from './ChatEmptyState';

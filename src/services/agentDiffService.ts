@@ -1,4 +1,4 @@
-import { gridHistoryManager, GridHistoryTransaction } from './gridHistoryManager';
+import { gridHistoryManager, type GridHistoryTransaction } from './gridHistoryManager';
 import type { ActiveGridState } from './gridStateService';
 
 export interface CellDiffInfo {

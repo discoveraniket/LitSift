@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { gridHistoryManager, GridHistoryState } from '../services/gridHistoryManager';
+import { gridHistoryManager, type GridHistoryState } from '../services/gridHistoryManager';
 
 export interface UseGridHistoryOptions {
   enableShortcuts?: boolean;

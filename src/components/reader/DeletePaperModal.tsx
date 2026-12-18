@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Trash2, X, Loader2, FileText, FileCode, Database } from 'lucide-react';
 
 interface DeletePaperModalProps {
@@ -37,7 +38,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150">
-      <div 
+      <div
         className="bg-[#181818] border border-[#2b2b2b] rounded-xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import {
   Download,
   Check,
@@ -6,8 +7,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import {
-  SearchResultPaper,
-  BatchImportResult,
+  type SearchResultPaper,
+  type BatchImportResult,
   detectInputKind,
   extractBatchIdentifiers,
   searchOpenAccessPapers,

@@ -4,7 +4,7 @@
  * featuring large context windows (1M+ tokens) and strict API rate limits (RPM/RPD quotas).
  */
 
-import { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
+import type { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
 import { buildFrontierDenseSystemPrompt, FRONTIER_DENSE_BASELINE_PROMPT } from '../../prompts';
 
 export class FrontierDenseStrategy implements AgentPipelineStrategy {

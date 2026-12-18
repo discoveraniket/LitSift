@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { Check, Brain, Zap, Sparkles, Flame, Ban } from 'lucide-react';
-import { ThinkingEffort } from '../../types/chat';
+import type { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
 
 interface ThinkingEffortPopoverProps {

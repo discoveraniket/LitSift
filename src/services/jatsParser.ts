@@ -3,7 +3,7 @@
  * Converts raw XML into a normalized, structured document representation.
  */
 
-import { SearchResultPaper } from './openAccessService';
+import type { SearchResultPaper } from './openAccessService';
 import { cleanPaperText, parseAbstractSections } from '../utils/abstractParser';
 
 export interface ParsedTable {

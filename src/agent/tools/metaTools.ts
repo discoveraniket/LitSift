@@ -4,8 +4,8 @@
  * reducing prompt context from ~6.6k to ~420 tokens.
  */
 
-import { AgentTool } from './registry';
-import { ToolDefinition } from '../../types/agent';
+import type { AgentTool } from './registry';
+import type { ToolDefinition } from '../../types/agent';
 
 export type ToolSuiteId = 'workspace' | 'paper' | 'grid' | 'ui';
 

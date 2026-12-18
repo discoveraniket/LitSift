@@ -3,7 +3,7 @@
  * Frontmatter extraction, format detection, and helper routines.
  */
 
-import { WorkspaceFile } from '../types/layout';
+import type { WorkspaceFile } from '../types/layout';
 
 export interface PaperMetadata {
   id?: string;
@@ -76,7 +76,7 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
       else if (key === 'publisherUrl') metadata.publisherUrl = val;
       else if (key === 'oaUrl') metadata.oaUrl = val;
       else if (key === 'year') {
-        const parsedYear = parseInt(val, 10);
+        const parsedYear = Number.parseInt(val, 10);
         if (!isNaN(parsedYear)) metadata.year = parsedYear;
       } else if (key === 'isOpenAccess') {
         metadata.isOpenAccess = val === 'true';

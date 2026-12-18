@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Compass } from 'lucide-react';
-import { ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
+import { type ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
 import type { ActiveCellInfo } from './GridSelectionToolbar';
 
 interface GridCellProps {
@@ -266,7 +267,7 @@ export const GridCell: React.FC<GridCellProps> = ({
 
       {/* 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea) */}
       {bulletItems && isFocused && (
-        <div 
+        <div
           className="relative w-full h-full p-1"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
@@ -297,7 +298,7 @@ export const GridCell: React.FC<GridCellProps> = ({
 
       {/* 3. Standard single-line / expanded cell (view & edit) */}
       {!bulletItems && (
-        <div 
+        <div
           className={`relative w-full h-full flex items-center ${isExpanded ? 'min-h-[34px]' : 'min-h-[28px]'} select-text transition-all overflow-hidden`}
           onMouseDown={(e) => {
             e.stopPropagation();

@@ -1,6 +1,6 @@
-import React from 'react';
+import type React from 'react';
 import { Check, Clock, Inbox, Trash2, X } from 'lucide-react';
-import { PaperTriageStatus } from '../../../services/paperTriageService';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
 
 interface TriageBatchBarProps {
   selectedCount: number;

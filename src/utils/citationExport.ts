@@ -3,7 +3,7 @@
  * Provides standard BibTeX, RIS, and CSV exporters for research literature synthesis.
  */
 
-import { GridColumn, GridRow } from '../services/gridStateService';
+import type { GridColumn, GridRow } from '../services/gridStateService';
 import { exportGridToDelimitedText } from './csvGridParser';
 
 export interface ExtractedPaperFields {

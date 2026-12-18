@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import {
   Terminal,
   Search,
@@ -13,7 +14,7 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import { ToolStep } from '../../types/chat';
+import type { ToolStep } from '../../types/chat';
 
 export function formatToolStepLog(step: ToolStep): string {
   const header = `${step.label}${step.durationText ? ` (${step.durationText})` : ''} [${step.status}]`;

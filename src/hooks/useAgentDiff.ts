@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { agentDiffService, AgentDiffState } from '../services/agentDiffService';
+import { agentDiffService, type AgentDiffState } from '../services/agentDiffService';
 
 export function useAgentDiff() {
   const [diffState, setDiffState] = useState<AgentDiffState | null>(() =>

@@ -4,10 +4,10 @@
  * Synchronizes with Dexie, localStorage, and the workspace's litsift.json manifest.
  */
 
-import { db, PaperTriageStatus } from './db';
+import { db, type PaperTriageStatus } from './db';
 import { readOrCreateWorkspaceManifest, saveWorkspaceManifest } from './fileSystemService';
 
-export { type PaperTriageStatus };
+export type { PaperTriageStatus };
 
 export interface TriageChange {
   fileBase: string;

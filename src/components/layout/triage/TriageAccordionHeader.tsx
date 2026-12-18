@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { ChevronRight, ChevronDown } from 'lucide-react';
-import { PaperTriageStatus } from '../../../services/paperTriageService';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
 
 interface TriageAccordionHeaderProps {
   status: PaperTriageStatus;

@@ -16,9 +16,9 @@ import type { PerformanceMetrics } from '../../types/chat';
 import {
   loadActiveGridState,
   saveActiveGridState,
-  GridColumn,
-  GridRow,
-  ActiveGridState,
+  type GridColumn,
+  type GridRow,
+  type ActiveGridState,
 } from '../../services/gridStateService';
 import {
   splitRows,
@@ -1440,7 +1440,7 @@ export const extractStructuredRowsTool: AgentTool = {
       // 1. Resolve workspace handle and manifest
       const handle = context?.workspaceDirHandle;
       let manifest: WorkspaceManifest | null = null;
-      let tabularFiles: string[] = [];
+      const tabularFiles: string[] = [];
 
       if (handle) {
         try {

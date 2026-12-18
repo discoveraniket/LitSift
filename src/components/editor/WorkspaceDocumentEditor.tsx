@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Check, Loader2, AlertCircle } from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import {
@@ -6,7 +7,7 @@ import {
   createWorkspaceFile,
   notifyWorkspaceFileChanged,
   WORKSPACE_FILE_CHANGED_EVENT,
-  WorkspaceFileChangeDetail,
+  type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
 
 export type DocumentViewMode = 'edit' | 'preview' | 'split';

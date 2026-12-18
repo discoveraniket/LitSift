@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ZoomIn, 
-  ZoomOut, 
-  StretchHorizontal, 
-  Maximize2 
+import type React from 'react';
+import { useState, useEffect } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  StretchHorizontal,
+  Maximize2
 } from 'lucide-react';
 
 interface PdfFloatingControlsProps {
@@ -43,7 +44,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
   const handlePageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsEditingPage(false);
-    const parsed = parseInt(pageInput, 10);
+    const parsed = Number.parseInt(pageInput, 10);
     if (!isNaN(parsed) && parsed >= 1 && parsed <= numPages) {
       onPageChange(parsed);
     } else {
@@ -54,10 +55,10 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
   if (numPages <= 0) return null;
 
   const isFitActive = fitMode === 'width' || fitMode === 'page';
-  const fitTooltip = fitMode === 'width' 
-    ? 'Fitted to Width (Click to Fit Page)' 
-    : fitMode === 'page' 
-    ? 'Fitted to Page (Click to Fit Width)' 
+  const fitTooltip = fitMode === 'width'
+    ? 'Fitted to Width (Click to Fit Page)'
+    : fitMode === 'page'
+    ? 'Fitted to Page (Click to Fit Width)'
     : 'Fit to Width';
 
   return (

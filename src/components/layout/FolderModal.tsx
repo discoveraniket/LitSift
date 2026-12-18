@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { Folder, FolderPlus, X } from 'lucide-react';
 
 interface FolderModalProps {
@@ -42,7 +43,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             )}
             <span>{isCreate ? 'Create New Folder' : 'Open Folder'}</span>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="text-[#858585] hover:text-white p-1 rounded"
           >
@@ -78,8 +79,8 @@ export const FolderModal: React.FC<FolderModalProps> = ({
               type="submit"
               disabled={!folderName.trim()}
               className={`px-4 py-1.5 text-xs font-semibold text-white rounded transition-colors ${
-                isCreate 
-                  ? 'bg-[#238636] hover:bg-[#2ea043] disabled:opacity-50' 
+                isCreate
+                  ? 'bg-[#238636] hover:bg-[#2ea043] disabled:opacity-50'
                   : 'bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-50'
               }`}
             >

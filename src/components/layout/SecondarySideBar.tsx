@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import type React from 'react';
+import { useMemo } from 'react';
 import { ChatContainer } from '../chat/ChatContainer';
-import { ToolExecutionContext } from '../../agent/tools/registry';
-import { ActivePaperContext } from './BottomPanelDataGrid';
+import type { ToolExecutionContext } from '../../agent/tools/registry';
+import type { ActivePaperContext } from './BottomPanelDataGrid';
 
 interface SecondarySideBarProps {
   width: number;

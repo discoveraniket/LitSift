@@ -396,7 +396,7 @@ async function readLocalDataJsonMeta(
       if (infons.title) meta.title = infons.title;
       if (infons.journal) meta.journal = infons.journal;
       if (infons.year) {
-        const y = parseInt(infons.year, 10);
+        const y = Number.parseInt(infons.year, 10);
         if (!Number.isNaN(y)) meta.year = y;
       }
       if (infons.doi) meta.doi = normalizeDoi(infons.doi);
@@ -488,7 +488,7 @@ function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string):
     authorInstitution: authorInstitution || undefined,
     authorOrcid: authorOrcid || undefined,
     journal: (item.journalTitle as string) || journalInfo?.journal?.title,
-    year: item.pubYear ? parseInt(String(item.pubYear), 10) : undefined,
+    year: item.pubYear ? Number.parseInt(String(item.pubYear), 10) : undefined,
     license: (item.license as string) || (isOpenAccess ? 'Open Access' : undefined),
     pmcid,
     pmid: (item.pmid as string) || undefined,
@@ -1182,7 +1182,7 @@ export async function cacheLlmMetadataInManifest(options: {
         } else if (lower.includes('journal') || lowerId === 'journal') {
           if (!bib.journal) { bib.journal = val; updated = true; }
         } else if (lower.includes('year') || lowerId === 'year') {
-          const y = parseInt(val, 10);
+          const y = Number.parseInt(val, 10);
           if (!Number.isNaN(y) && !entry.year) { entry.year = y; updated = true; }
         } else if (lower.includes('license') || lowerId === 'license') {
           if (!bib.license) { bib.license = val; updated = true; }

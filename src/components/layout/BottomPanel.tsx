@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  Maximize2, 
+import {
+  Maximize2,
   Minimize2,
   Filter,
   Copy,
@@ -17,7 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
-import { agentLogger, LogLevel } from '../../agent/telemetry/logger';
+import { agentLogger, type LogLevel } from '../../agent/telemetry/logger';
 import {
   BottomPanelDataGrid,
   type ActivePaperContext,
@@ -159,8 +160,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   };
 
   return (
-    <div 
-      style={{ height: isMaximized ? '100%' : `${height}px` }} 
+    <div
+      style={{ height: isMaximized ? '100%' : `${height}px` }}
       className={`w-full px-1 pb-1 flex flex-col select-none relative z-20 ${
         isMaximized ? 'flex-1 min-h-0' : 'flex-shrink-0'
       }`}

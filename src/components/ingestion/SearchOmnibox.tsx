@@ -1,6 +1,6 @@
-import React from 'react';
+import type React from 'react';
 import { Search, Loader2, X } from 'lucide-react';
-import { InputDetectionKind } from '../../services/openAccessService';
+import type { InputDetectionKind } from '../../services/openAccessService';
 
 interface SearchOmniboxProps {
   query: string;

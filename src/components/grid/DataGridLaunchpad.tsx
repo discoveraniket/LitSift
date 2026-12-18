@@ -1,15 +1,16 @@
-import React, { useRef } from 'react';
-import { 
-  FileSpreadsheet, 
-  FileCode, 
-  Plus, 
-  Layers, 
+import type React from 'react';
+import { useRef } from 'react';
+import {
+  FileSpreadsheet,
+  FileCode,
+  Plus,
+  Layers,
   Upload,
   BookOpen,
   Cpu,
   BookmarkCheck
 } from 'lucide-react';
-import { GridColumn } from '../../services/gridStateService';
+import type { GridColumn } from '../../services/gridStateService';
 
 export interface ScientificTemplate {
   id: string;
@@ -118,7 +119,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
   };
 
   return (
-    <div 
+    <div
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       className="h-full w-full flex items-center justify-center p-6 bg-[#1f1f1f] select-none overflow-y-auto"

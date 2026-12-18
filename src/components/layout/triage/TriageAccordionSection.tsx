@@ -1,11 +1,11 @@
-import React from 'react';
+import type React from 'react';
 import { Search } from 'lucide-react';
-import { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
-import { PaperTriageStatus } from '../../../services/paperTriageService';
+import type { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
 import { TriageAccordionHeader } from './TriageAccordionHeader';
 import { TriagePaperRow } from './TriagePaperRow';
 import { TriageEmptyDropZone } from './TriageEmptyDropZone';
-import { TocItem } from '../../../utils/tocParser';
+import type { TocItem } from '../../../utils/tocParser';
 
 interface TriageAccordionSectionProps {
   status: PaperTriageStatus;

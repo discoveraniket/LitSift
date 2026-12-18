@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { 
-  ChevronRight, 
-  ChevronDown, 
-  MoreHorizontal, 
+import type React from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  ChevronRight,
+  ChevronDown,
+  MoreHorizontal,
   FileCode,
   File,
   X,
@@ -16,20 +17,20 @@ import {
   FolderOpen,
   Plus,
 } from 'lucide-react';
-import { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
-import { extractTocFromMarkdown, TocItem } from '../../utils/tocParser';
+import type { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
+import { extractTocFromMarkdown, type TocItem } from '../../utils/tocParser';
 import * as pdfjsLib from 'pdfjs-dist';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
-import { 
-  groupWorkspaceFilesIntoPapers, 
-  UnifiedPaperItem, 
+import {
+  groupWorkspaceFilesIntoPapers,
+  type UnifiedPaperItem,
   getPaperFileBase,
-  ReaderViewFormat,
+  type ReaderViewFormat,
 } from '../../utils/paperReaderUtils';
 import {
   ExplorerContextMenu,
-  ContextMenuPosition,
-  WorkspaceClipboard,
+  type ContextMenuPosition,
+  type WorkspaceClipboard,
 } from './ExplorerContextMenu';
 import {
   createWorkspaceFile,
@@ -832,7 +833,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       </div>
 
       {/* Side Bar Body */}
-      <div 
+      <div
         className="flex-1 min-h-0 flex flex-col text-xs overflow-hidden relative"
         onContextMenu={(e) => {
           if (activeView === 'explorer' && workspaceFolder) {
@@ -846,7 +847,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             {!workspaceFolder ? (
               <div className="space-y-0.5 p-2 overflow-y-auto flex-1">
                 {/* Accordion: No Folder Opened */}
-                <div 
+                <div
                   onClick={() => setIsNoFolderOpen(!isNoFolderOpen)}
                   className="flex items-center px-3 py-1 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
                 >
@@ -877,14 +878,14 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               </div>
             ) : (
               /* Case B: Folder Is Opened with 4-Stage Triage */
-              <div 
+              <div
                 onContextMenu={(e) => handleContextMenu(e, null)}
                 className="flex-1 min-h-0 flex flex-col overflow-hidden relative"
               >
                 {/* Inline Creation Input */}
                 {creatingItem && (
-                  <div 
-                    className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100" 
+                  <div
+                    className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {creatingItem.type === 'file' ? (

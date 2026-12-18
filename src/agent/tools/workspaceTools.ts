@@ -329,7 +329,7 @@ export const workspaceSaveNoteTool: AgentTool = {
       };
     }
 
-    let rawName = typeof args.fileName === 'string' ? args.fileName.trim() : '';
+    const rawName = typeof args.fileName === 'string' ? args.fileName.trim() : '';
     const content = typeof args.content === 'string' ? args.content : '';
 
     if (!rawName) {

@@ -5,13 +5,13 @@
  */
 
 import {
-  AIModelOption,
+  type AIModelOption,
   DEFAULT_MODEL_PRESET_ID,
   QUICK_MODELS,
-  SavedModelPreset,
-  ThinkingEffort,
+  type SavedModelPreset,
+  type ThinkingEffort,
 } from '../types/chat';
-import {
+import type {
   ModelProviderType,
   ModelTier,
   ProviderDialect,

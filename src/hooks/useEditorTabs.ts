@@ -1,21 +1,22 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { EditorTab, WorkspaceFolder, WorkspaceFile } from '../types/layout';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
+import type { EditorTab, WorkspaceFolder, WorkspaceFile } from '../types/layout';
 import { readTextFileHandle } from '../services/fileSystemService';
 import { saveWorkspaceSession, loadWorkspaceSession } from '../utils/sessionManager';
-import { getPaperFileBase, ReaderViewFormat } from '../utils/paperReaderUtils';
+import { getPaperFileBase, type ReaderViewFormat } from '../utils/paperReaderUtils';
 import { parseTabularText } from '../utils/csvGridParser';
 import { saveActiveGridState } from '../services/gridStateService';
-import { type ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
-import { useWorkbenchLayout } from './useWorkbenchLayout';
+import type { ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
+import type { useWorkbenchLayout } from './useWorkbenchLayout';
 import { setActiveTabSnapshot } from '../agent/tools/uiTools';
-import { 
-  findFirstWorkspacePdf, 
-  findExistingPaperTab, 
-  restoreTabsFromSession 
+import {
+  findFirstWorkspacePdf,
+  findExistingPaperTab,
+  restoreTabsFromSession
 } from '../utils/editorTabUtils';
 import {
   PROVENANCE_NAVIGATE_EVENT,
-  ProvenanceNavigateEventDetail,
+  type ProvenanceNavigateEventDetail,
   provenanceService,
 } from '../services/provenanceService';
 
@@ -364,7 +365,7 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       const anchor = customEvent.detail?.anchor;
       if (!anchor) return;
 
-      let targetTab = openTabs.find((t) => {
+      const targetTab = openTabs.find((t) => {
         const base = getPaperFileBase(t.path || t.title);
         if (anchor.fileBase && base.toLowerCase() === anchor.fileBase.toLowerCase()) return true;
         if (

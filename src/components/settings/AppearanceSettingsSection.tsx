@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import type React from 'react';
+import { useState, useEffect } from 'react';
 import { Type, Columns } from 'lucide-react';
 import {
   getStoredGlobalTypography,
   saveStoredGlobalTypography,
-  GlobalTypographyPreferences,
+  type GlobalTypographyPreferences,
   GLOBAL_TYPOGRAPHY_CHANGE_EVENT,
   FONT_SIZE_SCALES,
 } from '../../utils/typographyManager';

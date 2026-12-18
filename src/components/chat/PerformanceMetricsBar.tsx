@@ -1,5 +1,5 @@
 import React from 'react';
-import { PerformanceMetrics } from '../../types/chat';
+import type { PerformanceMetrics } from '../../types/chat';
 
 interface PerformanceMetricsBarProps {
   metrics?: PerformanceMetrics;

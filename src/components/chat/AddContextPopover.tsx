@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { FileText, File, Search, Table2 } from 'lucide-react';
 import type { ManualContextItem, StagedContextItem } from '../../types/context';
 

@@ -4,8 +4,8 @@
  * states, and reader preferences across page reloads.
  */
 
-import { ActivityBarItem } from '../types/layout';
-import { ReaderViewFormat } from './paperReaderUtils';
+import type { ActivityBarItem } from '../types/layout';
+import type { ReaderViewFormat } from './paperReaderUtils';
 
 export interface PersistedTab {
   id: string;

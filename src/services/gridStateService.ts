@@ -1,4 +1,4 @@
-import { gridHistoryManager, SaveGridOptions } from './gridHistoryManager';
+import { gridHistoryManager, type SaveGridOptions } from './gridHistoryManager';
 import type { ProvenanceAnchor } from './provenanceService';
 
 export type ExtractionGranularityMode = 'per_combination' | 'one_per_primary';

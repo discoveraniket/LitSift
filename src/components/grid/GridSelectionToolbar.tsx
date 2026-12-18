@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Columns, Split, Trash2, X, Edit2, Merge, Check, RotateCcw, Copy, Compass, Pin } from 'lucide-react';
-import { ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
+import { type ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
 
 export interface ActiveCellInfo {
   rowId: string;
@@ -93,7 +94,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
       {!hasSelectionOrDiff && (activeCell || isPinned) && (
         <div className="relative inline-grid grid-cols-1 min-w-[70px] max-w-[min(560px,65vw)]">
           {/* Invisible auto-sizing mirror: sizes the container tightly around text with right-padding reserved for hover icons */}
-          <div 
+          <div
             aria-hidden="true"
             className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-xs font-sans pl-1.5 pr-14 py-1 leading-5 max-h-[160px] overflow-hidden select-none m-0 border-0 box-border"
           >

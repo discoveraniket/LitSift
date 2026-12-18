@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Minus } from 'lucide-react';
-import { type ProvenanceAnchor } from '../../services/provenanceService';
+import type { ProvenanceAnchor } from '../../services/provenanceService';
 
 export interface CellEvidenceViewerProps {
   evidence: ProvenanceAnchor;
@@ -18,8 +19,8 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [wide, setWide] = useState(false);
   const [copied, setCopied] = useState(false);
-  const quoteText = typeof evidence.quote === 'string' 
-    ? evidence.quote 
+  const quoteText = typeof evidence.quote === 'string'
+    ? evidence.quote
     : (evidence.quote?.exact || '');
 
   // Dismiss on Escape key
@@ -71,7 +72,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
   const positionClass = isPdfActive ? 'bottom-16' : 'bottom-5';
 
   return (
-    <div 
+    <div
       className={`absolute ${positionClass} left-1/2 -translate-x-1/2 z-30 max-w-xl w-[90%] flex justify-center pointer-events-none transition-[bottom] duration-200`}
       aria-live="polite"
     >

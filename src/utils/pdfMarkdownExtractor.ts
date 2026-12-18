@@ -3,7 +3,7 @@
  * Client-side extraction and normalization of DOIs from PDF metadata and text layers.
  */
 
-import * as pdfjsLib from 'pdfjs-dist';
+import type * as pdfjsLib from 'pdfjs-dist';
 
 /**
  * Sanitizes a candidate DOI string by stripping trailing punctuation and wrapping artifacts.

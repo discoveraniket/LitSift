@@ -40,7 +40,7 @@ export function parseRateLimitDelay(
       isRateLimit = true;
       const headerVal = errorOrResponse.headers.get('retry-after');
       if (headerVal) {
-        const sec = parseFloat(headerVal);
+        const sec = Number.parseFloat(headerVal);
         if (!isNaN(sec) && sec > 0) {
           retryAfterSeconds = sec;
         } else {
@@ -68,7 +68,7 @@ export function parseRateLimitDelay(
     // e.g. "retry after 21.3s", "retry after 21s", "retry in 54.88236044s", "wait 15s"
     const match = rawMessage.match(/(?:retry|wait)(?:\s+after|\s+in)?\s+([0-9]+(?:\.[0-9]+)?)\s*(?:s|sec|seconds?)/i);
     if (match && match[1]) {
-      const parsed = parseFloat(match[1]);
+      const parsed = Number.parseFloat(match[1]);
       if (!isNaN(parsed) && parsed > 0) {
         // Add 1.5s margin to ensure quota counter has ticked over on server
         retryAfterSeconds = parsed + 1.5;

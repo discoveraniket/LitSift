@@ -1,5 +1,5 @@
-import React from 'react';
-import { PaperTriageStatus } from '../../../services/paperTriageService';
+import type React from 'react';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
 
 interface TriageEmptyDropZoneProps {
   status: PaperTriageStatus;

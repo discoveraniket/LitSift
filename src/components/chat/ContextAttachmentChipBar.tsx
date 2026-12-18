@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { FileText, Table2, File, X, RotateCcw } from 'lucide-react';
 import type { ContextAttachmentMode, StagedContextItem } from '../../types/context';
 import { formatTokensShort } from '../../services/context/tokenBudget';

@@ -4,8 +4,8 @@
  * for Ollama, LM Studio, local vLLM, and OpenRouter.
  */
 
-import { PerformanceMetrics, ThinkingEffort } from '../types/chat';
-import { ProviderDialect, ResolvedModelTarget, ToolDefinition } from '../types/agent';
+import type { PerformanceMetrics, ThinkingEffort } from '../types/chat';
+import type { ProviderDialect, ResolvedModelTarget, ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import {
   applyThinkingEffortToOpenAiPayload,

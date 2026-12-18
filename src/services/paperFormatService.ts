@@ -6,7 +6,7 @@
  * 3. Token-optimized LLM format (.llm.txt) semantic XML envelope.
  */
 
-import { ParsedPaperDocument, ParsedTable } from './jatsParser';
+import type { ParsedPaperDocument, ParsedTable } from './jatsParser';
 
 /**
  * Format a table into GitHub Flavored Markdown pipe table syntax.

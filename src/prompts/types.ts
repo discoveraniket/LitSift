@@ -6,9 +6,7 @@
 // Support both tuple-style (positional) and object-style (named) parameters
 export type PromptParams = readonly unknown[] | Record<string, unknown>;
 
-export interface PromptTemplate<TParams extends PromptParams = PromptParams> {
-  (...args: TParams extends readonly unknown[] ? TParams : [TParams]): string;
-}
+export type PromptTemplate<TParams extends PromptParams = PromptParams> = (...args: TParams extends readonly unknown[] ? TParams : [TParams]) => string
 
 export interface PromptMetadata<TParams extends PromptParams = PromptParams> {
   /** Unique identifier for the prompt (e.g., 'agent.system.localIterative') */

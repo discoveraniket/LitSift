@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { DataGridLaunchpad, ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
+import type React from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { DataGridLaunchpad, type ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
 import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
 import {
@@ -10,25 +11,25 @@ import {
 } from '../../services/doiMetadataService';
 import { runBackfillPaperMetadata } from '../../services/quickExtractService';
 import { createWorkspaceFile, notifyWorkspaceFileChanged } from '../../services/fileSystemService';
-import { 
-  exportToBibTeX, 
-  exportToRis, 
-  exportToCsv, 
-  triggerFileDownload 
+import {
+  exportToBibTeX,
+  exportToRis,
+  exportToCsv,
+  triggerFileDownload
 } from '../../utils/citationExport';
-import { 
-  GridColumn, 
-  GridRow, 
-  loadActiveGridState, 
-  saveActiveGridState, 
-  subscribeToGridState 
+import {
+  type GridColumn,
+  type GridRow,
+  loadActiveGridState,
+  saveActiveGridState,
+  subscribeToGridState
 } from '../../services/gridStateService';
-import { 
-  splitRowOptionA, 
+import {
+  splitRowOptionA,
   mergeRows,
-  mergeColumns, 
-  deleteRowsById, 
-  type MergeColumnsOptions 
+  mergeColumns,
+  deleteRowsById,
+  type MergeColumnsOptions
 } from '../../utils/gridOperations';
 
 export type { GridColumn, GridRow };

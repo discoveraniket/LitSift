@@ -4,7 +4,7 @@
  * featuring smaller context windows (8k-32k) and unlimited or generous RPM.
  */
 
-import { ToolDefinition } from '../../types/agent';
+import type { ToolDefinition } from '../../types/agent';
 
 export interface LocalIterativePromptParams {
   tools: ToolDefinition[];

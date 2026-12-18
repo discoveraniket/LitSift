@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Undo2, Redo2 } from 'lucide-react';
 import { useGridHistory } from '../../hooks/useGridHistory';
 

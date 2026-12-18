@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { UnifiedPaperItem } from '../utils/paperReaderUtils';
+import type React from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import type { UnifiedPaperItem } from '../utils/paperReaderUtils';
 import {
-  PaperTriageStatus,
+  type PaperTriageStatus,
   initWorkspaceTriage,
   batchSetPaperStatus,
   undoLastAction,

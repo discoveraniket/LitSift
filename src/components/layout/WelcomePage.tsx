@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { FolderOpen } from 'lucide-react';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 

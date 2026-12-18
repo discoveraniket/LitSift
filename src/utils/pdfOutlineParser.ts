@@ -1,5 +1,5 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import { TocItem, slugifyHeading } from './tocParser';
+import type * as pdfjsLib from 'pdfjs-dist';
+import { type TocItem, slugifyHeading } from './tocParser';
 
 /**
  * Extracts native PDF outline bookmarks and resolves destination page numbers.

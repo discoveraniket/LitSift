@@ -94,7 +94,7 @@ export async function ensureLocalPdfLlmContext(
   fileBase: string,
   paperHint?: ManifestPaperEntry
 ): Promise<string> {
-  let manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+  const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
   let paper = findPaperInManifestByPdf(manifest, `${fileBase}.pdf`) || paperHint;
   if (!paper) {
     const now = Date.now();
