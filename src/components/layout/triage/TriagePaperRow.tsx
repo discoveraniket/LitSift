@@ -52,9 +52,17 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       draggable
       onDragStart={onDragStart}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       onContextMenu={onContextMenu}
       className={`flex items-center justify-between px-2 py-1 text-xs rounded cursor-pointer group transition-colors select-none ${
         isSelected
@@ -67,7 +75,16 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       <div className="flex items-center space-x-1.5 flex-1 min-w-0 mr-1">
         {isPaper && (
           <span
+            role="button"
+            tabIndex={0}
             onClick={onToggleExpandChevron}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                onToggleExpandChevron();
+              }
+            }}
             className="w-3.5 h-3.5 flex items-center justify-center text-[#858585] hover:text-white rounded transition-colors shrink-0"
             title={isExpanded ? 'Collapse sections' : 'Expand sections'}
           >
@@ -85,6 +102,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
           <div
             className="flex items-center space-x-1 flex-1 min-w-0"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
           >
             <input
               type="text"
@@ -124,6 +142,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
         <div
           className="hidden group-hover:flex items-center space-x-1 shrink-0"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           {status !== 'done' && (
             <button
