@@ -1,6 +1,8 @@
 node_modules/
 dist/
 *.tsbuildinfo
+coverage/
+.vite/
 .DS_Store
 .env
 .env.local
@@ -9,3 +11,4 @@ scripts/helper/__pycache__/
 scripts/helper/*.log
 tmp/
 markdown/
+*.local

@@ -1,0 +1,36 @@
+# Agent Instructions
+
+LitSift is a React/TypeScript research workbench for paper discovery, triage, reading, structured extraction, and AI-assisted synthesis. The browser entrypoint is `src/main.tsx`; the root layout is `src/App.tsx`.
+
+## Commands
+
+```bash
+npm ci
+npm run dev
+npm run build
+npm run lint
+npm run format
+npm run format:check
+npm test
+npm test -- tests/filenameSanitizer.test.ts
+```
+
+Use Node.js 20 or newer. Copy `.env.example` to `.env.local` only when testing model providers. Never commit `.env.local`, API keys, PDFs, user workspaces, or generated artifacts.
+
+## Architecture
+
+- `src/components/`: UI for the workbench, ingestion, reader, grid, chat, and settings.
+- `src/agent/`: agent loop, strategies, tools, extraction, and telemetry.
+- `src/services/`: persistence, providers, PDF/open-access handling, provenance, and domain services.
+- `src/hooks/`: stateful workbench, workspace, chat, and grid behavior.
+- `src/utils/`: deterministic parsing, export, formatting, and data transformation helpers.
+- `src/types/`: shared TypeScript contracts.
+
+## Guardrails
+
+- Audit before editing and preserve the Vite/Render entrypoints.
+- Keep provider calls and browser-only APIs behind testable boundaries.
+- Do not fabricate features, test results, metrics, or deployment claims.
+- Keep structural refactors separate from behavior changes.
+- Do not change workspace persistence formats or model payloads without an explicit migration plan.
+- Run formatting, linting, tests, and the production build after code changes.

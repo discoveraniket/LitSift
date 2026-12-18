@@ -1,124 +1,74 @@
-# litsift (`project_litsift`)
+# LitSift
 
-> **The Agent-Driven Literature Screening & Synthesis Workspace for Researchers**
+LitSift is an AI-assisted literature research workbench for discovering papers, triaging sources, reading PDFs and Markdown, extracting structured evidence, and reviewing the result with human control.
 
-*litsift* is a modern, high-performance literature review and synthesis workbench designed to support systematic literature screening, evidence extraction, and intellectual inquiry. Built with React 19, TypeScript 5.7+, Vite 6, Tailwind CSS v4, AG Grid, PDF.js, KaTeX, and Dexie.js v4.
+[Live demo](https://litsift.onrender.com/)
 
----
+<!-- TODO: Add 1-2 screenshots or a 60s demo GIF here -->
 
-> [!NOTE]
-> **Project Status: Early Pre-Alpha / Initial Scaffold**  
-> The application shell, workbench layout architecture (dockable sidebars, panels, tabs, modal system), and design foundations are implemented. Tabular literature screening, PDF reading, and local IndexedDB persistence are actively under development.
+## What it does
 
----
+- Search for and ingest research papers into a local workspace.
+- Triage papers and open PDF or Markdown reading views.
+- Extract structured evidence into configurable data grids.
+- Preserve provenance so extracted values can be traced back to source text.
+- Use hosted or local OpenAI-compatible model providers through the settings UI.
 
-## 💡 Core Philosophical Tenets
+LitSift is designed for researchers and teams who want AI assistance without giving up reviewable, human-controlled research decisions.
 
-1. **Domain-Agnostic Epistemology**  
-   litsift models universal primitives of literature inquiry (*Papers, Prior Art, Hypotheses, Methodologies, Evidence/Data, Inferences*) rather than building discipline-specific silos.
-2. **Asymmetric Agency ("AI Proposes, Human Disposes")**  
-   The human researcher remains the sovereign supervisor. The agent cannot unilaterally mutate project state; transformations, parameter tweaks, and hypothesis pivots are staged as explicit diffs with rationales for human review.
-3. **Research Partner over Ghostwriter**  
-   Rather than acting as an auto-complete generative text generator, litsift functions as a critical synthesis collaborator—probing unstated assumptions, testing falsifiability, and detecting logical gaps.
-4. **Intellectual Leverage over Secretarial Bloat**  
-   Rejects generic to-do lists, calendar countdowns, and administrative overhead to focus purely on intellectual synthesis and rigor.
+## Run locally
 
----
+### Requirements
 
-## 🗺️ The 7 Research Lifecycle Phases
+- Node.js 20+
+- npm
+- A modern browser; some workspace features use the File System Access API
 
-| Phase | Epistemic Role | Planned Agent Functionality |
-| :--- | :--- | :--- |
-| **1. Ideation & Boundary Definition** *(Active Milestone)* | Scope, constraints, & problem formulation | Socratic interview, constraint elicitation, parameter mapping |
-| **2. Literature & Prior Art** | Epistemic dependency management | Citation graph tracing, methodology extraction, anomaly spotting |
-| **3. Hypothesis & Protocol Design** | Test suite specification | Control/baseline design, falsifiability criteria, pre-registration |
-| **4. Execution & Data Gathering** | Runtime & observation logging | Semantic tracking, data sanity linting, experiment logging |
-| **5. Analysis & Interpretation** | Profiling & debugging results | Statistical checks, post-hoc warnings, ablation tracking |
-| **6. Manuscript Assembly** | Compilation & synthesis | Argument structuring, citation mapping, structural diff edits |
-| **7. Peer Review & Dissemination** | Epistemic CI/CD | Adversarial review simulation, rebuttal matrix generation |
-
----
-
-## 🛠️ Current Implementation State
-
-The client is currently an extensible workbench built with:
-- **Framework & Tooling**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-
-### Implemented UI Features
-- 🖥️ **Workbench Shell**: Title bar, status bar, activity bar, and multi-tab editor area.
-- 🗂️ **Primary & Secondary Sidebars**: Dockable, collapsible, and resizable sidebars with Explorer, Graph, Search, and Session views.
-- 📟 **Integrated Bottom Panel**: Collapsible and resizable terminal/output/agent panel with maximize toggling.
-- 📁 **Workspace Management**: Workspace folder state with simulated "Open Folder" / "Create Project" flows.
-- 🎨 **Minimalist Research Theme**: Dark-mode aesthetic designed for sustained reading and high-density intellectual tasks.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+ recommended)
-- `npm` (or `pnpm` / `yarn`)
-
-### Installation & Setup
-
-1. **Clone the repository**:
-   ```bash
-   git clone <repo-url>
-   cd project_r
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Start the local development server**:
-   ```bash
-   npm run dev
-   ```
-   Open your browser at the displayed local URL (typically `http://localhost:5173`).
-
-4. **Build for production**:
-   ```bash
-   npm run build
-   ```
-
-5. **Preview production build**:
-   ```bash
-   npm run preview
-   ```
-
----
-
-## 📂 Project Structure
-
-```
-project_r/
-├── Founding Document.md     # Vision, philosophy, and architectural charter
-├── UI_DESIGN_PHILOSOPHY.md  # Design system, layout guidelines, and UI specs
-├── index.html               # Entry HTML shell
-├── package.json             # Dependencies and build scripts
-├── vite.config.ts           # Vite configuration
-├── tsconfig.json            # TypeScript configuration
-└── src/
-    ├── main.tsx             # Application bootstrap
-    ├── App.tsx              # Root workbench layout & state orchestrator
-    ├── index.css            # Global theme styles & Tailwind directives
-    ├── types/
-    │   └── layout.ts        # Layout interfaces and workbench types
-    └── components/
-        ├── brand/           # Branding assets & logos
-        └── layout/          # Workbench components (Sidebars, TitleBar, Panels, Editor)
+```bash
+git clone <repository-url>
+cd LitSift_v2
+npm ci
+npm run dev
 ```
 
----
+Open the URL printed by Vite. To verify a production build:
 
-## 🧭 Immediate Roadmap
+```bash
+npm run build
+npm run preview
+```
 
-- [ ] Complete **Phase 1 MVP: Dual-Pane Intake & Constraint Workspace**
-  - Left pane: Interactive Socratic interrogation stream.
-  - Right pane: Real-time dynamic Project Dossier with proposal staging.
-- [ ] Implement local state persistence (IndexedDB / File System Access API).
-- [ ] Connect agent runtime endpoints for litsift literature screening and synthesis.
+### Model providers
+
+Copy `.env.example` to `.env.local` only if you want to configure providers through environment variables. API keys can also be configured in the application settings. Never commit `.env.local` or real credentials.
+
+Local OpenAI-compatible providers such as Ollama and LM Studio can be configured with their local endpoint in settings. Hosted providers may require their own API key and availability.
+
+## Development checks
+
+```bash
+npm run format:check
+npm run lint
+npm test
+npm run build
+```
+
+See [AGENTS.md](AGENTS.md) for the architecture map, agent guardrails, and copy-pasteable contributor commands.
+
+## Architecture
+
+- `src/components/` — workbench, ingestion, reader, grid, chat, and settings UI.
+- `src/agent/` — agent loop, strategies, tools, extraction, and telemetry.
+- `src/services/` — persistence, model providers, PDF/open-access handling, provenance, and domain services.
+- `src/hooks/` — stateful workspace, layout, chat, and grid behavior.
+- `src/utils/` — parsing, export, formatting, and deterministic transformations.
+
+## Project status and limitations
+
+The deployed application is working and actively evolving. Model-backed features depend on the selected provider and credentials; local persistence and file access depend on browser support and permissions. The repository intentionally keeps external provider calls out of the automated unit-test suite.
+
+## License and author
+
+Released under the [MIT License](LICENSE).
+
+Built by [Aniket Sarkar](https://github.com/discoveraniket).
