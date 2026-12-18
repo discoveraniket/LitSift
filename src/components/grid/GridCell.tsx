@@ -1,7 +1,10 @@
 import type React from 'react';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Compass } from 'lucide-react';
-import { type ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
+import {
+  type ProvenanceAnchor,
+  provenanceService,
+} from '../../services/provenanceService';
 import type { ActiveCellInfo } from './GridSelectionToolbar';
 
 interface GridCellProps {
@@ -96,7 +99,7 @@ export const GridCell: React.FC<GridCellProps> = ({
         provenance,
       });
     },
-    [colId, colName, onSelectCell, provenance, rowId]
+    [colId, colName, onSelectCell, provenance, rowId],
   );
 
   const commitValue = useCallback(
@@ -109,12 +112,14 @@ export const GridCell: React.FC<GridCellProps> = ({
         onUpdateCell(rowId, colId, valToCommit);
       }
     },
-    [initialValue, onUpdateCell, rowId, colId]
+    [initialValue, onUpdateCell, rowId, colId],
   );
 
   const bulletItems = useMemo(() => parseCellBulletItems(value), [value]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     const nextVal = e.target.value;
     setValue(nextVal);
     notifyActiveCell(nextVal);
@@ -129,7 +134,11 @@ export const GridCell: React.FC<GridCellProps> = ({
 
   const handleBlur = (e: React.FocusEvent) => {
     // If focus moves to another element inside this cell (e.g. DOI autocomplete), do not blur
-    if (e.currentTarget && e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) {
+    if (
+      e.currentTarget &&
+      e.relatedTarget &&
+      e.currentTarget.contains(e.relatedTarget as Node)
+    ) {
       return;
     }
     setIsFocused(false);
@@ -149,7 +158,9 @@ export const GridCell: React.FC<GridCellProps> = ({
     }
   };
 
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleTextareaKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       commitValue(value);
@@ -182,13 +193,21 @@ export const GridCell: React.FC<GridCellProps> = ({
           value
             ? p.doi.toLowerCase().includes(value.toLowerCase()) ||
               p.title.toLowerCase().includes(value.toLowerCase())
-            : true
+            : true,
         )
       : [];
 
   return (
     <div
       onClick={handleContainerClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleContainerClick(
+            e as unknown as React.MouseEvent<HTMLDivElement>,
+          );
+        }
+      }}
       onMouseDown={(e) => {
         e.stopPropagation();
         onFocusCell?.(colId);
@@ -251,15 +270,27 @@ export const GridCell: React.FC<GridCellProps> = ({
             setIsFocused(true);
             setTimeout(() => textareaRef.current?.focus(), 10);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsFocused(true);
+              setTimeout(() => textareaRef.current?.focus(), 10);
+            }
+          }}
           className="w-full min-h-[28px] px-1.5 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors overflow-hidden"
           title={value}
         >
           {bulletItems.map((item, idx) => (
-            <div key={idx} className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug overflow-hidden whitespace-nowrap">
+            <div
+              key={`${item}-${bulletItems.slice(0, idx).join('\n')}`}
+              className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug overflow-hidden whitespace-nowrap"
+            >
               <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
                 •
               </span>
-              <span className="leading-tight overflow-hidden whitespace-nowrap">{item}</span>
+              <span className="leading-tight overflow-hidden whitespace-nowrap">
+                {item}
+              </span>
             </div>
           ))}
         </div>
@@ -271,10 +302,10 @@ export const GridCell: React.FC<GridCellProps> = ({
           className="relative w-full h-full p-1"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <textarea
             ref={textareaRef}
-            autoFocus
             value={value}
             rows={Math.max(2, Math.min(bulletItems.length, 6))}
             onFocus={handleFocus}
@@ -311,6 +342,12 @@ export const GridCell: React.FC<GridCellProps> = ({
             notifyActiveCell(value);
             inputRef.current?.focus();
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              inputRef.current?.focus();
+            }
+          }}
         >
           <input
             ref={inputRef}
@@ -330,7 +367,11 @@ export const GridCell: React.FC<GridCellProps> = ({
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
-            placeholder={isDoi && paperSuggestions && paperSuggestions.length > 0 ? 'Enter DOI or pick...' : ''}
+            placeholder={
+              isDoi && paperSuggestions && paperSuggestions.length > 0
+                ? 'Enter DOI or pick...'
+                : ''
+            }
             className={`w-full h-full min-h-[28px] bg-transparent px-1.5 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] select-text overflow-hidden whitespace-nowrap`}
             title={value}
           />
@@ -346,6 +387,7 @@ export const GridCell: React.FC<GridCellProps> = ({
               </div>
               {filteredSuggestions.map((suggestion) => (
                 <button
+                  type="button"
                   key={suggestion.doi}
                   onClick={() => {
                     setValue(suggestion.doi);
