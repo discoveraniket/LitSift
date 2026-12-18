@@ -12,9 +12,14 @@ export interface RevealOptions {
   cachedPath?: string;
 }
 
-export async function revealInSystemExplorer(options: RevealOptions): Promise<boolean> {
+export async function revealInSystemExplorer(
+  options: RevealOptions,
+): Promise<boolean> {
   const { folderName, relativePath, cachedPath } = options;
-  const storedPath = cachedPath || localStorage.getItem(`${LOCAL_PATH_CACHE_PREFIX}${folderName}`) || '';
+  const storedPath =
+    cachedPath ||
+    localStorage.getItem(`${LOCAL_PATH_CACHE_PREFIX}${folderName}`) ||
+    '';
 
   try {
     const res = await fetch('/api/reveal-folder', {
@@ -30,7 +35,10 @@ export async function revealInSystemExplorer(options: RevealOptions): Promise<bo
     if (res.ok) {
       const data = await res.json();
       if (data.path) {
-        localStorage.setItem(`${LOCAL_PATH_CACHE_PREFIX}${folderName}`, data.path);
+        localStorage.setItem(
+          `${LOCAL_PATH_CACHE_PREFIX}${folderName}`,
+          data.path,
+        );
       }
       return true;
     }
@@ -41,10 +49,10 @@ export async function revealInSystemExplorer(options: RevealOptions): Promise<bo
   // Fallback: prompt user for local absolute path if server could not auto-resolve
   const manualPath = window.prompt(
     `Enter the full local path for "${folderName}" on your system to open in File Explorer:`,
-    storedPath || `D:\\Desktop\\${folderName}`
+    storedPath || `D:\\Desktop\\${folderName}`,
   );
 
-  if (manualPath && manualPath.trim()) {
+  if (manualPath?.trim()) {
     const trimmed = manualPath.trim();
     try {
       const res = await fetch('/api/reveal-folder', {
@@ -57,7 +65,10 @@ export async function revealInSystemExplorer(options: RevealOptions): Promise<bo
         }),
       });
       if (res.ok) {
-        localStorage.setItem(`${LOCAL_PATH_CACHE_PREFIX}${folderName}`, trimmed);
+        localStorage.setItem(
+          `${LOCAL_PATH_CACHE_PREFIX}${folderName}`,
+          trimmed,
+        );
         return true;
       }
     } catch (err) {

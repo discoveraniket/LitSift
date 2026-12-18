@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { ChatMessage, ChatSession, TimelineTurn, ThinkingEffort } from '../types/chat';
+import type {
+  ChatMessage,
+  ChatSession,
+  TimelineTurn,
+  ThinkingEffort,
+} from '../types/chat';
 import type { ResolvedModelTarget } from '../types/agent';
 import type { BuiltTurnContext } from '../types/context';
 import {
@@ -51,12 +56,16 @@ export function useChat() {
     return sessions[0]?.id || `session-${Date.now()}`;
   });
 
-  const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
-  const messages: ChatMessage[] = (activeSession?.turns || []) as unknown as ChatMessage[];
+  const activeSession =
+    sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const messages: ChatMessage[] = (activeSession?.turns ||
+    []) as unknown as ChatMessage[];
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(() => getActiveModelTarget().presetId);
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(
+    () => getActiveModelTarget().presetId,
+  );
   const [configVersion, setConfigVersion] = useState(0);
 
   useEffect(() => {
@@ -95,7 +104,9 @@ export function useChat() {
   // Sync sessions when updated externally (e.g. direct quick-extract orientation turns)
   useEffect(() => {
     const handleSessionsUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<{ sessions?: ChatSession[]; activeSessionId?: string }>).detail;
+      const detail = (
+        e as CustomEvent<{ sessions?: ChatSession[]; activeSessionId?: string }>
+      ).detail;
       if (detail?.sessions && Array.isArray(detail.sessions)) {
         setSessions(detail.sessions);
         if (detail.activeSessionId) {
@@ -104,35 +115,51 @@ export function useChat() {
       }
     };
     window.addEventListener(CHAT_SESSIONS_UPDATED_EVENT, handleSessionsUpdated);
-    return () => window.removeEventListener(CHAT_SESSIONS_UPDATED_EVENT, handleSessionsUpdated);
+    return () =>
+      window.removeEventListener(
+        CHAT_SESSIONS_UPDATED_EVENT,
+        handleSessionsUpdated,
+      );
   }, []);
 
-  const changeSelectedModel = useCallback((presetId: string) => {
-    if (getAllAvailableModels().some((m) => m.id === presetId)) {
-      setSelectedPresetId(presetId);
-      setActivePresetId(presetId);
-    } else if (getActivePresetId() !== selectedPresetId) {
-      setSelectedPresetId(getActiveModelTarget().presetId);
-    }
-  }, [selectedPresetId]);
+  const changeSelectedModel = useCallback(
+    (presetId: string) => {
+      if (getAllAvailableModels().some((m) => m.id === presetId)) {
+        setSelectedPresetId(presetId);
+        setActivePresetId(presetId);
+      } else if (getActivePresetId() !== selectedPresetId) {
+        setSelectedPresetId(getActiveModelTarget().presetId);
+      }
+    },
+    [selectedPresetId],
+  );
 
-  const switchSession = useCallback((id: string) => {
-    if (sessions.some((s) => s.id === id)) {
-      setActiveSessionId(id);
-    }
-  }, [sessions]);
+  const switchSession = useCallback(
+    (id: string) => {
+      if (sessions.some((s) => s.id === id)) {
+        setActiveSessionId(id);
+      }
+    },
+    [sessions],
+  );
 
   const renameSession = useCallback((id: string, newTitle: string) => {
     const trimmed = newTitle.trim();
     if (!trimmed) return;
     setSessions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, title: trimmed, updatedAt: Date.now() } : s))
+      prev.map((s) =>
+        s.id === id ? { ...s, title: trimmed, updatedAt: Date.now() } : s,
+      ),
     );
   }, []);
 
   const clearCurrentSession = useCallback(() => {
     setSessions((prev) =>
-      prev.map((s) => (s.id === activeSessionId ? { ...s, turns: [], updatedAt: Date.now() } : s))
+      prev.map((s) =>
+        s.id === activeSessionId
+          ? { ...s, turns: [], updatedAt: Date.now() }
+          : s,
+      ),
     );
     setError(null);
   }, [activeSessionId]);
@@ -144,18 +171,24 @@ export function useChat() {
         userPrompt: string,
         currentMessages: (ChatMessage | TimelineTurn)[],
         modelTarget: ResolvedModelTarget,
-        onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
+        onUpdateAgentTurn: (
+          updater: (prevTurn: ChatMessage) => ChatMessage,
+        ) => void,
         thinkingEffort?: ThinkingEffort,
-        turnContext?: BuiltTurnContext
+        turnContext?: BuiltTurnContext,
       ) => Promise<void>,
       thinkingEffort?: ThinkingEffort,
-      buildTurnContext?: (priorTurns: (ChatMessage | TimelineTurn)[]) => Promise<BuiltTurnContext>
+      buildTurnContext?: (
+        priorTurns: (ChatMessage | TimelineTurn)[],
+      ) => Promise<BuiltTurnContext>,
     ) => {
       const trimmed = content.trim();
       if (!trimmed || isLoading) return;
 
       const priorMessages = [...messages];
-      const turnContext = buildTurnContext ? await buildTurnContext(priorMessages) : undefined;
+      const turnContext = buildTurnContext
+        ? await buildTurnContext(priorMessages)
+        : undefined;
 
       const userTurn: ChatMessage = {
         id: `msg-user-${Date.now()}`,
@@ -197,8 +230,8 @@ export function useChat() {
                   agentPlaceholder as unknown as TimelineTurn,
                 ],
               }
-            : s
-        )
+            : s,
+        ),
       );
 
       setIsLoading(true);
@@ -217,16 +250,18 @@ export function useChat() {
                       ...s,
                       turns: s.turns.map((t) =>
                         t.id === agentPlaceholder.id
-                          ? (updater(t as unknown as ChatMessage) as unknown as TimelineTurn)
-                          : t
+                          ? (updater(
+                              t as unknown as ChatMessage,
+                            ) as unknown as TimelineTurn)
+                          : t,
                       ),
                     }
-                  : s
-              )
+                  : s,
+              ),
             );
           },
           thinkingEffort,
-          turnContext
+          turnContext,
         );
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);
@@ -235,7 +270,14 @@ export function useChat() {
         setIsLoading(false);
       }
     },
-    [activeSession?.title, activeSession?.turns.length, activeSessionId, isLoading, messages, selectedModelTarget]
+    [
+      activeSession?.title,
+      activeSession?.turns.length,
+      activeSessionId,
+      isLoading,
+      messages,
+      selectedModelTarget,
+    ],
   );
 
   const deleteMessage = useCallback(
@@ -244,11 +286,11 @@ export function useChat() {
         prev.map((s) =>
           s.id === activeSessionId
             ? { ...s, turns: s.turns.filter((t) => t.id !== id) }
-            : s
-        )
+            : s,
+        ),
       );
     },
-    [activeSessionId]
+    [activeSessionId],
   );
 
   const deleteSession = useCallback(
@@ -265,7 +307,7 @@ export function useChat() {
         }
       }
     },
-    [sessions, activeSessionId]
+    [sessions, activeSessionId],
   );
 
   const newChat = useCallback(() => {

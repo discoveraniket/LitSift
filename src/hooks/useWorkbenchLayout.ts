@@ -3,7 +3,7 @@ import type { ActivityBarItem } from '../types/layout';
 import {
   loadWorkbenchLayout,
   saveWorkbenchLayout,
-  type WorkbenchLayoutState
+  type WorkbenchLayoutState,
 } from '../utils/sessionManager';
 
 export interface UseWorkbenchLayoutOptions {
@@ -14,24 +14,44 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const { onOpenTab } = options;
 
   // Synchronously load saved workbench layout for instant, zero-flicker restoration
-  const initialLayout = useRef<WorkbenchLayoutState>(loadWorkbenchLayout()).current;
+  const initialLayout = useRef<WorkbenchLayoutState>(
+    loadWorkbenchLayout(),
+  ).current;
 
   // Panel Visibilities
-  const [isActivityBarVisible, setIsActivityBarVisible] = useState(initialLayout.isActivityBarVisible);
-  const [isPrimarySidebarOpen, setIsPrimarySidebarOpen] = useState(initialLayout.isPrimarySidebarOpen);
-  const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(initialLayout.isSecondarySidebarOpen);
-  const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(initialLayout.isBottomPanelOpen);
-  const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(initialLayout.isBottomPanelMaximized);
-  const [bottomPanelTab, setBottomPanelTab] = useState<'output' | 'grid'>('output');
+  const [isActivityBarVisible, setIsActivityBarVisible] = useState(
+    initialLayout.isActivityBarVisible,
+  );
+  const [isPrimarySidebarOpen, setIsPrimarySidebarOpen] = useState(
+    initialLayout.isPrimarySidebarOpen,
+  );
+  const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(
+    initialLayout.isSecondarySidebarOpen,
+  );
+  const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(
+    initialLayout.isBottomPanelOpen,
+  );
+  const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(
+    initialLayout.isBottomPanelMaximized,
+  );
+  const [bottomPanelTab, setBottomPanelTab] = useState<'output' | 'grid'>(
+    'output',
+  );
 
   // Active Navigation
-  const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>(initialLayout.activeActivityItem);
+  const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>(
+    initialLayout.activeActivityItem,
+  );
 
   // Resizable Dimensions
   const [primaryWidth, setPrimaryWidth] = useState(initialLayout.primaryWidth);
-  const [secondaryWidth, setSecondaryWidth] = useState(initialLayout.secondaryWidth);
+  const [secondaryWidth, setSecondaryWidth] = useState(
+    initialLayout.secondaryWidth,
+  );
   const [panelHeight, setPanelHeight] = useState(initialLayout.panelHeight);
-  const [isSecondaryMaximized, setIsSecondaryMaximized] = useState(initialLayout.isSecondaryMaximized);
+  const [isSecondaryMaximized, setIsSecondaryMaximized] = useState(
+    initialLayout.isSecondaryMaximized,
+  );
 
   // Dragging states
   const isDraggingPrimary = useRef(false);
@@ -119,13 +139,29 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
         setPrimaryWidth(newWidth);
       }
       if (isDraggingSecondary.current) {
-        const leftTileWidth = isActivityBarVisible ? (isPrimarySidebarOpen ? 48 + primaryWidth : 48) : 0;
-        const maxAllowed = Math.max(260, window.innerWidth - leftTileWidth - 30);
-        const newWidth = Math.max(220, Math.min(maxAllowed, window.innerWidth - e.clientX));
+        const leftTileWidth = isActivityBarVisible
+          ? isPrimarySidebarOpen
+            ? 48 + primaryWidth
+            : 48
+          : 0;
+        const maxAllowed = Math.max(
+          260,
+          window.innerWidth - leftTileWidth - 30,
+        );
+        const newWidth = Math.max(
+          220,
+          Math.min(maxAllowed, window.innerWidth - e.clientX),
+        );
         setSecondaryWidth(newWidth);
       }
       if (isDraggingPanel.current) {
-        const newHeight = Math.max(80, Math.min(window.innerHeight - 150, window.innerHeight - e.clientY - 22));
+        const newHeight = Math.max(
+          80,
+          Math.min(
+            window.innerHeight - 150,
+            window.innerHeight - e.clientY - 22,
+          ),
+        );
         setPanelHeight(newHeight);
       }
     };
@@ -150,7 +186,11 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ctrl+B / Cmd+B -> Toggle Primary Sidebar
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !e.altKey) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'b' &&
+        !e.altKey
+      ) {
         e.preventDefault();
         handleTogglePrimarySidebar();
       }
@@ -187,14 +227,18 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
           setIsBottomPanelOpen(true);
           setBottomPanelTab('grid');
           window.dispatchEvent(
-            new CustomEvent('litsift-bottom-panel-tab', { detail: { tab: 'grid' } })
+            new CustomEvent('litsift-bottom-panel-tab', {
+              detail: { tab: 'grid' },
+            }),
           );
           break;
         case 'bottom_output':
           setIsBottomPanelOpen(true);
           setBottomPanelTab('output');
           window.dispatchEvent(
-            new CustomEvent('litsift-bottom-panel-tab', { detail: { tab: 'output' } })
+            new CustomEvent('litsift-bottom-panel-tab', {
+              detail: { tab: 'output' },
+            }),
           );
           break;
         case 'full_data_grid':
@@ -218,9 +262,15 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
       }
     };
 
-    window.addEventListener('litsift-workbench-navigate', handleWorkbenchNavigate);
+    window.addEventListener(
+      'litsift-workbench-navigate',
+      handleWorkbenchNavigate,
+    );
     return () => {
-      window.removeEventListener('litsift-workbench-navigate', handleWorkbenchNavigate);
+      window.removeEventListener(
+        'litsift-workbench-navigate',
+        handleWorkbenchNavigate,
+      );
     };
   }, [activeActivityItem, isPrimarySidebarOpen]);
 

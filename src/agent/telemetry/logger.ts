@@ -23,7 +23,12 @@ class AgentTelemetryLogger {
   private listeners: Set<LogListener> = new Set();
   private maxLogs = 500;
 
-  public log(level: LogLevel, source: string, message: string, details?: unknown) {
+  public log(
+    level: LogLevel,
+    source: string,
+    message: string,
+    details?: unknown,
+  ) {
     const now = new Date();
     const timeString = `${now.toTimeString().split(' ')[0]}.${String(now.getMilliseconds()).padStart(3, '0')}`;
 
@@ -100,7 +105,9 @@ class AgentTelemetryLogger {
   public exportAsText(): string {
     return this.logs
       .map((l) => {
-        const detailsStr = l.details ? `\n  Details: ${JSON.stringify(l.details, null, 2)}` : '';
+        const detailsStr = l.details
+          ? `\n  Details: ${JSON.stringify(l.details, null, 2)}`
+          : '';
         return `[${l.timeString}] [${l.level.padEnd(5)}] [${l.source}] ${l.message}${detailsStr}`;
       })
       .join('\n');

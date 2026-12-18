@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { agentDiffService, type AgentDiffState } from '../services/agentDiffService';
+import {
+  agentDiffService,
+  type AgentDiffState,
+} from '../services/agentDiffService';
 
 export function useAgentDiff() {
   const [diffState, setDiffState] = useState<AgentDiffState | null>(() =>
-    agentDiffService.getDiffState()
+    agentDiffService.getDiffState(),
   );
 
   useEffect(() => {
@@ -26,7 +29,7 @@ export function useAgentDiff() {
 
   return {
     diffState,
-    hasAgentChanges: Boolean(diffState && diffState.hasChanges),
+    hasAgentChanges: Boolean(diffState?.hasChanges),
     acceptDiff,
     rejectDiff,
     dismissDiff,

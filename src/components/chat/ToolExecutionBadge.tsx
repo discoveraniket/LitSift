@@ -27,7 +27,9 @@ interface ToolExecutionBadgeProps {
   tool: ToolStep;
 }
 
-export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) => {
+export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
+  tool,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -118,9 +120,13 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({ tool }) 
             </div>
           )}
           {tool.output ? (
-            <div className="text-[#cccccc] whitespace-pre-wrap">{tool.output}</div>
+            <div className="text-[#cccccc] whitespace-pre-wrap">
+              {tool.output}
+            </div>
           ) : (
-            <div className="text-[#777777] italic">Tool execution completed successfully.</div>
+            <div className="text-[#777777] italic">
+              Tool execution completed successfully.
+            </div>
           )}
         </div>
       )}

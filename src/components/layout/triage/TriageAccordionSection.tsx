@@ -16,7 +16,11 @@ interface TriageAccordionSectionProps {
   onToggle: () => void;
   onDrop: (e: React.DragEvent) => void;
   selectedIds: Set<string>;
-  onItemSelect: (e: React.MouseEvent, item: UnifiedPaperItem, list: UnifiedPaperItem[]) => void;
+  onItemSelect: (
+    e: React.MouseEvent,
+    item: UnifiedPaperItem,
+    list: UnifiedPaperItem[],
+  ) => void;
   onItemClick?: (item: UnifiedPaperItem) => void;
   onItemDoubleClick?: (item: UnifiedPaperItem) => void;
   onContextMenu: (e: React.MouseEvent, item: UnifiedPaperItem) => void;
@@ -69,7 +73,9 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
   onSearchChange,
 }) => {
   return (
-    <div className={`flex flex-col border-b border-[#242424] last:border-b-0 ${isOpen ? 'flex-1 min-h-0' : 'shrink-0'}`}>
+    <div
+      className={`flex flex-col border-b border-[#242424] last:border-b-0 ${isOpen ? 'flex-1 min-h-0' : 'shrink-0'}`}
+    >
       <TriageAccordionHeader
         status={status}
         label={label}
@@ -129,10 +135,18 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                             }
                           }}
                           onContextMenu={(e) => onContextMenu(e, item)}
-                          onToggleExpandChevron={(e) => onToggleExpandChevron(e, item)}
+                          onToggleExpandChevron={(e) =>
+                            onToggleExpandChevron(e, item)
+                          }
                           onDragStart={(e) => onDragStart(e, item)}
-                          onMoveToStatus={(newStatus) => onMoveToStatus(item, newStatus)}
-                          onPermanentDelete={onPermanentDelete ? () => onPermanentDelete(item) : undefined}
+                          onMoveToStatus={(newStatus) =>
+                            onMoveToStatus(item, newStatus)
+                          }
+                          onPermanentDelete={
+                            onPermanentDelete
+                              ? () => onPermanentDelete(item)
+                              : undefined
+                          }
                           renderItemIcon={renderItemIcon}
                         />
                       </div>

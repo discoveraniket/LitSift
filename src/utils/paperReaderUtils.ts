@@ -63,7 +63,10 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
       let val = line.slice(colonIdx + 1).trim();
 
       // Strip wrapping quotes
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
         val = val.slice(1, -1);
       }
 
@@ -77,7 +80,7 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
       else if (key === 'oaUrl') metadata.oaUrl = val;
       else if (key === 'year') {
         const parsedYear = Number.parseInt(val, 10);
-        if (!isNaN(parsedYear)) metadata.year = parsedYear;
+        if (!Number.isNaN(parsedYear)) metadata.year = parsedYear;
       } else if (key === 'isOpenAccess') {
         metadata.isOpenAccess = val === 'true';
       } else if (key === 'isOfflineConverted') {
@@ -92,7 +95,10 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
           try {
             metadata.authors = JSON.parse(val);
           } catch {
-            metadata.authors = val.slice(1, -1).split(',').map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
+            metadata.authors = val
+              .slice(1, -1)
+              .split(',')
+              .map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
           }
         }
       } else if (key === 'correspondingAuthors') {
@@ -100,7 +106,10 @@ export function parsePaperMarkdown(rawContent: string): ParsedMarkdownFile {
           try {
             metadata.correspondingAuthors = JSON.parse(val);
           } catch {
-            metadata.correspondingAuthors = val.slice(1, -1).split(',').map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
+            metadata.correspondingAuthors = val
+              .slice(1, -1)
+              .split(',')
+              .map((a) => a.trim().replace(/^['"]|['"]$/g, ''));
           }
         }
       } else if (key === 'correspondingAuthorEmails') {
@@ -165,13 +174,17 @@ export interface AvailableFormats {
   hasJson: boolean;
 }
 
-async function workspacePathExists(root: FileSystemDirectoryHandle, relativePath: string): Promise<boolean> {
+async function workspacePathExists(
+  root: FileSystemDirectoryHandle,
+  relativePath: string,
+): Promise<boolean> {
   try {
     const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
     const fileName = parts.pop();
     if (!fileName) return false;
     let directory = root;
-    for (const part of parts) directory = await directory.getDirectoryHandle(part);
+    for (const part of parts)
+      directory = await directory.getDirectoryHandle(part);
     await directory.getFileHandle(fileName);
     return true;
   } catch {
@@ -184,7 +197,7 @@ async function workspacePathExists(root: FileSystemDirectoryHandle, relativePath
  */
 export async function detectAvailableFormats(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  fileBase: string
+  fileBase: string,
 ): Promise<AvailableFormats> {
   let hasMarkdown = false;
   let hasPdf = false;
@@ -254,15 +267,25 @@ export async function detectAvailableFormats(
     } catch {
       // Resolve canonical paperId-based LLM paths from the workspace manifest.
       try {
-        const manifestFile = await (await workspaceDirHandle.getFileHandle('litsift.json')).getFile();
+        const manifestFile = await (
+          await workspaceDirHandle.getFileHandle('litsift.json')
+        ).getFile();
         const manifest = JSON.parse(await manifestFile.text()) as {
-          papers?: Record<string, { id?: string; pdfPath?: string; llmPath?: string }>;
+          papers?: Record<
+            string,
+            { id?: string; pdfPath?: string; llmPath?: string }
+          >;
         };
         const paperEntry = Object.values(manifest.papers || {}).find(
-          (paper) => paper.pdfPath && getPaperFileBase(paper.pdfPath).toLocaleLowerCase() === fileBase.toLocaleLowerCase()
+          (paper) =>
+            paper.pdfPath &&
+            getPaperFileBase(paper.pdfPath).toLocaleLowerCase() ===
+              fileBase.toLocaleLowerCase(),
         );
-        const candidates = [paperEntry?.llmPath, paperEntry?.id ? `.litsift/llm/${paperEntry.id}.llm.txt` : undefined]
-          .filter((path): path is string => Boolean(path));
+        const candidates = [
+          paperEntry?.llmPath,
+          paperEntry?.id ? `.litsift/llm/${paperEntry.id}.llm.txt` : undefined,
+        ].filter((path): path is string => Boolean(path));
         for (const path of candidates) {
           if (await workspacePathExists(workspaceDirHandle, path)) {
             hasLlm = true;
@@ -292,7 +315,7 @@ export async function detectAvailableFormats(
  */
 export async function readWorkspaceTextFile(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  subPath: string
+  subPath: string,
 ): Promise<string | null> {
   try {
     const parts = subPath.split('/');
@@ -324,7 +347,9 @@ export interface UnifiedPaperItem {
  * Groups workspace files into unified paper entities, de-duplicating matching
  * root PDFs and markdown/ notes, while keeping other non-paper files accessible.
  */
-export function groupWorkspaceFilesIntoPapers(files: WorkspaceFile[]): UnifiedPaperItem[] {
+export function groupWorkspaceFilesIntoPapers(
+  files: WorkspaceFile[],
+): UnifiedPaperItem[] {
   const paperMap = new Map<string, UnifiedPaperItem>();
   const otherItems: UnifiedPaperItem[] = [];
 
@@ -333,12 +358,21 @@ export function groupWorkspaceFilesIntoPapers(files: WorkspaceFile[]): UnifiedPa
     const lowerName = file.name.toLowerCase();
 
     // Internal directories for paper companion files are abstracted by the unified view
-    if (isDir && (lowerName === 'markdown' || lowerName === 'papers' || lowerName === '.litsift')) {
+    if (
+      isDir &&
+      (lowerName === 'markdown' ||
+        lowerName === 'papers' ||
+        lowerName === '.litsift')
+    ) {
       continue;
     }
 
     // Skip internal workspace manifest and system files
-    if (lowerName === 'litsift.json' || lowerName === '.ds_store' || lowerName === 'thumbs.db') {
+    if (
+      lowerName === 'litsift.json' ||
+      lowerName === '.ds_store' ||
+      lowerName === 'thumbs.db'
+    ) {
       continue;
     }
 
@@ -394,7 +428,10 @@ export function groupWorkspaceFilesIntoPapers(files: WorkspaceFile[]): UnifiedPa
   }
 
   const papers = Array.from(paperMap.values()).sort((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
+    a.title.localeCompare(b.title, undefined, {
+      sensitivity: 'base',
+      numeric: true,
+    }),
   );
 
   return [...papers, ...otherItems];

@@ -50,7 +50,9 @@ const EFFORT_OPTIONS: EffortOption[] = [
   },
 ];
 
-function getOptionsForCapability(capability?: ReasoningCapability): EffortOption[] {
+function getOptionsForCapability(
+  capability?: ReasoningCapability,
+): EffortOption[] {
   const mode = capability?.mode ?? 'budget';
   if (mode === 'toggle') {
     return [
@@ -104,12 +106,48 @@ function getOptionsForCapability(capability?: ReasoningCapability): EffortOption
   }
   if (mode === 'effort') {
     return [
-      { id: 'none', label: 'None', description: 'Disable reasoning (none)', budget: 'none', icon: <Ban className="w-3.5 h-3.5 text-[#888888]" /> },
-      { id: 'minimal', label: 'Minimal', description: 'Minimal reasoning effort', budget: 'minimal', icon: <Zap className="w-3.5 h-3.5 text-[#888888]" /> },
-      { id: 'low', label: 'Low', description: 'Light reasoning effort', budget: 'low', icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> },
-      { id: 'medium', label: 'Medium', description: 'Balanced reasoning effort', budget: 'medium', icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" /> },
-      { id: 'high', label: 'High', description: 'Deep reasoning effort', budget: 'high', icon: <Flame className="w-3.5 h-3.5 text-rose-400" /> },
-      { id: 'xhigh', label: 'XHigh', description: 'Maximum reasoning effort', budget: 'xhigh', icon: <Flame className="w-3.5 h-3.5 text-rose-500" /> },
+      {
+        id: 'none',
+        label: 'None',
+        description: 'Disable reasoning (none)',
+        budget: 'none',
+        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+      },
+      {
+        id: 'minimal',
+        label: 'Minimal',
+        description: 'Minimal reasoning effort',
+        budget: 'minimal',
+        icon: <Zap className="w-3.5 h-3.5 text-[#888888]" />,
+      },
+      {
+        id: 'low',
+        label: 'Low',
+        description: 'Light reasoning effort',
+        budget: 'low',
+        icon: <Zap className="w-3.5 h-3.5 text-amber-400" />,
+      },
+      {
+        id: 'medium',
+        label: 'Medium',
+        description: 'Balanced reasoning effort',
+        budget: 'medium',
+        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+      },
+      {
+        id: 'high',
+        label: 'High',
+        description: 'Deep reasoning effort',
+        budget: 'high',
+        icon: <Flame className="w-3.5 h-3.5 text-rose-400" />,
+      },
+      {
+        id: 'xhigh',
+        label: 'XHigh',
+        description: 'Maximum reasoning effort',
+        budget: 'xhigh',
+        icon: <Flame className="w-3.5 h-3.5 text-rose-500" />,
+      },
     ];
   }
   return EFFORT_OPTIONS;
@@ -126,7 +164,10 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node)
+      ) {
         onClose();
       }
     };
@@ -161,7 +202,9 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
         {options.map((opt) => {
           const isSelected =
             capability?.mode === 'toggle'
-              ? (opt.id === 'off' ? value === 'off' : value !== 'off')
+              ? opt.id === 'off'
+                ? value === 'off'
+                : value !== 'off'
               : value === opt.id;
           return (
             <button
@@ -181,7 +224,9 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
                 <div className="pt-0.5 flex-shrink-0">{opt.icon}</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-white">{opt.label}</span>
+                    <span className="text-xs font-medium text-white">
+                      {opt.label}
+                    </span>
                     <span className="text-[10px] font-mono text-[#777777] bg-[#161616] px-1 py-0.5 rounded">
                       {opt.budget}
                     </span>

@@ -1,6 +1,10 @@
 import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
-import { agentLogger, type TelemetryLogEntry, type LogLevel } from '../../agent/telemetry/logger';
+import {
+  agentLogger,
+  type TelemetryLogEntry,
+  type LogLevel,
+} from '../../agent/telemetry/logger';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 
 export interface AgentTelemetryConsoleProps {
@@ -42,7 +46,6 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
         return 'bg-sky-950/60 text-sky-300 border-sky-800';
       case 'API':
         return 'bg-purple-950/60 text-purple-300 border-purple-800';
-      case 'INFO':
       default:
         return 'bg-[#252525] text-[#aaaaaa] border-[#383838]';
     }
@@ -57,12 +60,16 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
       >
         {filteredLogs.length === 0 ? (
           <div className="h-full flex items-center justify-center text-[#555555]">
-            <span>No agent telemetry events recorded yet. Trigger an inquiry to view live execution logs.</span>
+            <span>
+              No agent telemetry events recorded yet. Trigger an inquiry to view
+              live execution logs.
+            </span>
           </div>
         ) : (
           filteredLogs.map((log) => {
             const isExpanded = expandedLogId === log.id;
-            const hasDetails = log.details !== undefined && log.details !== null;
+            const hasDetails =
+              log.details !== undefined && log.details !== null;
 
             return (
               <div
@@ -70,24 +77,28 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
                 className="group border border-transparent hover:border-[#2b2b2b] rounded px-1.5 py-0.5 hover:bg-[#1a1a1a] transition-colors"
               >
                 <div className="flex items-start space-x-2">
-                  <span className="text-[#555555] flex-shrink-0">{log.timeString}</span>
+                  <span className="text-[#555555] flex-shrink-0">
+                    {log.timeString}
+                  </span>
                   <span
                     className={`px-1 rounded text-[9px] font-semibold border flex-shrink-0 uppercase ${getLevelColor(
-                      log.level
+                      log.level,
                     )}`}
                   >
                     {log.level}
                   </span>
-                  <span className="text-[#888888] flex-shrink-0">[{log.source}]</span>
+                  <span className="text-[#888888] flex-shrink-0">
+                    [{log.source}]
+                  </span>
                   <span
                     className={`flex-1 ${
                       log.level === 'ERROR'
                         ? 'text-rose-400'
                         : log.level === 'WARN'
-                        ? 'text-amber-400'
-                        : log.level === 'TOOL'
-                        ? 'text-sky-300'
-                        : 'text-[#d4d4d4]'
+                          ? 'text-amber-400'
+                          : log.level === 'TOOL'
+                            ? 'text-sky-300'
+                            : 'text-[#d4d4d4]'
                     }`}
                   >
                     {log.message}
@@ -96,9 +107,13 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
                   {hasDetails && (
                     <button
                       type="button"
-                      onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                      onClick={() =>
+                        setExpandedLogId(isExpanded ? null : log.id)
+                      }
                       className="text-[#666666] hover:text-[#cccccc] p-0.5 cursor-pointer"
-                      title={isExpanded ? 'Collapse JSON' : 'Expand JSON payload'}
+                      title={
+                        isExpanded ? 'Collapse JSON' : 'Expand JSON payload'
+                      }
                     >
                       {isExpanded ? (
                         <ChevronDown className="w-3 h-3" />

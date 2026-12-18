@@ -43,9 +43,12 @@ export function loadActiveGridState(): ActiveGridState {
         columns: Array.isArray(parsed.columns) ? parsed.columns : [],
         rows: Array.isArray(parsed.rows) ? parsed.rows : [],
         columnVisibility: parsed.columnVisibility || undefined,
-        rowKeyColumnIds: Array.isArray(parsed.rowKeyColumnIds) ? parsed.rowKeyColumnIds : undefined,
+        rowKeyColumnIds: Array.isArray(parsed.rowKeyColumnIds)
+          ? parsed.rowKeyColumnIds
+          : undefined,
         rowGranularity:
-          parsed.rowGranularity === 'one_per_primary' || parsed.rowGranularity === 'per_combination'
+          parsed.rowGranularity === 'one_per_primary' ||
+          parsed.rowGranularity === 'per_combination'
             ? parsed.rowGranularity
             : undefined,
       };
@@ -60,7 +63,10 @@ export function loadActiveGridState(): ActiveGridState {
   };
 }
 
-export function saveActiveGridState(state: ActiveGridState, options?: SaveGridOptions): void {
+export function saveActiveGridState(
+  state: ActiveGridState,
+  options?: SaveGridOptions,
+): void {
   try {
     if (state.columns.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -74,7 +80,7 @@ export function saveActiveGridState(state: ActiveGridState, options?: SaveGridOp
         state,
         options?.description || 'Edit table',
         options?.source || 'user',
-        options?.affected
+        options?.affected,
       );
     }
   } catch (err) {
@@ -82,7 +88,9 @@ export function saveActiveGridState(state: ActiveGridState, options?: SaveGridOp
   }
 }
 
-export function subscribeToGridState(callback: (state: ActiveGridState) => void): () => void {
+export function subscribeToGridState(
+  callback: (state: ActiveGridState) => void,
+): () => void {
   const handler = (event: Event) => {
     const customEvent = event as CustomEvent<ActiveGridState>;
     if (customEvent.detail) {

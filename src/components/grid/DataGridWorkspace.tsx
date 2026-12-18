@@ -1,8 +1,15 @@
 import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { DataGridLaunchpad, type ScientificTemplate, SCIENTIFIC_TEMPLATES } from './DataGridLaunchpad';
+import {
+  DataGridLaunchpad,
+  type ScientificTemplate,
+  SCIENTIFIC_TEMPLATES,
+} from './DataGridLaunchpad';
 import { DataGridTable } from './DataGridTable';
-import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
+import {
+  parseTabularText,
+  exportGridToDelimitedText,
+} from '../../utils/csvGridParser';
 import {
   applyMetadataToRow,
   BIBLIOGRAPHIC_FIELDS,
@@ -10,26 +17,29 @@ import {
   resolveDoiMetadata,
 } from '../../services/doiMetadataService';
 import { runBackfillPaperMetadata } from '../../services/quickExtractService';
-import { createWorkspaceFile, notifyWorkspaceFileChanged } from '../../services/fileSystemService';
+import {
+  createWorkspaceFile,
+  notifyWorkspaceFileChanged,
+} from '../../services/fileSystemService';
 import {
   exportToBibTeX,
   exportToRis,
   exportToCsv,
-  triggerFileDownload
+  triggerFileDownload,
 } from '../../utils/citationExport';
 import {
   type GridColumn,
   type GridRow,
   loadActiveGridState,
   saveActiveGridState,
-  subscribeToGridState
+  subscribeToGridState,
 } from '../../services/gridStateService';
 import {
   splitRowOptionA,
   mergeRows,
   mergeColumns,
   deleteRowsById,
-  type MergeColumnsOptions
+  type MergeColumnsOptions,
 } from '../../utils/gridOperations';
 
 export type { GridColumn, GridRow };
@@ -43,15 +53,23 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   workspaceDirHandle,
   onRefreshWorkspace: _onRefreshWorkspace,
 }) => {
-  const [gridTitle, setGridTitle] = useState<string>(() => loadActiveGridState().title);
-  const [activeFilePath, setActiveFilePath] = useState<string | undefined>(() => loadActiveGridState().filePath);
-  const [columns, setColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
-  const [rows, setRows] = useState<GridRow[]>(() => loadActiveGridState().rows);
-  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(
-    () => loadActiveGridState().columnVisibility || {}
+  const [gridTitle, setGridTitle] = useState<string>(
+    () => loadActiveGridState().title,
   );
+  const [activeFilePath, setActiveFilePath] = useState<string | undefined>(
+    () => loadActiveGridState().filePath,
+  );
+  const [columns, setColumns] = useState<GridColumn[]>(
+    () => loadActiveGridState().columns,
+  );
+  const [rows, setRows] = useState<GridRow[]>(() => loadActiveGridState().rows);
+  const [columnVisibility, setColumnVisibility] = useState<
+    Record<string, boolean>
+  >(() => loadActiveGridState().columnVisibility || {});
 
-  const [paperSuggestions, setPaperSuggestions] = useState<Array<{ doi: string; title: string; authors?: string[] }>>([]);
+  const [paperSuggestions, setPaperSuggestions] = useState<
+    Array<{ doi: string; title: string; authors?: string[] }>
+  >([]);
   const [globalFilter, setGlobalFilter] = useState('');
 
   const isInternalUpdate = useRef(false);
@@ -104,7 +122,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       try {
         const csvContent = exportToCsv(columns, rows);
         const targetPath =
-          activeFilePath || (gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`);
+          activeFilePath ||
+          (gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`);
         await createWorkspaceFile(workspaceDirHandle, targetPath, csvContent, {
           overwrite: true,
         });
@@ -125,7 +144,14 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [columns, rows, gridTitle, activeFilePath, workspaceDirHandle, _onRefreshWorkspace]);
+  }, [
+    columns,
+    rows,
+    gridTitle,
+    activeFilePath,
+    workspaceDirHandle,
+    _onRefreshWorkspace,
+  ]);
 
   // Listen to column visibility and metadata actions from header popover (P3, P4)
   useEffect(() => {
@@ -146,7 +172,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       }
     };
     window.addEventListener('litsift-grid-column-action', handleColumnAction);
-    return () => window.removeEventListener('litsift-grid-column-action', handleColumnAction);
+    return () =>
+      window.removeEventListener(
+        'litsift-grid-column-action',
+        handleColumnAction,
+      );
   }, [columns, rows, workspaceDirHandle]);
 
   // Listen to global filter changes from the left sidebar
@@ -158,13 +188,17 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       }
     };
     window.addEventListener('litsift-grid-filter', handleFilterEvent);
-    return () => window.removeEventListener('litsift-grid-filter', handleFilterEvent);
+    return () =>
+      window.removeEventListener('litsift-grid-filter', handleFilterEvent);
   }, []);
 
   // Listen to top-level tab bar contextual action events
   useEffect(() => {
     const handleActionEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{ action: string; templateId?: string }>;
+      const customEvent = e as CustomEvent<{
+        action: string;
+        templateId?: string;
+      }>;
       if (!customEvent.detail) return;
       const { action, templateId } = customEvent.detail;
       switch (action) {
@@ -203,7 +237,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       }
     };
     window.addEventListener('litsift-grid-action', handleActionEvent);
-    return () => window.removeEventListener('litsift-grid-action', handleActionEvent);
+    return () =>
+      window.removeEventListener('litsift-grid-action', handleActionEvent);
   }, [columns, rows, gridTitle, workspaceDirHandle]);
 
   useEffect(() => {
@@ -272,7 +307,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       })),
     };
 
-    const blob = new Blob([JSON.stringify(schemaData, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(schemaData, null, 2)], {
+      type: 'application/json',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -284,26 +321,40 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const handleExportCsv = () => {
     if (columns.length === 0) return;
     const csvContent = exportToCsv(columns, rows);
-    triggerFileDownload(csvContent, gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`, 'text/csv;charset=utf-8;');
+    triggerFileDownload(
+      csvContent,
+      gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`,
+      'text/csv;charset=utf-8;',
+    );
   };
 
   const handleExportBibTeX = () => {
     if (rows.length === 0) return;
     const bibContent = exportToBibTeX(columns, rows);
-    triggerFileDownload(bibContent, `${gridTitle.replace(/\.csv$/, '')}.bib`, 'text/plain;charset=utf-8;');
+    triggerFileDownload(
+      bibContent,
+      `${gridTitle.replace(/\.csv$/, '')}.bib`,
+      'text/plain;charset=utf-8;',
+    );
   };
 
   const handleExportRis = () => {
     if (rows.length === 0) return;
     const risContent = exportToRis(columns, rows);
-    triggerFileDownload(risContent, `${gridTitle.replace(/\.csv$/, '')}.ris`, 'text/plain;charset=utf-8;');
+    triggerFileDownload(
+      risContent,
+      `${gridTitle.replace(/\.csv$/, '')}.ris`,
+      'text/plain;charset=utf-8;',
+    );
   };
 
   const handleSaveToWorkspace = async () => {
     if (!workspaceDirHandle || columns.length === 0) return;
     try {
       const isTsv = gridTitle.toLowerCase().endsWith('.tsv');
-      const csvData = isTsv ? exportGridToDelimitedText(columns, rows, '\t') : exportToCsv(columns, rows);
+      const csvData = isTsv
+        ? exportGridToDelimitedText(columns, rows, '\t')
+        : exportToCsv(columns, rows);
       const fileName = gridTitle;
       await createWorkspaceFile(workspaceDirHandle, fileName, csvData);
       _onRefreshWorkspace?.();
@@ -323,23 +374,45 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       { id: 'col_1', name: 'Variable 1', type: 'text' },
       { id: 'col_2', name: 'Variable 2', type: 'text' },
     ]);
-    setRows([
-      { id: 'row_1', col_1: '', col_2: '' }
-    ]);
+    setRows([{ id: 'row_1', col_1: '', col_2: '' }]);
   };
 
   const handlePickCorpusFields = () => {
     const defaultCorpusCols: GridColumn[] = [
-      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true, isEssential: true },
+      {
+        id: 'doi',
+        name: 'Article DOI',
+        type: 'doi',
+        isMetadata: true,
+        isEssential: true,
+      },
       { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
-      { id: 'author', name: 'Corresponding Author', type: 'text', isMetadata: true },
+      {
+        id: 'author',
+        name: 'Corresponding Author',
+        type: 'text',
+        isMetadata: true,
+      },
       { id: 'email', name: 'Author Email', type: 'text', isMetadata: true },
-      { id: 'institution', name: 'Author Institution', type: 'text', isMetadata: true },
+      {
+        id: 'institution',
+        name: 'Author Institution',
+        type: 'text',
+        isMetadata: true,
+      },
       { id: 'notes', name: 'Extraction Notes', type: 'text' },
     ];
     setColumns(defaultCorpusCols);
     setRows([
-      { id: 'row_1', doi: '', title: '', author: '', email: '', institution: '', notes: '' }
+      {
+        id: 'row_1',
+        doi: '',
+        title: '',
+        author: '',
+        email: '',
+        institution: '',
+        notes: '',
+      },
     ]);
   };
 
@@ -356,7 +429,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const handleUpdateCell = useCallback(
     async (rowId: string, colId: string, value: string) => {
       setRows((prev) =>
-        prev.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r))
+        prev.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r)),
       );
 
       const targetCol = columns.find((c) => c.id === colId);
@@ -369,12 +442,16 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         const meta = await resolveDoiMetadata(value, workspaceDirHandle);
         if (meta) {
           setRows((prev) =>
-            prev.map((r) => (r.id === rowId ? applyMetadataToRow(r, columns, meta).updatedRow : r))
+            prev.map((r) =>
+              r.id === rowId
+                ? applyMetadataToRow(r, columns, meta).updatedRow
+                : r,
+            ),
           );
         }
       }
     },
-    [columns, workspaceDirHandle]
+    [columns, workspaceDirHandle],
   );
 
   const handleAddRow = () => {
@@ -415,7 +492,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const handleDeleteColumn = (colId: string) => {
     const targetCol = columns.find((c) => c.id === colId);
-    if (targetCol?.isEssential || targetCol?.type === 'doi' || targetCol?.id === 'doi') {
+    if (
+      targetCol?.isEssential ||
+      targetCol?.type === 'doi' ||
+      targetCol?.id === 'doi'
+    ) {
       console.warn(`Prevented deletion of essential column: ${colId}`);
       return;
     }
@@ -439,7 +520,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
     // Check if column already exists
     const existing = columns.find(
-      (c) => c.id === fieldDef.key || c.name.toLowerCase() === fieldDef.name.toLowerCase()
+      (c) =>
+        c.id === fieldDef.key ||
+        c.name.toLowerCase() === fieldDef.name.toLowerCase(),
     );
     if (existing) {
       setColumnVisibility((prev) => ({ ...prev, [existing.id]: true }));
@@ -458,7 +541,10 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
     // Backfill rows asynchronously if they have DOIs
     const doiCol = columns.find(
-      (c) => c.type === 'doi' || c.id === 'doi' || c.name.toLowerCase().includes('doi')
+      (c) =>
+        c.type === 'doi' ||
+        c.id === 'doi' ||
+        c.name.toLowerCase().includes('doi'),
     );
     if (doiCol) {
       const updatedRows = await Promise.all(
@@ -474,7 +560,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             }
           }
           return row;
-        })
+        }),
       );
       setRows(updatedRows);
     }
@@ -482,7 +568,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const handleRenameColumn = (colId: string, newName: string) => {
     setColumns((prev) =>
-      prev.map((c) => (c.id === colId ? { ...c, name: newName } : c))
+      prev.map((c) => (c.id === colId ? { ...c, name: newName } : c)),
     );
   };
 
@@ -564,7 +650,11 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   };
 
   const handleDeleteGrid = () => {
-    if (window.confirm(`Clear and delete "${gridTitle}"? All active columns and rows will be reset.`)) {
+    if (
+      window.confirm(
+        `Clear and delete "${gridTitle}"? All active columns and rows will be reset.`,
+      )
+    ) {
       setColumns([]);
       setRows([]);
       setGridTitle('Untitled Grid.csv');

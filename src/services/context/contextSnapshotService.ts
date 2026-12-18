@@ -12,10 +12,16 @@ import type {
 } from '../../types/context';
 import type { ActiveTabSnapshot } from '../../agent/tools/uiTools';
 import { getActiveTabSnapshot } from '../../agent/tools/uiTools';
-import { readOrCreateWorkspaceManifest, type ManifestPaperEntry } from '../fileSystemService';
+import {
+  readOrCreateWorkspaceManifest,
+  type ManifestPaperEntry,
+} from '../fileSystemService';
 import { getPaperStatus } from '../paperTriageService';
 import { loadActiveGridState } from '../gridStateService';
-import { getPaperFileBase, normalizePaperKey } from '../../utils/paperReaderUtils';
+import {
+  getPaperFileBase,
+  normalizePaperKey,
+} from '../../utils/paperReaderUtils';
 import { estimatePdfTokens, estimateTextTokens } from './tokenBudget';
 
 export interface ActivePaperRef {
@@ -26,21 +32,33 @@ export interface ActivePaperRef {
 
 function matchManifestPaper(
   papers: ManifestPaperEntry[],
-  activePaperContext?: ActivePaperRef | null
+  activePaperContext?: ActivePaperRef | null,
 ): ManifestPaperEntry | undefined {
   if (!activePaperContext) return undefined;
   const targetBase = (activePaperContext.fileBase || '').trim().toLowerCase();
   const targetDoi = (activePaperContext.doi || '').trim().toLowerCase();
-  const targetTitleKey = activePaperContext.title ? normalizePaperKey(activePaperContext.title) : '';
+  const targetTitleKey = activePaperContext.title
+    ? normalizePaperKey(activePaperContext.title)
+    : '';
 
   return papers.find((p) => {
     if (targetDoi && p.doi && p.doi.toLowerCase() === targetDoi) return true;
     const pdfBase = p.pdfPath ? getPaperFileBase(p.pdfPath).toLowerCase() : '';
     const mdBase = p.mdPath ? getPaperFileBase(p.mdPath).toLowerCase() : '';
-    if (targetBase && (pdfBase === targetBase || mdBase === targetBase || p.id.toLowerCase() === targetBase)) {
+    if (
+      targetBase &&
+      (pdfBase === targetBase ||
+        mdBase === targetBase ||
+        p.id.toLowerCase() === targetBase)
+    ) {
       return true;
     }
-    if (targetTitleKey && p.title && normalizePaperKey(p.title) === targetTitleKey) return true;
+    if (
+      targetTitleKey &&
+      p.title &&
+      normalizePaperKey(p.title) === targetTitleKey
+    )
+      return true;
     return false;
   });
 }
@@ -51,7 +69,11 @@ export async function collectAmbientSnapshot(params: {
   activePaperContext?: ActivePaperRef | null;
   activeTabSnapshot?: ActiveTabSnapshot | null;
 }): Promise<AmbientContextSnapshot> {
-  const { workspaceDirHandle, workspaceId = 'default_ws', activePaperContext } = params;
+  const {
+    workspaceDirHandle,
+    workspaceId = 'default_ws',
+    activePaperContext,
+  } = params;
   const tabSnap = params.activeTabSnapshot ?? getActiveTabSnapshot();
 
   let workspaceName: string | undefined;
@@ -77,14 +99,21 @@ export async function collectAmbientSnapshot(params: {
     }
   }
 
-  const activeBase = matchedPaper?.pdfPath ? getPaperFileBase(matchedPaper.pdfPath) : activePaperContext?.fileBase;
+  const activeBase = matchedPaper?.pdfPath
+    ? getPaperFileBase(matchedPaper.pdfPath)
+    : activePaperContext?.fileBase;
   const activePaper = activePaperContext?.fileBase
     ? {
         id: matchedPaper?.id,
         fileBase: activePaperContext.fileBase,
-        title: matchedPaper?.title || activePaperContext.title || activePaperContext.fileBase,
+        title:
+          matchedPaper?.title ||
+          activePaperContext.title ||
+          activePaperContext.fileBase,
         doi: matchedPaper?.doi || activePaperContext.doi || undefined,
-        triageStatus: activeBase ? getPaperStatus(workspaceId, activeBase) : undefined,
+        triageStatus: activeBase
+          ? getPaperStatus(workspaceId, activeBase)
+          : undefined,
         formats: {
           hasPdf: Boolean(matchedPaper?.pdfPath),
           hasMarkdown: Boolean(matchedPaper?.mdPath),
@@ -128,7 +157,9 @@ export async function collectAmbientSnapshot(params: {
   };
 }
 
-export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): string {
+export function formatAmbientPointersBlock(
+  snapshot: AmbientContextSnapshot,
+): string {
   const lines: string[] = ['[Ambient Workspace Context]'];
 
   if (snapshot.workspaceOpen) {
@@ -136,7 +167,7 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
       ? ` (pending: ${snapshot.triageCounts.pending}, done: ${snapshot.triageCounts.done}, review: ${snapshot.triageCounts.review}, deleted: ${snapshot.triageCounts.deleted})`
       : '';
     lines.push(
-      `Workspace: "${snapshot.workspaceName || 'Open'}" | Papers: ${snapshot.totalPapers ?? 0}${counts}`
+      `Workspace: "${snapshot.workspaceName || 'Open'}" | Papers: ${snapshot.totalPapers ?? 0}${counts}`,
     );
   } else {
     lines.push('Workspace: None open (Welcome screen)');
@@ -148,7 +179,7 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
         ? ` | OpenTabs(${snapshot.openTabs.length}): [${snapshot.openTabs.map((t) => t.title).join(', ')}]`
         : '';
     lines.push(
-      `ActiveTab: "${snapshot.activeTab.title}" (${snapshot.activeTab.type}${snapshot.activeTab.filePath ? `, path: ${snapshot.activeTab.filePath}` : ''})${tabsSummary}`
+      `ActiveTab: "${snapshot.activeTab.title}" (${snapshot.activeTab.type}${snapshot.activeTab.filePath ? `, path: ${snapshot.activeTab.filePath}` : ''})${tabsSummary}`,
     );
   }
 
@@ -162,7 +193,7 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
       .filter(Boolean)
       .join(', ');
     lines.push(
-      `ActivePaper: "${p.title}" | fileBase: "${p.fileBase}"${p.id ? ` | id: "${p.id}"` : ''}${p.doi ? ` | doi: "${p.doi}"` : ''}${p.triageStatus ? ` | triage: ${p.triageStatus}` : ''}${formats ? ` | formats: [${formats}]` : ''}`
+      `ActivePaper: "${p.title}" | fileBase: "${p.fileBase}"${p.id ? ` | id: "${p.id}"` : ''}${p.doi ? ` | doi: "${p.doi}"` : ''}${p.triageStatus ? ` | triage: ${p.triageStatus}` : ''}${formats ? ` | formats: [${formats}]` : ''}`,
     );
   } else {
     lines.push('ActivePaper: None focused');
@@ -170,9 +201,11 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
 
   if (snapshot.activeGrid) {
     const g = snapshot.activeGrid;
-    const cols = g.columns.map((c) => `${c.name}${c.isMetadata ? ' [meta]' : ''}`).join(' | ');
+    const cols = g.columns
+      .map((c) => `${c.name}${c.isMetadata ? ' [meta]' : ''}`)
+      .join(' | ');
     lines.push(
-      `ActiveGrid: "${g.title}"${g.filePath ? ` (${g.filePath})` : ''} | rows: ${g.totalRows} | columns(${g.columns.length}): [${cols}]`
+      `ActiveGrid: "${g.title}"${g.filePath ? ` (${g.filePath})` : ''} | rows: ${g.totalRows} | columns(${g.columns.length}): [${cols}]`,
     );
   } else {
     lines.push('ActiveGrid: Empty / no columns defined');
@@ -184,7 +217,7 @@ export function formatAmbientPointersBlock(snapshot: AmbientContextSnapshot): st
 export async function estimateActivePaperAttachmentTokens(
   workspaceDirHandle: FileSystemDirectoryHandle | null | undefined,
   fileBase: string,
-  provider: 'gemini' | 'openai-compatible'
+  provider: 'gemini' | 'openai-compatible',
 ): Promise<number> {
   if (!workspaceDirHandle || !fileBase) return 0;
   try {
@@ -217,9 +250,11 @@ export async function estimateActivePaperAttachmentTokens(
     }
 
     if (provider === 'gemini') {
-      const pdfCandidates = [paper?.pdfPath, `${fileBase}.pdf`, `papers/${fileBase}.pdf`].filter(
-        (p): p is string => Boolean(p)
-      );
+      const pdfCandidates = [
+        paper?.pdfPath,
+        `${fileBase}.pdf`,
+        `papers/${fileBase}.pdf`,
+      ].filter((p): p is string => Boolean(p));
       for (const rel of pdfCandidates) {
         try {
           const parts = rel.split('/').filter(Boolean);
@@ -245,7 +280,7 @@ export function computeStagedItems(
   target: ResolvedModelTarget,
   overrides: Record<string, ContextStagingOverride> = {},
   paperTokenEstimate = 0,
-  manualItems: ManualContextItem[] = []
+  manualItems: ManualContextItem[] = [],
 ): StagedContextItem[] {
   const items: StagedContextItem[] = [];
   const defaultMode = target.tier === 'frontier' ? 'full' : 'reference';
@@ -299,7 +334,7 @@ export function computeStagedItems(
       fileBase: m.fileBase,
       doi: m.doi,
       filePath: m.filePath,
-      estimatedTokens: mode === 'full' ? m.estimatedTokens ?? 0 : 0,
+      estimatedTokens: mode === 'full' ? (m.estimatedTokens ?? 0) : 0,
     });
   }
 

@@ -28,7 +28,8 @@ const LATEX_SYMBOL_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\\Omega\b/g, 'Ω'],
 ];
 
-const TEXT_MACRO_REGEX = /\\(?:text|mathrm|mathbf|textit|textrm|operatorname)\s*\{([^{}]*)\}/g;
+const TEXT_MACRO_REGEX =
+  /\\(?:text|mathrm|mathbf|textit|textrm|operatorname)\s*\{([^{}]*)\}/g;
 const SIMPLE_INLINE_MATH_REGEX = /\$([^\s$][^$\n]{0,80}?[^\s$]|[^\s$])\$/g;
 
 function replaceCommonLatexSymbols(input: string): string {
@@ -56,21 +57,26 @@ export function normalizeScientificTextForLlm(text: string): string {
   }
 
   // First handle inline $...$ spans that contain actual LaTeX markers (\, ^, _)
-  let out = text.replace(SIMPLE_INLINE_MATH_REGEX, (fullMatch, inner: string) => {
-    if (!/[\\^_]/.test(inner)) {
-      return fullMatch;
-    }
-    const normalized = replaceCommonLatexSymbols(inner)
-      .replace(/\{\s*\}/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+  let out = text.replace(
+    SIMPLE_INLINE_MATH_REGEX,
+    (fullMatch, inner: string) => {
+      if (!/[\\^_]/.test(inner)) {
+        return fullMatch;
+      }
+      const normalized = replaceCommonLatexSymbols(inner)
+        .replace(/\{\s*\}/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
 
-    // Only drop outer $...$ if no unresolved LaTeX commands or braces remain
-    if (!/[\\{}]/.test(normalized)) {
-      return normalized.replace(/~\s+(\d)/g, '~$1').replace(/°\s+([CFK])\b/g, '°$1');
-    }
-    return fullMatch;
-  });
+      // Only drop outer $...$ if no unresolved LaTeX commands or braces remain
+      if (!/[\\{}]/.test(normalized)) {
+        return normalized
+          .replace(/~\s+(\d)/g, '~$1')
+          .replace(/°\s+([CFK])\b/g, '°$1');
+      }
+      return fullMatch;
+    },
+  );
 
   // Also normalize any standalone backslash symbols outside $...$ delimiters
   out = replaceCommonLatexSymbols(out);

@@ -87,7 +87,7 @@ export interface ValidationResult {
 
 function buildEntityPreview(
   data: Record<string, unknown>,
-  contract: ExtractionSchemaContract
+  contract: ExtractionSchemaContract,
 ): Record<string, string> {
   const preview: Record<string, string> = {};
   for (const key of contract.rowKey) {
@@ -111,7 +111,7 @@ function createRejectedDiagnostic(
   entityPreview: Record<string, string>,
   reasonCategory: RejectionReasonCategory,
   missingFields: string[],
-  message: string
+  message: string,
 ): RejectedRowDiagnostic {
   return {
     rowIndex,
@@ -124,7 +124,7 @@ function createRejectedDiagnostic(
 
 export function validateExtractedRows(
   raw: unknown,
-  contract: ExtractionSchemaContract
+  contract: ExtractionSchemaContract,
 ): ValidationResult {
   const valid: RawExtractedRow[] = [];
   const rejected: RejectedRowDiagnostic[] = [];
@@ -136,8 +136,8 @@ export function validateExtractedRows(
         {},
         'invalid_shape',
         [],
-        'Extraction payload "rows" is not a JSON array.'
-      )
+        'Extraction payload "rows" is not a JSON array.',
+      ),
     );
     return { valid, rejected };
   }
@@ -148,7 +148,13 @@ export function validateExtractedRows(
 
     if (!item || typeof item !== 'object') {
       rejected.push(
-        createRejectedDiagnostic(rowNumber, {}, 'invalid_shape', [], `${rowLabel}: Not an object.`)
+        createRejectedDiagnostic(
+          rowNumber,
+          {},
+          'invalid_shape',
+          [],
+          `${rowLabel}: Not an object.`,
+        ),
       );
       return;
     }
@@ -162,8 +168,8 @@ export function validateExtractedRows(
           {},
           'invalid_shape',
           [],
-          `${rowLabel}: Missing or invalid "data" object.`
-        )
+          `${rowLabel}: Missing or invalid "data" object.`,
+        ),
       );
       return;
     }
@@ -173,19 +179,26 @@ export function validateExtractedRows(
 
     const rawEvidence = row._evidence;
     const evidence =
-      rawEvidence && typeof rawEvidence === 'object' && !Array.isArray(rawEvidence)
+      rawEvidence &&
+      typeof rawEvidence === 'object' &&
+      !Array.isArray(rawEvidence)
         ? Object.fromEntries(
             Object.entries(rawEvidence).map(([key, value]) => [
               key,
               typeof value === 'string' ? value.trim() : '',
-            ])
+            ]),
           )
         : {};
     if (!Object.keys(evidence).length) {
-      agentLogger.warn('extractionSubAgent', `${rowLabel}: Empty "_evidence" object.`);
+      agentLogger.warn(
+        'extractionSubAgent',
+        `${rowLabel}: Empty "_evidence" object.`,
+      );
     }
 
-    const missingKeys = contract.rowKey.filter((k) => !isMeaningfulCellValue(data[k]));
+    const missingKeys = contract.rowKey.filter(
+      (k) => !isMeaningfulCellValue(data[k]),
+    );
     if (missingKeys.length > 0) {
       rejected.push(
         createRejectedDiagnostic(
@@ -193,15 +206,15 @@ export function validateExtractedRows(
           entityPreview,
           'row_key_missing',
           missingKeys,
-          `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported.`
-        )
+          `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported.`,
+        ),
       );
       return;
     }
 
     if (contract.interactionLevelColumns.length > 0) {
       const hasInteractionData = contract.interactionLevelColumns.some((k) =>
-        isMeaningfulCellValue(data[k])
+        isMeaningfulCellValue(data[k]),
       );
       if (!hasInteractionData) {
         rejected.push(
@@ -210,8 +223,8 @@ export function validateExtractedRows(
             entityPreview,
             'no_measurement_data',
             contract.interactionLevelColumns,
-            `${rowLabel}: No interaction-level measurement data present across [${contract.interactionLevelColumns.join(', ')}].`
-          )
+            `${rowLabel}: No interaction-level measurement data present across [${contract.interactionLevelColumns.join(', ')}].`,
+          ),
         );
         return;
       }
@@ -225,17 +238,21 @@ export function validateExtractedRows(
           entityPreview,
           'missing_columns',
           missingCols,
-          `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data".`
-        )
+          `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data".`,
+        ),
       );
       return;
     }
 
     const rawItem = item as Record<string, unknown>;
-    const rawDoi = typeof rawItem._doi === 'string' ? rawItem._doi.trim() : undefined;
+    const rawDoi =
+      typeof rawItem._doi === 'string' ? rawItem._doi.trim() : undefined;
     valid.push({
       data: Object.fromEntries(
-        Object.entries(data).map(([k, v]) => [k, v !== null && v !== undefined ? String(v) : ''])
+        Object.entries(data).map(([k, v]) => [
+          k,
+          v !== null && v !== undefined ? String(v) : '',
+        ]),
       ),
       _evidence: evidence,
       _doi: rawDoi,
@@ -256,8 +273,12 @@ async function callLlmForJson(
     pdfBase64?: string;
     signal?: AbortSignal;
     onThinking?: (delta: string) => void;
-  }
-): Promise<{ content: string; finishReason?: string; metrics?: PerformanceMetrics }> {
+  },
+): Promise<{
+  content: string;
+  finishReason?: string;
+  metrics?: PerformanceMetrics;
+}> {
   const { target } = options;
 
   const parts: GeminiContentPart[] = [];
@@ -277,11 +298,11 @@ async function callLlmForJson(
   };
 
   let lastDispatchedThinkingLength = 0;
-  const handleChunk = (
-    _delta: string,
-    parsed: { thinking?: string }
-  ) => {
-    if (parsed.thinking && parsed.thinking.length > lastDispatchedThinkingLength) {
+  const handleChunk = (_delta: string, parsed: { thinking?: string }) => {
+    if (
+      parsed.thinking &&
+      parsed.thinking.length > lastDispatchedThinkingLength
+    ) {
       const delta = parsed.thinking.slice(lastDispatchedThinkingLength);
       lastDispatchedThinkingLength = parsed.thinking.length;
       options.onThinking?.(delta);
@@ -291,8 +312,9 @@ async function callLlmForJson(
   if (target.provider === 'gemini') {
     const result = await sendGeminiWithTools({
       messages: [userMessage],
-      tools: [],  // No tools — pure generation
-      systemInstruction: 'You are a structured data extraction engine. Output only valid JSON.',
+      tools: [], // No tools — pure generation
+      systemInstruction:
+        'You are a structured data extraction engine. Output only valid JSON.',
       apiKey: target.apiKey,
       model: target.modelId,
       signal: options.signal,
@@ -300,28 +322,36 @@ async function callLlmForJson(
       responseMimeType: 'application/json',
       onChunk: handleChunk,
     });
-    return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
-  } else {
+    return {
+      content: result.content,
+      finishReason: result.finishReason,
+      metrics: result.metrics,
+    };
+  }
     const result = await sendOpenAiCompatibleWithTools({
       target,
       messages: [
         {
           role: 'system' as const,
-          content: 'You are a structured data extraction engine. Output only valid JSON.',
+          content:
+            'You are a structured data extraction engine. Output only valid JSON.',
         },
         {
           role: 'user' as const,
           content: prompt,
         },
       ],
-      tools: [],  // No tools — pure generation
+      tools: [], // No tools — pure generation
       systemInstruction: undefined,
       signal: options.signal,
       responseFormat: { type: 'json_object' },
       onChunk: handleChunk,
     });
-    return { content: result.content, finishReason: result.finishReason, metrics: result.metrics };
-  }
+    return {
+      content: result.content,
+      finishReason: result.finishReason,
+      metrics: result.metrics,
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +369,7 @@ function normalizeStringRecord(raw: unknown): Record<string, string> {
   return Object.fromEntries(
     Object.entries(raw as Record<string, unknown>)
       .filter(([, v]) => v !== null && v !== undefined)
-      .map(([k, v]) => [k, String(v).trim()])
+      .map(([k, v]) => [k, String(v).trim()]),
   );
 }
 
@@ -422,8 +452,14 @@ export function parseExtractionPayload(raw: string): ParsedExtractionPayload {
   if (objStart !== -1 && (arrStart === -1 || objStart < arrStart)) {
     const objEnd = cleaned.lastIndexOf('}');
     if (objEnd > objStart) {
-      const parsedObj = parseJsonWithRepairFallback(cleaned.slice(objStart, objEnd + 1));
-      if (parsedObj && typeof parsedObj === 'object' && !Array.isArray(parsedObj)) {
+      const parsedObj = parseJsonWithRepairFallback(
+        cleaned.slice(objStart, objEnd + 1),
+      );
+      if (
+        parsedObj &&
+        typeof parsedObj === 'object' &&
+        !Array.isArray(parsedObj)
+      ) {
         const rec = parsedObj as Record<string, unknown>;
         return {
           rows: Array.isArray(rec.rows) ? rec.rows : parsedObj,
@@ -463,7 +499,7 @@ function insertValidatedRows(
   unresolvedMetadataColumns?: string[],
   paperMeta: Record<string, string> = {},
   paperMetaEvidence: Record<string, string> = {},
-  rowKeyCols: string[] = []
+  rowKeyCols: string[] = [],
 ): {
   insertedCount: number;
   skippedCount: number;
@@ -475,7 +511,10 @@ function insertValidatedRows(
 
   // Resolve DOI column
   const doiCol = columns.find(
-    (c) => c.type === 'doi' || c.name.toLowerCase().includes('doi') || c.id === 'doi'
+    (c) =>
+      c.type === 'doi' ||
+      c.name.toLowerCase().includes('doi') ||
+      c.id === 'doi',
   );
 
   // Determine canonical DOI: prefer explicitly passed paperDoi, fallback to discovered DOI from rows
@@ -484,7 +523,7 @@ function insertValidatedRows(
     for (const r of rows) {
       if (r._doi) {
         const cleaned = normalizeDoi(r._doi);
-        if (cleaned && cleaned.includes('/')) {
+        if (cleaned?.includes('/')) {
           canonicalDoi = cleaned;
           break;
         }
@@ -493,7 +532,7 @@ function insertValidatedRows(
       for (const [colName, val] of Object.entries(r.data)) {
         if (colName.toLowerCase().includes('doi')) {
           const cleaned = normalizeDoi(val);
-          if (cleaned && cleaned.includes('/')) {
+          if (cleaned?.includes('/')) {
             canonicalDoi = cleaned;
             break;
           }
@@ -530,7 +569,9 @@ function insertValidatedRows(
     // Attach paper-level LLM fallback metadata (_paperMeta) for unresolved metadata columns
     const metaLookup = new Map<string, { val: string; quote?: string }>();
     for (const [k, v] of Object.entries(paperMeta)) {
-      const evKey = Object.keys(paperMetaEvidence).find((ek) => ek.trim().toLowerCase() === k.trim().toLowerCase());
+      const evKey = Object.keys(paperMetaEvidence).find(
+        (ek) => ek.trim().toLowerCase() === k.trim().toLowerCase(),
+      );
       metaLookup.set(k.trim().toLowerCase(), {
         val: v,
         quote: evKey ? paperMetaEvidence[evKey] : undefined,
@@ -539,7 +580,10 @@ function insertValidatedRows(
 
     if (unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0) {
       for (const metaColName of unresolvedMetadataColumns) {
-        const col = columns.find((c) => c.name.trim().toLowerCase() === metaColName.trim().toLowerCase());
+        const col = columns.find(
+          (c) =>
+            c.name.trim().toLowerCase() === metaColName.trim().toLowerCase(),
+        );
         if (!col) continue;
         if (String(row[col.id] ?? '').trim()) continue;
         const matched = metaLookup.get(col.name.trim().toLowerCase());
@@ -597,10 +641,14 @@ function insertValidatedRows(
 
     // Idempotency check: skip if identical row already exists
     const isDuplicate = state.rows.some((existing) => {
-      if (doiCol && canonicalDoi && existing[doiCol.id] !== canonicalDoi) return false;
+      if (doiCol && canonicalDoi && existing[doiCol.id] !== canonicalDoi)
+        return false;
       return columns.every((col) => {
         if (col.isMetadata) return true;
-        return String(existing[col.id] || '').trim() === String(row[col.id] || '').trim();
+        return (
+          String(existing[col.id] || '').trim() ===
+          String(row[col.id] || '').trim()
+        );
       });
     });
 
@@ -635,7 +683,7 @@ function insertValidatedRows(
       window.dispatchEvent(
         new CustomEvent('litsift-workbench-navigate', {
           detail: { target: 'bottom_data_grid' },
-        })
+        }),
       );
     }
   }
@@ -678,12 +726,11 @@ export async function runExtractionSubAgent(options: {
     guidance,
   } = options;
 
-  const docSource: ExtractionDocumentSource =
-    options.documentSource || {
-      kind: 'text',
-      text: options.paperText || '',
-      sourceDescription: 'legacy paperText parameter',
-    };
+  const docSource: ExtractionDocumentSource = options.documentSource || {
+    kind: 'text',
+    text: options.paperText || '',
+    sourceDescription: 'legacy paperText parameter',
+  };
 
   const rowKeyDescription =
     contract.rowKey.length > 0
@@ -716,7 +763,9 @@ export async function runExtractionSubAgent(options: {
   let attemptCount = 0;
   let budgetChecked = false;
 
-  const buildFailedResult = (errorSummary: string): ExtractionSubAgentResult => ({
+  const buildFailedResult = (
+    errorSummary: string,
+  ): ExtractionSubAgentResult => ({
     success: false,
     status: 'failed',
     insertedCount: 0,
@@ -746,7 +795,11 @@ export async function runExtractionSubAgent(options: {
       guidance,
     });
 
-    if (!budgetChecked && docSource.kind === 'text' && options.target.contextWindow !== undefined) {
+    if (
+      !budgetChecked &&
+      docSource.kind === 'text' &&
+      options.target.contextWindow !== undefined
+    ) {
       budgetChecked = true;
       const budget = computeSafeContextBudget(options.target);
       const estPromptTokens = estimateTextTokens(prompt);
@@ -768,7 +821,8 @@ export async function runExtractionSubAgent(options: {
     try {
       const llmResult = await callLlmForJson(prompt, {
         target: options.target,
-        pdfBase64: docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
+        pdfBase64:
+          docSource.kind === 'pdf_base64' ? docSource.base64 : undefined,
         signal: options.signal,
         onThinking: emitThinking,
       });
@@ -782,37 +836,51 @@ export async function runExtractionSubAgent(options: {
       agentLogger.error('extractionSubAgent', `LLM call failed: ${msg}`);
 
       // Mechanical rate-limit backoff (independent counter, up to 2 attempts)
-      const rateInfo = parseRateLimitDelay(msg, rateLimitRetries, { minCooldownMs: 60000 });
+      const rateInfo = parseRateLimitDelay(msg, rateLimitRetries, {
+        minCooldownMs: 60000,
+      });
       if (rateInfo.isRateLimit && rateLimitRetries < MAX_RATE_LIMIT_RETRIES) {
         const delayMs = Math.max(60000, rateInfo.retryAfterMs || 60000);
         const delaySec = Math.round(delayMs / 1000);
-        emitThinking(`\n\n[Rate limit encountered (429). Waiting ${delaySec}s for quota window to reset before retrying extraction...]\n\n`);
-        agentLogger.warn('extractionSubAgent', `Rate limit hit. Waiting ${delaySec}s cooldown before retry ${rateLimitRetries + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
+        emitThinking(
+          `\n\n[Rate limit encountered (429). Waiting ${delaySec}s for quota window to reset before retrying extraction...]\n\n`,
+        );
+        agentLogger.warn(
+          'extractionSubAgent',
+          `Rate limit hit. Waiting ${delaySec}s cooldown before retry ${rateLimitRetries + 1}/${MAX_RATE_LIMIT_RETRIES}...`,
+        );
         try {
           await sleepWithSignal(delayMs, options.signal);
           rateLimitRetries++;
           continue;
         } catch {
-          return buildFailedResult('Extraction aborted during rate limit pause.');
+          return buildFailedResult(
+            'Extraction aborted during rate limit pause.',
+          );
         }
       }
 
       return buildFailedResult(`LLM call failed: ${msg}`);
     }
 
-    const isBlocked = finishReason === 'SAFETY' || finishReason === 'RECITATION' || finishReason === 'content_filter';
+    const isBlocked =
+      finishReason === 'SAFETY' ||
+      finishReason === 'RECITATION' ||
+      finishReason === 'content_filter';
     if (isBlocked) {
       const msg = `Extraction response was blocked by provider safety/content filter (finishReason: "${finishReason}").`;
       agentLogger.warn('extractionSubAgent', msg);
       return buildFailedResult(msg);
     }
 
-    const isTokenLimit = finishReason === 'MAX_TOKENS' || finishReason === 'length';
+    const isTokenLimit =
+      finishReason === 'MAX_TOKENS' || finishReason === 'length';
     if (isTokenLimit) {
       const msg = `Extraction generation halted by provider at max output tokens (finishReason: "${finishReason}") before closing JSON.`;
       agentLogger.warn('extractionSubAgent', msg);
       if (syntacticRetries < MAX_SYNTAX_RETRIES) {
-        priorSyntaxError = 'Response was truncated at max output tokens. Keep values concise and close the JSON object completely.';
+        priorSyntaxError =
+          'Response was truncated at max output tokens. Keep values concise and close the JSON object completely.';
         syntacticRetries++;
         continue;
       }
@@ -834,7 +902,10 @@ export async function runExtractionSubAgent(options: {
     }
 
     // Single-pass per-row validation: partition valid rows from quarantined diagnostics (no semantic retries)
-    const { valid, rejected } = validateExtractedRows(parsedPayload.rows, contract);
+    const { valid, rejected } = validateExtractedRows(
+      parsedPayload.rows,
+      contract,
+    );
 
     const insertOutcome =
       valid.length > 0
@@ -847,7 +918,7 @@ export async function runExtractionSubAgent(options: {
             unresolvedMetadataColumns,
             parsedPayload.paperMeta,
             parsedPayload.paperMetaEvidence,
-            contract.rowKey
+            contract.rowKey,
           )
         : {
             insertedCount: 0,
@@ -868,7 +939,8 @@ export async function runExtractionSubAgent(options: {
       errorSummary = `All ${rejected.length} extracted candidate row(s) were blocked by schema validation (0 inserted).`;
     } else {
       status = 'empty';
-      errorSummary = 'Extraction returned 0 observation rows matching the schema.';
+      errorSummary =
+        'Extraction returned 0 observation rows matching the schema.';
     }
 
     agentLogger.info('extractionSubAgent', 'Extraction complete', {
@@ -911,7 +983,10 @@ export async function extractPaperMetaOnly(options: {
   unresolvedMetadataColumns: string[];
   target: ResolvedModelTarget;
   signal?: AbortSignal;
-}): Promise<{ paperMeta: Record<string, string>; paperMetaEvidence: Record<string, string> }> {
+}): Promise<{
+  paperMeta: Record<string, string>;
+  paperMetaEvidence: Record<string, string>;
+}> {
   if (options.unresolvedMetadataColumns.length === 0) {
     return { paperMeta: {}, paperMetaEvidence: {} };
   }
@@ -948,7 +1023,10 @@ ${docPart}`;
 
   const result = await callLlmForJson(prompt, {
     target: options.target,
-    pdfBase64: options.documentSource.kind === 'pdf_base64' ? options.documentSource.base64 : undefined,
+    pdfBase64:
+      options.documentSource.kind === 'pdf_base64'
+        ? options.documentSource.base64
+        : undefined,
     signal: options.signal,
   });
 

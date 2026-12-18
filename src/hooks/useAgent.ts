@@ -37,9 +37,11 @@ export function useAgent(options: UseAgentOptions = {}) {
       userPrompt: string,
       currentMessages: (ChatMessage | TimelineTurn)[],
       modelTarget: ResolvedModelTarget,
-      onUpdateAgentTurn: (updater: (prevTurn: ChatMessage) => ChatMessage) => void,
+      onUpdateAgentTurn: (
+        updater: (prevTurn: ChatMessage) => ChatMessage,
+      ) => void,
       thinkingEffort?: ThinkingEffort,
-      turnContext?: BuiltTurnContext
+      turnContext?: BuiltTurnContext,
     ) => {
       setIsAgentExecuting(true);
       const controller = new AbortController();
@@ -47,7 +49,9 @@ export function useAgent(options: UseAgentOptions = {}) {
 
       try {
         const history: GeminiContentMessage[] = currentMessages
-          .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
+          .filter(
+            (m) => (m.role === 'user' || m.role === 'assistant') && m.content,
+          )
           .map((m) => ({
             role: m.role === 'user' ? 'user' : 'model',
             parts: [{ text: m.content || m.prompt || '' }],
@@ -57,7 +61,10 @@ export function useAgent(options: UseAgentOptions = {}) {
           modelTarget,
           turnContext,
           signal: controller.signal,
-          thinkingEffort: thinkingEffort ?? optionsRef.current.thinkingEffort ?? getStoredThinkingEffort(),
+          thinkingEffort:
+            thinkingEffort ??
+            optionsRef.current.thinkingEffort ??
+            getStoredThinkingEffort(),
           systemInstruction: optionsRef.current.systemInstruction,
           context: optionsRef.current.context,
           onEvent: (event) => {
@@ -92,7 +99,7 @@ export function useAgent(options: UseAgentOptions = {}) {
                 onUpdateAgentTurn((t) => ({
                   ...t,
                   toolSteps: (t.toolSteps || []).map((step) =>
-                    step.id === event.toolStep.id ? event.toolStep : step
+                    step.id === event.toolStep.id ? event.toolStep : step,
                   ),
                 }));
                 break;
@@ -113,7 +120,11 @@ export function useAgent(options: UseAgentOptions = {}) {
                 break;
 
               case 'error':
-                onUpdateAgentTurn((t) => ({ ...t, status: 'error', error: event.error }));
+                onUpdateAgentTurn((t) => ({
+                  ...t,
+                  status: 'error',
+                  error: event.error,
+                }));
                 break;
             }
           },
@@ -123,7 +134,7 @@ export function useAgent(options: UseAgentOptions = {}) {
         abortControllerRef.current = null;
       }
     },
-    [options.context, options.systemInstruction]
+    [options.context, options.systemInstruction],
   );
 
   return {

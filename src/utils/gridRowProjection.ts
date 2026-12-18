@@ -20,7 +20,9 @@ export interface ProjectGridRowOptions {
   includeQuotes?: boolean;
 }
 
-export function extractProvenanceQuoteText(anchor?: ProvenanceAnchor | null): string | undefined {
+export function extractProvenanceQuoteText(
+  anchor?: ProvenanceAnchor | null,
+): string | undefined {
   if (!anchor || anchor.quote === undefined || anchor.quote === null) {
     return undefined;
   }
@@ -34,12 +36,17 @@ export function extractProvenanceQuoteText(anchor?: ProvenanceAnchor | null): st
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function formatCompactAnchor(anchor: ProvenanceAnchor): CompactQuoteValue | undefined {
+function formatCompactAnchor(
+  anchor: ProvenanceAnchor,
+): CompactQuoteValue | undefined {
   const quoteText = extractProvenanceQuoteText(anchor);
   if (!quoteText) return undefined;
 
   const section = anchor.section?.trim() || undefined;
-  const page = typeof anchor.pageNumber === 'number' && anchor.pageNumber > 0 ? anchor.pageNumber : undefined;
+  const page =
+    typeof anchor.pageNumber === 'number' && anchor.pageNumber > 0
+      ? anchor.pageNumber
+      : undefined;
 
   if (!section && page === undefined) {
     return quoteText;
@@ -54,7 +61,7 @@ function formatCompactAnchor(anchor: ProvenanceAnchor): CompactQuoteValue | unde
 export function projectGridRowForLlm(
   row: GridRow,
   columns: GridColumn[],
-  options: ProjectGridRowOptions = {}
+  options: ProjectGridRowOptions = {},
 ): Record<string, unknown> {
   const includeQuotes = options.includeQuotes ?? true;
   const projected: Record<string, unknown> = { id: row.id };
@@ -96,7 +103,7 @@ export function projectGridRowForLlm(
 export function projectGridRowsForLlm(
   rows: GridRow[],
   columns: GridColumn[],
-  options: ProjectGridRowOptions = {}
+  options: ProjectGridRowOptions = {},
 ): Array<Record<string, unknown>> {
   return rows.map((row) => projectGridRowForLlm(row, columns, options));
 }

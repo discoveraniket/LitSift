@@ -1,15 +1,10 @@
 import type React from 'react';
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  FileSpreadsheet,
-  Search,
-  X,
-  Target
-} from 'lucide-react';
+import { FileSpreadsheet, Search, X, Target } from 'lucide-react';
 import {
   loadActiveGridState,
   saveActiveGridState,
-  subscribeToGridState
+  subscribeToGridState,
 } from '../../services/gridStateService';
 import type { WorkspaceFolder, WorkspaceFile } from '../../types/layout';
 import {
@@ -17,11 +12,14 @@ import {
   deleteWorkspaceFileOrFolder,
   createWorkspaceFile,
   readOrCreateWorkspaceManifest,
-  setWorkspaceExtractionTarget
+  setWorkspaceExtractionTarget,
 } from '../../services/fileSystemService';
 import { parseTabularText } from '../../utils/csvGridParser';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
-import { DataGridSideBarContextMenu, type DataGridSideBarContextMenuPosition } from './DataGridSideBarContextMenu';
+import {
+  DataGridSideBarContextMenu,
+  type DataGridSideBarContextMenuPosition,
+} from './DataGridSideBarContextMenu';
 
 interface DataGridSideBarPanelProps {
   workspaceFolder: WorkspaceFolder | null;
@@ -38,7 +36,8 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
 }) => {
   const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
   const [filterQuery, setFilterQuery] = useState('');
-  const [contextMenuPos, setContextMenuPos] = useState<DataGridSideBarContextMenuPosition | null>(null);
+  const [contextMenuPos, setContextMenuPos] =
+    useState<DataGridSideBarContextMenuPosition | null>(null);
   const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
 
   const loadTarget = useCallback(async () => {
@@ -57,8 +56,15 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
     const handleWorkspaceChange = () => {
       loadTarget();
     };
-    window.addEventListener('litsift-workspace-file-changed', handleWorkspaceChange);
-    return () => window.removeEventListener('litsift-workspace-file-changed', handleWorkspaceChange);
+    window.addEventListener(
+      'litsift-workspace-file-changed',
+      handleWorkspaceChange,
+    );
+    return () =>
+      window.removeEventListener(
+        'litsift-workspace-file-changed',
+        handleWorkspaceChange,
+      );
   }, [loadTarget]);
 
   useEffect(() => {
@@ -68,20 +74,25 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
     });
   }, []);
 
-  const handleSetExtractionTarget = useCallback(async (file: WorkspaceFile) => {
-    if (!workspaceFolder?.handle) return;
-    try {
-      const cleanName = file.name;
-      await setWorkspaceExtractionTarget(workspaceFolder.handle, cleanName);
-      setExtractionTarget(cleanName);
-    } catch (err) {
-      console.error('Failed to set extraction target:', err);
-    }
-  }, [workspaceFolder?.handle]);
+  const handleSetExtractionTarget = useCallback(
+    async (file: WorkspaceFile) => {
+      if (!workspaceFolder?.handle) return;
+      try {
+        const cleanName = file.name;
+        await setWorkspaceExtractionTarget(workspaceFolder.handle, cleanName);
+        setExtractionTarget(cleanName);
+      } catch (err) {
+        console.error('Failed to set extraction target:', err);
+      }
+    },
+    [workspaceFolder?.handle],
+  );
 
   const handleFilterChange = (val: string) => {
     setFilterQuery(val);
-    window.dispatchEvent(new CustomEvent('litsift-grid-filter', { detail: { filter: val } }));
+    window.dispatchEvent(
+      new CustomEvent('litsift-grid-filter', { detail: { filter: val } }),
+    );
   };
 
   useEffect(() => {
@@ -92,41 +103,55 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       }
     };
     window.addEventListener('litsift-grid-filter-sync', handleSync);
-    return () => window.removeEventListener('litsift-grid-filter-sync', handleSync);
+    return () =>
+      window.removeEventListener('litsift-grid-filter-sync', handleSync);
   }, []);
 
   // Discover all workspace CSV and TSV files
   const workspaceCsvFiles = useMemo(() => {
     if (!workspaceFolder?.files) return [];
     return workspaceFolder.files.filter(
-      (f) => !f.isDir && (f.name.toLowerCase().endsWith('.csv') || f.name.toLowerCase().endsWith('.tsv'))
+      (f) =>
+        !f.isDir &&
+        (f.name.toLowerCase().endsWith('.csv') ||
+          f.name.toLowerCase().endsWith('.tsv')),
     );
   }, [workspaceFolder?.files]);
 
   // Load a workspace CSV into active grid
-  const handleLoadWorkspaceCsv = useCallback(async (file: WorkspaceFile) => {
-    if (!file.handle || file.handle.kind !== 'file') return;
-    try {
-      const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
-      const text = await blob.text();
-      const parsed = parseTabularText(text, file.name);
-      if (parsed.columns.length === 0) return;
+  const handleLoadWorkspaceCsv = useCallback(
+    async (file: WorkspaceFile) => {
+      if (!file.handle || file.handle.kind !== 'file') return;
+      try {
+        const blob = await readBlobFileHandle(
+          file.handle as FileSystemFileHandle,
+        );
+        const text = await blob.text();
+        const parsed = parseTabularText(text, file.name);
+        if (parsed.columns.length === 0) return;
 
-      saveActiveGridState(
-        { title: file.name, filePath: file.path || file.name, columns: parsed.columns, rows: parsed.gridRows },
-        { description: `Load ${file.name}` }
-      );
-      onOpenTab('data-grid', 'Data Grid');
-    } catch (err) {
-      console.error('Failed to load workspace CSV:', err);
-    }
-  }, [onOpenTab]);
+        saveActiveGridState(
+          {
+            title: file.name,
+            filePath: file.path || file.name,
+            columns: parsed.columns,
+            rows: parsed.gridRows,
+          },
+          { description: `Load ${file.name}` },
+        );
+        onOpenTab('data-grid', 'Data Grid');
+      } catch (err) {
+        console.error('Failed to load workspace CSV:', err);
+      }
+    },
+    [onOpenTab],
+  );
 
   // Create a brand new blank matrix
   const handleCreateNewMatrix = useCallback(() => {
     saveActiveGridState(
       { title: 'Untitled Matrix.csv', columns: [], rows: [] },
-      { description: 'New Matrix' }
+      { description: 'New Matrix' },
     );
     onOpenTab('data-grid', 'Data Grid');
   }, [onOpenTab]);
@@ -137,78 +162,110 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       handleCreateNewMatrix();
     };
     window.addEventListener('litsift-create-new-matrix', handleTrigger);
-    return () => window.removeEventListener('litsift-create-new-matrix', handleTrigger);
+    return () =>
+      window.removeEventListener('litsift-create-new-matrix', handleTrigger);
   }, [handleCreateNewMatrix]);
 
   // Delete a workspace CSV file
-  const handleDeleteCsv = useCallback(async (e: React.MouseEvent, file: WorkspaceFile) => {
-    e.stopPropagation();
-    if (!workspaceFolder?.handle) return;
-    const confirmed = window.confirm(`Permanently delete "${file.name}" from workspace?`);
-    if (!confirmed) return;
+  const handleDeleteCsv = useCallback(
+    async (e: React.MouseEvent, file: WorkspaceFile) => {
+      e.stopPropagation();
+      if (!workspaceFolder?.handle) return;
+      const confirmed = window.confirm(
+        `Permanently delete "${file.name}" from workspace?`,
+      );
+      if (!confirmed) return;
 
-    try {
-      await deleteWorkspaceFileOrFolder(workspaceFolder.handle, file.path || file.name);
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to delete CSV file:', err);
-    }
-  }, [workspaceFolder?.handle, onRefreshFolder]);
+      try {
+        await deleteWorkspaceFileOrFolder(
+          workspaceFolder.handle,
+          file.path || file.name,
+        );
+        onRefreshFolder?.();
+      } catch (err) {
+        console.error('Failed to delete CSV file:', err);
+      }
+    },
+    [workspaceFolder?.handle, onRefreshFolder],
+  );
 
   // Reveal in explorer
-  const handleRevealInExplorer = useCallback((file: WorkspaceFile | null) => {
-    if (!workspaceFolder) return;
-    revealInSystemExplorer({
-      folderName: workspaceFolder.name,
-      relativePath: file?.path || file?.name,
-      cachedPath: workspaceFolder.path,
-    });
-  }, [workspaceFolder]);
+  const handleRevealInExplorer = useCallback(
+    (file: WorkspaceFile | null) => {
+      if (!workspaceFolder) return;
+      revealInSystemExplorer({
+        folderName: workspaceFolder.name,
+        relativePath: file?.path || file?.name,
+        cachedPath: workspaceFolder.path,
+      });
+    },
+    [workspaceFolder],
+  );
 
   // Rename table file
-  const handleRenameTable = useCallback(async (file: WorkspaceFile) => {
-    if (!workspaceFolder?.handle) return;
-    const currentName = file.name;
-    const newName = window.prompt(`Rename "${currentName}" to:`, currentName);
-    if (!newName || newName.trim() === '' || newName.trim() === currentName) return;
+  const handleRenameTable = useCallback(
+    async (file: WorkspaceFile) => {
+      if (!workspaceFolder?.handle) return;
+      const currentName = file.name;
+      const newName = window.prompt(`Rename "${currentName}" to:`, currentName);
+      if (!newName || newName.trim() === '' || newName.trim() === currentName)
+        return;
 
-    const trimmed = newName.trim().endsWith('.csv') || newName.trim().endsWith('.tsv')
-      ? newName.trim()
-      : `${newName.trim()}.csv`;
+      const trimmed =
+        newName.trim().endsWith('.csv') || newName.trim().endsWith('.tsv')
+          ? newName.trim()
+          : `${newName.trim()}.csv`;
 
-    try {
-      if (file.handle && file.handle.kind === 'file') {
-        const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
-        const text = await blob.text();
-        await createWorkspaceFile(workspaceFolder.handle, trimmed, text);
-        await deleteWorkspaceFileOrFolder(workspaceFolder.handle, file.path || file.name);
-        onRefreshFolder?.();
-        if (gridTitle === currentName) {
-          saveActiveGridState({ ...loadActiveGridState(), title: trimmed });
+      try {
+        if (file.handle && file.handle.kind === 'file') {
+          const blob = await readBlobFileHandle(
+            file.handle as FileSystemFileHandle,
+          );
+          const text = await blob.text();
+          await createWorkspaceFile(workspaceFolder.handle, trimmed, text);
+          await deleteWorkspaceFileOrFolder(
+            workspaceFolder.handle,
+            file.path || file.name,
+          );
+          onRefreshFolder?.();
+          if (gridTitle === currentName) {
+            saveActiveGridState({ ...loadActiveGridState(), title: trimmed });
+          }
         }
+      } catch (err) {
+        console.error('Failed to rename CSV table:', err);
       }
-    } catch (err) {
-      console.error('Failed to rename CSV table:', err);
-    }
-  }, [workspaceFolder?.handle, onRefreshFolder, gridTitle]);
+    },
+    [workspaceFolder?.handle, onRefreshFolder, gridTitle],
+  );
 
   // Duplicate table file
-  const handleDuplicateTable = useCallback(async (file: WorkspaceFile) => {
-    if (!workspaceFolder?.handle || !file.handle || file.handle.kind !== 'file') return;
-    try {
-      const blob = await readBlobFileHandle(file.handle as FileSystemFileHandle);
-      const text = await blob.text();
-      const dotIdx = file.name.lastIndexOf('.');
-      const baseName = dotIdx !== -1 ? file.name.slice(0, dotIdx) : file.name;
-      const ext = dotIdx !== -1 ? file.name.slice(dotIdx) : '.csv';
-      const duplicateName = `${baseName}_copy${ext}`;
+  const handleDuplicateTable = useCallback(
+    async (file: WorkspaceFile) => {
+      if (
+        !workspaceFolder?.handle ||
+        !file.handle ||
+        file.handle.kind !== 'file'
+      )
+        return;
+      try {
+        const blob = await readBlobFileHandle(
+          file.handle as FileSystemFileHandle,
+        );
+        const text = await blob.text();
+        const dotIdx = file.name.lastIndexOf('.');
+        const baseName = dotIdx !== -1 ? file.name.slice(0, dotIdx) : file.name;
+        const ext = dotIdx !== -1 ? file.name.slice(dotIdx) : '.csv';
+        const duplicateName = `${baseName}_copy${ext}`;
 
-      await createWorkspaceFile(workspaceFolder.handle, duplicateName, text);
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to duplicate table file:', err);
-    }
-  }, [workspaceFolder?.handle, onRefreshFolder]);
+        await createWorkspaceFile(workspaceFolder.handle, duplicateName, text);
+        onRefreshFolder?.();
+      } catch (err) {
+        console.error('Failed to duplicate table file:', err);
+      }
+    },
+    [workspaceFolder?.handle, onRefreshFolder],
+  );
 
   // Copy path
   const handleCopyPath = useCallback((file: WorkspaceFile) => {
@@ -235,6 +292,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
         />
         {filterQuery && (
           <button
+            type="button"
             onClick={() => handleFilterChange('')}
             className="text-[#858585] hover:text-white cursor-pointer"
             title="Clear filter"
@@ -252,6 +310,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
               No .csv or .tsv tables found in this workspace.
             </p>
             <button
+              type="button"
               onClick={handleCreateNewMatrix}
               className="px-2.5 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
@@ -269,7 +328,11 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: file });
+                  setContextMenuPos({
+                    x: e.clientX,
+                    y: e.clientY,
+                    targetFile: file,
+                  });
                 }}
                 className={`flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition-colors group ${
                   isCurrent

@@ -40,13 +40,17 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
 
   const normalizedQuery = query.trim().toLowerCase();
   const excludedAuto = stagedItems.filter(
-    (s) => s.excluded && (!normalizedQuery || s.label.toLowerCase().includes(normalizedQuery))
+    (s) =>
+      s.excluded &&
+      (!normalizedQuery || s.label.toLowerCase().includes(normalizedQuery)),
   );
-  const activeIds = new Set(stagedItems.filter((s) => !s.excluded).map((s) => s.id));
+  const activeIds = new Set(
+    stagedItems.filter((s) => !s.excluded).map((s) => s.id),
+  );
   const addable = availableItems.filter(
     (item) =>
       !activeIds.has(item.id) &&
-      (!normalizedQuery || item.label.toLowerCase().includes(normalizedQuery))
+      (!normalizedQuery || item.label.toLowerCase().includes(normalizedQuery)),
   );
 
   return (
@@ -58,7 +62,6 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
         <Search className="w-3 h-3 text-[#666666] shrink-0" />
         <input
           type="text"
-          autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Attach paper or workspace file..."
@@ -83,7 +86,9 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
               <FileText className="w-3.5 h-3.5 text-[#58a6ff] shrink-0" />
             )}
             <span className="truncate flex-1">{item.label}</span>
-            <span className="text-[9.5px] text-[#58a6ff] font-mono">Re-attach</span>
+            <span className="text-[9.5px] text-[#58a6ff] font-mono">
+              Re-attach
+            </span>
           </button>
         ))}
 

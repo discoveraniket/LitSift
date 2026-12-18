@@ -5,7 +5,10 @@
  */
 
 import type { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
-import { buildFrontierDenseSystemPrompt, FRONTIER_DENSE_BASELINE_PROMPT } from '../../prompts';
+import {
+  buildFrontierDenseSystemPrompt,
+  FRONTIER_DENSE_BASELINE_PROMPT,
+} from '../../prompts';
 
 export class FrontierDenseStrategy implements AgentPipelineStrategy {
   readonly tier = 'frontier' as const;

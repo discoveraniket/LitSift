@@ -1,5 +1,5 @@
-export type ActivityBarItem = 
-  | 'explorer' 
+export type ActivityBarItem =
+  | 'explorer'
   | 'paper-search'
   | 'data-grid'
   | 'pdf-sync'

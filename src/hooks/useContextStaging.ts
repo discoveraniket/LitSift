@@ -18,7 +18,10 @@ import type {
 } from '../types/context';
 import type { ToolExecutionContext } from '../agent/tools/registry';
 import { EVENT_NAME as GRID_STATE_CHANGE_EVENT } from '../services/gridStateService';
-import { readOrCreateWorkspaceManifest, scanWorkspaceFiles } from '../services/fileSystemService';
+import {
+  readOrCreateWorkspaceManifest,
+  scanWorkspaceFiles,
+} from '../services/fileSystemService';
 import { getPaperFileBase } from '../utils/paperReaderUtils';
 import {
   collectAmbientSnapshot,
@@ -32,9 +35,16 @@ export interface UseContextStagingOptions {
   modelTarget: ResolvedModelTarget;
 }
 
-export function useContextStaging({ toolContext, modelTarget }: UseContextStagingOptions) {
-  const [snapshot, setSnapshot] = useState<AmbientContextSnapshot>({ workspaceOpen: false });
-  const [overrides, setOverrides] = useState<Record<string, ContextStagingOverride>>({});
+export function useContextStaging({
+  toolContext,
+  modelTarget,
+}: UseContextStagingOptions) {
+  const [snapshot, setSnapshot] = useState<AmbientContextSnapshot>({
+    workspaceOpen: false,
+  });
+  const [overrides, setOverrides] = useState<
+    Record<string, ContextStagingOverride>
+  >({});
   const [manualItems, setManualItems] = useState<ManualContextItem[]>([]);
   const [availableItems, setAvailableItems] = useState<ManualContextItem[]>([]);
   const [paperTokenEstimate, setPaperTokenEstimate] = useState(0);
@@ -51,13 +61,14 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
       ? `paper:${nextSnapshot.activePaper.fileBase}`
       : undefined;
     const isPaperFull =
-      modelTarget.tier === 'frontier' || (activePaperId ? overrides[activePaperId]?.mode === 'full' : false);
+      modelTarget.tier === 'frontier' ||
+      (activePaperId ? overrides[activePaperId]?.mode === 'full' : false);
 
     if (nextSnapshot.activePaper?.fileBase && isPaperFull) {
       const est = await estimateActivePaperAttachmentTokens(
         toolContext?.workspaceDirHandle,
         nextSnapshot.activePaper.fileBase,
-        modelTarget.provider
+        modelTarget.provider,
       );
       setPaperTokenEstimate(est);
     } else {
@@ -83,7 +94,12 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
         }
         const attachableExts = new Set(['md', 'txt', 'csv', 'tsv']);
         for (const f of scanned) {
-          if (f.kind !== 'file' || !f.extension || !attachableExts.has(f.extension)) continue;
+          if (
+            f.kind !== 'file' ||
+            !f.extension ||
+            !attachableExts.has(f.extension)
+          )
+            continue;
           candidates.push({
             id: `file:${f.relativePath}`,
             kind: 'file',
@@ -119,7 +135,10 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     window.addEventListener('litsift-workspace-file-changed', handleRefresh);
     return () => {
       window.removeEventListener(GRID_STATE_CHANGE_EVENT, handleRefresh);
-      window.removeEventListener('litsift-workspace-file-changed', handleRefresh);
+      window.removeEventListener(
+        'litsift-workspace-file-changed',
+        handleRefresh,
+      );
     };
   }, [refreshSnapshot]);
 
@@ -128,57 +147,82 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
     modelTarget,
     overrides,
     paperTokenEstimate,
-    manualItems
+    manualItems,
   );
 
-  const setItemExcluded = useCallback((itemId: string, excluded: boolean) => {
-    if (manualItems.some((m) => m.id === itemId) && excluded) {
-      setManualItems((prev) => prev.filter((m) => m.id !== itemId));
-      return;
-    }
-    setOverrides((prev) => ({
-      ...prev,
-      [itemId]: { ...prev[itemId], excluded },
-    }));
-  }, [manualItems]);
+  const setItemExcluded = useCallback(
+    (itemId: string, excluded: boolean) => {
+      if (manualItems.some((m) => m.id === itemId) && excluded) {
+        setManualItems((prev) => prev.filter((m) => m.id !== itemId));
+        return;
+      }
+      setOverrides((prev) => ({
+        ...prev,
+        [itemId]: { ...prev[itemId], excluded },
+      }));
+    },
+    [manualItems],
+  );
 
-  const setItemMode = useCallback((itemId: string, mode: ContextAttachmentMode) => {
-    setOverrides((prev) => ({
-      ...prev,
-      [itemId]: { ...prev[itemId], mode, pinned: mode === 'full', excluded: false },
-    }));
-  }, []);
+  const setItemMode = useCallback(
+    (itemId: string, mode: ContextAttachmentMode) => {
+      setOverrides((prev) => ({
+        ...prev,
+        [itemId]: {
+          ...prev[itemId],
+          mode,
+          pinned: mode === 'full',
+          excluded: false,
+        },
+      }));
+    },
+    [],
+  );
 
-  const addManualItem = useCallback(async (item: ManualContextItem) => {
-    let estimatedTokens = item.estimatedTokens ?? 0;
-    if (item.kind === 'paper' && item.fileBase && estimatedTokens === 0) {
-      estimatedTokens = await estimateActivePaperAttachmentTokens(
-        toolContext?.workspaceDirHandle,
-        item.fileBase,
-        modelTarget.provider
-      );
-    }
-    setOverrides((prev) => ({
-      ...prev,
-      [item.id]: { mode: 'full', pinned: true, excluded: false },
-    }));
-    const activeId = snapshot.activePaper?.fileBase ? `paper:${snapshot.activePaper.fileBase}` : undefined;
-    if (item.id !== activeId) {
-      setManualItems((prev) =>
-        prev.some((m) => m.id === item.id) ? prev : [...prev, { ...item, estimatedTokens }]
-      );
-    }
-  }, [toolContext?.workspaceDirHandle, modelTarget.provider, snapshot.activePaper?.fileBase]);
+  const addManualItem = useCallback(
+    async (item: ManualContextItem) => {
+      let estimatedTokens = item.estimatedTokens ?? 0;
+      if (item.kind === 'paper' && item.fileBase && estimatedTokens === 0) {
+        estimatedTokens = await estimateActivePaperAttachmentTokens(
+          toolContext?.workspaceDirHandle,
+          item.fileBase,
+          modelTarget.provider,
+        );
+      }
+      setOverrides((prev) => ({
+        ...prev,
+        [item.id]: { mode: 'full', pinned: true, excluded: false },
+      }));
+      const activeId = snapshot.activePaper?.fileBase
+        ? `paper:${snapshot.activePaper.fileBase}`
+        : undefined;
+      if (item.id !== activeId) {
+        setManualItems((prev) =>
+          prev.some((m) => m.id === item.id)
+            ? prev
+            : [...prev, { ...item, estimatedTokens }],
+        );
+      }
+    },
+    [
+      toolContext?.workspaceDirHandle,
+      modelTarget.provider,
+      snapshot.activePaper?.fileBase,
+    ],
+  );
 
   const resetOverrides = useCallback(() => {
     setOverrides({});
     setManualItems([]);
   }, []);
 
-  const hasOverrides = Object.keys(overrides).length > 0 || manualItems.length > 0;
+  const hasOverrides =
+    Object.keys(overrides).length > 0 || manualItems.length > 0;
 
   const buildContextForTurn = useCallback(
-    async (priorTurns: (ChatMessage | TimelineTurn)[]): Promise<BuiltTurnContext> => {
+    async (
+      priorTurns: (ChatMessage | TimelineTurn)[],
+    ): Promise<BuiltTurnContext> => {
       const freshSnapshot = await collectAmbientSnapshot({
         workspaceDirHandle: toolContext?.workspaceDirHandle,
         workspaceId: toolContext?.workspaceId,
@@ -190,7 +234,7 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
         modelTarget,
         overrides,
         paperTokenEstimate,
-        manualItems
+        manualItems,
       );
 
       const priorRecords: TurnAttachmentRecord[] = [];
@@ -201,7 +245,9 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
         }
       }
 
-      const userTurnCount = priorTurns.filter((t) => t.kind === 'user' || t.role === 'user').length;
+      const userTurnCount = priorTurns.filter(
+        (t) => t.kind === 'user' || t.role === 'user',
+      ).length;
 
       return assembleTurnContext({
         snapshot: freshSnapshot,
@@ -220,7 +266,7 @@ export function useContextStaging({ toolContext, modelTarget }: UseContextStagin
       overrides,
       paperTokenEstimate,
       manualItems,
-    ]
+    ],
   );
 
   return {

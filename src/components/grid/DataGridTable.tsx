@@ -525,7 +525,6 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       if (e.key === 'Escape') meta.setRenamingColId?.(null);
                     }}
                     onBlur={() => meta.handleSaveRename?.(col.id)}
-                    autoFocus
                     onClick={(e) => e.stopPropagation()}
                     className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
                   />

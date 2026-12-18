@@ -22,7 +22,11 @@ interface PdfPageItemProps {
   scale: number;
   isVisible: boolean;
   defaultDimensions?: { width: number; height: number };
-  onDimensionsLoaded?: (pageNumber: number, width: number, height: number) => void;
+  onDimensionsLoaded?: (
+    pageNumber: number,
+    width: number,
+    height: number,
+  ) => void;
   highlight?: PdfProvenanceHighlight | null;
   onHighlightPositioned?: (highlightId: number, element: HTMLElement) => void;
 }
@@ -40,7 +44,10 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
   const [rendered, setRendered] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [textLayerVersion, setTextLayerVersion] = useState<number>(0);
-  const [pageDimensions, setPageDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [pageDimensions, setPageDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [overlayState, setOverlayState] = useState<{
     highlightId: number | null;
     underlineRects: HighlightBox[];
@@ -57,8 +64,14 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
   const activeFlashIdRef = useRef<number | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const width = pageDimensions?.width ?? defaultDimensions?.width ?? Math.round(612 * scale);
-  const height = pageDimensions?.height ?? defaultDimensions?.height ?? Math.round(792 * scale);
+  const width =
+    pageDimensions?.width ??
+    defaultDimensions?.width ??
+    Math.round(612 * scale);
+  const height =
+    pageDimensions?.height ??
+    defaultDimensions?.height ??
+    Math.round(792 * scale);
 
   useEffect(() => {
     // Only render when page is visible or near viewport
@@ -118,7 +131,10 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
         const textLayerDiv = textLayerRef.current;
         if (textLayerDiv) {
           textLayerDiv.innerHTML = '';
-          textLayerDiv.style.setProperty('--total-scale-factor', String(viewport.scale));
+          textLayerDiv.style.setProperty(
+            '--total-scale-factor',
+            String(viewport.scale),
+          );
 
           if (textLayerInstanceRef.current) {
             try {
@@ -188,7 +204,11 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       !textLayerRef.current ||
       !pageContainerRef.current
     ) {
-      setOverlayState({ highlightId: null, underlineRects: [], keywordRects: [] });
+      setOverlayState({
+        highlightId: null,
+        underlineRects: [],
+        keywordRects: [],
+      });
       if (!highlight) {
         setShowKeywordFlash(false);
         activeFlashIdRef.current = null;
@@ -207,7 +227,7 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
         containerRect,
         highlight.quote,
         highlight.keyword,
-        { insertSpanBoundaries: true }
+        { insertSpanBoundaries: true },
       );
 
     setOverlayState({
@@ -239,7 +259,11 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
   // Fine-scroll matched line into center view after overlay renders for current highlightId
   useEffect(() => {
     if (!highlight || overlayState.highlightId !== highlight.id) return;
-    if (overlayState.underlineRects.length === 0 && overlayState.keywordRects.length === 0) return;
+    if (
+      overlayState.underlineRects.length === 0 &&
+      overlayState.keywordRects.length === 0
+    )
+      return;
     const rafId = requestAnimationFrame(() => {
       if (firstHighlightElRef.current) {
         onHighlightPositioned?.(highlight.id, firstHighlightElRef.current);
@@ -262,7 +286,10 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       className="relative mb-6 bg-white shadow-xl rounded-sm transition-shadow duration-200 select-text overflow-hidden"
     >
       {/* Canvas Layer */}
-      <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />
+      <canvas
+        ref={canvasRef}
+        className="block w-full h-full pointer-events-none"
+      />
 
       {/* Non-destructive Provenance Highlight Overlay Layer */}
       {highlight && overlayState.highlightId === highlight.id && (

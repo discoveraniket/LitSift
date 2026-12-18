@@ -1,4 +1,7 @@
-import { gridHistoryManager, type GridHistoryTransaction } from './gridHistoryManager';
+import {
+  gridHistoryManager,
+  type GridHistoryTransaction,
+} from './gridHistoryManager';
 import type { ActiveGridState } from './gridStateService';
 
 export interface CellDiffInfo {
@@ -73,7 +76,9 @@ class AgentDiffService {
 
     const prevColIds = new Set(previousState.columns.map((c) => c.id));
     const insertedColIds = new Set(
-      currentState.columns.filter((c) => !prevColIds.has(c.id)).map((c) => c.id)
+      currentState.columns
+        .filter((c) => !prevColIds.has(c.id))
+        .map((c) => c.id),
     );
 
     const prevRowMap = new Map(previousState.rows.map((r) => [r.id, r]));
@@ -99,7 +104,9 @@ class AgentDiffService {
     }
 
     const hasChanges =
-      insertedColIds.size > 0 || insertedRowIds.size > 0 || updatedCells.size > 0;
+      insertedColIds.size > 0 ||
+      insertedRowIds.size > 0 ||
+      updatedCells.size > 0;
 
     if (hasChanges) {
       this.activeDiff = {
@@ -151,12 +158,14 @@ class AgentDiffService {
   private notify(): void {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent(AGENT_DIFF_EVENT, { detail: this.activeDiff })
+        new CustomEvent(AGENT_DIFF_EVENT, { detail: this.activeDiff }),
       );
     }
   }
 
-  public subscribe(callback: (diff: AgentDiffState | null) => void): () => void {
+  public subscribe(
+    callback: (diff: AgentDiffState | null) => void,
+  ): () => void {
     if (typeof window === 'undefined') {
       return () => {};
     }

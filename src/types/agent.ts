@@ -33,12 +33,7 @@ export type ProviderDialect =
 /**
  * Reasoning control mode supported by a provider or discovered model.
  */
-export type ReasoningMode =
-  | 'none'
-  | 'toggle'
-  | 'effort'
-  | 'level'
-  | 'budget';
+export type ReasoningMode = 'none' | 'toggle' | 'effort' | 'level' | 'budget';
 
 /**
  * Per-model or per-dialect reasoning capability metadata.
@@ -188,7 +183,11 @@ export type AgentLoopEvent =
   | { type: 'tool_result'; toolStep: ToolStep; result: ToolExecutionResult }
   | { type: 'message_chunk'; text: string }
   | { type: 'follow_ups'; chips: string[] }
-  | { type: 'complete'; finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted'; metrics?: PerformanceMetrics }
+  | {
+      type: 'complete';
+      finishReason: 'completed' | 'max_iterations' | 'blocked' | 'aborted';
+      metrics?: PerformanceMetrics;
+    }
   | { type: 'error'; error: string };
 
 /**

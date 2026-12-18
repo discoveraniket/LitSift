@@ -32,7 +32,7 @@ const BLOCK_BOUNDARY_SELECTOR =
  */
 export function buildDomTextIndex(
   root: HTMLElement,
-  options: BuildDomTextIndexOptions = {}
+  options: BuildDomTextIndexOptions = {},
 ): DomTextIndex {
   const { insertSpanBoundaries = false } = options;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -54,7 +54,7 @@ export function buildDomTextIndex(
     const val = curr.nodeValue || '';
     if (val.length > 0) {
       const currBlock = !insertSpanBoundaries
-        ? curr.parentElement?.closest(BLOCK_BOUNDARY_SELECTOR) ?? null
+        ? (curr.parentElement?.closest(BLOCK_BOUNDARY_SELECTOR) ?? null)
         : null;
 
       if (
@@ -99,7 +99,7 @@ export function buildDomTextIndex(
 export function createRangeFromTextIndex(
   index: DomTextIndex,
   startChar: number,
-  endChar: number
+  endChar: number,
 ): Range | null {
   if (!index.text || index.segments.length === 0 || endChar <= startChar) {
     return null;
@@ -221,7 +221,7 @@ export interface QuoteFallbackOptions {
  */
 export function findQuoteOffsets(
   documentText: string,
-  query: string
+  query: string,
 ): { start: number; end: number } | null {
   const normalizedDocument = normalizeForQuoteSearch(documentText);
   const normalizedQuery = normalizeForQuoteSearch(query).text;
@@ -246,7 +246,7 @@ export function findQuoteOffsets(
 export function findQuoteOffsetsWithFallback(
   documentText: string,
   query: string,
-  options: QuoteFallbackOptions = {}
+  options: QuoteFallbackOptions = {},
 ): QuoteMatchResult | null {
   const { minChars = 24, minWords = 4, enableSuffixFallback = true } = options;
 
@@ -286,7 +286,9 @@ export function findQuoteOffsetsWithFallback(
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
     const len = prefixCandidates[mid];
-    const foundIdx = normalizedDocument.text.indexOf(normalizedQuery.slice(0, len));
+    const foundIdx = normalizedDocument.text.indexOf(
+      normalizedQuery.slice(0, len),
+    );
     if (foundIdx >= 0) {
       bestPrefix = { foundIdx, len };
       lo = mid + 1;
@@ -444,9 +446,13 @@ export function expandOffsetsToSentenceBounds(
   text: string,
   start: number,
   end: number,
-  options: SentenceExpandOptions = {}
+  options: SentenceExpandOptions = {},
 ): { start: number; end: number } {
-  const { expandStart = true, expandEnd = true, maxExpandChars = 320 } = options;
+  const {
+    expandStart = true,
+    expandEnd = true,
+    maxExpandChars = 320,
+  } = options;
   if (!text) return { start, end };
 
   let sentStart = start;
@@ -528,7 +534,7 @@ export function expandOffsetsToSentenceBounds(
 export function resolveSentenceBoundsForMatch(
   text: string,
   match: QuoteMatchResult,
-  maxExpandChars = 320
+  maxExpandChars = 320,
 ): { start: number; end: number } {
   if (match.matchType === 'exact') {
     return { start: match.start, end: match.end };
@@ -553,7 +559,7 @@ export interface HighlightBox {
  */
 export function mergeClientRectsIntoLines(
   rectList: DOMRectList | DOMRect[],
-  containerRect: DOMRect
+  containerRect: DOMRect,
 ): HighlightBox[] {
   const raw: HighlightBox[] = [];
   for (const rect of Array.from(rectList)) {
@@ -567,14 +573,17 @@ export function mergeClientRectsIntoLines(
   }
   if (raw.length === 0) return [];
 
-  raw.sort((a, b) => (Math.abs(a.top - b.top) <= 4 ? a.left - b.left : a.top - b.top));
+  raw.sort((a, b) =>
+    Math.abs(a.top - b.top) <= 4 ? a.left - b.left : a.top - b.top,
+  );
 
   const merged: HighlightBox[] = [];
   for (const box of raw) {
     const last = merged[merged.length - 1];
     const sameLine =
       last &&
-      Math.abs(box.top - last.top) <= Math.max(4, Math.min(box.height, last.height) * 0.45) &&
+      Math.abs(box.top - last.top) <=
+        Math.max(4, Math.min(box.height, last.height) * 0.45) &&
       Math.abs(box.height - last.height) <= Math.max(6, last.height * 0.6);
 
     const maxGap = Math.max(24, box.height * 2);
@@ -604,16 +613,20 @@ export interface ComputeProvenanceOptions extends BuildDomTextIndexOptions {
 function findSectionTextBounds(
   textRoot: HTMLElement,
   domIndex: DomTextIndex,
-  preferredSection: string
+  preferredSection: string,
 ): { start: number; end: number } | null {
   const normTarget = normalizeForQuoteSearch(preferredSection).text;
   if (!normTarget) return null;
 
-  const headings = Array.from(textRoot.querySelectorAll<HTMLElement>('[data-section-slug]'));
+  const headings = Array.from(
+    textRoot.querySelectorAll<HTMLElement>('[data-section-slug]'),
+  );
   if (headings.length === 0) return null;
 
   const matchedIdx = headings.findIndex((el) => {
-    const slug = normalizeForQuoteSearch(el.getAttribute('data-section-slug') || '').text;
+    const slug = normalizeForQuoteSearch(
+      el.getAttribute('data-section-slug') || '',
+    ).text;
     const label = normalizeForQuoteSearch(el.textContent || '').text;
     return (
       label === normTarget ||
@@ -625,10 +638,12 @@ function findSectionTextBounds(
   if (matchedIdx < 0) return null;
 
   const startHeading = headings[matchedIdx];
-  const startLevel = Number.parseInt(startHeading.tagName.replace(/\D/g, ''), 10) || 3;
+  const startLevel =
+    Number.parseInt(startHeading.tagName.replace(/\D/g, ''), 10) || 3;
   let endHeading: HTMLElement | null = null;
   for (let i = matchedIdx + 1; i < headings.length; i++) {
-    const level = Number.parseInt(headings[i].tagName.replace(/\D/g, ''), 10) || 3;
+    const level =
+      Number.parseInt(headings[i].tagName.replace(/\D/g, ''), 10) || 3;
     if (level <= startLevel) {
       endHeading = headings[i];
       break;
@@ -639,7 +654,7 @@ function findSectionTextBounds(
   if (!startSeg) return null;
 
   const endSeg = endHeading
-    ? domIndex.segments.find((s) => endHeading!.contains(s.node))
+    ? domIndex.segments.find((s) => endHeading?.contains(s.node))
     : undefined;
 
   return {
@@ -657,7 +672,7 @@ export function computeProvenanceHighlightBoxes(
   containerRect: DOMRect,
   quote: string,
   keyword?: string,
-  options: ComputeProvenanceOptions = {}
+  options: ComputeProvenanceOptions = {},
 ): ProvenanceHighlightBoxesResult {
   const { preferredSection, ...indexOptions } = options;
   const domIndex = buildDomTextIndex(textRoot, indexOptions);
@@ -676,7 +691,10 @@ export function computeProvenanceHighlightBoxes(
   let quoteMatch: QuoteMatchResult | null = null;
   if (quoteText) {
     if (sectionBounds) {
-      const secSlice = domIndex.text.slice(sectionBounds.start, sectionBounds.end);
+      const secSlice = domIndex.text.slice(
+        sectionBounds.start,
+        sectionBounds.end,
+      );
       const secMatch = findQuoteOffsetsWithFallback(secSlice, quoteText);
       if (secMatch) {
         quoteMatch = {
@@ -699,10 +717,13 @@ export function computeProvenanceHighlightBoxes(
     const quoteRange = createRangeFromTextIndex(
       domIndex,
       sentenceBounds.start,
-      sentenceBounds.end
+      sentenceBounds.end,
     );
     if (quoteRange) {
-      underlineRects = mergeClientRectsIntoLines(quoteRange.getClientRects(), containerRect);
+      underlineRects = mergeClientRectsIntoLines(
+        quoteRange.getClientRects(),
+        containerRect,
+      );
     }
   }
 
@@ -710,7 +731,10 @@ export function computeProvenanceHighlightBoxes(
   if (keywordText) {
     let kwOffsets: { start: number; end: number } | null = null;
     if (sentenceBounds) {
-      const slice = domIndex.text.slice(sentenceBounds.start, sentenceBounds.end);
+      const slice = domIndex.text.slice(
+        sentenceBounds.start,
+        sentenceBounds.end,
+      );
       const rel = findQuoteOffsets(slice, keywordText);
       if (rel) {
         kwOffsets = {
@@ -720,7 +744,10 @@ export function computeProvenanceHighlightBoxes(
       }
     } else if (!quoteText) {
       if (sectionBounds) {
-        const secSlice = domIndex.text.slice(sectionBounds.start, sectionBounds.end);
+        const secSlice = domIndex.text.slice(
+          sectionBounds.start,
+          sectionBounds.end,
+        );
         const rel = findQuoteOffsets(secSlice, keywordText);
         if (rel) {
           kwOffsets = {
@@ -735,9 +762,16 @@ export function computeProvenanceHighlightBoxes(
     }
 
     if (kwOffsets) {
-      const kwRange = createRangeFromTextIndex(domIndex, kwOffsets.start, kwOffsets.end);
+      const kwRange = createRangeFromTextIndex(
+        domIndex,
+        kwOffsets.start,
+        kwOffsets.end,
+      );
       if (kwRange) {
-        keywordRects = mergeClientRectsIntoLines(kwRange.getClientRects(), containerRect);
+        keywordRects = mergeClientRectsIntoLines(
+          kwRange.getClientRects(),
+          containerRect,
+        );
       }
     }
   }

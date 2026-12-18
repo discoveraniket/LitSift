@@ -1,6 +1,13 @@
 import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
-import { ChevronDown, ChevronRight, Brain, Loader2, Copy, Check } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Brain,
+  Loader2,
+  Copy,
+  Check,
+} from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import type { ThinkingSegment } from '../../types/chat';
 
@@ -65,13 +72,18 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
   const displayDuration = durationText
     ? durationText
     : durationMs
-    ? `${(durationMs / 1000).toFixed(1)}s`
-    : undefined;
+      ? `${(durationMs / 1000).toFixed(1)}s`
+      : undefined;
 
   const segments: ThinkingSegment[] =
     resolvedSegments.length > 0
       ? resolvedSegments
-      : [{ source: 'main', text: 'Formulating epistemic problem decomposition...' }];
+      : [
+          {
+            source: 'main',
+            text: 'Formulating epistemic problem decomposition...',
+          },
+        ];
 
   return (
     <div className="mb-2 text-xs">
@@ -92,8 +104,8 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
             {isStreaming
               ? 'Thinking & evaluating constraints...'
               : displayDuration
-              ? `Thought for ${displayDuration}`
-              : 'Epistemic Scrutiny'}
+                ? `Thought for ${displayDuration}`
+                : 'Epistemic Scrutiny'}
           </span>
 
           {isOpen ? (
@@ -137,7 +149,10 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
                 </div>
               )}
               <MarkdownAndLatexRenderer
-                content={seg.text.trim() || (isStreaming ? 'Dispatching sub-agent...' : '')}
+                content={
+                  seg.text.trim() ||
+                  (isStreaming ? 'Dispatching sub-agent...' : '')
+                }
                 className="space-y-1.5"
               />
             </div>

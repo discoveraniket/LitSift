@@ -795,6 +795,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 )}
 
                 <button
+                  type="button"
                   onClick={(e) => onCloseTab(tab.id, e)}
                   className={`opacity-70 group-hover:opacity-100 hover:bg-white/15 hover:text-white rounded p-0.5 transition-all ml-0.5 ${
                     tab.isDirty ? 'hidden group-hover:block' : ''
@@ -992,6 +993,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {isDataGridActive && gridColumns.length > 0 && (
             <div className="relative mr-1">
               <button
+                type="button"
                 onClick={() => setIsColumnsMenuOpen((prev) => !prev)}
                 title="Hidden Columns & Metadata"
                 className={`p-1 rounded transition-colors cursor-pointer ${
@@ -1035,6 +1037,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           )}
 
           <button
+            type="button"
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             title="More Actions & Formats"
             className={`p-1 rounded transition-colors cursor-pointer ${
@@ -1057,6 +1060,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1072,6 +1076,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1087,6 +1092,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       setIsSchemaKeyModalOpen(true);
@@ -1098,6 +1104,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1119,6 +1126,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </div>
                   {SCIENTIFIC_TEMPLATES.map((tmpl) => (
                     <button
+                      type="button"
                       key={tmpl.id}
                       onClick={() => {
                         setIsMoreMenuOpen(false);
@@ -1143,6 +1151,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     Import
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1157,6 +1166,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     <span>Import CSV File...</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1177,6 +1187,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     Export
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1191,6 +1202,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     <span>Export CSV (.csv)</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1205,6 +1217,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     <span>Export BibTeX (.bib)</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1219,6 +1232,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     <span>Export RIS (.ris)</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1236,6 +1250,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <div className="border-b border-[#3c3c3c] my-1" />
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1260,6 +1275,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       setDocViewModeMap((prev) => ({
@@ -1288,6 +1304,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => handleSetFormat('llm')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
                       currentFormat === 'llm'
@@ -1305,6 +1322,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleSetFormat('json')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
                       currentFormat === 'json'
@@ -1322,6 +1340,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleSetFormat('source')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
                       currentFormat === 'source'
@@ -1452,6 +1471,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   {currentFormat === 'pdf' && (
                     <>
                       <button
+                        type="button"
                         onClick={() => {
                           setIsMoreMenuOpen(false);
                           window.dispatchEvent(
@@ -1466,6 +1486,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => {
                           setIsMoreMenuOpen(false);
                           window.dispatchEvent(
@@ -1482,6 +1503,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   )}
 
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       window.dispatchEvent(
@@ -1497,6 +1519,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
                   {isHelperRunning ? (
                     <button
+                      type="button"
                       onClick={async () => {
                         setIsMoreMenuOpen(false);
                         await stopHelper();
@@ -1510,6 +1533,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     </button>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => {
                         setIsMoreMenuOpen(false);
                         launchHelper();
@@ -1527,6 +1551,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               )}
 
               <button
+                type="button"
                 onClick={() => {
                   setIsMoreMenuOpen(false);
                   onOpenSettings?.();
@@ -1541,6 +1566,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 <>
                   <div className="h-[1px] bg-[#333333] my-1.5" />
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       setIsDeleteModalOpen(true);

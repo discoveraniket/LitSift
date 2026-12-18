@@ -17,7 +17,11 @@ import {
   FolderOpen,
   Plus,
 } from 'lucide-react';
-import type { ActivityBarItem, WorkspaceFolder, WorkspaceFile } from '../../types/layout';
+import type {
+  ActivityBarItem,
+  WorkspaceFolder,
+  WorkspaceFile,
+} from '../../types/layout';
 import { extractTocFromMarkdown, type TocItem } from '../../utils/tocParser';
 import * as pdfjsLib from 'pdfjs-dist';
 import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
@@ -86,7 +90,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   useEffect(() => {
     if (!isHeaderMenuOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
-      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+      if (
+        headerMenuRef.current &&
+        !headerMenuRef.current.contains(e.target as Node)
+      ) {
         setIsHeaderMenuOpen(false);
       }
     };
@@ -98,15 +105,24 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
-  const [paperActiveFormats, setPaperActiveFormats] = useState<Record<string, ReaderViewFormat>>({});
+  const [paperActiveFormats, setPaperActiveFormats] = useState<
+    Record<string, ReaderViewFormat>
+  >({});
 
   // Context Menu, Clipboard & Inline Creation State
-  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
+    null,
+  );
   const [clipboard, setClipboard] = useState<WorkspaceClipboard | null>(null);
   const [_cutItemKey, setCutItemKey] = useState<string | null>(null);
-  const [creatingItem, setCreatingItem] = useState<{ type: 'file' | 'folder'; parentDirPath: string } | null>(null);
+  const [creatingItem, setCreatingItem] = useState<{
+    type: 'file' | 'folder';
+    parentDirPath: string;
+  } | null>(null);
   const [newItemDraft, setNewItemDraft] = useState<string>('');
-  const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(null);
+  const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(
+    null,
+  );
 
   // Re-sync file tree on file system mutations (ignore internal manifest writes)
   useEffect(() => {
@@ -118,7 +134,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       onRefreshFolder?.();
     };
     window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
-    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleWsFileChange);
+    return () =>
+      window.removeEventListener(
+        WORKSPACE_FILE_CHANGED_EVENT,
+        handleWsFileChange,
+      );
   }, [onRefreshFolder]);
 
   // Memoize unified paper items to eliminate duplicate file rows
@@ -138,7 +158,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      )
+        return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
       const selected = Array.from(triage.selectedIds);
@@ -159,7 +184,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         triage.handleMoveToStatus(selected, 'pending');
       } else if (key === 'delete') {
         e.preventDefault();
-        const deletedSet = new Set(triage.categorized.deleted.map((p) => p.fileBase));
+        const deletedSet = new Set(
+          triage.categorized.deleted.map((p) => p.fileBase),
+        );
         const allInDeleted = selected.every((id) => deletedSet.has(id));
         if (allInDeleted) {
           void handlePermanentDeleteSelection(selected);
@@ -173,8 +200,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [triage]);
 
-
-
   // Listen to active section from reader scroll spy
   useEffect(() => {
     const handleActiveSection = (e: Event) => {
@@ -185,14 +210,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     };
 
     window.addEventListener('litsift-active-section', handleActiveSection);
-    return () => window.removeEventListener('litsift-active-section', handleActiveSection);
+    return () =>
+      window.removeEventListener('litsift-active-section', handleActiveSection);
   }, []);
 
   // Listen to PDF outline broadcasts and active page changes
   useEffect(() => {
     const handlePdfOutline = (e: Event) => {
-      const customEvent = e as CustomEvent<{ fileName: string; items: TocItem[] }>;
-      if (customEvent.detail && customEvent.detail.items?.length) {
+      const customEvent = e as CustomEvent<{
+        fileName: string;
+        items: TocItem[];
+      }>;
+      if (customEvent.detail?.items?.length) {
         const key = customEvent.detail.fileName;
         const fileBase = getPaperFileBase(key);
         setTocMap((prev) => ({
@@ -205,18 +234,31 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     };
 
     const handlePdfPage = (e: Event) => {
-      const customEvent = e as CustomEvent<{ pageNumber: number; fileName?: string }>;
-      if (customEvent.detail && customEvent.detail.pageNumber) {
+      const customEvent = e as CustomEvent<{
+        pageNumber: number;
+        fileName?: string;
+      }>;
+      if (customEvent.detail?.pageNumber) {
         const fileKey = expandedFile;
         const items = fileKey
-          ? tocMap[`${fileKey}:pdf`] || tocMap[fileKey] || (customEvent.detail.fileName ? tocMap[getPaperFileBase(customEvent.detail.fileName)] : [])
+          ? tocMap[`${fileKey}:pdf`] ||
+            tocMap[fileKey] ||
+            (customEvent.detail.fileName
+              ? tocMap[getPaperFileBase(customEvent.detail.fileName)]
+              : [])
           : [];
         if (items && items.length > 0) {
           let currentItem = items[0];
           for (const it of items) {
-            if (it.pageNumber !== undefined && it.pageNumber <= customEvent.detail.pageNumber) {
+            if (
+              it.pageNumber !== undefined &&
+              it.pageNumber <= customEvent.detail.pageNumber
+            ) {
               currentItem = it;
-            } else if (it.pageNumber !== undefined && it.pageNumber > customEvent.detail.pageNumber) {
+            } else if (
+              it.pageNumber !== undefined &&
+              it.pageNumber > customEvent.detail.pageNumber
+            ) {
               break;
             }
           }
@@ -230,7 +272,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     window.addEventListener('litsift-pdf-outline-loaded', handlePdfOutline);
     window.addEventListener('litsift-pdf-page-changed', handlePdfPage);
     return () => {
-      window.removeEventListener('litsift-pdf-outline-loaded', handlePdfOutline);
+      window.removeEventListener(
+        'litsift-pdf-outline-loaded',
+        handlePdfOutline,
+      );
       window.removeEventListener('litsift-pdf-page-changed', handlePdfPage);
     };
   }, [expandedFile, tocMap]);
@@ -241,57 +286,75 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [editingFileKey, setEditingFileKey] = useState<string | null>(null);
   const [fileRenameDraft, setFileRenameDraft] = useState('');
 
-  const loadTocForPaper = useCallback(async (item: UnifiedPaperItem, targetFormat?: ReaderViewFormat) => {
-    const format = targetFormat || (paperActiveFormats[item.fileBase] || (item.hasMd ? 'reading' : 'pdf'));
-    const isPdf = format === 'pdf';
-    const formatKey = `${item.fileBase}:${isPdf ? 'pdf' : 'md'}`;
+  const loadTocForPaper = useCallback(
+    async (item: UnifiedPaperItem, targetFormat?: ReaderViewFormat) => {
+      const format =
+        targetFormat ||
+        paperActiveFormats[item.fileBase] ||
+        (item.hasMd ? 'reading' : 'pdf');
+      const isPdf = format === 'pdf';
+      const formatKey = `${item.fileBase}:${isPdf ? 'pdf' : 'md'}`;
 
-    if (tocMap[formatKey]) return;
+      if (tocMap[formatKey]) return;
 
-    if (isPdf) {
-      if (item.hasPdf && item.pdfFile?.handle && item.pdfFile.handle.kind === 'file') {
-        try {
-          const fh = item.pdfFile.handle as FileSystemFileHandle;
-          const fileObj = await fh.getFile();
-          const buffer = await fileObj.arrayBuffer();
-          const loadingTask = pdfjsLib.getDocument({ data: buffer });
-          const doc = await loadingTask.promise;
-          const items = await extractOutlineFromPdf(doc, true);
-          setTocMap((prev) => ({
-            ...prev,
-            [formatKey]: items,
-            [`${item.fileBase}:pdf`]: items,
-            [item.fileBase]: items,
-          }));
-        } catch (err) {
-          console.warn('Could not read PDF outline for paper:', err);
+      if (isPdf) {
+        if (
+          item.hasPdf &&
+          item.pdfFile?.handle &&
+          item.pdfFile.handle.kind === 'file'
+        ) {
+          try {
+            const fh = item.pdfFile.handle as FileSystemFileHandle;
+            const fileObj = await fh.getFile();
+            const buffer = await fileObj.arrayBuffer();
+            const loadingTask = pdfjsLib.getDocument({ data: buffer });
+            const doc = await loadingTask.promise;
+            const items = await extractOutlineFromPdf(doc, true);
+            setTocMap((prev) => ({
+              ...prev,
+              [formatKey]: items,
+              [`${item.fileBase}:pdf`]: items,
+              [item.fileBase]: items,
+            }));
+          } catch (err) {
+            console.warn('Could not read PDF outline for paper:', err);
+          }
+        }
+      } else {
+        if (
+          item.hasMd &&
+          item.mdFile?.handle &&
+          item.mdFile.handle.kind === 'file'
+        ) {
+          try {
+            const fh = item.mdFile.handle as FileSystemFileHandle;
+            const fileObj = await fh.getFile();
+            const text = await fileObj.text();
+            const items = extractTocFromMarkdown(text);
+            setTocMap((prev) => ({
+              ...prev,
+              [formatKey]: items,
+              [`${item.fileBase}:md`]: items,
+              [item.fileBase]: items,
+            }));
+          } catch (err) {
+            console.warn('Could not read Markdown TOC for paper:', err);
+          }
         }
       }
-    } else {
-      if (item.hasMd && item.mdFile?.handle && item.mdFile.handle.kind === 'file') {
-        try {
-          const fh = item.mdFile.handle as FileSystemFileHandle;
-          const fileObj = await fh.getFile();
-          const text = await fileObj.text();
-          const items = extractTocFromMarkdown(text);
-          setTocMap((prev) => ({
-            ...prev,
-            [formatKey]: items,
-            [`${item.fileBase}:md`]: items,
-            [item.fileBase]: items,
-          }));
-        } catch (err) {
-          console.warn('Could not read Markdown TOC for paper:', err);
-        }
-      }
-    }
-  }, [paperActiveFormats, tocMap]);
+    },
+    [paperActiveFormats, tocMap],
+  );
 
   // Synchronize format and automatically refresh TOC when format changes in reader
   useEffect(() => {
     const handlePaperFormatChanged = (e: Event) => {
-      const customEvent = e as CustomEvent<{ tabId?: string; fileBase: string; format: ReaderViewFormat }>;
-      if (customEvent.detail && customEvent.detail.fileBase) {
+      const customEvent = e as CustomEvent<{
+        tabId?: string;
+        fileBase: string;
+        format: ReaderViewFormat;
+      }>;
+      if (customEvent.detail?.fileBase) {
         const { fileBase, format } = customEvent.detail;
         setPaperActiveFormats((prev) => ({
           ...prev,
@@ -306,8 +369,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       }
     };
 
-    window.addEventListener('litsift-set-paper-format', handlePaperFormatChanged);
-    return () => window.removeEventListener('litsift-set-paper-format', handlePaperFormatChanged);
+    window.addEventListener(
+      'litsift-set-paper-format',
+      handlePaperFormatChanged,
+    );
+    return () =>
+      window.removeEventListener(
+        'litsift-set-paper-format',
+        handlePaperFormatChanged,
+      );
   }, [unifiedItems, expandedFile, loadTocForPaper]);
 
   // Clean up TOC and collapse state if paper was deleted
@@ -327,7 +397,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       onRefreshFolder?.();
     };
     window.addEventListener('litsift-paper-deleted', handlePaperDeleted);
-    return () => window.removeEventListener('litsift-paper-deleted', handlePaperDeleted);
+    return () =>
+      window.removeEventListener('litsift-paper-deleted', handlePaperDeleted);
   }, [onRefreshFolder]);
 
   const handleItemClick = async (item: UnifiedPaperItem) => {
@@ -344,7 +415,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
 
     // Default to Markdown if available, otherwise PDF
-    const targetFile = (item.hasMd && item.mdFile) ? item.mdFile : item.pdfFile;
+    const targetFile = item.hasMd && item.mdFile ? item.mdFile : item.pdfFile;
     if (targetFile) {
       if (onOpenFile) {
         onOpenFile(targetFile);
@@ -353,7 +424,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       }
     }
 
-    const defaultFmt: ReaderViewFormat = (item.hasMd && item.mdFile) ? 'reading' : 'pdf';
+    const defaultFmt: ReaderViewFormat =
+      item.hasMd && item.mdFile ? 'reading' : 'pdf';
     setPaperActiveFormats((prev) => ({
       ...prev,
       [item.fileBase]: defaultFmt,
@@ -368,7 +440,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     await loadTocForPaper(item, defaultFmt);
   };
 
-  const handleToggleExpandChevron = async (e: React.MouseEvent, item: UnifiedPaperItem) => {
+  const handleToggleExpandChevron = async (
+    e: React.MouseEvent,
+    item: UnifiedPaperItem,
+  ) => {
     e.stopPropagation();
     if (expandedFile === item.fileBase) {
       setExpandedFile(null);
@@ -377,8 +452,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       await loadTocForPaper(item);
     }
   };
-
-
 
   const handleSaveItemRename = async (item: UnifiedPaperItem) => {
     const trimmed = fileRenameDraft.trim();
@@ -391,13 +464,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     setEditingFileKey(null);
   };
 
-  const handleContextMenu = (e: React.MouseEvent, item: UnifiedPaperItem | null) => {
+  const handleContextMenu = (
+    e: React.MouseEvent,
+    item: UnifiedPaperItem | null,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
 
     let parentDir = '';
     if (item) {
-      const rawPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || '';
+      const rawPath =
+        item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || '';
       if (item.rawFile?.isDir) {
         parentDir = rawPath || item.title;
       } else {
@@ -415,7 +492,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     });
   };
 
-  const handleStartCreate = (type: 'file' | 'folder', parentDirPath: string) => {
+  const handleStartCreate = (
+    type: 'file' | 'folder',
+    parentDirPath: string,
+  ) => {
     setCreatingItem({ type, parentDirPath });
     setNewItemDraft('');
   };
@@ -429,11 +509,22 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
 
     try {
-      const targetPath = creatingItem?.parentDirPath ? `${creatingItem.parentDirPath}/${trimmed}` : trimmed;
+      const targetPath = creatingItem?.parentDirPath
+        ? `${creatingItem.parentDirPath}/${trimmed}`
+        : trimmed;
       if (creatingItem?.type === 'file') {
-        const res = await createWorkspaceFile(workspaceFolder.handle, targetPath, '', { defaultExtension: '.txt' });
+        const res = await createWorkspaceFile(
+          workspaceFolder.handle,
+          targetPath,
+          '',
+          { defaultExtension: '.txt' },
+        );
         if (res.handle && onOpenFile) {
-          onOpenFile({ name: res.name, path: res.relativePath, handle: res.handle });
+          onOpenFile({
+            name: res.name,
+            path: res.relativePath,
+            handle: res.handle,
+          });
         }
       } else {
         await createWorkspaceFolder(workspaceFolder.handle, targetPath);
@@ -468,14 +559,21 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
     try {
       const srcName = srcFile.name;
-      const targetPath = targetParentDirPath ? `${targetParentDirPath}/${srcName}` : srcName;
+      const targetPath = targetParentDirPath
+        ? `${targetParentDirPath}/${srcName}`
+        : srcName;
 
-      const fileData = await readBlobFileHandle(srcFile.handle as FileSystemFileHandle);
+      const fileData = await readBlobFileHandle(
+        srcFile.handle as FileSystemFileHandle,
+      );
       const content = await fileData.text();
       await createWorkspaceFile(workspaceFolder.handle, targetPath, content);
 
       if (clipboard.operation === 'cut') {
-        await deleteWorkspaceFileOrFolder(workspaceFolder.handle, srcFile.path || srcFile.name);
+        await deleteWorkspaceFileOrFolder(
+          workspaceFolder.handle,
+          srcFile.path || srcFile.name,
+        );
         setClipboard(null);
         setCutItemKey(null);
       }
@@ -493,7 +591,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const handleDuplicate = async (item: UnifiedPaperItem) => {
     if (!workspaceFolder?.handle) return;
     const targetFile = item.rawFile || item.mdFile || item.pdfFile;
-    if (!targetFile || !targetFile.handle || targetFile.handle.kind !== 'file') return;
+    if (!targetFile || !targetFile.handle || targetFile.handle.kind !== 'file')
+      return;
 
     try {
       const name = targetFile.name;
@@ -508,7 +607,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       const parentDir = parts.join('/');
       const destPath = parentDir ? `${parentDir}/${newName}` : newName;
 
-      const file = await readBlobFileHandle(targetFile.handle as FileSystemFileHandle);
+      const file = await readBlobFileHandle(
+        targetFile.handle as FileSystemFileHandle,
+      );
       const text = await file.text();
       await createWorkspaceFile(workspaceFolder.handle, destPath, text);
       onRefreshFolder?.();
@@ -519,7 +620,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
   const handleDeleteItem = async (item: UnifiedPaperItem) => {
     if (!workspaceFolder?.handle) return;
-    const isAlreadyInDeleted = triage.categorized.deleted.some((p) => p.fileBase === item.fileBase);
+    const isAlreadyInDeleted = triage.categorized.deleted.some(
+      (p) => p.fileBase === item.fileBase,
+    );
 
     if (isAlreadyInDeleted || item.isOther) {
       // Hard delete from disk
@@ -527,10 +630,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         setPaperToDelete(item);
       } else {
         const targetPath = item.rawFile?.path || item.title;
-        const isConfirmed = window.confirm(`Permanently delete "${item.title}" from disk?`);
+        const isConfirmed = window.confirm(
+          `Permanently delete "${item.title}" from disk?`,
+        );
         if (isConfirmed) {
           try {
-            await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath);
+            await deleteWorkspaceFileOrFolder(
+              workspaceFolder.handle,
+              targetPath,
+            );
             onRefreshFolder?.();
           } catch (err) {
             console.error('Failed to delete file/folder:', err);
@@ -547,7 +655,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     if (!workspaceFolder?.handle || fileBases.length === 0) return;
 
     if (fileBases.length === 1) {
-      const target = unifiedItems.find((item) => item.fileBase === fileBases[0]);
+      const target = unifiedItems.find(
+        (item) => item.fileBase === fileBases[0],
+      );
       if (target) {
         await handleDeleteItem(target);
       }
@@ -555,7 +665,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
 
     const confirmed = window.confirm(
-      `Permanently delete ${fileBases.length} selected items from disk?`
+      `Permanently delete ${fileBases.length} selected items from disk?`,
     );
     if (!confirmed) return;
 
@@ -565,15 +675,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       if (target.isOther) {
         await deleteWorkspaceFileOrFolder(
           workspaceFolder.handle,
-          target.rawFile?.path || target.title
+          target.rawFile?.path || target.title,
         ).catch(() => false);
       } else {
-        const targetPath = target.pdfFile?.path || target.mdFile?.path || target.title;
-        await deletePaperWithCascade(workspaceFolder.handle, targetPath).catch(() => null);
+        const targetPath =
+          target.pdfFile?.path || target.mdFile?.path || target.title;
+        await deletePaperWithCascade(workspaceFolder.handle, targetPath).catch(
+          () => null,
+        );
         window.dispatchEvent(
           new CustomEvent('litsift-paper-deleted', {
             detail: { fileBase: target.fileBase, removeFromGrid: true },
-          })
+          }),
         );
       }
     }
@@ -583,14 +696,22 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   };
 
   const handleCopyPath = (item: UnifiedPaperItem) => {
-    const targetPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || item.title;
+    const targetPath =
+      item.rawFile?.path ||
+      item.pdfFile?.path ||
+      item.mdFile?.path ||
+      item.title;
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(targetPath);
     }
   };
 
   const handleAskAgent = (item: UnifiedPaperItem) => {
-    const targetPath = item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || item.title;
+    const targetPath =
+      item.rawFile?.path ||
+      item.pdfFile?.path ||
+      item.mdFile?.path ||
+      item.title;
     window.dispatchEvent(
       new CustomEvent('litsift-ask-agent-file', {
         detail: {
@@ -598,19 +719,27 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           path: targetPath,
           isPaper: !item.isOther,
         },
-      })
+      }),
     );
   };
 
-  const handleConfirmDeletePaper = async (options: { removeFromGrid: boolean } = { removeFromGrid: true }) => {
+  const handleConfirmDeletePaper = async (
+    options: { removeFromGrid: boolean } = { removeFromGrid: true },
+  ) => {
     if (!workspaceFolder?.handle || !paperToDelete) return;
     try {
-      const targetPath = paperToDelete.pdfFile?.path || paperToDelete.mdFile?.path || paperToDelete.title;
+      const targetPath =
+        paperToDelete.pdfFile?.path ||
+        paperToDelete.mdFile?.path ||
+        paperToDelete.title;
       await deletePaperWithCascade(workspaceFolder.handle, targetPath);
       window.dispatchEvent(
         new CustomEvent('litsift-paper-deleted', {
-          detail: { fileBase: paperToDelete.fileBase, removeFromGrid: options.removeFromGrid },
-        })
+          detail: {
+            fileBase: paperToDelete.fileBase,
+            removeFromGrid: options.removeFromGrid,
+          },
+        }),
       );
       onRefreshFolder?.();
     } catch (err) {
@@ -622,7 +751,8 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
   const handleRevealInExplorer = (item?: UnifiedPaperItem | null) => {
     if (!workspaceFolder) return;
-    const relPath = item?.rawFile?.path || item?.pdfFile?.path || item?.mdFile?.path;
+    const relPath =
+      item?.rawFile?.path || item?.pdfFile?.path || item?.mdFile?.path;
     revealInSystemExplorer({
       folderName: workspaceFolder.name,
       relativePath: relPath,
@@ -670,15 +800,21 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const renderFileIcon = (fileName: string) => {
     const lower = fileName.toLowerCase();
     if (lower.endsWith('.pdf')) {
-      return <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />;
+      return (
+        <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />
+      );
     }
     if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
-      return <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />;
+      return (
+        <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
+      );
     }
     if (lower.endsWith('.md') || lower.endsWith('.txt')) {
       return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
     }
-    return <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />;
+    return (
+      <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
+    );
   };
 
   const renderItemIcon = (item: UnifiedPaperItem) => {
@@ -686,7 +822,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       return renderFileIcon(item.rawFile.name);
     }
     if (item.hasPdf) {
-      return <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />;
+      return (
+        <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />
+      );
     }
     return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
   };
@@ -696,10 +834,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       {/* Side Bar Header (Borderless) */}
       <div className="h-[35px] px-3 flex items-center justify-between text-[11px] font-semibold text-[#cccccc] relative">
         {activeView === 'explorer' && workspaceFolder && isEditingName ? (
-          <div className="flex items-center space-x-1 flex-1 py-0.5 mr-2" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="flex items-center space-x-1 flex-1 py-0.5 mr-2"
+            onClick={(e) => e.stopPropagation()}
+          >
             <input
               type="text"
-              autoFocus
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -710,6 +850,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
             />
             <button
+              type="button"
               onClick={handleSaveRename}
               className="text-[#38bdf8] hover:text-white p-0.5 cursor-pointer"
               title="Save name"
@@ -720,18 +861,31 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         ) : (
           <span
             className="truncate select-none tracking-wide text-[#cccccc] hover:text-white transition-colors cursor-pointer font-semibold"
-            onDoubleClick={activeView === 'explorer' && workspaceFolder ? () => handleStartRename() : undefined}
-            title={activeView === 'explorer' && workspaceFolder ? 'Double-click to rename workspace' : undefined}
+            onDoubleClick={
+              activeView === 'explorer' && workspaceFolder
+                ? () => handleStartRename()
+                : undefined
+            }
+            title={
+              activeView === 'explorer' && workspaceFolder
+                ? 'Double-click to rename workspace'
+                : undefined
+            }
           >
-            {activeView === 'explorer' && workspaceFolder ? workspaceFolder.name : getHeaderTitle()}
+            {activeView === 'explorer' && workspaceFolder
+              ? workspaceFolder.name
+              : getHeaderTitle()}
           </span>
         )}
 
         <div className="flex items-center space-x-0.5 relative">
           {activeView === 'data-grid' && (
             <button
+              type="button"
               onClick={() => {
-                window.dispatchEvent(new CustomEvent('litsift-create-new-matrix'));
+                window.dispatchEvent(
+                  new CustomEvent('litsift-create-new-matrix'),
+                );
               }}
               title="Create new matrix"
               className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
@@ -743,8 +897,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           {activeView === 'pdf-sync' && workspaceFolder && (
             <>
               <button
+                type="button"
                 onClick={() => {
-                  window.dispatchEvent(new CustomEvent('litsift-pdf-sync-pick'));
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-pdf-sync-pick'),
+                  );
                 }}
                 title="Import MinerU .zip or .md"
                 className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
@@ -752,8 +909,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 <Plus className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  window.dispatchEvent(new CustomEvent('litsift-pdf-sync-scan'));
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-pdf-sync-scan'),
+                  );
                 }}
                 title="Rescan workspace .zip bundles"
                 className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
@@ -765,6 +925,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
           {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
             <button
+              type="button"
               onClick={() => onRefreshFolder()}
               title="Refresh Explorer"
               className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
@@ -776,6 +937,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           {activeView === 'explorer' && workspaceFolder ? (
             <div className="relative" ref={headerMenuRef}>
               <button
+                type="button"
                 onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
                 title="More Actions"
                 className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
@@ -787,6 +949,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 <div className="absolute right-0 top-full mt-1 w-44 bg-[#252526] border border-[#3c3c3c] rounded shadow-xl py-1 z-50 text-xs text-[#cccccc]">
                   {onRenameWorkspace && (
                     <button
+                      type="button"
                       onClick={(e) => {
                         setIsHeaderMenuOpen(false);
                         handleStartRename(e);
@@ -799,6 +962,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   )}
                   {workspaceFolder && (
                     <button
+                      type="button"
                       onClick={() => {
                         setIsHeaderMenuOpen(false);
                         handleRevealInExplorer();
@@ -811,6 +975,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   )}
                   {onCloseFolder && (
                     <button
+                      type="button"
                       onClick={() => {
                         setIsHeaderMenuOpen(false);
                         onCloseFolder();
@@ -825,7 +990,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               )}
             </div>
           ) : (
-            <button className="text-[#858585] hover:text-white p-1 rounded">
+            <button
+              type="button"
+              className="text-[#858585] hover:text-white p-1 rounded"
+            >
               <MoreHorizontal className="w-4 h-4" />
             </button>
           )}
@@ -867,6 +1035,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
                     <div className="space-y-2">
                       <button
+                        type="button"
                         onClick={handleOpenAction}
                         className="w-full py-1.5 px-3 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-sm"
                       >
@@ -895,9 +1064,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     )}
                     <input
                       type="text"
-                      autoFocus
                       value={newItemDraft}
-                      placeholder={creatingItem.type === 'file' ? 'filename.txt' : 'folder_name'}
+                      placeholder={
+                        creatingItem.type === 'file'
+                          ? 'filename.txt'
+                          : 'folder_name'
+                      }
                       onChange={(e) => setNewItemDraft(e.target.value)}
                       onKeyDown={async (e) => {
                         if (e.key === 'Enter') {
@@ -918,6 +1090,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       className="bg-transparent border-0 text-xs text-white focus:outline-none flex-1 min-w-0"
                     />
                     <button
+                      type="button"
                       onClick={handleSaveCreate}
                       className="text-[#38bdf8] hover:text-white p-0.5"
                       title="Create"
@@ -942,7 +1115,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
-                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onMoveToStatus={(item, status) =>
+                    triage.handleMoveToStatus([item.fileBase], status)
+                  }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
@@ -951,9 +1126,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onTocItemClick={(tocItem) => {
                     setActiveSectionId(tocItem.id);
                     if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-pdf-jump-page', {
+                          detail: { pageNumber: tocItem.pageNumber },
+                        }),
+                      );
                     } else {
-                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-scroll-to-section', {
+                          detail: { sectionId: tocItem.id },
+                        }),
+                      );
                     }
                   }}
                   editingFileKey={editingFileKey}
@@ -981,7 +1164,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
-                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onMoveToStatus={(item, status) =>
+                    triage.handleMoveToStatus([item.fileBase], status)
+                  }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
@@ -990,9 +1175,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onTocItemClick={(tocItem) => {
                     setActiveSectionId(tocItem.id);
                     if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-pdf-jump-page', {
+                          detail: { pageNumber: tocItem.pageNumber },
+                        }),
+                      );
                     } else {
-                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-scroll-to-section', {
+                          detail: { sectionId: tocItem.id },
+                        }),
+                      );
                     }
                   }}
                   editingFileKey={editingFileKey}
@@ -1020,7 +1213,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
-                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onMoveToStatus={(item, status) =>
+                    triage.handleMoveToStatus([item.fileBase], status)
+                  }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
@@ -1029,9 +1224,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onTocItemClick={(tocItem) => {
                     setActiveSectionId(tocItem.id);
                     if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-pdf-jump-page', {
+                          detail: { pageNumber: tocItem.pageNumber },
+                        }),
+                      );
                     } else {
-                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-scroll-to-section', {
+                          detail: { sectionId: tocItem.id },
+                        }),
+                      );
                     }
                   }}
                   editingFileKey={editingFileKey}
@@ -1059,7 +1262,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onItemDoubleClick={handleItemClick}
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
-                  onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+                  onMoveToStatus={(item, status) =>
+                    triage.handleMoveToStatus([item.fileBase], status)
+                  }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
                   onToggleExpandChevron={handleToggleExpandChevron}
@@ -1068,9 +1273,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onTocItemClick={(tocItem) => {
                     setActiveSectionId(tocItem.id);
                     if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(new CustomEvent('litsift-pdf-jump-page', { detail: { pageNumber: tocItem.pageNumber } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-pdf-jump-page', {
+                          detail: { pageNumber: tocItem.pageNumber },
+                        }),
+                      );
                     } else {
-                      window.dispatchEvent(new CustomEvent('litsift-scroll-to-section', { detail: { sectionId: tocItem.id } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-scroll-to-section', {
+                          detail: { sectionId: tocItem.id },
+                        }),
+                      );
                     }
                   }}
                   editingFileKey={editingFileKey}
@@ -1091,9 +1304,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         {activeView === 'paper-search' && (
           <div className="p-3 space-y-3 overflow-y-auto flex-1">
             <div className="text-[11px] text-[#858585] leading-relaxed">
-              Query millions of open access biomedical and scientific papers via Europe PMC & OpenAlex.
+              Query millions of open access biomedical and scientific papers via
+              Europe PMC & OpenAlex.
             </div>
             <button
+              type="button"
               onClick={() => onOpenTab('search-import', 'Search & Import')}
               className="w-full py-1.5 px-3 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
             >
@@ -1101,12 +1316,23 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               <span>Open Search Canvas</span>
             </button>
             <div className="pt-2 border-t border-[#2b2b2b] space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e7681]">Supported Inputs</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e7681]">
+                Supported Inputs
+              </div>
               <ul className="text-[11px] text-[#858585] space-y-1">
                 <li>• Free-text keywords & queries</li>
-                <li>• DOIs (<span className="font-mono text-[#a5d6ff]">10.1016/...</span>)</li>
-                <li>• PubMed IDs (<span className="font-mono text-[#a5d6ff]">38189543</span>)</li>
-                <li>• PMC IDs (<span className="font-mono text-[#a5d6ff]">PMC10772984</span>)</li>
+                <li>
+                  • DOIs (
+                  <span className="font-mono text-[#a5d6ff]">10.1016/...</span>)
+                </li>
+                <li>
+                  • PubMed IDs (
+                  <span className="font-mono text-[#a5d6ff]">38189543</span>)
+                </li>
+                <li>
+                  • PMC IDs (
+                  <span className="font-mono text-[#a5d6ff]">PMC10772984</span>)
+                </li>
                 <li>• Batch multi-line identifiers</li>
                 <li>• Direct PDF / CSV drag & drop</li>
               </ul>
@@ -1140,14 +1366,16 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         isDeletedView={
           triage.selectedIds.size > 0 &&
           Array.from(triage.selectedIds).every((id) =>
-            triage.categorized.deleted.some((p) => p.fileBase === id)
+            triage.categorized.deleted.some((p) => p.fileBase === id),
           )
         }
         onMoveToStatus={(status) => {
           const selected = Array.from(triage.selectedIds);
           const allInDeleted =
             selected.length > 0 &&
-            selected.every((id) => triage.categorized.deleted.some((p) => p.fileBase === id));
+            selected.every((id) =>
+              triage.categorized.deleted.some((p) => p.fileBase === id),
+            );
           if (status === 'deleted' && allInDeleted) {
             void handlePermanentDeleteSelection(selected);
           } else {
@@ -1197,16 +1425,24 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           onAskAgent={handleAskAgent}
           currentStatus={
             contextMenu.targetItem
-              ? triage.categorized.done.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
+              ? triage.categorized.done.some(
+                  (p) => p.fileBase === contextMenu.targetItem?.fileBase,
+                )
                 ? 'done'
-                : triage.categorized.review.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
-                ? 'review'
-                : triage.categorized.deleted.some((p) => p.fileBase === contextMenu.targetItem!.fileBase)
-                ? 'deleted'
-                : 'pending'
+                : triage.categorized.review.some(
+                      (p) => p.fileBase === contextMenu.targetItem?.fileBase,
+                    )
+                  ? 'review'
+                  : triage.categorized.deleted.some(
+                        (p) => p.fileBase === contextMenu.targetItem?.fileBase,
+                      )
+                    ? 'deleted'
+                    : 'pending'
               : undefined
           }
-          onMoveToStatus={(item, status) => triage.handleMoveToStatus([item.fileBase], status)}
+          onMoveToStatus={(item, status) =>
+            triage.handleMoveToStatus([item.fileBase], status)
+          }
         />
       )}
 

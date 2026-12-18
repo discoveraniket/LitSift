@@ -17,14 +17,19 @@ function formatMarkdownTable(table: ParsedTable): string {
     lines.push(`*Table: ${table.caption}*`, '');
   }
 
-  const colCount = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
+  const colCount = Math.max(
+    table.headers.length,
+    ...table.rows.map((r) => r.length),
+  );
   const padCols = (row: string[]) => {
     const padded = [...row];
     while (padded.length < colCount) padded.push('');
     return padded.map((c) => c.replace(/\|/g, '\\|'));
   };
 
-  const headers = padCols(table.headers.length > 0 ? table.headers : Array(colCount).fill('Col'));
+  const headers = padCols(
+    table.headers.length > 0 ? table.headers : Array(colCount).fill('Col'),
+  );
   lines.push(`| ${headers.join(' | ')} |`);
   lines.push(`| ${Array(colCount).fill('---').join(' | ')} |`);
 
@@ -51,13 +56,21 @@ export function generateHumanMarkdown(doc: ParsedPaperDocument): string {
   if (doc.doi) lines.push(`doi: "${doc.doi}"`);
   if (doc.pmid) lines.push(`pmid: "${doc.pmid}"`);
   if (doc.pmcid) lines.push(`pmcid: "${doc.pmcid}"`);
-  if (doc.publisherUrl) lines.push(`publisherUrl: ${JSON.stringify(doc.publisherUrl)}`);
+  if (doc.publisherUrl)
+    lines.push(`publisherUrl: ${JSON.stringify(doc.publisherUrl)}`);
   lines.push(`isOpenAccess: ${doc.isOpenAccess}`);
   if (doc.correspondingAuthors && doc.correspondingAuthors.length > 0) {
-    lines.push(`correspondingAuthors: ${JSON.stringify(doc.correspondingAuthors)}`);
+    lines.push(
+      `correspondingAuthors: ${JSON.stringify(doc.correspondingAuthors)}`,
+    );
   }
-  if (doc.correspondingAuthorEmails && Object.keys(doc.correspondingAuthorEmails).length > 0) {
-    lines.push(`correspondingAuthorEmails: ${JSON.stringify(doc.correspondingAuthorEmails)}`);
+  if (
+    doc.correspondingAuthorEmails &&
+    Object.keys(doc.correspondingAuthorEmails).length > 0
+  ) {
+    lines.push(
+      `correspondingAuthorEmails: ${JSON.stringify(doc.correspondingAuthorEmails)}`,
+    );
   }
   lines.push('---\n');
 
@@ -158,7 +171,9 @@ export function generateBioCJson(doc: ParsedPaperDocument): string {
           title: doc.title,
           authors: doc.authors.join(', '),
           correspondingAuthors: doc.correspondingAuthors?.join(', ') || '',
-          correspondingAuthorEmails: JSON.stringify(doc.correspondingAuthorEmails || {}),
+          correspondingAuthorEmails: JSON.stringify(
+            doc.correspondingAuthorEmails || {},
+          ),
           journal: doc.journal || '',
           year: doc.year ? String(doc.year) : '',
           doi: doc.doi || '',
@@ -197,7 +212,9 @@ export function generateLlmPromptFormat(doc: ParsedPaperDocument): string {
   if (doc.correspondingAuthors && doc.correspondingAuthors.length > 0) {
     for (const ca of doc.correspondingAuthors) {
       const email = doc.correspondingAuthorEmails?.[ca];
-      lines.push(`  <corresponding_author${email ? ` email="${escapeAttr(email)}"` : ''}>${escapeXml(ca)}</corresponding_author>`);
+      lines.push(
+        `  <corresponding_author${email ? ` email="${escapeAttr(email)}"` : ''}>${escapeXml(ca)}</corresponding_author>`,
+      );
     }
   }
 
@@ -222,15 +239,20 @@ export function generateLlmPromptFormat(doc: ParsedPaperDocument): string {
   if (doc.bodySections && doc.bodySections.length > 0) {
     lines.push('<body_sections>');
     for (const sec of doc.bodySections) {
-      lines.push(`  <section name="${escapeAttr(sec.heading)}" type="${sec.type}">`);
+      lines.push(
+        `  <section name="${escapeAttr(sec.heading)}" type="${sec.type}">`,
+      );
       for (const p of sec.paragraphs) {
         lines.push(`    <p>${escapeXml(p)}</p>`);
       }
       if (sec.tables && sec.tables.length > 0) {
         for (const tbl of sec.tables) {
           lines.push('    <table>');
-          if (tbl.caption) lines.push(`      <caption>${escapeXml(tbl.caption)}</caption>`);
-          lines.push(`      ${formatMarkdownTable(tbl).split('\n').join('\n      ')}`);
+          if (tbl.caption)
+            lines.push(`      <caption>${escapeXml(tbl.caption)}</caption>`);
+          lines.push(
+            `      ${formatMarkdownTable(tbl).split('\n').join('\n      ')}`,
+          );
           lines.push('    </table>');
         }
       }
@@ -244,10 +266,7 @@ export function generateLlmPromptFormat(doc: ParsedPaperDocument): string {
 }
 
 function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function escapeAttr(str: string): string {

@@ -12,7 +12,10 @@ interface MetricItem {
   tooltip?: string;
 }
 
-export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ metrics, className = '' }) => {
+export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({
+  metrics,
+  className = '',
+}) => {
   if (
     !metrics ||
     (!metrics.ttftMs &&
@@ -83,11 +86,19 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({ me
   if (items.length === 0) return null;
 
   const overallTooltip = [
-    metrics.tokensPerSec !== undefined ? `Speed: ${metrics.tokensPerSec} tokens/sec` : null,
+    metrics.tokensPerSec !== undefined
+      ? `Speed: ${metrics.tokensPerSec} tokens/sec`
+      : null,
     metrics.ttftMs !== undefined ? `TTFT: ${metrics.ttftMs}ms` : null,
-    metrics.totalTimeMs !== undefined ? `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s` : null,
-    metrics.contextTokens !== undefined ? `${(metrics.cachedTokens ?? 0).toLocaleString()} cached` : null,
-    metrics.outputTokens !== undefined ? `Output: ${metrics.outputTokens.toLocaleString()} tokens${metrics.reasoningTokens ? ` (${metrics.reasoningTokens} reasoning)` : ''}` : null,
+    metrics.totalTimeMs !== undefined
+      ? `Total time: ${(metrics.totalTimeMs / 1000).toFixed(2)}s`
+      : null,
+    metrics.contextTokens !== undefined
+      ? `${(metrics.cachedTokens ?? 0).toLocaleString()} cached`
+      : null,
+    metrics.outputTokens !== undefined
+      ? `Output: ${metrics.outputTokens.toLocaleString()} tokens${metrics.reasoningTokens ? ` (${metrics.reasoningTokens} reasoning)` : ''}`
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');

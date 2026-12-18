@@ -1,13 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
-import { gridHistoryManager, type GridHistoryState } from '../services/gridHistoryManager';
+import {
+  gridHistoryManager,
+  type GridHistoryState,
+} from '../services/gridHistoryManager';
 
 export interface UseGridHistoryOptions {
   enableShortcuts?: boolean;
 }
 
-export function useGridHistory(options: UseGridHistoryOptions = { enableShortcuts: true }) {
+export function useGridHistory(
+  options: UseGridHistoryOptions = { enableShortcuts: true },
+) {
   const [historyState, setHistoryState] = useState<GridHistoryState>(() =>
-    gridHistoryManager.getHistoryState()
+    gridHistoryManager.getHistoryState(),
   );
 
   useEffect(() => {

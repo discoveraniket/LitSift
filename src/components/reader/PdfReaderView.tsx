@@ -42,8 +42,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [useNativeViewer, setUseNativeViewer] = useState<boolean>(false);
   const [visiblePages, setVisiblePages] = useState<Set<number>>(new Set([1]));
-  const [activeHighlight, setActiveHighlight] = useState<PdfProvenanceHighlight | null>(null);
-  const [unscaledDimensions, setUnscaledDimensions] = useState<{ width: number; height: number }>({
+  const [activeHighlight, setActiveHighlight] =
+    useState<PdfProvenanceHighlight | null>(null);
+  const [unscaledDimensions, setUnscaledDimensions] = useState<{
+    width: number;
+    height: number;
+  }>({
     width: 612,
     height: 792,
   });
@@ -121,7 +125,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             window.dispatchEvent(
               new CustomEvent('litsift-pdf-outline-loaded', {
                 detail: { fileName, items: outlineItems },
-              })
+              }),
             );
           }
         } catch {
@@ -131,8 +135,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         setLoading(false);
       } catch (err: any) {
         if (isCancelled) return;
-        console.warn('PDF.js document load failed, switching to native viewer:', err);
-        setError('Canvas rendering encountered an issue. You can use the native viewer.');
+        console.warn(
+          'PDF.js document load failed, switching to native viewer:',
+          err,
+        );
+        setError(
+          'Canvas rendering encountered an issue. You can use the native viewer.',
+        );
         setUseNativeViewer(true);
         setLoading(false);
       }
@@ -159,7 +168,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     if (!container || !unscaledDimensions.width) return;
     const availableWidth = container.clientWidth - 64;
     if (availableWidth <= 0) return;
-    const newScale = Math.max(0.5, Math.min(2.8, Number((availableWidth / unscaledDimensions.width).toFixed(2))));
+    const newScale = Math.max(
+      0.5,
+      Math.min(
+        2.8,
+        Number((availableWidth / unscaledDimensions.width).toFixed(2)),
+      ),
+    );
     setScale(newScale);
     setFitMode('width');
   }, [unscaledDimensions.width]);
@@ -170,7 +185,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     if (!container || !unscaledDimensions.height) return;
     const availableHeight = container.clientHeight - 64;
     if (availableHeight <= 0) return;
-    const newScale = Math.max(0.5, Math.min(2.8, Number((availableHeight / unscaledDimensions.height).toFixed(2))));
+    const newScale = Math.max(
+      0.5,
+      Math.min(
+        2.8,
+        Number((availableHeight / unscaledDimensions.height).toFixed(2)),
+      ),
+    );
     setScale(newScale);
     setFitMode('page');
   }, [unscaledDimensions.height]);
@@ -221,7 +242,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           const next = new Set(prev);
 
           entries.forEach((entry) => {
-            const pageNum = Number(entry.target.getAttribute('data-page-number'));
+            const pageNum = Number(
+              entry.target.getAttribute('data-page-number'),
+            );
             if (!pageNum) return;
 
             if (entry.isIntersecting) {
@@ -248,7 +271,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         root: container,
         rootMargin: '600px 0px 600px 0px',
         threshold: [0, 0.05],
-      }
+      },
     );
 
     const pageElements = container.querySelectorAll('[data-page-number]');
@@ -266,7 +289,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
     const containerRect = container.getBoundingClientRect();
     const containerTop = containerRect.top;
-    const pageElements = Array.from(container.querySelectorAll('[data-page-number]'));
+    const pageElements = Array.from(
+      container.querySelectorAll('[data-page-number]'),
+    );
 
     // Dynamic proximity fallback: ensure any page within or approaching viewport is marked visible
     const buffer = 600;
@@ -320,43 +345,48 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       window.dispatchEvent(
         new CustomEvent('litsift-pdf-page-changed', {
           detail: { pageNumber: activePage, fileName },
-        })
+        }),
       );
     }
   }, [fileName, numPages]);
 
   // Jump to specific page
-  const scrollToPage = useCallback((pageNum: number) => {
-    const container = containerRef.current;
-    if (!container) return;
+  const scrollToPage = useCallback(
+    (pageNum: number) => {
+      const container = containerRef.current;
+      if (!container) return;
 
-    // Immediately mark target page and adjacent pages as visible to eliminate blank flash
-    setVisiblePages((prev) => {
-      const next = new Set(prev);
-      next.add(pageNum);
-      if (pageNum > 1) next.add(pageNum - 1);
-      if (pageNum < numPages) next.add(pageNum + 1);
-      return next;
-    });
+      // Immediately mark target page and adjacent pages as visible to eliminate blank flash
+      setVisiblePages((prev) => {
+        const next = new Set(prev);
+        next.add(pageNum);
+        if (pageNum > 1) next.add(pageNum - 1);
+        if (pageNum < numPages) next.add(pageNum + 1);
+        return next;
+      });
 
-    const targetEl = container.querySelector(`[data-page-number="${pageNum}"]`);
-    if (targetEl) {
-      isUserScrollingRef.current = true;
-      setCurrentPage(pageNum);
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = container.querySelector(
+        `[data-page-number="${pageNum}"]`,
+      );
+      if (targetEl) {
+        isUserScrollingRef.current = true;
+        setCurrentPage(pageNum);
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-      scrollTimeoutRef.current = setTimeout(() => {
-        isUserScrollingRef.current = false;
-      }, 800);
-    }
-  }, [numPages]);
+        if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+        scrollTimeoutRef.current = setTimeout(() => {
+          isUserScrollingRef.current = false;
+        }, 800);
+      }
+    },
+    [numPages],
+  );
 
   // Listen to external jump-to-page events (e.g. from TOC / outline clicks)
   useEffect(() => {
     const handleJumpToPage = (e: Event) => {
       const customEvent = e as CustomEvent<{ pageNumber: number }>;
-      if (customEvent.detail && customEvent.detail.pageNumber) {
+      if (customEvent.detail?.pageNumber) {
         scrollToPage(customEvent.detail.pageNumber);
       }
     };
@@ -367,13 +397,22 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [scrollToPage]);
 
-  const effectiveFileBase = (fileBase || fileName.replace(/\.pdf$/i, '')).toLowerCase();
+  const effectiveFileBase = (
+    fileBase || fileName.replace(/\.pdf$/i, '')
+  ).toLowerCase();
 
   const navigateToAnchor = useCallback(
-    async (anchor: ProvenanceAnchor, targetFormat?: 'markdown' | 'pdf' | 'auto') => {
+    async (
+      anchor: ProvenanceAnchor,
+      targetFormat?: 'markdown' | 'pdf' | 'auto',
+    ) => {
       if (!anchor) return;
       if (targetFormat === 'markdown') return;
-      if (anchor.fileBase && anchor.fileBase.toLowerCase() !== effectiveFileBase) return;
+      if (
+        anchor.fileBase &&
+        anchor.fileBase.toLowerCase() !== effectiveFileBase
+      )
+        return;
       if (loading || !pdfDocRef.current || numPages === 0) return;
 
       const quoteText =
@@ -383,20 +422,26 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       const keywordText = (anchor.cellValue || '').trim();
 
       let targetPage =
-        anchor.pageNumber && anchor.pageNumber >= 1 && anchor.pageNumber <= numPages
+        anchor.pageNumber &&
+        anchor.pageNumber >= 1 &&
+        anchor.pageNumber <= numPages
           ? anchor.pageNumber
           : undefined;
 
       // Search across PDF pages if pageNumber was omitted or out of range
       if (!targetPage && (quoteText || keywordText)) {
-        const normTarget = normalizeText(quoteText || keywordText).toLowerCase();
+        const normTarget = normalizeText(
+          quoteText || keywordText,
+        ).toLowerCase();
         if (normTarget) {
           const pageTexts: { page: number; raw: string }[] = [];
           for (let p = 1; p <= numPages; p++) {
             try {
               const page = await pdfDocRef.current.getPage(p);
               const content = await page.getTextContent();
-              const pageStr = content.items.map((item: any) => item.str || '').join(' ');
+              const pageStr = content.items
+                .map((item: any) => item.str || '')
+                .join(' ');
               pageTexts.push({ page: p, raw: pageStr });
               const normPage = normalizeText(pageStr).toLowerCase();
 
@@ -435,7 +480,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
       scrollToPage(targetPage);
     },
-    [effectiveFileBase, loading, numPages, scrollToPage]
+    [effectiveFileBase, loading, numPages, scrollToPage],
   );
 
   // Listen to provenance evidence navigation
@@ -447,8 +492,15 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       void navigateToAnchor(anchor, targetFormat);
     };
 
-    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
-    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    window.addEventListener(
+      PROVENANCE_NAVIGATE_EVENT,
+      handleProvenanceNavigate,
+    );
+    return () =>
+      window.removeEventListener(
+        PROVENANCE_NAVIGATE_EVENT,
+        handleProvenanceNavigate,
+      );
   }, [navigateToAnchor]);
 
   // Consume any pending provenance navigation once PDF finishes loading
@@ -471,18 +523,21 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleHighlightPositioned = useCallback((highlightId: number, targetEl: HTMLElement) => {
-    if (lastFineScrolledHighlightIdRef.current === highlightId) return;
-    lastFineScrolledHighlightIdRef.current = highlightId;
+  const handleHighlightPositioned = useCallback(
+    (highlightId: number, targetEl: HTMLElement) => {
+      if (lastFineScrolledHighlightIdRef.current === highlightId) return;
+      lastFineScrolledHighlightIdRef.current = highlightId;
 
-    isUserScrollingRef.current = true;
-    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      isUserScrollingRef.current = true;
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-    scrollTimeoutRef.current = setTimeout(() => {
-      isUserScrollingRef.current = false;
-    }, 800);
-  }, []);
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      scrollTimeoutRef.current = setTimeout(() => {
+        isUserScrollingRef.current = false;
+      }, 800);
+    },
+    [],
+  );
 
   const defaultDimensions = {
     width: Math.round(unscaledDimensions.width * scale),
@@ -512,7 +567,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     window.addEventListener('litsift-toggle-native-pdf', handleToggleNative);
     window.addEventListener('litsift-open-pdf-window', handleOpenWindow);
     return () => {
-      window.removeEventListener('litsift-toggle-native-pdf', handleToggleNative);
+      window.removeEventListener(
+        'litsift-toggle-native-pdf',
+        handleToggleNative,
+      );
       window.removeEventListener('litsift-open-pdf-window', handleOpenWindow);
     };
   }, [blobUrl]);
@@ -534,6 +592,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           <div className="text-center p-6 space-y-3 my-auto select-none">
             <p className="text-sm text-[#f85149]">{error}</p>
             <button
+              type="button"
               onClick={() => setUseNativeViewer(true)}
               className="px-3 py-1.5 rounded bg-[#238636] text-white text-xs font-medium hover:bg-[#2ea043]"
             >
@@ -548,18 +607,24 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           />
         ) : pdfDocRef.current && numPages > 0 ? (
           <div className="flex flex-col items-center w-full pb-16">
-            {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => (
-              <PdfPageItem
-                key={pageNum}
-                pageNumber={pageNum}
-                pdfDoc={pdfDocRef.current!}
-                scale={scale}
-                isVisible={visiblePages.has(pageNum)}
-                defaultDimensions={defaultDimensions}
-                highlight={activeHighlight?.pageNumber === pageNum ? activeHighlight : null}
-                onHighlightPositioned={handleHighlightPositioned}
-              />
-            ))}
+            {Array.from({ length: numPages }, (_, i) => i + 1).map(
+              (pageNum) => (
+                <PdfPageItem
+                  key={pageNum}
+                  pageNumber={pageNum}
+                  pdfDoc={pdfDocRef.current!}
+                  scale={scale}
+                  isVisible={visiblePages.has(pageNum)}
+                  defaultDimensions={defaultDimensions}
+                  highlight={
+                    activeHighlight?.pageNumber === pageNum
+                      ? activeHighlight
+                      : null
+                  }
+                  onHighlightPositioned={handleHighlightPositioned}
+                />
+              ),
+            )}
           </div>
         ) : null}
       </div>

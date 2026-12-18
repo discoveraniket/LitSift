@@ -34,7 +34,7 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
       activePaperContext,
       onRefreshWorkspace: onRefreshFolder,
     }),
-    [workspaceDirHandle, workspaceId, activePaperContext, onRefreshFolder]
+    [workspaceDirHandle, workspaceId, activePaperContext, onRefreshFolder],
   );
 
   return (

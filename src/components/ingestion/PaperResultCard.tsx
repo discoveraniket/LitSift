@@ -10,7 +10,10 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type { SearchResultPaper } from '../../services/openAccessService';
-import { parseAbstractSections, cleanPaperText } from '../../utils/abstractParser';
+import {
+  parseAbstractSections,
+  cleanPaperText,
+} from '../../utils/abstractParser';
 
 interface PaperResultCardProps {
   paper: SearchResultPaper;
@@ -50,7 +53,13 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
               checked={isSelected || false}
               onChange={onToggleSelect}
               disabled={isImported}
-              title={isImported ? 'Already in library' : isSelected ? 'Deselect paper' : 'Select paper'}
+              title={
+                isImported
+                  ? 'Already in library'
+                  : isSelected
+                    ? 'Deselect paper'
+                    : 'Select paper'
+              }
               className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#007acc] focus:ring-1 focus:ring-[#007acc] focus:ring-offset-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             />
           </div>
@@ -119,7 +128,11 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
               type="button"
               onClick={() => onImport(paper)}
               disabled={isImporting || !hasWorkspace}
-              title={hasWorkspace ? 'Import Paper to Workspace' : 'Open a workspace first'}
+              title={
+                hasWorkspace
+                  ? 'Import Paper to Workspace'
+                  : 'Open a workspace first'
+              }
               className="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] hover:text-white border border-[#30363d] hover:border-[#8b949e] text-[#c9d1d9] rounded-md text-[11px] font-medium transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-40"
             >
               {isImporting ? (
@@ -171,7 +184,9 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                 <span className="text-[#8b949e] font-semibold text-[10px] uppercase tracking-wider block mb-1">
                   Authors
                 </span>
-                <span className="text-[#c9d1d9]">{paper.authors.join(', ')}</span>
+                <span className="text-[#c9d1d9]">
+                  {paper.authors.join(', ')}
+                </span>
               </div>
             )}
 
@@ -185,7 +200,9 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#58a6ff] hover:text-[#79c0ff] text-[11px] font-mono transition-colors group"
                   title="Open DOI"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">DOI</span>
+                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                    DOI
+                  </span>
                   <span>{paper.doi}</span>
                   <ExternalLink className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100" />
                 </a>
@@ -199,7 +216,9 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#3fb950] hover:text-[#56d364] text-[11px] font-mono transition-colors group"
                   title="View on Europe PMC / PubMed Central"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">PMC</span>
+                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                    PMC
+                  </span>
                   <span>{paper.pmcid}</span>
                   <ExternalLink className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100" />
                 </a>
@@ -213,7 +232,9 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#d29922] hover:text-[#e3b341] text-[11px] font-mono transition-colors group"
                   title="View on PubMed"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">PMID</span>
+                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                    PMID
+                  </span>
                   <span>{paper.pmid}</span>
                   <ExternalLink className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100" />
                 </a>

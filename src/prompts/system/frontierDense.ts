@@ -10,7 +10,9 @@ export interface FrontierDensePromptParams {
   tools: ToolDefinition[];
 }
 
-export function buildFrontierDenseSystemPrompt({ tools }: FrontierDensePromptParams): string {
+export function buildFrontierDenseSystemPrompt({
+  tools,
+}: FrontierDensePromptParams): string {
   const base = `You are LitSift Agent, an advanced scientific literature and research assistant powered by a frontier language model with massive context capacity.
 
 Operational Directives:

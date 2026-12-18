@@ -9,15 +9,23 @@ import {
   type ActiveGridState,
   type ExtractionGranularityMode,
 } from '../../services/gridStateService';
-import { resolveSchemaContract, describeContract } from '../../services/schemaContractService';
+import {
+  resolveSchemaContract,
+  describeContract,
+} from '../../services/schemaContractService';
 
 interface SchemaKeyConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOpen, onClose }) => {
-  const [gridState, setGridState] = useState<ActiveGridState>(() => loadActiveGridState());
+export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
+  const [gridState, setGridState] = useState<ActiveGridState>(() =>
+    loadActiveGridState(),
+  );
 
   useEffect(() => {
     setGridState(loadActiveGridState());
@@ -40,8 +48,12 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
   const activeKeyNameSet = new Set(contract.rowKey);
   const selectedIds = new Set(
     gridState.rowKeyColumnIds && gridState.rowKeyColumnIds.length > 0
-      ? gridState.rowKeyColumnIds.filter((id) => dataColumns.some((c) => c.id === id))
-      : dataColumns.filter((c) => activeKeyNameSet.has(c.name)).map((c) => c.id)
+      ? gridState.rowKeyColumnIds.filter((id) =>
+          dataColumns.some((c) => c.id === id),
+        )
+      : dataColumns
+          .filter((c) => activeKeyNameSet.has(c.name))
+          .map((c) => c.id),
   );
 
   const toggleKeyColumn = (colId: string) => {
@@ -52,28 +64,35 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
     } else {
       next.add(colId);
     }
-    const orderedIds = dataColumns.filter((c) => next.has(c.id)).map((c) => c.id);
+    const orderedIds = dataColumns
+      .filter((c) => next.has(c.id))
+      .map((c) => c.id);
     saveActiveGridState(
       { ...gridState, rowKeyColumnIds: orderedIds },
-      { description: 'Update Schema Row Key columns', source: 'user' }
+      { description: 'Update Schema Row Key columns', source: 'user' },
     );
   };
 
   const setGranularity = (mode: ExtractionGranularityMode) => {
     saveActiveGridState(
       { ...gridState, rowGranularity: mode },
-      { description: `Set Row Granularity (${mode})`, source: 'user' }
+      { description: `Set Row Granularity (${mode})`, source: 'user' },
     );
   };
 
   const resetToAuto = () => {
     saveActiveGridState(
-      { ...gridState, rowKeyColumnIds: undefined, rowGranularity: 'per_combination' },
-      { description: 'Reset Schema Row Key to Auto-Infer', source: 'user' }
+      {
+        ...gridState,
+        rowKeyColumnIds: undefined,
+        rowGranularity: 'per_combination',
+      },
+      { description: 'Reset Schema Row Key to Auto-Infer', source: 'user' },
     );
   };
 
-  const currentGranularity: ExtractionGranularityMode = gridState.rowGranularity || 'per_combination';
+  const currentGranularity: ExtractionGranularityMode =
+    gridState.rowGranularity || 'per_combination';
 
   return createPortal(
     <div
@@ -86,7 +105,9 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
         <div className="flex items-center justify-between border-b border-[#2b2b2b] pb-2.5">
           <div className="flex items-center space-x-2">
             <KeyRound className="w-4 h-4 text-[#4ec9b0]" />
-            <span className="font-semibold text-sm text-[#e6edf3]">Schema Row Key &amp; Granularity</span>
+            <span className="font-semibold text-sm text-[#e6edf3]">
+              Schema Row Key &amp; Granularity
+            </span>
             <span
               className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
                 contract.isUserConfigured
@@ -182,7 +203,9 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
                   }`}
                 >
                   <div className="font-medium text-[11px]">Per Key Combo</div>
-                  <div className="text-[10px] opacity-75">Separate row per unique key</div>
+                  <div className="text-[10px] opacity-75">
+                    Separate row per unique key
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -193,8 +216,12 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
                       : 'bg-[#181818] border-[#2e2e2e] text-[#888888] hover:text-[#cccccc]'
                   }`}
                 >
-                  <div className="font-medium text-[11px]">Consolidate Primary</div>
-                  <div className="text-[10px] opacity-75">Combine into 1 row per entity</div>
+                  <div className="font-medium text-[11px]">
+                    Consolidate Primary
+                  </div>
+                  <div className="text-[10px] opacity-75">
+                    Combine into 1 row per entity
+                  </div>
                 </button>
               </div>
             </div>
@@ -212,6 +239,6 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({ isOp
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };

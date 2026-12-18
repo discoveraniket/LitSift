@@ -1,6 +1,11 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { TimelineTurn, UserTurn, AgentTurn, ChatMessage } from '../../types/chat';
+import type {
+  TimelineTurn,
+  UserTurn,
+  AgentTurn,
+  ChatMessage,
+} from '../../types/chat';
 import { UserTurnItem } from './UserTurnItem';
 import { AgentTurnItem } from './AgentTurnItem';
 import { ChatEmptyState } from './ChatEmptyState';
@@ -56,8 +61,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
       >
         {turns.map((turn) => {
           const isUser =
-            turn.kind === 'user' ||
-            (turn as { role?: string }).role === 'user';
+            turn.kind === 'user' || (turn as { role?: string }).role === 'user';
 
           if (isUser) {
             return (
@@ -80,12 +84,14 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
         })}
 
         {/* Streaming / Loading indicator when agent is processing */}
-        {isLoading && (turns[turns.length - 1]?.role === 'user' || turns[turns.length - 1]?.kind === 'user') && (
-          <div className="flex items-center space-x-2 text-[#858585] text-xs py-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
-            <span>Agent is working...</span>
-          </div>
-        )}
+        {isLoading &&
+          (turns[turns.length - 1]?.role === 'user' ||
+            turns[turns.length - 1]?.kind === 'user') && (
+            <div className="flex items-center space-x-2 text-[#858585] text-xs py-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+              <span>Agent is working...</span>
+            </div>
+          )}
 
         <div ref={scrollEndRef} />
       </div>

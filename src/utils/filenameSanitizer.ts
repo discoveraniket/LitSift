@@ -23,7 +23,7 @@ const FORBIDDEN_CHARS_REGEX = /[<>:"/\\|?*\x00-\x1F]/g;
 export function sanitizePaperFilename(
   rawTitle?: string,
   fallbackId = 'paper',
-  maxLength = 110
+  maxLength = 110,
 ): string {
   if (!rawTitle || !rawTitle.trim()) {
     return sanitizeIdentifier(fallbackId);

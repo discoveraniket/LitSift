@@ -44,8 +44,14 @@ import {
   type ManifestPaperEntry,
   type WorkspaceManifest,
 } from '../../services/fileSystemService';
-import { parseTabularText, exportGridToDelimitedText } from '../../utils/csvGridParser';
-import { getPaperFileBase, normalizePaperKey } from '../../utils/paperReaderUtils';
+import {
+  parseTabularText,
+  exportGridToDelimitedText,
+} from '../../utils/csvGridParser';
+import {
+  getPaperFileBase,
+  normalizePaperKey,
+} from '../../utils/paperReaderUtils';
 import {
   resolvePaperDocumentSource,
   loadPaperFrontMatterSnippet,
@@ -55,7 +61,10 @@ import {
   getUnresolvedMetadataColumns,
   cacheLlmMetadataInManifest,
 } from '../../services/doiMetadataService';
-import { batchSetPaperStatus, getPaperStatus } from '../../services/paperTriageService';
+import {
+  batchSetPaperStatus,
+  getPaperStatus,
+} from '../../services/paperTriageService';
 import { agentLogger } from '../telemetry/logger';
 import { sleepWithSignal } from '../../utils/rateLimitUtils';
 import { resolveExtractionTarget } from '../../services/modelConfigService';
@@ -65,7 +74,7 @@ function revealBottomDataGrid(): void {
     window.dispatchEvent(
       new CustomEvent('litsift-workbench-navigate', {
         detail: { target: 'bottom_data_grid' },
-      })
+      }),
     );
   }
 }
@@ -84,7 +93,8 @@ export const gridGetSchemaTool: AgentTool = {
       properties: {
         targetFilePath: {
           type: 'string',
-          description: 'Optional relative path to a specific CSV/TSV file in the workspace to inspect instead of the default active grid.',
+          description:
+            'Optional relative path to a specific CSV/TSV file in the workspace to inspect instead of the default active grid.',
         },
       },
       required: [],
@@ -114,7 +124,11 @@ export const gridGetSchemaTool: AgentTool = {
             })),
           };
         } catch (fErr) {
-          agentLogger.warn('gridTools', `Could not inspect requested file ${args.targetFilePath}:`, fErr);
+          agentLogger.warn(
+            'gridTools',
+            `Could not inspect requested file ${args.targetFilePath}:`,
+            fErr,
+          );
         }
       }
 
@@ -159,11 +173,13 @@ export const gridGetRowsTool: AgentTool = {
       properties: {
         filterByDoi: {
           type: 'string',
-          description: 'Optional Article DOI to filter rows by (case-insensitive substring).',
+          description:
+            'Optional Article DOI to filter rows by (case-insensitive substring).',
         },
         filterByPaper: {
           type: 'string',
-          description: 'Optional paper title or filename to filter rows by (case-insensitive substring).',
+          description:
+            'Optional paper title or filename to filter rows by (case-insensitive substring).',
         },
         limit: {
           type: 'number',
@@ -175,7 +191,8 @@ export const gridGetRowsTool: AgentTool = {
         },
         includeQuotes: {
           type: 'boolean',
-          description: 'Include compact verbatim provenance quotes under `_quotes` (default true). Set false for lightweight ID/value scans.',
+          description:
+            'Include compact verbatim provenance quotes under `_quotes` (default true). Set false for lightweight ID/value scans.',
         },
       },
       required: [],
@@ -189,20 +206,30 @@ export const gridGetRowsTool: AgentTool = {
       if (typeof args.filterByDoi === 'string' && args.filterByDoi.trim()) {
         const doiQuery = args.filterByDoi.trim().toLowerCase();
         matched = matched.filter((r) =>
-          Object.values(r).some((v) => typeof v === 'string' && v.toLowerCase().includes(doiQuery))
+          Object.values(r).some(
+            (v) => typeof v === 'string' && v.toLowerCase().includes(doiQuery),
+          ),
         );
       }
 
       if (typeof args.filterByPaper === 'string' && args.filterByPaper.trim()) {
         const paperQuery = args.filterByPaper.trim().toLowerCase();
         matched = matched.filter((r) =>
-          Object.values(r).some((v) => typeof v === 'string' && v.toLowerCase().includes(paperQuery))
+          Object.values(r).some(
+            (v) =>
+              typeof v === 'string' && v.toLowerCase().includes(paperQuery),
+          ),
         );
       }
 
-      const limit = typeof args.limit === 'number' ? Math.max(1, Math.min(args.limit, 100)) : 20;
-      const offset = typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
-      const includeQuotes = typeof args.includeQuotes === 'boolean' ? args.includeQuotes : true;
+      const limit =
+        typeof args.limit === 'number'
+          ? Math.max(1, Math.min(args.limit, 100))
+          : 20;
+      const offset =
+        typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
+      const includeQuotes =
+        typeof args.includeQuotes === 'boolean' ? args.includeQuotes : true;
       const sliced = matched.slice(offset, offset + limit);
 
       return {
@@ -254,14 +281,19 @@ export const gridAddColumnsTool: AgentTool = {
     try {
       const state = loadActiveGridState();
       const rawNames = Array.isArray(args.columnNames) ? args.columnNames : [];
-      const colType = (['text', 'number', 'select', 'doi', 'date'].includes(args.type as string)
-        ? args.type
-        : 'text') as GridColumn['type'];
+      const colType = (
+        ['text', 'number', 'select', 'doi', 'date'].includes(
+          args.type as string,
+        )
+          ? args.type
+          : 'text'
+      ) as GridColumn['type'];
 
       if (rawNames.length === 0) {
         return {
           success: false,
-          error: 'Missing or empty parameter "columnNames". Please specify at least one column name to add.',
+          error:
+            'Missing or empty parameter "columnNames". Please specify at least one column name to add.',
         };
       }
 
@@ -274,7 +306,9 @@ export const gridAddColumnsTool: AgentTool = {
 
         // Deduplication: check if column already exists
         const exists = updatedColumns.some(
-          (c) => c.name.toLowerCase() === name.toLowerCase() || c.id.toLowerCase() === name.toLowerCase()
+          (c) =>
+            c.name.toLowerCase() === name.toLowerCase() ||
+            c.id.toLowerCase() === name.toLowerCase(),
         );
 
         if (!exists) {
@@ -305,7 +339,11 @@ export const gridAddColumnsTool: AgentTool = {
       return {
         success: true,
         addedCount: added.length,
-        addedColumns: added.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+        addedColumns: added.map((c) => ({
+          id: c.id,
+          name: c.name,
+          type: c.type,
+        })),
         totalColumns: newState.columns.length,
       };
     } catch (err: unknown) {
@@ -346,11 +384,13 @@ export const gridInsertRowsTool: AgentTool = {
                 properties: {
                   section: {
                     type: 'string',
-                    description: 'Section title (e.g. "Results", "Materials and Methods").',
+                    description:
+                      'Section title (e.g. "Results", "Materials and Methods").',
                   },
                   pageNumber: {
                     type: 'number',
-                    description: 'PDF page number where evidence is found (1-based).',
+                    description:
+                      'PDF page number where evidence is found (1-based).',
                   },
                   quote: {
                     type: 'string',
@@ -359,11 +399,13 @@ export const gridInsertRowsTool: AgentTool = {
                   },
                   prefix: {
                     type: 'string',
-                    description: 'Optional preceding sentence fragment for disambiguation.',
+                    description:
+                      'Optional preceding sentence fragment for disambiguation.',
                   },
                   suffix: {
                     type: 'string',
-                    description: 'Optional succeeding sentence fragment for disambiguation.',
+                    description:
+                      'Optional succeeding sentence fragment for disambiguation.',
                   },
                 },
                 required: ['quote'],
@@ -375,11 +417,13 @@ export const gridInsertRowsTool: AgentTool = {
         },
         paperDoi: {
           type: 'string',
-          description: 'Optional Article DOI to attach as provenance. If omitted, defaults to the active paper tab.',
+          description:
+            'Optional Article DOI to attach as provenance. If omitted, defaults to the active paper tab.',
         },
         paperTitle: {
           type: 'string',
-          description: 'Optional Paper Title to attach as provenance. If omitted, defaults to the active paper tab.',
+          description:
+            'Optional Paper Title to attach as provenance. If omitted, defaults to the active paper tab.',
         },
       },
       required: ['rows'],
@@ -400,35 +444,56 @@ export const gridInsertRowsTool: AgentTool = {
       }
 
       // If model passed a single observation object instead of an array, wrap it
-      if (inputRows && typeof inputRows === 'object' && !Array.isArray(inputRows)) {
+      if (
+        inputRows &&
+        typeof inputRows === 'object' &&
+        !Array.isArray(inputRows)
+      ) {
         inputRows = [inputRows];
       }
 
       if (!Array.isArray(inputRows) || inputRows.length === 0) {
         return {
           success: false,
-          error: 'Missing or empty parameter "rows". Please provide an array of observation objects to insert.',
+          error:
+            'Missing or empty parameter "rows". Please provide an array of observation objects to insert.',
         };
       }
 
       // 1. Resolve provenance metadata
-      const doi = (typeof args.paperDoi === 'string' && args.paperDoi.trim())
-        ? args.paperDoi.trim()
-        : context?.activePaperContext?.doi || '';
+      const doi =
+        typeof args.paperDoi === 'string' && args.paperDoi.trim()
+          ? args.paperDoi.trim()
+          : context?.activePaperContext?.doi || '';
 
-      const title = (typeof args.paperTitle === 'string' && args.paperTitle.trim())
-        ? args.paperTitle.trim()
-        : context?.activePaperContext?.title || context?.activePaperContext?.fileBase || '';
+      const title =
+        typeof args.paperTitle === 'string' && args.paperTitle.trim()
+          ? args.paperTitle.trim()
+          : context?.activePaperContext?.title ||
+            context?.activePaperContext?.fileBase ||
+            '';
 
       const columns = [...state.columns];
 
       // Identify existing DOI and Title columns (do not force-inject into standalone tables)
-      let doiCol = columns.find((c) => c.type === 'doi' || c.name.toLowerCase().includes('doi') || c.id === 'doi');
-      let titleCol = columns.find((c) => c.name.toLowerCase().includes('title') || c.id === 'title');
+      let doiCol = columns.find(
+        (c) =>
+          c.type === 'doi' ||
+          c.name.toLowerCase().includes('doi') ||
+          c.id === 'doi',
+      );
+      let titleCol = columns.find(
+        (c) => c.name.toLowerCase().includes('title') || c.id === 'title',
+      );
 
       // If matrix was completely empty (0 columns), initialize with Article DOI provenance
       if (columns.length === 0 && doi) {
-        doiCol = { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true };
+        doiCol = {
+          id: 'doi',
+          name: 'Article DOI',
+          type: 'doi',
+          isMetadata: true,
+        };
         columns.push(doiCol);
       }
 
@@ -443,17 +508,28 @@ export const gridInsertRowsTool: AgentTool = {
         for (const rawKey of candidateKeys) {
           const keyTrimmed = rawKey.trim();
           const lower = keyTrimmed.toLowerCase();
-          if (!keyTrimmed || lower === 'id' || lower === 'provenance' || lower === '_provenance') continue;
+          if (
+            !keyTrimmed ||
+            lower === 'id' ||
+            lower === 'provenance' ||
+            lower === '_provenance'
+          )
+            continue;
 
           const colExists = columns.some(
-            (c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower
+            (c) =>
+              c.name.toLowerCase() === lower || c.id.toLowerCase() === lower,
           );
 
           if (!colExists) {
             const isDoi = lower.includes('doi');
             const isTitle = lower.includes('title');
             const newCol: GridColumn = {
-              id: isDoi ? 'doi' : isTitle ? 'title' : `col_${Date.now()}_${columns.length}_${Math.random().toString(36).substring(2, 6)}`,
+              id: isDoi
+                ? 'doi'
+                : isTitle
+                  ? 'title'
+                  : `col_${Date.now()}_${columns.length}_${Math.random().toString(36).substring(2, 6)}`,
               name: keyTrimmed,
               type: isDoi ? 'doi' : 'text',
               isMetadata: isDoi || isTitle,
@@ -499,7 +575,8 @@ export const gridInsertRowsTool: AgentTool = {
         } else {
           for (const [k, v] of Object.entries(item)) {
             if (k === 'provenance' || k === '_provenance') {
-              if (v && typeof v === 'object') provObj = v as Record<string, unknown>;
+              if (v && typeof v === 'object')
+                provObj = v as Record<string, unknown>;
             } else {
               dataObj[k] = v;
             }
@@ -510,11 +587,14 @@ export const gridInsertRowsTool: AgentTool = {
         for (const [key, val] of Object.entries(dataObj)) {
           const cleanKey = key.trim().toLowerCase();
           const targetCol = columns.find(
-            (c) => c.name.toLowerCase() === cleanKey || c.id.toLowerCase() === cleanKey
+            (c) =>
+              c.name.toLowerCase() === cleanKey ||
+              c.id.toLowerCase() === cleanKey,
           );
 
           if (targetCol) {
-            row[targetCol.id] = val !== undefined && val !== null ? String(val) : '';
+            row[targetCol.id] =
+              val !== undefined && val !== null ? String(val) : '';
           }
         }
 
@@ -528,17 +608,25 @@ export const gridInsertRowsTool: AgentTool = {
           const anchor: ProvenanceAnchor = {
             doi: doi || undefined,
             fileBase: context?.activePaperContext?.fileBase,
-            section: typeof provObj.section === 'string' ? provObj.section.trim() : undefined,
-            pageNumber: typeof provObj.pageNumber === 'number' ? provObj.pageNumber : undefined,
-            quote: anchorQuote
-              ? { exact: anchorQuote }
-              : undefined,
+            section:
+              typeof provObj.section === 'string'
+                ? provObj.section.trim()
+                : undefined,
+            pageNumber:
+              typeof provObj.pageNumber === 'number'
+                ? provObj.pageNumber
+                : undefined,
+            quote: anchorQuote ? { exact: anchorQuote } : undefined,
           };
 
           const rowProvenance: Record<string, ProvenanceAnchor> = {};
 
           for (const col of columns) {
-            if (!col.isMetadata && isMeaningfulCellValue(row[col.id]) && anchor.quote) {
+            if (
+              !col.isMetadata &&
+              isMeaningfulCellValue(row[col.id]) &&
+              anchor.quote
+            ) {
               rowProvenance[col.id] = {
                 ...anchor,
                 cellValue: String(row[col.id]),
@@ -556,7 +644,10 @@ export const gridInsertRowsTool: AgentTool = {
           // Check if non-metadata observation values match
           return columns.every((col) => {
             if (col.isMetadata) return true;
-            return String(existing[col.id] || '').trim() === String(row[col.id] || '').trim();
+            return (
+              String(existing[col.id] || '').trim() ===
+              String(row[col.id] || '').trim()
+            );
           });
         });
 
@@ -612,11 +703,13 @@ export const gridUpdateCellTool: AgentTool = {
       properties: {
         rowId: {
           type: 'string',
-          description: 'The unique ID of the row to update (e.g. "row_1710000000_1").',
+          description:
+            'The unique ID of the row to update (e.g. "row_1710000000_1").',
         },
         column: {
           type: 'string',
-          description: 'Column ID (e.g. "col_1") or column name (e.g. "Host Strain").',
+          description:
+            'Column ID (e.g. "col_1") or column name (e.g. "Host Strain").',
         },
         value: {
           type: 'string',
@@ -630,8 +723,12 @@ export const gridUpdateCellTool: AgentTool = {
     try {
       const state = loadActiveGridState();
       const rowId = typeof args.rowId === 'string' ? args.rowId.trim() : '';
-      const colTarget = typeof args.column === 'string' ? args.column.trim().toLowerCase() : '';
-      const newVal = args.value !== undefined && args.value !== null ? String(args.value) : '';
+      const colTarget =
+        typeof args.column === 'string' ? args.column.trim().toLowerCase() : '';
+      const newVal =
+        args.value !== undefined && args.value !== null
+          ? String(args.value)
+          : '';
 
       if (!rowId || !colTarget) {
         return {
@@ -646,13 +743,17 @@ export const gridUpdateCellTool: AgentTool = {
         return {
           success: false,
           error: `Row "${rowId}" was not found in the grid.${
-            availableIds.length > 0 ? ` Available row IDs: [${availableIds.join(', ')}].` : ' The grid currently has 0 rows.'
+            availableIds.length > 0
+              ? ` Available row IDs: [${availableIds.join(', ')}].`
+              : ' The grid currently has 0 rows.'
           }`,
         };
       }
 
       const targetCol = state.columns.find(
-        (c) => c.id.toLowerCase() === colTarget || c.name.toLowerCase() === colTarget
+        (c) =>
+          c.id.toLowerCase() === colTarget ||
+          c.name.toLowerCase() === colTarget,
       );
 
       if (!targetCol) {
@@ -660,7 +761,9 @@ export const gridUpdateCellTool: AgentTool = {
         return {
           success: false,
           error: `Column "${args.column}" was not found.${
-            availableCols.length > 0 ? ` Available columns: [${availableCols.join(', ')}].` : ''
+            availableCols.length > 0
+              ? ` Available columns: [${availableCols.join(', ')}].`
+              : ''
           }`,
         };
       }
@@ -671,7 +774,11 @@ export const gridUpdateCellTool: AgentTool = {
         ...updatedRows[rowIndex],
         [targetCol.id]: newVal,
       };
-      const provenance = { ...((updatedRow._provenance as Record<string, ProvenanceAnchor> | undefined) || {}) };
+      const provenance = {
+        ...((updatedRow._provenance as
+          | Record<string, ProvenanceAnchor>
+          | undefined) || {}),
+      };
       delete provenance[targetCol.id];
       updatedRow._provenance = provenance;
       updatedRows[rowIndex] = updatedRow;
@@ -723,11 +830,13 @@ export const gridDeleteRowsTool: AgentTool = {
         rowIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Array of specific row IDs to delete (e.g. ["row_1", "row_2"]).',
+          description:
+            'Array of specific row IDs to delete (e.g. ["row_1", "row_2"]).',
         },
         paperDoi: {
           type: 'string',
-          description: 'Optional Article DOI to delete all rows associated with a specific paper.',
+          description:
+            'Optional Article DOI to delete all rows associated with a specific paper.',
         },
       },
       required: [],
@@ -737,14 +846,20 @@ export const gridDeleteRowsTool: AgentTool = {
     try {
       const state = loadActiveGridState();
       const idsToDelete = new Set(
-        Array.isArray(args.rowIds) ? args.rowIds.map((id) => String(id).trim()).filter(Boolean) : []
+        Array.isArray(args.rowIds)
+          ? args.rowIds.map((id) => String(id).trim()).filter(Boolean)
+          : [],
       );
-      const doiTarget = typeof args.paperDoi === 'string' ? args.paperDoi.trim().toLowerCase() : '';
+      const doiTarget =
+        typeof args.paperDoi === 'string'
+          ? args.paperDoi.trim().toLowerCase()
+          : '';
 
       if (idsToDelete.size === 0 && !doiTarget) {
         return {
           success: false,
-          error: 'Please provide either "rowIds" (e.g. ["row_1"]) or "paperDoi" to identify which rows to delete.',
+          error:
+            'Please provide either "rowIds" (e.g. ["row_1"]) or "paperDoi" to identify which rows to delete.',
         };
       }
 
@@ -753,7 +868,7 @@ export const gridDeleteRowsTool: AgentTool = {
         if (idsToDelete.has(r.id)) return false;
         if (doiTarget) {
           const hasDoi = Object.values(r).some(
-            (v) => typeof v === 'string' && v.toLowerCase().includes(doiTarget)
+            (v) => typeof v === 'string' && v.toLowerCase().includes(doiTarget),
           );
           if (hasDoi) return false;
         }
@@ -805,7 +920,8 @@ export const gridClearTool: AgentTool = {
       properties: {
         newTitle: {
           type: 'string',
-          description: 'Optional title for the new grid file (e.g. "Phage_Therapy_Matrix.csv"). Must end with .csv.',
+          description:
+            'Optional title for the new grid file (e.g. "Phage_Therapy_Matrix.csv"). Must end with .csv.',
         },
         initialColumns: {
           type: 'array',
@@ -815,7 +931,8 @@ export const gridClearTool: AgentTool = {
         },
         clearRowsOnly: {
           type: 'boolean',
-          description: 'If true, keeps existing columns and only removes all data rows (default false).',
+          description:
+            'If true, keeps existing columns and only removes all data rows (default false).',
         },
         standaloneTable: {
           type: 'boolean',
@@ -846,21 +963,29 @@ export const gridClearTool: AgentTool = {
           title: newState.title,
           totalColumns: newState.columns.length,
           totalRows: 0,
-          message: 'Cleared all observation rows while preserving matrix columns.',
+          message:
+            'Cleared all observation rows while preserving matrix columns.',
         };
       }
 
-      let cleanTitle = typeof args.newTitle === 'string' ? args.newTitle.trim() : 'Untitled Grid.csv';
+      let cleanTitle =
+        typeof args.newTitle === 'string'
+          ? args.newTitle.trim()
+          : 'Untitled Grid.csv';
       if (!cleanTitle.toLowerCase().endsWith('.csv')) {
         cleanTitle = `${cleanTitle}.csv`;
       }
 
       const isStandalone = Boolean(args.standaloneTable || args.standalone);
-      const initialCols = Array.isArray(args.initialColumns) ? args.initialColumns : [];
+      const initialCols = Array.isArray(args.initialColumns)
+        ? args.initialColumns
+        : [];
       const newColumns: GridColumn[] = [];
 
       // Unless explicitly requested as a standalone table, automatically prepend Article DOI if not already present
-      const hasDoiCol = initialCols.some((c) => String(c).toLowerCase().includes('doi'));
+      const hasDoiCol = initialCols.some((c) =>
+        String(c).toLowerCase().includes('doi'),
+      );
       if (!isStandalone && !hasDoiCol) {
         newColumns.push({
           id: 'doi',
@@ -878,7 +1003,11 @@ export const gridClearTool: AgentTool = {
         const isTitle = name.toLowerCase().includes('title');
 
         newColumns.push({
-          id: isDoi ? 'doi' : isTitle ? 'title' : `col_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
+          id: isDoi
+            ? 'doi'
+            : isTitle
+              ? 'title'
+              : `col_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
           name,
           type: isDoi ? 'doi' : 'text',
           isMetadata: isDoi || isTitle,
@@ -951,7 +1080,9 @@ export const gridSplitRowsTool: AgentTool = {
         rawIds = [((args as Record<string, unknown>).rowId as string).trim()];
       }
 
-      const targetRowIds = rawIds.map((id) => String(id).trim()).filter(Boolean);
+      const targetRowIds = rawIds
+        .map((id) => String(id).trim())
+        .filter(Boolean);
 
       if (targetRowIds.length === 0) {
         const availableIds = state.rows.slice(0, 8).map((r) => r.id);
@@ -1049,7 +1180,9 @@ export const gridMergeRowsTool: AgentTool = {
         rawIds = args.rowIds.split(',').map((s) => s.trim());
       }
 
-      const targetRowIds = rawIds.map((id) => String(id).trim()).filter(Boolean);
+      const targetRowIds = rawIds
+        .map((id) => String(id).trim())
+        .filter(Boolean);
 
       if (targetRowIds.length < 2) {
         const availableIds = state.rows.slice(0, 8).map((r) => r.id);
@@ -1082,7 +1215,8 @@ export const gridMergeRowsTool: AgentTool = {
       if (!result) {
         return {
           success: false,
-          error: 'Failed to merge rows. Ensure at least two selected rows exist in the grid.',
+          error:
+            'Failed to merge rows. Ensure at least two selected rows exist in the grid.',
         };
       }
 
@@ -1161,7 +1295,9 @@ export const gridMergeColumnsTool: AgentTool = {
         rawCols = args.columns.split(',').map((s) => s.trim());
       }
 
-      const targetColNamesOrIds = rawCols.map((c) => String(c).trim()).filter(Boolean);
+      const targetColNamesOrIds = rawCols
+        .map((c) => String(c).trim())
+        .filter(Boolean);
 
       const matchedCols: GridColumn[] = [];
       const missingCols: string[] = [];
@@ -1169,7 +1305,7 @@ export const gridMergeColumnsTool: AgentTool = {
       for (const target of targetColNamesOrIds) {
         const lower = target.toLowerCase();
         const found = state.columns.find(
-          (c) => c.id.toLowerCase() === lower || c.name.toLowerCase() === lower
+          (c) => c.id.toLowerCase() === lower || c.name.toLowerCase() === lower,
         );
         if (found) {
           if (!matchedCols.some((m) => m.id === found.id)) {
@@ -1185,7 +1321,9 @@ export const gridMergeColumnsTool: AgentTool = {
         return {
           success: false,
           error: `Merging columns requires at least 2 valid columns in the grid, but resolved ${matchedCols.length}.${
-            missingCols.length > 0 ? ` Unrecognized columns: [${missingCols.join(', ')}].` : ''
+            missingCols.length > 0
+              ? ` Unrecognized columns: [${missingCols.join(', ')}].`
+              : ''
           }${
             availableCols.length > 0
               ? ` Available columns: [${availableCols.join(', ')}].`
@@ -1281,7 +1419,9 @@ export const gridDeleteColumnsTool: AgentTool = {
         return {
           success: false,
           error: `Missing or empty parameter "columns". Please specify at least one column name or ID to delete.${
-            availableCols.length > 0 ? ` Available columns: [${availableCols.join(', ')}].` : ''
+            availableCols.length > 0
+              ? ` Available columns: [${availableCols.join(', ')}].`
+              : ''
           }`,
         };
       }
@@ -1292,7 +1432,7 @@ export const gridDeleteColumnsTool: AgentTool = {
       for (const target of targetCols) {
         const lower = target.toLowerCase();
         const found = state.columns.find(
-          (c) => c.id.toLowerCase() === lower || c.name.toLowerCase() === lower
+          (c) => c.id.toLowerCase() === lower || c.name.toLowerCase() === lower,
         );
         if (found) {
           if (!matchedCols.some((m) => m.id === found.id)) {
@@ -1321,7 +1461,7 @@ export const gridDeleteColumnsTool: AgentTool = {
           isMetadataColumn(c) ||
           c.type === 'doi' ||
           c.id.toLowerCase() === 'doi' ||
-          c.name.toLowerCase().includes('doi')
+          c.name.toLowerCase().includes('doi'),
       );
 
       if (protectedCol) {
@@ -1333,7 +1473,7 @@ export const gridDeleteColumnsTool: AgentTool = {
 
       const nextState = deleteColumns(
         state,
-        matchedCols.map((c) => c.id)
+        matchedCols.map((c) => c.id),
       );
 
       saveActiveGridState(nextState, {
@@ -1365,7 +1505,7 @@ export const REJECTED_DIAGNOSTICS_CAP = 15;
  */
 export function buildRejectedSummary(
   rejected: RejectedRowDiagnostic[],
-  cap = REJECTED_DIAGNOSTICS_CAP
+  cap = REJECTED_DIAGNOSTICS_CAP,
 ): RejectedSummary | undefined {
   if (rejected.length === 0) return undefined;
 
@@ -1377,7 +1517,8 @@ export function buildRejectedSummary(
   };
 
   for (const item of rejected) {
-    byCategory[item.reasonCategory] = (byCategory[item.reasonCategory] || 0) + 1;
+    byCategory[item.reasonCategory] =
+      (byCategory[item.reasonCategory] || 0) + 1;
   }
 
   return {
@@ -1407,24 +1548,29 @@ export const extractStructuredRowsTool: AgentTool = {
       properties: {
         paperId: {
           type: 'string',
-          description: 'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. Defaults to active tab if omitted and not in batch mode.',
+          description:
+            'Canonical paper.id from workspace_get_manifest (e.g. "paper-1794238961980-byli") or DOI. ALWAYS prefer paper.id over title strings. Defaults to active tab if omitted and not in batch mode.',
         },
         paperIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'List of canonical paper IDs (e.g. ["paper-xxxx", "paper-yyyy"]) from workspace_get_manifest to extract in batch.',
+          description:
+            'List of canonical paper IDs (e.g. ["paper-xxxx", "paper-yyyy"]) from workspace_get_manifest to extract in batch.',
         },
         allPending: {
           type: 'boolean',
-          description: 'Set true to extract ALL papers in the workspace currently in "pending" triage status in a single batch operation.',
+          description:
+            'Set true to extract ALL papers in the workspace currently in "pending" triage status in a single batch operation.',
         },
         maxPapers: {
           type: 'number',
-          description: 'Optional maximum number of papers to extract in this batch (useful for testing or limiting rate limits).',
+          description:
+            'Optional maximum number of papers to extract in this batch (useful for testing or limiting rate limits).',
         },
         targetFilePath: {
           type: 'string',
-          description: 'Optional relative path of the target CSV/TSV file in the workspace to extract data into (e.g. "phages.csv"). Use when extracting to a specific table or designating the extraction target.',
+          description:
+            'Optional relative path of the target CSV/TSV file in the workspace to extract data into (e.g. "phages.csv"). Use when extracting to a specific table or designating the extraction target.',
         },
         guidance: {
           type: 'string',
@@ -1446,12 +1592,20 @@ export const extractStructuredRowsTool: AgentTool = {
         try {
           manifest = await readOrCreateWorkspaceManifest(handle);
           for await (const [name, entry] of (handle as any).entries()) {
-            if (entry.kind === 'file' && (name.toLowerCase().endsWith('.csv') || name.toLowerCase().endsWith('.tsv'))) {
+            if (
+              entry.kind === 'file' &&
+              (name.toLowerCase().endsWith('.csv') ||
+                name.toLowerCase().endsWith('.tsv'))
+            ) {
               tabularFiles.push(name);
             }
           }
         } catch (mErr) {
-          agentLogger.warn('gridTools', 'Could not scan workspace entries:', mErr);
+          agentLogger.warn(
+            'gridTools',
+            'Could not scan workspace entries:',
+            mErr,
+          );
         }
       }
 
@@ -1464,11 +1618,18 @@ export const extractStructuredRowsTool: AgentTool = {
           manifest.activeExtractionTarget = designatedTarget;
           await saveWorkspaceManifest(handle, manifest);
         }
-      } else if (manifest?.activeExtractionTarget && tabularFiles.includes(manifest.activeExtractionTarget)) {
+      } else if (
+        manifest?.activeExtractionTarget &&
+        tabularFiles.includes(manifest.activeExtractionTarget)
+      ) {
         designatedTarget = manifest.activeExtractionTarget;
       } else if (tabularFiles.length === 1) {
         designatedTarget = tabularFiles[0];
-        if (handle && manifest && manifest.activeExtractionTarget !== designatedTarget) {
+        if (
+          handle &&
+          manifest &&
+          manifest.activeExtractionTarget !== designatedTarget
+        ) {
           manifest.activeExtractionTarget = designatedTarget;
           await saveWorkspaceManifest(handle, manifest);
         }
@@ -1485,13 +1646,19 @@ export const extractStructuredRowsTool: AgentTool = {
       // If designated target exists on disk, load its schema so we extract into the correct columns
       if (handle && designatedTarget) {
         try {
-          const fileHandle = await (handle as any).getFileHandle(designatedTarget, { create: false });
+          const fileHandle = await (handle as any).getFileHandle(
+            designatedTarget,
+            { create: false },
+          );
           const file = await fileHandle.getFile();
           const text = await file.text();
           const parsed = parseTabularText(text, designatedTarget);
           if (parsed.columns.length > 0) {
             const currentActive = loadActiveGridState();
-            if (currentActive.filePath !== designatedTarget || currentActive.columns.length === 0) {
+            if (
+              currentActive.filePath !== designatedTarget ||
+              currentActive.columns.length === 0
+            ) {
               saveActiveGridState({
                 title: designatedTarget,
                 filePath: designatedTarget,
@@ -1501,7 +1668,11 @@ export const extractStructuredRowsTool: AgentTool = {
             }
           }
         } catch (loadErr) {
-          agentLogger.warn('gridTools', `Could not load designated target file ${designatedTarget}:`, loadErr);
+          agentLogger.warn(
+            'gridTools',
+            `Could not load designated target file ${designatedTarget}:`,
+            loadErr,
+          );
         }
       }
 
@@ -1511,7 +1682,8 @@ export const extractStructuredRowsTool: AgentTool = {
       if (gridState.columns.length === 0) {
         return {
           success: false,
-          error: 'The active grid has no columns defined. Please add columns or open a CSV with columns before extracting data.',
+          error:
+            'The active grid has no columns defined. Please add columns or open a CSV with columns before extracting data.',
         };
       }
 
@@ -1521,22 +1693,27 @@ export const extractStructuredRowsTool: AgentTool = {
       if (contract.allColumns.length === 0) {
         return {
           success: false,
-          error: 'No extractable columns found in the grid (all columns are metadata). Please add data columns first.',
+          error:
+            'No extractable columns found in the grid (all columns are metadata). Please add data columns first.',
         };
       }
 
       if (!handle) {
         return {
           success: false,
-          error: 'No active workspace directory is open. Please open a workspace folder first.',
+          error:
+            'No active workspace directory is open. Please open a workspace folder first.',
         };
       }
 
-      const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
+      const workspaceId =
+        context?.workspaceId || context?.activeTab?.id || 'default_ws';
       if (!manifest) {
         manifest = await readOrCreateWorkspaceManifest(handle);
       }
-      const allPapers: ManifestPaperEntry[] = Object.values(manifest.papers || {});
+      const allPapers: ManifestPaperEntry[] = Object.values(
+        manifest.papers || {},
+      );
 
       // 4. Resolve Target Papers
       interface PaperTarget {
@@ -1576,11 +1753,14 @@ export const extractStructuredRowsTool: AgentTool = {
               (p.doi && p.doi.toLowerCase() === queryLower) ||
               (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) ||
               (p.title && normalizePaperKey(p.title) === queryKey) ||
-              (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) ||
-              (p.title && normalizePaperKey(p.title).includes(queryKey))
+              (p.pdfPath &&
+                normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) ||
+              (p.title && normalizePaperKey(p.title).includes(queryKey)),
           );
           const fileBase = resolved
-            ? (resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id)
+            ? resolved.pdfPath
+              ? getPaperFileBase(resolved.pdfPath)
+              : resolved.id
             : getPaperFileBase(idStr.trim());
           targets.push({
             id: resolved?.id || idStr.trim(),
@@ -1592,7 +1772,8 @@ export const extractStructuredRowsTool: AgentTool = {
         }
       } else {
         // Single paper resolution
-        const rawPaperId = typeof args.paperId === 'string' ? args.paperId.trim() : '';
+        const rawPaperId =
+          typeof args.paperId === 'string' ? args.paperId.trim() : '';
         const activeCtx = context?.activePaperContext;
         const queryLower = rawPaperId.toLowerCase();
         const queryKey = normalizePaperKey(rawPaperId);
@@ -1604,22 +1785,33 @@ export const extractStructuredRowsTool: AgentTool = {
                 (p.doi && p.doi.toLowerCase() === queryLower) ||
                 (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) ||
                 (p.title && normalizePaperKey(p.title) === queryKey) ||
-                (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) ||
-                (p.title && normalizePaperKey(p.title).includes(queryKey))
+                (p.pdfPath &&
+                  normalizePaperKey(getPaperFileBase(p.pdfPath)) ===
+                    queryKey) ||
+                (p.title && normalizePaperKey(p.title).includes(queryKey)),
             )
           : undefined;
 
         if (!resolved && activeCtx) {
           resolved = allPapers.find(
             (p) =>
-              (activeCtx.doi && p.doi && p.doi.toLowerCase() === activeCtx.doi.toLowerCase()) ||
-              (activeCtx.fileBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeCtx.fileBase.toLowerCase()) ||
-              (activeCtx.fileBase && normalizePaperKey(p.id) === normalizePaperKey(activeCtx.fileBase))
+              (activeCtx.doi &&
+                p.doi &&
+                p.doi.toLowerCase() === activeCtx.doi.toLowerCase()) ||
+              (activeCtx.fileBase &&
+                p.pdfPath &&
+                getPaperFileBase(p.pdfPath).toLowerCase() ===
+                  activeCtx.fileBase.toLowerCase()) ||
+              (activeCtx.fileBase &&
+                normalizePaperKey(p.id) ===
+                  normalizePaperKey(activeCtx.fileBase)),
           );
         }
 
         if (resolved) {
-          const fileBase = resolved.pdfPath ? getPaperFileBase(resolved.pdfPath) : resolved.id;
+          const fileBase = resolved.pdfPath
+            ? getPaperFileBase(resolved.pdfPath)
+            : resolved.id;
           targets.push({
             id: resolved.id,
             fileBase,
@@ -1652,7 +1844,8 @@ export const extractStructuredRowsTool: AgentTool = {
           return {
             success: true,
             batchMode: true,
-            message: 'No pending papers found in workspace. All registered papers are already marked done, review, or deleted.',
+            message:
+              'No pending papers found in workspace. All registered papers are already marked done, review, or deleted.',
             totalTargets: 0,
             processedCount: 0,
             totalRowsInserted: 0,
@@ -1665,21 +1858,30 @@ export const extractStructuredRowsTool: AgentTool = {
       }
 
       // 5. Execute Extraction Loop over Targets
-      const { target: extractionTarget, isDedicated } = resolveExtractionTarget(context?.modelTarget);
+      const { target: extractionTarget, isDedicated } = resolveExtractionTarget(
+        context?.modelTarget,
+      );
 
       if (isDedicated) {
-        agentLogger.info('gridTools', 'Routing extraction to dedicated sub-agent model', {
-          presetId: extractionTarget.presetId,
-          model: extractionTarget.modelId,
-          provider: extractionTarget.provider,
-          dialect: extractionTarget.dialect,
-          endpointUrl: extractionTarget.endpointUrl,
-        });
+        agentLogger.info(
+          'gridTools',
+          'Routing extraction to dedicated sub-agent model',
+          {
+            presetId: extractionTarget.presetId,
+            model: extractionTarget.modelId,
+            provider: extractionTarget.provider,
+            dialect: extractionTarget.dialect,
+            endpointUrl: extractionTarget.endpointUrl,
+          },
+        );
       }
 
       const provider = extractionTarget.provider;
       const abortSignal = context?.signal as AbortSignal | undefined;
-      const guidance = typeof args.guidance === 'string' && args.guidance.trim() ? args.guidance.trim() : undefined;
+      const guidance =
+        typeof args.guidance === 'string' && args.guidance.trim()
+          ? args.guidance.trim()
+          : undefined;
 
       interface BatchPaperResult {
         paper: string;
@@ -1727,7 +1929,12 @@ export const extractStructuredRowsTool: AgentTool = {
               triageStatus: 'review',
               error: resolvedDoc.error || 'Could not resolve document source',
             });
-            await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
+            await batchSetPaperStatus(
+              workspaceId,
+              [target.fileBase],
+              'review',
+              handle,
+            );
             context?.onRefreshWorkspace?.();
             continue;
           }
@@ -1735,7 +1942,11 @@ export const extractStructuredRowsTool: AgentTool = {
           // Stage 1: Programmatic Check-Once Metadata Resolution (at most 1 lifetime API call per identifier)
           let frontMatterSnippet = '';
           if (resolvedDoc.source.kind === 'text') {
-            if (resolvedDoc.source.sourceDescription.toLowerCase().endsWith('.llm.txt')) {
+            if (
+              resolvedDoc.source.sourceDescription
+                .toLowerCase()
+                .endsWith('.llm.txt')
+            ) {
               frontMatterSnippet = await loadPaperFrontMatterSnippet({
                 handle,
                 paperBase: target.fileBase,
@@ -1759,7 +1970,10 @@ export const extractStructuredRowsTool: AgentTool = {
           if (metaResolution.metadata?.doi && !target.doi) {
             target.doi = metaResolution.metadata.doi;
           }
-          if (metaResolution.metadata?.title && target.title === target.fileBase) {
+          if (
+            metaResolution.metadata?.title &&
+            target.title === target.fileBase
+          ) {
             target.title = metaResolution.metadata.title;
           }
 
@@ -1767,13 +1981,15 @@ export const extractStructuredRowsTool: AgentTool = {
           const currentGridState = loadActiveGridState();
           const unresolvedMetadataColumns = getUnresolvedMetadataColumns(
             currentGridState.columns,
-            metaResolution.metadata
+            metaResolution.metadata,
           ).map((c) => c.name);
 
           const frontMatterHint =
             unresolvedMetadataColumns.length > 0 &&
             resolvedDoc.source.kind === 'text' &&
-            resolvedDoc.source.sourceDescription.toLowerCase().endsWith('.llm.txt') &&
+            resolvedDoc.source.sourceDescription
+              .toLowerCase()
+              .endsWith('.llm.txt') &&
             frontMatterSnippet
               ? frontMatterSnippet
               : undefined;
@@ -1781,7 +1997,10 @@ export const extractStructuredRowsTool: AgentTool = {
           // Deliberate pacing delay between main agent LLM tool dispatch and sub-agent LLM call
           // to separate the main agent turn from the sub-agent's heavy extraction payload and avoid TPM quota burst spikes.
           if (!abortSignal?.aborted) {
-            agentLogger.info('gridTools', 'Pacing delay (2000ms) before sub-agent extraction LLM call...');
+            agentLogger.info(
+              'gridTools',
+              'Pacing delay (2000ms) before sub-agent extraction LLM call...',
+            );
             await sleepWithSignal(2000, abortSignal);
           }
 
@@ -1804,7 +2023,10 @@ export const extractStructuredRowsTool: AgentTool = {
             collectedMetrics.push(result.metrics);
           }
 
-          if (result.extractedPaperMeta && Object.keys(result.extractedPaperMeta).length > 0) {
+          if (
+            result.extractedPaperMeta &&
+            Object.keys(result.extractedPaperMeta).length > 0
+          ) {
             await cacheLlmMetadataInManifest({
               workspaceDirHandle: handle,
               paperId: target.resolvedEntry?.id || target.id,
@@ -1824,10 +2046,17 @@ export const extractStructuredRowsTool: AgentTool = {
                   doi: result.extractedDoi,
                 });
               } catch (manifestErr) {
-                agentLogger.warn('gridTools', 'Failed to update DOI in manifest:', manifestErr);
+                agentLogger.warn(
+                  'gridTools',
+                  'Failed to update DOI in manifest:',
+                  manifestErr,
+                );
               }
             }
-            if (context?.activePaperContext && context.activePaperContext.fileBase === target.fileBase) {
+            if (
+              context?.activePaperContext &&
+              context.activePaperContext.fileBase === target.fileBase
+            ) {
               context.activePaperContext.doi = result.extractedDoi;
             }
           }
@@ -1836,8 +2065,11 @@ export const extractStructuredRowsTool: AgentTool = {
           totalSkipped += result.skippedCount;
 
           // Strictly advance triage to 'done' ONLY when status === 'clean' (0 quarantined rows)
-          const triageStatus: 'done' | 'review' = result.status === 'clean' ? 'done' : 'review';
-          const rejectedSummary = buildRejectedSummary(result.rejectedCandidates);
+          const triageStatus: 'done' | 'review' =
+            result.status === 'clean' ? 'done' : 'review';
+          const rejectedSummary = buildRejectedSummary(
+            result.rejectedCandidates,
+          );
 
           batchResults.push({
             paper: target.title,
@@ -1851,7 +2083,12 @@ export const extractStructuredRowsTool: AgentTool = {
             triageStatus,
             ...(result.errorSummary ? { error: result.errorSummary } : {}),
           });
-          await batchSetPaperStatus(workspaceId, [target.fileBase], triageStatus, handle);
+          await batchSetPaperStatus(
+            workspaceId,
+            [target.fileBase],
+            triageStatus,
+            handle,
+          );
           context?.onRefreshWorkspace?.();
         } catch (err: unknown) {
           const errText = err instanceof Error ? err.message : String(err);
@@ -1866,7 +2103,12 @@ export const extractStructuredRowsTool: AgentTool = {
             triageStatus: 'review',
             error: errText,
           });
-          await batchSetPaperStatus(workspaceId, [target.fileBase], 'review', handle);
+          await batchSetPaperStatus(
+            workspaceId,
+            [target.fileBase],
+            'review',
+            handle,
+          );
           context?.onRefreshWorkspace?.();
         }
 
@@ -1880,54 +2122,93 @@ export const extractStructuredRowsTool: AgentTool = {
       if (handle && totalInserted > 0) {
         try {
           const finalState = loadActiveGridState();
-          const targetFilename = designatedTarget || manifest?.activeExtractionTarget || finalState.filePath || finalState.title;
+          const targetFilename =
+            designatedTarget ||
+            manifest?.activeExtractionTarget ||
+            finalState.filePath ||
+            finalState.title;
           if (targetFilename) {
-            const cleanName = targetFilename.split(/[/\\]/).pop() || targetFilename;
-            const fileHandle = await (handle as any).getFileHandle(cleanName, { create: true });
+            const cleanName =
+              targetFilename.split(/[/\\]/).pop() || targetFilename;
+            const fileHandle = await (handle as any).getFileHandle(cleanName, {
+              create: true,
+            });
             const isTsv = cleanName.toLowerCase().endsWith('.tsv');
             const delimitedText = exportGridToDelimitedText(
               finalState.columns,
               finalState.rows,
-              isTsv ? '\t' : ','
+              isTsv ? '\t' : ',',
             );
             await writeDelimitedFileHandle(fileHandle, delimitedText);
-            agentLogger.info('gridTools', `Auto-persisted ${finalState.rows.length} rows to disk file: ${cleanName}`);
+            agentLogger.info(
+              'gridTools',
+              `Auto-persisted ${finalState.rows.length} rows to disk file: ${cleanName}`,
+            );
           }
         } catch (persistErr) {
-          agentLogger.warn('gridTools', 'Failed to auto-persist grid to disk:', persistErr);
+          agentLogger.warn(
+            'gridTools',
+            'Failed to auto-persist grid to disk:',
+            persistErr,
+          );
         }
       }
 
       const aggregatedMetrics = aggregatePerformanceMetrics(collectedMetrics);
-      const doneCount = batchResults.filter((r) => r.triageStatus === 'done').length;
-      const reviewCount = batchResults.filter((r) => r.triageStatus === 'review').length;
-      const isBatch = targets.length > 1 || Boolean(args.allPending) || (Array.isArray(args.paperIds) && args.paperIds.length > 0);
+      const doneCount = batchResults.filter(
+        (r) => r.triageStatus === 'done',
+      ).length;
+      const reviewCount = batchResults.filter(
+        (r) => r.triageStatus === 'review',
+      ).length;
+      const isBatch =
+        targets.length > 1 ||
+        Boolean(args.allPending) ||
+        (Array.isArray(args.paperIds) && args.paperIds.length > 0);
 
       if (!isBatch && batchResults.length === 1) {
         const single = batchResults[0];
         return {
           success: single.status !== 'failed',
           status: single.status,
-          paper: { doi: targets[0].doi, title: targets[0].title, fileBase: targets[0].fileBase },
+          paper: {
+            doi: targets[0].doi,
+            title: targets[0].title,
+            fileBase: targets[0].fileBase,
+          },
           insertedCount: single.insertedCount,
           skippedCount: single.skippedCount,
           insertedRowKeys: single.insertedRowKeys,
           rejectedCount: single.rejectedCount,
-          ...(single.rejectedSummary ? { rejectedSummary: single.rejectedSummary } : {}),
+          ...(single.rejectedSummary
+            ? { rejectedSummary: single.rejectedSummary }
+            : {}),
           triageStatus: single.triageStatus,
           contractInferred: describeContract(contract),
           entityLevelColumns: contract.entityLevelColumns,
           interactionLevelColumns: contract.interactionLevelColumns,
           ...(single.error ? { errorSummary: single.error } : {}),
-          ...(aggregatedMetrics ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics } : {}),
+          ...(aggregatedMetrics
+            ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics }
+            : {}),
         };
       }
 
-      const cleanCount = batchResults.filter((r) => r.status === 'clean').length;
-      const partialCount = batchResults.filter((r) => r.status === 'partial').length;
-      const blockedCount = batchResults.filter((r) => r.status === 'blocked_by_schema').length;
-      const emptyCount = batchResults.filter((r) => r.status === 'empty').length;
-      const failedCount = batchResults.filter((r) => r.status === 'failed').length;
+      const cleanCount = batchResults.filter(
+        (r) => r.status === 'clean',
+      ).length;
+      const partialCount = batchResults.filter(
+        (r) => r.status === 'partial',
+      ).length;
+      const blockedCount = batchResults.filter(
+        (r) => r.status === 'blocked_by_schema',
+      ).length;
+      const emptyCount = batchResults.filter(
+        (r) => r.status === 'empty',
+      ).length;
+      const failedCount = batchResults.filter(
+        (r) => r.status === 'failed',
+      ).length;
 
       return {
         success: batchResults.length > 0 && failedCount < batchResults.length,
@@ -1946,7 +2227,9 @@ export const extractStructuredRowsTool: AgentTool = {
         abortedEarly: Boolean(abortSignal?.aborted),
         contractInferred: describeContract(contract),
         details: batchResults,
-        ...(aggregatedMetrics ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics } : {}),
+        ...(aggregatedMetrics
+          ? { [TOOL_METRICS_SIDEBAND_KEY]: aggregatedMetrics }
+          : {}),
       };
     } catch (err: unknown) {
       return {

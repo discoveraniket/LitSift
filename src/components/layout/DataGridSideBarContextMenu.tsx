@@ -34,7 +34,9 @@ interface DataGridSideBarContextMenuProps {
   onCreateNewTable: () => void;
 }
 
-export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProps> = ({
+export const DataGridSideBarContextMenu: React.FC<
+  DataGridSideBarContextMenuProps
+> = ({
   position,
   onClose,
   onOpenTable,
@@ -61,9 +63,10 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
   const menuHeight = 360;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 220));
   // If clicking near the bottom of viewport, position menu above the cursor; otherwise clamp within viewport
-  const safeY = y + menuHeight > window.innerHeight
-    ? Math.max(10, y - menuHeight)
-    : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
+  const safeY =
+    y + menuHeight > window.innerHeight
+      ? Math.max(10, y - menuHeight)
+      : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
 
   return createPortal(
     <>
@@ -85,6 +88,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
         {targetFile ? (
           <>
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onOpenTable(targetFile);
@@ -97,6 +101,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onOpenAsText && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenAsText(targetFile);
@@ -110,6 +115,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onSetExtractionTarget && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onSetExtractionTarget(targetFile);
@@ -123,6 +129,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onRevealInExplorer && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onRevealInExplorer(targetFile);
@@ -138,6 +145,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onRenameTable && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onRenameTable(targetFile);
@@ -154,6 +162,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onDuplicateTable && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onDuplicateTable(targetFile);
@@ -167,6 +176,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onCopyPath && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onCopyPath(targetFile);
@@ -181,6 +191,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
             <div className="h-[1px] bg-[#3c3c3c] my-1" />
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onCreateNewTable();
@@ -195,6 +206,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onDeleteTable(targetFile);
@@ -213,6 +225,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
         ) : (
           <>
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onCreateNewTable();
@@ -225,6 +238,7 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
 
             {onRevealInExplorer && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onRevealInExplorer(null);
@@ -239,6 +253,6 @@ export const DataGridSideBarContextMenu: React.FC<DataGridSideBarContextMenuProp
         )}
       </div>
     </>,
-    document.body
+    document.body,
   );
 };

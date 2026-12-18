@@ -39,31 +39,51 @@ export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
   // Match keyword followed by a colon (case-insensitive) e.g. "Background:", "Results:"
   const colonRegex = new RegExp(
     `(?:^|[\\r\\n]+|(?<=[.!?]\\s+))(?:\\*\\*)?(${KW_GROUP})(?:\\*\\*)?:\\s*`,
-    'gi'
+    'gi',
   );
   // Match exact ALL-CAPS keyword at start of line/sentence without colon
   const capsRegex = new RegExp(
     `(?:^|[\\r\\n]+|(?<=[.!?]\\s+))(?:\\*\\*)?(${KW_GROUP})(?:\\*\\*)?(?=[\\s\\r\\n.-])`,
-    'g'
+    'g',
   );
 
-  const matches: Array<{ title: string; matchStart: number; matchEnd: number }> = [];
+  const matches: Array<{
+    title: string;
+    matchStart: number;
+    matchEnd: number;
+  }> = [];
   let m: RegExpExecArray | null;
 
   while ((m = colonRegex.exec(text)) !== null) {
-    matches.push({ title: m[1], matchStart: m.index, matchEnd: colonRegex.lastIndex });
+    matches.push({
+      title: m[1],
+      matchStart: m.index,
+      matchEnd: colonRegex.lastIndex,
+    });
   }
   while ((m = capsRegex.exec(text)) !== null) {
     // Avoid duplicate if colon regex already matched at this location
-    if (!matches.some((existing) => Math.abs(existing.matchStart - m!.index) < 4)) {
-      matches.push({ title: m[1], matchStart: m.index, matchEnd: capsRegex.lastIndex });
+    const matchIndex = m.index;
+    if (
+      !matches.some((existing) => Math.abs(existing.matchStart - matchIndex) < 4)
+    ) {
+      matches.push({
+        title: m[1],
+        matchStart: matchIndex,
+        matchEnd: capsRegex.lastIndex,
+      });
     }
   }
 
   // If no structured section headings detected, split by double newlines or return single body
   if (matches.length === 0) {
-    const paragraphs = text.split(/[\r\n]{2,}/).map((p) => p.trim()).filter(Boolean);
-    return paragraphs.length > 0 ? paragraphs.map((p) => ({ body: p })) : [{ body: text }];
+    const paragraphs = text
+      .split(/[\r\n]{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    return paragraphs.length > 0
+      ? paragraphs.map((p) => ({ body: p }))
+      : [{ body: text }];
   }
 
   // Sort matches chronologically
@@ -80,7 +100,8 @@ export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
         sections.push({ title: lastTitle, body: content });
       }
     }
-    lastTitle = match.title.charAt(0).toUpperCase() + match.title.slice(1).toLowerCase();
+    lastTitle =
+      match.title.charAt(0).toUpperCase() + match.title.slice(1).toLowerCase();
     lastIndex = match.matchEnd;
   }
 
@@ -115,4 +136,3 @@ export function cleanPaperText(raw?: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
-

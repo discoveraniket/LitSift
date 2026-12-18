@@ -104,12 +104,18 @@ export function isFileSystemAccessSupported(): boolean {
 export async function pickWorkspaceDirectory(): Promise<FileSystemDirectoryHandle | null> {
   if (!isFileSystemAccessSupported()) {
     throw new Error(
-      'The File System Access API is not supported in this browser. Please use a modern Chromium browser (Chrome, Edge, Brave).'
+      'The File System Access API is not supported in this browser. Please use a modern Chromium browser (Chrome, Edge, Brave).',
     );
   }
 
   try {
-    const dirHandle = await (window as unknown as { showDirectoryPicker: (opts: { mode: string }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({
+    const dirHandle = await (
+      window as unknown as {
+        showDirectoryPicker: (opts: {
+          mode: string;
+        }) => Promise<FileSystemDirectoryHandle>;
+      }
+    ).showDirectoryPicker({
       mode: 'readwrite',
     });
     return dirHandle;
@@ -129,7 +135,7 @@ export async function pickWorkspaceDirectory(): Promise<FileSystemDirectoryHandl
 export async function verifyHandlePermission(
   handle: FileSystemHandle,
   readWrite = true,
-  requestIfNeeded = true
+  requestIfNeeded = true,
 ): Promise<boolean> {
   const options: { mode: 'read' | 'readwrite' } = {
     mode: readWrite ? 'readwrite' : 'read',
@@ -154,7 +160,10 @@ export async function verifyHandlePermission(
       const requested = await handleWithPerms.requestPermission(options);
       return requested === 'granted';
     } catch (err) {
-      console.warn('Could not request handle permission (user gesture may be required):', err);
+      console.warn(
+        'Could not request handle permission (user gesture may be required):',
+        err,
+      );
     }
   }
 
@@ -183,13 +192,15 @@ export function isIgnoredWorkspaceFileName(name: string): boolean {
 export async function scanWorkspaceFiles(
   dirHandle: FileSystemDirectoryHandle,
   currentRelPath = '',
-  maxDepth = 3
+  maxDepth = 3,
 ): Promise<ScannedFileItem[]> {
   const items: ScannedFileItem[] = [];
   if (maxDepth < 0) return items;
 
   const iterableDir = dirHandle as unknown as {
-    entries: () => AsyncIterable<[string, FileSystemFileHandle | FileSystemDirectoryHandle]>;
+    entries: () => AsyncIterable<
+      [string, FileSystemFileHandle | FileSystemDirectoryHandle]
+    >;
   };
 
   for await (const [name, handle] of iterableDir.entries()) {
@@ -201,7 +212,9 @@ export async function scanWorkspaceFiles(
 
     if (handle.kind === 'file') {
       const fileHandle = handle as FileSystemFileHandle;
-      const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
+      const ext = name.includes('.')
+        ? name.split('.').pop()?.toLowerCase()
+        : undefined;
       let size: number | undefined;
       let lastModified: number | undefined;
 
@@ -231,7 +244,11 @@ export async function scanWorkspaceFiles(
         handle: subDirHandle,
       });
 
-      const subItems = await scanWorkspaceFiles(subDirHandle, relPath, maxDepth - 1);
+      const subItems = await scanWorkspaceFiles(
+        subDirHandle,
+        relPath,
+        maxDepth - 1,
+      );
       items.push(...subItems);
     }
   }
@@ -246,31 +263,40 @@ function withManifestLock<T>(operation: () => Promise<T>): Promise<T> {
   const next = manifestIoTail.then(operation, operation);
   manifestIoTail = next.then(
     () => undefined,
-    () => undefined
+    () => undefined,
   );
   return next;
 }
 
 async function writeManifestUnlocked(
   dirHandle: FileSystemDirectoryHandle,
-  manifest: WorkspaceManifest
+  manifest: WorkspaceManifest,
 ): Promise<void> {
   const hasWritePerm = await verifyHandlePermission(dirHandle, true, false);
   if (!hasWritePerm) {
-    throw new Error('File System write permission is not granted for this workspace folder.');
+    throw new Error(
+      'File System write permission is not granted for this workspace folder.',
+    );
   }
 
   const iterableDir = dirHandle as unknown as {
-    getFileHandle: (name: string, opts?: { create: boolean }) => Promise<FileSystemFileHandle>;
+    getFileHandle: (
+      name: string,
+      opts?: { create: boolean },
+    ) => Promise<FileSystemFileHandle>;
   };
 
-  const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, { create: true });
-  const writable = await (fileHandle as unknown as {
-    createWritable: () => Promise<{
-      write: (data: string) => Promise<void>;
-      close: () => Promise<void>;
-    }>;
-  }).createWritable();
+  const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, {
+    create: true,
+  });
+  const writable = await (
+    fileHandle as unknown as {
+      createWritable: () => Promise<{
+        write: (data: string) => Promise<void>;
+        close: () => Promise<void>;
+      }>;
+    }
+  ).createWritable();
 
   manifest.updatedAt = Date.now();
   await writable.write(JSON.stringify(manifest, null, 2));
@@ -283,22 +309,31 @@ async function writeManifestUnlocked(
   });
 }
 
-async function readManifestUnlocked(dirHandle: FileSystemDirectoryHandle): Promise<WorkspaceManifest> {
+async function readManifestUnlocked(
+  dirHandle: FileSystemDirectoryHandle,
+): Promise<WorkspaceManifest> {
   const iterableDir = dirHandle as unknown as {
-    getFileHandle: (name: string, opts?: { create: boolean }) => Promise<FileSystemFileHandle>;
+    getFileHandle: (
+      name: string,
+      opts?: { create: boolean },
+    ) => Promise<FileSystemFileHandle>;
   };
 
   let shouldInitialize = false;
   try {
-    const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, { create: false });
+    const fileHandle = await iterableDir.getFileHandle(MANIFEST_FILE_NAME, {
+      create: false,
+    });
     const file = await fileHandle.getFile();
     const text = await file.text();
     if (text.trim().length > 0) {
       const parsed = JSON.parse(text) as WorkspaceManifest;
-      if (parsed && parsed.name) {
+      if (parsed?.name) {
         return parsed;
       }
-      throw new Error('Workspace manifest (litsift.json) is missing required workspace metadata.');
+      throw new Error(
+        'Workspace manifest (litsift.json) is missing required workspace metadata.',
+      );
     }
     shouldInitialize = true;
   } catch (err) {
@@ -328,7 +363,7 @@ async function readManifestUnlocked(dirHandle: FileSystemDirectoryHandle): Promi
  * if it does not exist (never on parse or permission errors).
  */
 export function readOrCreateWorkspaceManifest(
-  dirHandle: FileSystemDirectoryHandle
+  dirHandle: FileSystemDirectoryHandle,
 ): Promise<WorkspaceManifest> {
   return withManifestLock(() => readManifestUnlocked(dirHandle));
 }
@@ -338,7 +373,7 @@ export function readOrCreateWorkspaceManifest(
  */
 export function saveWorkspaceManifest(
   dirHandle: FileSystemDirectoryHandle,
-  manifest: WorkspaceManifest
+  manifest: WorkspaceManifest,
 ): Promise<void> {
   return withManifestLock(() => writeManifestUnlocked(dirHandle, manifest));
 }
@@ -348,7 +383,9 @@ export function saveWorkspaceManifest(
  */
 export function mutateWorkspaceManifest<T>(
   dirHandle: FileSystemDirectoryHandle,
-  mutator: (manifest: WorkspaceManifest) => { save: boolean; result: T } | Promise<{ save: boolean; result: T }>
+  mutator: (
+    manifest: WorkspaceManifest,
+  ) => { save: boolean; result: T } | Promise<{ save: boolean; result: T }>,
 ): Promise<T> {
   return withManifestLock(async () => {
     const manifest = await readManifestUnlocked(dirHandle);
@@ -363,7 +400,9 @@ export function mutateWorkspaceManifest<T>(
 /**
  * Gets the designated extraction target file path from manifest.
  */
-export function getWorkspaceExtractionTarget(manifest: WorkspaceManifest): string | undefined {
+export function getWorkspaceExtractionTarget(
+  manifest: WorkspaceManifest,
+): string | undefined {
   return manifest.activeExtractionTarget || undefined;
 }
 
@@ -372,7 +411,7 @@ export function getWorkspaceExtractionTarget(manifest: WorkspaceManifest): strin
  */
 export async function setWorkspaceExtractionTarget(
   dirHandle: FileSystemDirectoryHandle,
-  filePath: string
+  filePath: string,
 ): Promise<WorkspaceManifest> {
   const manifest = await readOrCreateWorkspaceManifest(dirHandle);
   manifest.activeExtractionTarget = filePath;
@@ -385,14 +424,16 @@ export async function setWorkspaceExtractionTarget(
  */
 export async function writeDelimitedFileHandle(
   fileHandle: FileSystemFileHandle,
-  content: string
+  content: string,
 ): Promise<void> {
-  const writable = await (fileHandle as unknown as {
-    createWritable: () => Promise<{
-      write: (data: string) => Promise<void>;
-      close: () => Promise<void>;
-    }>;
-  }).createWritable();
+  const writable = await (
+    fileHandle as unknown as {
+      createWritable: () => Promise<{
+        write: (data: string) => Promise<void>;
+        close: () => Promise<void>;
+      }>;
+    }
+  ).createWritable();
   await writable.write(content);
   await writable.close();
   notifyWorkspaceFileChanged({
@@ -405,7 +446,9 @@ export async function writeDelimitedFileHandle(
 /**
  * Read text from a FileSystemFileHandle.
  */
-export async function readTextFileHandle(fileHandle: FileSystemFileHandle): Promise<string> {
+export async function readTextFileHandle(
+  fileHandle: FileSystemFileHandle,
+): Promise<string> {
   const file = await fileHandle.getFile();
   return file.text();
 }
@@ -413,7 +456,9 @@ export async function readTextFileHandle(fileHandle: FileSystemFileHandle): Prom
 /**
  * Read File blob from a FileSystemFileHandle.
  */
-export async function readBlobFileHandle(fileHandle: FileSystemFileHandle): Promise<File> {
+export async function readBlobFileHandle(
+  fileHandle: FileSystemFileHandle,
+): Promise<File> {
   return fileHandle.getFile();
 }
 
@@ -422,7 +467,7 @@ export async function readBlobFileHandle(fileHandle: FileSystemFileHandle): Prom
  */
 export function findPaperInManifestByPdf(
   manifest: WorkspaceManifest,
-  pdfPathOrName: string
+  pdfPathOrName: string,
 ): ManifestPaperEntry | undefined {
   if (!manifest.papers) return undefined;
   const target = pdfPathOrName.split(/[/\\]/).pop()?.toLowerCase();
@@ -442,7 +487,9 @@ export function findPaperInManifestByPdf(
  */
 export function registerPaperInManifest(
   dirHandle: FileSystemDirectoryHandle,
-  entry: Omit<ManifestPaperEntry, 'addedAt' | 'updatedAt'> & { addedAt?: number }
+  entry: Omit<ManifestPaperEntry, 'addedAt' | 'updatedAt'> & {
+    addedAt?: number;
+  },
 ): Promise<ManifestPaperEntry> {
   return mutateWorkspaceManifest(dirHandle, (manifest) => {
     if (!manifest.papers) {
@@ -466,7 +513,7 @@ export function registerPaperInManifest(
 export function updatePaperInManifest(
   dirHandle: FileSystemDirectoryHandle,
   paperId: string,
-  updates: Partial<ManifestPaperEntry>
+  updates: Partial<ManifestPaperEntry>,
 ): Promise<ManifestPaperEntry | undefined> {
   return mutateWorkspaceManifest(dirHandle, (manifest) => {
     if (!manifest.papers || !manifest.papers[paperId]) {
@@ -488,14 +535,19 @@ export function updatePaperInManifest(
 export async function renameFileHandle(
   parentDirHandle: FileSystemDirectoryHandle,
   oldName: string,
-  newName: string
+  newName: string,
 ): Promise<FileSystemFileHandle> {
   const oldHandle = await parentDirHandle.getFileHandle(oldName);
 
   // 1. Try native .move() if supported
-  if (typeof (oldHandle as unknown as { move?: (name: string) => Promise<void> }).move === 'function') {
+  if (
+    typeof (oldHandle as unknown as { move?: (name: string) => Promise<void> })
+      .move === 'function'
+  ) {
     try {
-      await (oldHandle as unknown as { move: (name: string) => Promise<void> }).move(newName);
+      await (
+        oldHandle as unknown as { move: (name: string) => Promise<void> }
+      ).move(newName);
       return await parentDirHandle.getFileHandle(newName);
     } catch {
       // Fallback below
@@ -504,15 +556,26 @@ export async function renameFileHandle(
 
   // 2. Fallback: Copy content to new file and remove old entry
   const file = await oldHandle.getFile();
-  const newHandle = await parentDirHandle.getFileHandle(newName, { create: true });
-  const writable = await (newHandle as unknown as {
-    createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
-  }).createWritable();
+  const newHandle = await parentDirHandle.getFileHandle(newName, {
+    create: true,
+  });
+  const writable = await (
+    newHandle as unknown as {
+      createWritable: () => Promise<{
+        write: (data: Blob) => Promise<void>;
+        close: () => Promise<void>;
+      }>;
+    }
+  ).createWritable();
   await writable.write(file);
   await writable.close();
 
   // Remove old entry
-  await (parentDirHandle as unknown as { removeEntry: (name: string) => Promise<void> }).removeEntry(oldName);
+  await (
+    parentDirHandle as unknown as {
+      removeEntry: (name: string) => Promise<void>;
+    }
+  ).removeEntry(oldName);
   return newHandle;
 }
 
@@ -522,8 +585,13 @@ export async function renameFileHandle(
 export async function renamePaperWithCascade(
   workspaceDirHandle: FileSystemDirectoryHandle,
   oldFileName: string,
-  newFileName: string
-): Promise<{ success: boolean; newPdfName: string; newMdName?: string; error?: string }> {
+  newFileName: string,
+): Promise<{
+  success: boolean;
+  newPdfName: string;
+  newMdName?: string;
+  error?: string;
+}> {
   try {
     const cleanNewName = newFileName.trim();
     if (!cleanNewName || cleanNewName === oldFileName) {
@@ -583,7 +651,10 @@ export async function renamePaperWithCascade(
         }
       }
     } catch (manifestErr) {
-      console.warn('Could not update manifest during rename cascade:', manifestErr);
+      console.warn(
+        'Could not update manifest during rename cascade:',
+        manifestErr,
+      );
     }
 
     return {
@@ -600,14 +671,17 @@ export async function renamePaperWithCascade(
   }
 }
 
-let pdfRegistrySyncInFlight: Promise<{ addedCount: number; manifest: WorkspaceManifest }> | null = null;
+let pdfRegistrySyncInFlight: Promise<{
+  addedCount: number;
+  manifest: WorkspaceManifest;
+}> | null = null;
 
 /**
  * Scans workspace files and auto-registers any unindexed root or papers/ PDFs into litsift.json.
  */
 export async function syncWorkspacePdfRegistry(
   dirHandle: FileSystemDirectoryHandle,
-  files: WorkspaceFile[]
+  files: WorkspaceFile[],
 ): Promise<{ addedCount: number; manifest: WorkspaceManifest }> {
   if (pdfRegistrySyncInFlight) {
     return pdfRegistrySyncInFlight;
@@ -628,7 +702,10 @@ export async function syncWorkspacePdfRegistry(
       if (!lowerName.endsWith('.pdf')) continue;
 
       // Check if already registered in manifest
-      const existing = findPaperInManifestByPdf(manifest, file.path || file.name);
+      const existing = findPaperInManifestByPdf(
+        manifest,
+        file.path || file.name,
+      );
       if (!existing) {
         const fileBase = getPaperFileBase(file.path || file.name);
         const paperId = `paper-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
@@ -638,14 +715,16 @@ export async function syncWorkspacePdfRegistry(
           (f) =>
             !f.isDir &&
             f.name.toLowerCase().endsWith('.md') &&
-            getPaperFileBase(f.path || f.name) === fileBase
+            getPaperFileBase(f.path || f.name) === fileBase,
         );
 
         manifest.papers[paperId] = {
           id: paperId,
           title: fileBase,
           pdfPath: file.path || file.name,
-          mdPath: companionMd ? (companionMd.path || companionMd.name) : undefined,
+          mdPath: companionMd
+            ? companionMd.path || companionMd.name
+            : undefined,
           addedAt: now,
           updatedAt: now,
         };
@@ -655,7 +734,10 @@ export async function syncWorkspacePdfRegistry(
 
     if (addedCount > 0) {
       await saveWorkspaceManifest(dirHandle, manifest);
-      agentLogger.info('Workspace', `Auto-registered ${addedCount} unindexed PDF(s) into workspace manifest`);
+      agentLogger.info(
+        'Workspace',
+        `Auto-registered ${addedCount} unindexed PDF(s) into workspace manifest`,
+      );
     }
 
     return { addedCount, manifest };
@@ -677,7 +759,7 @@ export async function syncWorkspacePdfRegistry(
  */
 export async function removeFileByRelativePath(
   rootDirHandle: FileSystemDirectoryHandle,
-  relativePath: string
+  relativePath: string,
 ): Promise<boolean> {
   try {
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -701,7 +783,7 @@ export async function removeFileByRelativePath(
  */
 export async function readWorkspaceRelativeFile(
   rootDirHandle: FileSystemDirectoryHandle,
-  relativePath: string
+  relativePath: string,
 ): Promise<File | null> {
   try {
     const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
@@ -724,7 +806,7 @@ export async function readWorkspaceRelativeFile(
 export async function writeBinaryWorkspaceFile(
   rootDirHandle: FileSystemDirectoryHandle,
   relativePath: string,
-  data: Uint8Array | Blob | string
+  data: Uint8Array | Blob | string,
 ): Promise<void> {
   const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
   const name = parts.pop();
@@ -745,7 +827,7 @@ export async function writeBinaryWorkspaceFile(
  */
 export async function deletePaperWithCascade(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  paperFileNameOrPath: string
+  paperFileNameOrPath: string,
 ): Promise<{
   success: boolean;
   deletedFiles: string[];
@@ -754,12 +836,17 @@ export async function deletePaperWithCascade(
 }> {
   try {
     // 0. Verify write permissions on directory handle
-    const hasPerm = await verifyHandlePermission(workspaceDirHandle, true, false);
+    const hasPerm = await verifyHandlePermission(
+      workspaceDirHandle,
+      true,
+      false,
+    );
     if (!hasPerm) {
       return {
         success: false,
         deletedFiles: [],
-        error: 'File System write permission was not granted for this workspace folder.',
+        error:
+          'File System write permission was not granted for this workspace folder.',
       };
     }
 
@@ -768,8 +855,15 @@ export async function deletePaperWithCascade(
     let matchedPaperId: string | undefined;
 
     // 1. If an exact relative path was passed (e.g. "literature_plan.md" or "markdown/paper.md"), try removing it directly first
-    if (paperFileNameOrPath.includes('.') || paperFileNameOrPath.includes('/') || paperFileNameOrPath.includes('\\')) {
-      const directRemoved = await removeFileByRelativePath(workspaceDirHandle, paperFileNameOrPath);
+    if (
+      paperFileNameOrPath.includes('.') ||
+      paperFileNameOrPath.includes('/') ||
+      paperFileNameOrPath.includes('\\')
+    ) {
+      const directRemoved = await removeFileByRelativePath(
+        workspaceDirHandle,
+        paperFileNameOrPath,
+      );
       if (directRemoved) {
         deletedFiles.push(paperFileNameOrPath);
       }
@@ -777,21 +871,41 @@ export async function deletePaperWithCascade(
 
     // 2. Cascade delete all representations:
     // A. Root PDF and papers/ PDF
-    const rootPdfDeleted = await removeFileByRelativePath(workspaceDirHandle, `${baseName}.pdf`);
-    if (rootPdfDeleted && !deletedFiles.includes(`${baseName}.pdf`)) deletedFiles.push(`${baseName}.pdf`);
+    const rootPdfDeleted = await removeFileByRelativePath(
+      workspaceDirHandle,
+      `${baseName}.pdf`,
+    );
+    if (rootPdfDeleted && !deletedFiles.includes(`${baseName}.pdf`))
+      deletedFiles.push(`${baseName}.pdf`);
 
-    const papersPdfDeleted = await removeFileByRelativePath(workspaceDirHandle, `papers/${baseName}.pdf`);
-    if (papersPdfDeleted && !deletedFiles.includes(`papers/${baseName}.pdf`)) deletedFiles.push(`papers/${baseName}.pdf`);
+    const papersPdfDeleted = await removeFileByRelativePath(
+      workspaceDirHandle,
+      `papers/${baseName}.pdf`,
+    );
+    if (papersPdfDeleted && !deletedFiles.includes(`papers/${baseName}.pdf`))
+      deletedFiles.push(`papers/${baseName}.pdf`);
 
     // B. Root Markdown, markdown/ Markdown, and papers/ Markdown
-    const rootMdDeleted = await removeFileByRelativePath(workspaceDirHandle, `${baseName}.md`);
-    if (rootMdDeleted && !deletedFiles.includes(`${baseName}.md`)) deletedFiles.push(`${baseName}.md`);
+    const rootMdDeleted = await removeFileByRelativePath(
+      workspaceDirHandle,
+      `${baseName}.md`,
+    );
+    if (rootMdDeleted && !deletedFiles.includes(`${baseName}.md`))
+      deletedFiles.push(`${baseName}.md`);
 
-    const subMdDeleted = await removeFileByRelativePath(workspaceDirHandle, `markdown/${baseName}.md`);
-    if (subMdDeleted && !deletedFiles.includes(`markdown/${baseName}.md`)) deletedFiles.push(`markdown/${baseName}.md`);
+    const subMdDeleted = await removeFileByRelativePath(
+      workspaceDirHandle,
+      `markdown/${baseName}.md`,
+    );
+    if (subMdDeleted && !deletedFiles.includes(`markdown/${baseName}.md`))
+      deletedFiles.push(`markdown/${baseName}.md`);
 
-    const papersMdDeleted = await removeFileByRelativePath(workspaceDirHandle, `papers/${baseName}.md`);
-    if (papersMdDeleted && !deletedFiles.includes(`papers/${baseName}.md`)) deletedFiles.push(`papers/${baseName}.md`);
+    const papersMdDeleted = await removeFileByRelativePath(
+      workspaceDirHandle,
+      `papers/${baseName}.md`,
+    );
+    if (papersMdDeleted && !deletedFiles.includes(`papers/${baseName}.md`))
+      deletedFiles.push(`papers/${baseName}.md`);
 
     // 3. Inspect manifest and remove .litsift data/LLM artifacts
     try {
@@ -799,8 +913,14 @@ export async function deletePaperWithCascade(
       if (manifest.papers) {
         for (const [id, entry] of Object.entries(manifest.papers)) {
           const entryPdfBase = getPaperFileBase(entry.pdfPath);
-          const entryMdBase = entry.mdPath ? getPaperFileBase(entry.mdPath) : '';
-          if (entryPdfBase === baseName || entryMdBase === baseName || id === paperFileNameOrPath) {
+          const entryMdBase = entry.mdPath
+            ? getPaperFileBase(entry.mdPath)
+            : '';
+          if (
+            entryPdfBase === baseName ||
+            entryMdBase === baseName ||
+            id === paperFileNameOrPath
+          ) {
             matchedPaperId = id;
             delete manifest.papers[id];
             await saveWorkspaceManifest(workspaceDirHandle, manifest);
@@ -810,20 +930,39 @@ export async function deletePaperWithCascade(
       }
 
       if (matchedPaperId) {
-        const dataJsonDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/data/${matchedPaperId}.json`);
-        if (dataJsonDeleted) deletedFiles.push(`.litsift/data/${matchedPaperId}.json`);
+        const dataJsonDeleted = await removeFileByRelativePath(
+          workspaceDirHandle,
+          `.litsift/data/${matchedPaperId}.json`,
+        );
+        if (dataJsonDeleted)
+          deletedFiles.push(`.litsift/data/${matchedPaperId}.json`);
 
-        const mineruJsonDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/data/${matchedPaperId}.mineru.json`);
-        if (mineruJsonDeleted) deletedFiles.push(`.litsift/data/${matchedPaperId}.mineru.json`);
+        const mineruJsonDeleted = await removeFileByRelativePath(
+          workspaceDirHandle,
+          `.litsift/data/${matchedPaperId}.mineru.json`,
+        );
+        if (mineruJsonDeleted)
+          deletedFiles.push(`.litsift/data/${matchedPaperId}.mineru.json`);
 
-        const assetsDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/assets/${matchedPaperId}`);
-        if (assetsDeleted) deletedFiles.push(`.litsift/assets/${matchedPaperId}`);
+        const assetsDeleted = await removeFileByRelativePath(
+          workspaceDirHandle,
+          `.litsift/assets/${matchedPaperId}`,
+        );
+        if (assetsDeleted)
+          deletedFiles.push(`.litsift/assets/${matchedPaperId}`);
 
-        const llmTxtDeleted = await removeFileByRelativePath(workspaceDirHandle, `.litsift/llm/${matchedPaperId}.llm.txt`);
-        if (llmTxtDeleted) deletedFiles.push(`.litsift/llm/${matchedPaperId}.llm.txt`);
+        const llmTxtDeleted = await removeFileByRelativePath(
+          workspaceDirHandle,
+          `.litsift/llm/${matchedPaperId}.llm.txt`,
+        );
+        if (llmTxtDeleted)
+          deletedFiles.push(`.litsift/llm/${matchedPaperId}.llm.txt`);
       }
     } catch (manifestErr) {
-      console.warn('Could not clean manifest or .litsift during paper delete:', manifestErr);
+      console.warn(
+        'Could not clean manifest or .litsift during paper delete:',
+        manifestErr,
+      );
     }
 
     if (deletedFiles.length === 0 && !matchedPaperId) {
@@ -861,9 +1000,13 @@ export interface WorkspaceFileChangeDetail {
   source?: string;
 }
 
-export function notifyWorkspaceFileChanged(detail: WorkspaceFileChangeDetail): void {
+export function notifyWorkspaceFileChanged(
+  detail: WorkspaceFileChangeDetail,
+): void {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(WORKSPACE_FILE_CHANGED_EVENT, { detail }));
+    window.dispatchEvent(
+      new CustomEvent(WORKSPACE_FILE_CHANGED_EVENT, { detail }),
+    );
   }
 }
 
@@ -873,7 +1016,7 @@ export function notifyWorkspaceFileChanged(detail: WorkspaceFileChangeDetail): v
 export async function resolveDirectoryPath(
   rootDirHandle: FileSystemDirectoryHandle,
   relativeDir: string,
-  create = false
+  create = false,
 ): Promise<FileSystemDirectoryHandle> {
   const normalized = relativeDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
   if (!normalized) return rootDirHandle;
@@ -901,7 +1044,7 @@ export async function createWorkspaceFile(
   workspaceDirHandle: FileSystemDirectoryHandle,
   relativePath: string,
   content = '',
-  options?: CreateWorkspaceFileOptions
+  options?: CreateWorkspaceFileOptions,
 ): Promise<{
   handle: FileSystemFileHandle;
   relativePath: string;
@@ -916,7 +1059,8 @@ export async function createWorkspaceFile(
 
   // Ensure default extension if none provided
   const lastSlash = cleanPath.lastIndexOf('/');
-  const rawFileName = lastSlash === -1 ? cleanPath : cleanPath.slice(lastSlash + 1);
+  const rawFileName =
+    lastSlash === -1 ? cleanPath : cleanPath.slice(lastSlash + 1);
   const dirPart = lastSlash === -1 ? '' : cleanPath.slice(0, lastSlash);
 
   let finalFileName = rawFileName;
@@ -925,10 +1069,18 @@ export async function createWorkspaceFile(
     finalFileName = `${finalFileName}${ext.startsWith('.') ? ext : `.${ext}`}`;
   }
 
-  const finalRelativePath = dirPart ? `${dirPart}/${finalFileName}` : finalFileName;
-  const targetDir = await resolveDirectoryPath(workspaceDirHandle, dirPart, true);
+  const finalRelativePath = dirPart
+    ? `${dirPart}/${finalFileName}`
+    : finalFileName;
+  const targetDir = await resolveDirectoryPath(
+    workspaceDirHandle,
+    dirPart,
+    true,
+  );
 
-  const fileHandle = await targetDir.getFileHandle(finalFileName, { create: true });
+  const fileHandle = await targetDir.getFileHandle(finalFileName, {
+    create: true,
+  });
 
   // Write initial content
   if (content !== undefined) {
@@ -953,7 +1105,7 @@ export async function createWorkspaceFile(
  */
 export async function createWorkspaceFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  relativeDirPath: string
+  relativeDirPath: string,
 ): Promise<{
   handle: FileSystemDirectoryHandle;
   relativePath: string;
@@ -961,7 +1113,10 @@ export async function createWorkspaceFolder(
 }> {
   await verifyHandlePermission(workspaceDirHandle, true, false);
 
-  const cleanPath = relativeDirPath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  const cleanPath = relativeDirPath
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
   if (!cleanPath) {
     throw new Error('Folder path cannot be empty.');
   }
@@ -969,7 +1124,11 @@ export async function createWorkspaceFolder(
   const parts = cleanPath.split('/').filter(Boolean);
   const folderName = parts[parts.length - 1];
 
-  const handle = await resolveDirectoryPath(workspaceDirHandle, cleanPath, true);
+  const handle = await resolveDirectoryPath(
+    workspaceDirHandle,
+    cleanPath,
+    true,
+  );
 
   notifyWorkspaceFileChanged({
     action: 'create',
@@ -989,7 +1148,7 @@ export async function createWorkspaceFolder(
  */
 export async function writeWorkspaceFileContent(
   fileHandle: FileSystemFileHandle,
-  content: string
+  content: string,
 ): Promise<void> {
   const writable = await (fileHandle as any).createWritable();
   await writable.write(content);
@@ -1003,26 +1162,41 @@ export async function writeWorkspaceFileContent(
 export async function deleteWorkspaceFileOrFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
   relativePath: string,
-  options?: { recursive?: boolean }
+  options?: { recursive?: boolean },
 ): Promise<boolean> {
   await verifyHandlePermission(workspaceDirHandle, true, false);
 
-  const cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  const cleanPath = relativePath
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
   if (!cleanPath) {
     throw new Error('Cannot delete root workspace directory.');
   }
 
   const lower = cleanPath.toLowerCase();
-  if (lower === 'litsift.json' || lower.startsWith('.litsift') || lower.startsWith('.git')) {
-    throw new Error(`Deletion of protected system file "${cleanPath}" is forbidden.`);
+  if (
+    lower === 'litsift.json' ||
+    lower.startsWith('.litsift') ||
+    lower.startsWith('.git')
+  ) {
+    throw new Error(
+      `Deletion of protected system file "${cleanPath}" is forbidden.`,
+    );
   }
 
   const parts = cleanPath.split('/').filter(Boolean);
   const targetName = parts.pop()!;
   const parentDirPath = parts.join('/');
 
-  const parentDir = await resolveDirectoryPath(workspaceDirHandle, parentDirPath, false);
-  await (parentDir as any).removeEntry(targetName, { recursive: options?.recursive ?? true });
+  const parentDir = await resolveDirectoryPath(
+    workspaceDirHandle,
+    parentDirPath,
+    false,
+  );
+  await (parentDir as any).removeEntry(targetName, {
+    recursive: options?.recursive ?? true,
+  });
 
   notifyWorkspaceFileChanged({
     action: 'delete',
@@ -1038,11 +1212,14 @@ export async function deleteWorkspaceFileOrFolder(
 export async function renameWorkspaceFileOrFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
   oldRelativePath: string,
-  newName: string
+  newName: string,
 ): Promise<FileSystemFileHandle | FileSystemDirectoryHandle> {
   await verifyHandlePermission(workspaceDirHandle, true, false);
 
-  const cleanOldPath = oldRelativePath.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+  const cleanOldPath = oldRelativePath
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
   const cleanNewName = newName.trim();
 
   if (!cleanOldPath || !cleanNewName) {
@@ -1053,10 +1230,20 @@ export async function renameWorkspaceFileOrFolder(
   const oldName = parts.pop()!;
   const parentDirPath = parts.join('/');
 
-  const parentDir = await resolveDirectoryPath(workspaceDirHandle, parentDirPath, false);
-  const updatedHandle = await renameFileHandle(parentDir, oldName, cleanNewName);
+  const parentDir = await resolveDirectoryPath(
+    workspaceDirHandle,
+    parentDirPath,
+    false,
+  );
+  const updatedHandle = await renameFileHandle(
+    parentDir,
+    oldName,
+    cleanNewName,
+  );
 
-  const newRelativePath = parentDirPath ? `${parentDirPath}/${cleanNewName}` : cleanNewName;
+  const newRelativePath = parentDirPath
+    ? `${parentDirPath}/${cleanNewName}`
+    : cleanNewName;
 
   notifyWorkspaceFileChanged({
     action: 'rename',

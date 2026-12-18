@@ -8,18 +8,26 @@ import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
 import { useEditorTabs } from './hooks/useEditorTabs';
-import { PROVENANCE_PREVIEW_EVENT, type ProvenanceAnchor, type ProvenancePreviewEventDetail } from './services/provenanceService';
+import {
+  PROVENANCE_PREVIEW_EVENT,
+  type ProvenanceAnchor,
+  type ProvenancePreviewEventDetail,
+} from './services/provenanceService';
 
 export const App: React.FC = () => {
-  const [evidencePreview, setEvidencePreview] = useState<ProvenanceAnchor | null>(null);
+  const [evidencePreview, setEvidencePreview] =
+    useState<ProvenanceAnchor | null>(null);
   const tabsRef = useRef<ReturnType<typeof useEditorTabs> | null>(null);
 
   useEffect(() => {
     const handlePreview = (event: Event) => {
-      setEvidencePreview((event as CustomEvent<ProvenancePreviewEventDetail>).detail.anchor);
+      setEvidencePreview(
+        (event as CustomEvent<ProvenancePreviewEventDetail>).detail.anchor,
+      );
     };
     window.addEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
-    return () => window.removeEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
+    return () =>
+      window.removeEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
   }, []);
 
   const layout = useWorkbenchLayout({
@@ -53,12 +61,18 @@ export const App: React.FC = () => {
       {/* 1. TITLE BAR */}
       <TitleBar
         folderName={workspace.workspaceFolder?.name}
-        isPrimarySidebarOpen={layout.isPrimarySidebarOpen || layout.isActivityBarVisible}
+        isPrimarySidebarOpen={
+          layout.isPrimarySidebarOpen || layout.isActivityBarVisible
+        }
         isBottomPanelOpen={layout.isBottomPanelOpen}
         isSecondarySidebarOpen={layout.isSecondarySidebarOpen}
         onTogglePrimarySidebar={layout.handleTogglePrimarySidebar}
-        onToggleBottomPanel={() => layout.setIsBottomPanelOpen(!layout.isBottomPanelOpen)}
-        onToggleSecondarySidebar={() => layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)}
+        onToggleBottomPanel={() =>
+          layout.setIsBottomPanelOpen(!layout.isBottomPanelOpen)
+        }
+        onToggleSecondarySidebar={() =>
+          layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)
+        }
       />
 
       {/* 2. 3-TILE FLOATING WORKBENCH BODY */}
@@ -69,7 +83,6 @@ export const App: React.FC = () => {
         evidencePreview={evidencePreview}
         onCloseEvidence={() => setEvidencePreview(null)}
       />
-
 
       {/* 3. HORIZONTAL RESIZER SASH */}
       {layout.isBottomPanelOpen && !layout.isBottomPanelMaximized && (
@@ -95,7 +108,9 @@ export const App: React.FC = () => {
         <BottomPanel
           height={layout.panelHeight}
           isMaximized={layout.isBottomPanelMaximized}
-          onToggleMaximize={() => layout.setIsBottomPanelMaximized(!layout.isBottomPanelMaximized)}
+          onToggleMaximize={() =>
+            layout.setIsBottomPanelMaximized(!layout.isBottomPanelMaximized)
+          }
           onClose={() => layout.setIsBottomPanelOpen(false)}
           activePaperContext={tabs.activePaperContext}
           workspaceDirHandle={workspace.workspaceFolder?.handle}
@@ -119,7 +134,9 @@ export const App: React.FC = () => {
       <FolderModal
         isOpen={workspace.folderModalState.isOpen}
         mode={workspace.folderModalState.mode}
-        onClose={() => workspace.setFolderModalState((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() =>
+          workspace.setFolderModalState((prev) => ({ ...prev, isOpen: false }))
+        }
         onSubmit={workspace.handleFolderSubmit}
       />
     </div>

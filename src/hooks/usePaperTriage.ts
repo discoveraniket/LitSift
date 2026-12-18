@@ -23,12 +23,18 @@ export function usePaperTriage({
   onOpenFile,
 }: UsePaperTriageProps) {
   // Single-expanded accordion: only one section open at a time
-  const [activeSection, setActiveSection] = useState<PaperTriageStatus>('pending');
-  const [triageMap, setTriageMap] = useState<Record<string, PaperTriageStatus>>({});
+  const [activeSection, setActiveSection] =
+    useState<PaperTriageStatus>('pending');
+  const [triageMap, setTriageMap] = useState<Record<string, PaperTriageStatus>>(
+    {},
+  );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [undoToast, setUndoToast] = useState<{ message: string; timestamp: number } | null>(null);
+  const [undoToast, setUndoToast] = useState<{
+    message: string;
+    timestamp: number;
+  } | null>(null);
 
   // Initialize and subscribe to triage updates
   useEffect(() => {
@@ -61,7 +67,12 @@ export function usePaperTriage({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      )
+        return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         if (e.shiftKey) {
@@ -114,11 +125,13 @@ export function usePaperTriage({
       return list.filter((item) => {
         const titleMatch = item.title.toLowerCase().includes(q);
         const fileBaseMatch = item.fileBase.toLowerCase().includes(q);
-        const pathMatch = (item.rawFile?.path || item.pdfFile?.path || '').toLowerCase().includes(q);
+        const pathMatch = (item.rawFile?.path || item.pdfFile?.path || '')
+          .toLowerCase()
+          .includes(q);
         return titleMatch || fileBaseMatch || pathMatch;
       });
     },
-    [searchQuery]
+    [searchQuery],
   );
 
   // Toggle single-expanded accordion
@@ -128,12 +141,18 @@ export function usePaperTriage({
 
   // Multi-selection handling (Click, Ctrl-click, Shift-click)
   const handleItemSelect = useCallback(
-    (e: React.MouseEvent, item: UnifiedPaperItem, sectionList: UnifiedPaperItem[]) => {
+    (
+      e: React.MouseEvent,
+      item: UnifiedPaperItem,
+      sectionList: UnifiedPaperItem[],
+    ) => {
       const isMulti = e.ctrlKey || e.metaKey;
       const isRange = e.shiftKey;
 
       if (isRange && lastSelectedId) {
-        const idx1 = sectionList.findIndex((i) => i.fileBase === lastSelectedId);
+        const idx1 = sectionList.findIndex(
+          (i) => i.fileBase === lastSelectedId,
+        );
         const idx2 = sectionList.findIndex((i) => i.fileBase === item.fileBase);
         if (idx1 !== -1 && idx2 !== -1) {
           const start = Math.min(idx1, idx2);
@@ -160,23 +179,33 @@ export function usePaperTriage({
         setLastSelectedId(item.fileBase);
       }
     },
-    [lastSelectedId, selectedIds]
+    [lastSelectedId, selectedIds],
   );
 
   // Drag-and-drop operations
   const handleDragStart = useCallback(
     (e: React.DragEvent, item: UnifiedPaperItem) => {
-      const targets = selectedIds.has(item.fileBase) ? Array.from(selectedIds) : [item.fileBase];
-      e.dataTransfer.setData('application/json', JSON.stringify({ fileBases: targets }));
+      const targets = selectedIds.has(item.fileBase)
+        ? Array.from(selectedIds)
+        : [item.fileBase];
+      e.dataTransfer.setData(
+        'application/json',
+        JSON.stringify({ fileBases: targets }),
+      );
       e.dataTransfer.effectAllowed = 'move';
     },
-    [selectedIds]
+    [selectedIds],
   );
 
   const handleMoveToStatus = useCallback(
     async (fileBases: string[], newStatus: PaperTriageStatus) => {
       if (fileBases.length === 0) return;
-      const changes = await batchSetPaperStatus(workspaceId, fileBases, newStatus, dirHandle);
+      const changes = await batchSetPaperStatus(
+        workspaceId,
+        fileBases,
+        newStatus,
+        dirHandle,
+      );
       if (changes.length > 0) {
         setSelectedIds(new Set());
         setUndoToast({
@@ -185,7 +214,7 @@ export function usePaperTriage({
         });
       }
     },
-    [workspaceId, dirHandle]
+    [workspaceId, dirHandle],
   );
 
   const handleDropOnSection = useCallback(
@@ -203,7 +232,7 @@ export function usePaperTriage({
         console.warn('Drop handling failed:', err);
       }
     },
-    [handleMoveToStatus]
+    [handleMoveToStatus],
   );
 
   // Auto-advance to next paper in pending
@@ -211,13 +240,16 @@ export function usePaperTriage({
     (currentFileBase: string) => {
       const pending = categorized.pending;
       const curIdx = pending.findIndex((p) => p.fileBase === currentFileBase);
-      const nextPaper = curIdx !== -1 && curIdx + 1 < pending.length ? pending[curIdx + 1] : pending[0];
+      const nextPaper =
+        curIdx !== -1 && curIdx + 1 < pending.length
+          ? pending[curIdx + 1]
+          : pending[0];
       if (nextPaper && onOpenFile) {
         const file = nextPaper.pdfFile || nextPaper.mdFile || nextPaper.rawFile;
         if (file) onOpenFile(file);
       }
     },
-    [categorized.pending, onOpenFile]
+    [categorized.pending, onOpenFile],
   );
 
   return {

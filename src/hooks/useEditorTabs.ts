@@ -1,9 +1,19 @@
 import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
-import type { EditorTab, WorkspaceFolder, WorkspaceFile } from '../types/layout';
+import type {
+  EditorTab,
+  WorkspaceFolder,
+  WorkspaceFile,
+} from '../types/layout';
 import { readTextFileHandle } from '../services/fileSystemService';
-import { saveWorkspaceSession, loadWorkspaceSession } from '../utils/sessionManager';
-import { getPaperFileBase, type ReaderViewFormat } from '../utils/paperReaderUtils';
+import {
+  saveWorkspaceSession,
+  loadWorkspaceSession,
+} from '../utils/sessionManager';
+import {
+  getPaperFileBase,
+  type ReaderViewFormat,
+} from '../utils/paperReaderUtils';
 import { parseTabularText } from '../utils/csvGridParser';
 import { saveActiveGridState } from '../services/gridStateService';
 import type { ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
@@ -12,7 +22,7 @@ import { setActiveTabSnapshot } from '../agent/tools/uiTools';
 import {
   findFirstWorkspacePdf,
   findExistingPaperTab,
-  restoreTabsFromSession
+  restoreTabsFromSession,
 } from '../utils/editorTabUtils';
 import {
   PROVENANCE_NAVIGATE_EVENT,
@@ -25,25 +35,33 @@ export interface UseEditorTabsOptions {
   layout: ReturnType<typeof useWorkbenchLayout>;
 }
 
-export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions) {
-  const [openTabs, setOpenTabs] = useState<EditorTab[]>([{ id: 'welcome', title: 'Welcome' }]);
+export function useEditorTabs({
+  workspaceFolder,
+  layout,
+}: UseEditorTabsOptions) {
+  const [openTabs, setOpenTabs] = useState<EditorTab[]>([
+    { id: 'welcome', title: 'Welcome' },
+  ]);
   const [activeTabId, setActiveTabId] = useState<string>('welcome');
-  const [activePaperContext, setActivePaperContext] = useState<ActivePaperContext | null>(null);
+  const [activePaperContext, setActivePaperContext] =
+    useState<ActivePaperContext | null>(null);
   const isRestoredRef = useRef(false);
 
   // Helper to open default content when no prior user tabs are open
   const openDefaultWorkspaceContent = (files: WorkspaceFile[]) => {
     const firstPdf = findFirstWorkspacePdf(files);
-    if (firstPdf && firstPdf.handle && firstPdf.handle.kind === 'file') {
+    if (firstPdf?.handle && firstPdf.handle.kind === 'file') {
       const tabId = firstPdf.path || firstPdf.name;
       const targetBase = getPaperFileBase(firstPdf.path || firstPdf.name);
-      setOpenTabs([{
-        id: tabId,
-        title: firstPdf.name,
-        path: firstPdf.path || firstPdf.name,
-        handle: firstPdf.handle as FileSystemFileHandle,
-        content: '',
-      }]);
+      setOpenTabs([
+        {
+          id: tabId,
+          title: firstPdf.name,
+          path: firstPdf.path || firstPdf.name,
+          handle: firstPdf.handle as FileSystemFileHandle,
+          content: '',
+        },
+      ]);
       setActiveTabId(tabId);
       layout.setIsPrimarySidebarOpen(true);
       layout.setActiveActivityItem('explorer');
@@ -51,8 +69,12 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       setTimeout(() => {
         window.dispatchEvent(
           new CustomEvent('litsift-set-paper-format', {
-            detail: { tabId, fileBase: targetBase, format: 'pdf' as ReaderViewFormat },
-          })
+            detail: {
+              tabId,
+              fileBase: targetBase,
+              format: 'pdf' as ReaderViewFormat,
+            },
+          }),
         );
       }, 50);
     } else {
@@ -65,8 +87,12 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
 
   // Open Tab Handler
   const handleOpenTab = (tabId: string, title: string) => {
-    const isPdf = title.toLowerCase().endsWith('.pdf') || tabId.toLowerCase().endsWith('.pdf');
-    const isMd = title.toLowerCase().endsWith('.md') || tabId.toLowerCase().endsWith('.md');
+    const isPdf =
+      title.toLowerCase().endsWith('.pdf') ||
+      tabId.toLowerCase().endsWith('.pdf');
+    const isMd =
+      title.toLowerCase().endsWith('.md') ||
+      tabId.toLowerCase().endsWith('.md');
 
     if (isPdf || isMd) {
       const targetBase = getPaperFileBase(tabId || title);
@@ -77,8 +103,12 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
         window.dispatchEvent(
           new CustomEvent('litsift-set-paper-format', {
-            detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
-          })
+            detail: {
+              tabId: existingTab.id,
+              fileBase: targetBase,
+              format: targetFormat,
+            },
+          }),
         );
         return;
       }
@@ -108,13 +138,14 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         if (workspaceFolder) {
           setActiveTabId('search-import');
           return [{ id: 'search-import', title: 'Search & Import' }];
-        } else {
+        }
           setActiveTabId('welcome');
           return [{ id: 'welcome', title: 'Welcome' }];
-        }
       }
       setActiveTabId((currentActive) => {
-        return currentActive === id ? remaining[remaining.length - 1].id : currentActive;
+        return currentActive === id
+          ? remaining[remaining.length - 1].id
+          : currentActive;
       });
       return remaining;
     });
@@ -124,7 +155,12 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   const closeTabsForPaper = (fileBase: string) => {
     setOpenTabs((prev) => {
       const remaining = prev.filter((t) => {
-        if (t.id === 'welcome' || t.id === 'search-import' || t.id === 'settings' || t.id === 'data-grid') {
+        if (
+          t.id === 'welcome' ||
+          t.id === 'search-import' ||
+          t.id === 'settings' ||
+          t.id === 'data-grid'
+        ) {
           return true;
         }
         return getPaperFileBase(t.path || t.title) !== fileBase;
@@ -134,10 +170,9 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         if (workspaceFolder) {
           setActiveTabId('search-import');
           return [{ id: 'search-import', title: 'Search & Import' }];
-        } else {
+        }
           setActiveTabId('welcome');
           return [{ id: 'welcome', title: 'Welcome' }];
-        }
       }
 
       setActiveTabId((currentActive) => {
@@ -152,12 +187,18 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   // New File Handler
   const handleNewFile = () => {
     const newId = `untitled-${Date.now()}`;
-    setOpenTabs((prev) => [...prev.filter((t) => t.id !== 'welcome'), { id: newId, title: 'Untitled-1' }]);
+    setOpenTabs((prev) => [
+      ...prev.filter((t) => t.id !== 'welcome'),
+      { id: newId, title: 'Untitled-1' },
+    ]);
     setActiveTabId(newId);
   };
 
   // Open File from Workspace
-  const handleOpenFile = async (file: WorkspaceFile, options?: { asText?: boolean }) => {
+  const handleOpenFile = async (
+    file: WorkspaceFile,
+    options?: { asText?: boolean },
+  ) => {
     if (file.isDir || !file.handle || file.handle.kind !== 'file') return;
     const fileHandle = file.handle as FileSystemFileHandle;
 
@@ -173,20 +214,31 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
           const rawText = await readTextFileHandle(fileHandle);
           const parsed = parseTabularText(rawText, file.name);
           saveActiveGridState(
-            { title: file.name, filePath: file.path || file.name, columns: parsed.columns, rows: parsed.gridRows },
-            { description: `Load ${file.name}` }
+            {
+              title: file.name,
+              filePath: file.path || file.name,
+              columns: parsed.columns,
+              rows: parsed.gridRows,
+            },
+            { description: `Load ${file.name}` },
           );
           handleOpenTab('data-grid', 'Data Grid');
           return;
         } catch (tabErr) {
-          console.warn('Failed to parse tabular file for Data Grid, falling back to text editor:', tabErr);
+          console.warn(
+            'Failed to parse tabular file for Data Grid, falling back to text editor:',
+            tabErr,
+          );
         }
       }
 
       if (isPaperDoc) {
         const targetBase = getPaperFileBase(file.path || file.name);
         const targetFormat: ReaderViewFormat = isPdf ? 'pdf' : 'reading';
-        const existingTab = findExistingPaperTab(openTabs, file.path || file.name);
+        const existingTab = findExistingPaperTab(
+          openTabs,
+          file.path || file.name,
+        );
 
         if (existingTab) {
           let contentToUse = existingTab.content;
@@ -199,14 +251,26 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
           }
 
           setOpenTabs((prev) =>
-            prev.map((t) => (t.id === existingTab.id ? { ...t, handle: fileHandle, content: contentToUse || t.content } : t))
+            prev.map((t) =>
+              t.id === existingTab.id
+                ? {
+                    ...t,
+                    handle: fileHandle,
+                    content: contentToUse || t.content,
+                  }
+                : t,
+            ),
           );
           setActiveTabId(existingTab.id);
 
           window.dispatchEvent(
             new CustomEvent('litsift-set-paper-format', {
-              detail: { tabId: existingTab.id, fileBase: targetBase, format: targetFormat },
-            })
+              detail: {
+                tabId: existingTab.id,
+                fileBase: targetBase,
+                format: targetFormat,
+              },
+            }),
           );
           return;
         }
@@ -221,7 +285,13 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       if (!openTabs.find((t) => t.id === tabId)) {
         setOpenTabs((prev) => [
           ...prev.filter((t) => t.id !== 'welcome'),
-          { id: tabId, title: file.name, content, path: file.path || file.name, handle: fileHandle },
+          {
+            id: tabId,
+            title: file.name,
+            content,
+            path: file.path || file.name,
+            handle: fileHandle,
+          },
         ]);
       }
       setActiveTabId(tabId);
@@ -232,7 +302,7 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         window.dispatchEvent(
           new CustomEvent('litsift-set-paper-format', {
             detail: { tabId, fileBase: targetBase, format: targetFormat },
-          })
+          }),
         );
       }
     } catch (e) {
@@ -241,7 +311,10 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   };
 
   // Cascade Rename Sync
-  const handleRenameFileCascade = (oldIdentifier: string, newPdfName: string) => {
+  const handleRenameFileCascade = (
+    oldIdentifier: string,
+    newPdfName: string,
+  ) => {
     const oldBase = getPaperFileBase(oldIdentifier);
     const newBase = getPaperFileBase(newPdfName);
 
@@ -250,11 +323,18 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
         if (getPaperFileBase(tab.path || tab.title) === oldBase) {
           const isPdf = tab.title.toLowerCase().endsWith('.pdf');
           const updatedTitle = isPdf ? `${newBase}.pdf` : `${newBase}.md`;
-          const updatedPath = isPdf ? `${newBase}.pdf` : `markdown/${newBase}.md`;
-          return { ...tab, id: updatedPath, title: updatedTitle, path: updatedPath };
+          const updatedPath = isPdf
+            ? `${newBase}.pdf`
+            : `markdown/${newBase}.md`;
+          return {
+            ...tab,
+            id: updatedPath,
+            title: updatedTitle,
+            path: updatedPath,
+          };
         }
         return tab;
-      })
+      }),
     );
 
     setActiveTabId((prev) => {
@@ -270,31 +350,52 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
   const applyWorkspaceSession = async (
     workspaceId: string,
     files: WorkspaceFile[],
-    isFreshOpen = false
+    isFreshOpen = false,
   ) => {
     const savedSession = loadWorkspaceSession(workspaceId);
     if (savedSession) {
-      if (savedSession.activeActivityItem) layout.setActiveActivityItem(savedSession.activeActivityItem);
-      if (typeof savedSession.isPrimarySidebarOpen === 'boolean') layout.setIsPrimarySidebarOpen(savedSession.isPrimarySidebarOpen);
-      if (savedSession.primaryWidth) layout.setPrimaryWidth(savedSession.primaryWidth);
-      if (typeof savedSession.isSecondarySidebarOpen === 'boolean') layout.setIsSecondarySidebarOpen(savedSession.isSecondarySidebarOpen);
-      if (savedSession.secondaryWidth) layout.setSecondaryWidth(savedSession.secondaryWidth);
-      if (typeof savedSession.isBottomPanelOpen === 'boolean') layout.setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
-      if (savedSession.panelHeight) layout.setPanelHeight(savedSession.panelHeight);
-      if (typeof savedSession.isBottomPanelMaximized === 'boolean') layout.setIsBottomPanelMaximized(savedSession.isBottomPanelMaximized);
-      if (typeof savedSession.isSecondaryMaximized === 'boolean') layout.setIsSecondaryMaximized(savedSession.isSecondaryMaximized);
-      if (typeof savedSession.isActivityBarVisible === 'boolean') layout.setIsActivityBarVisible(savedSession.isActivityBarVisible);
+      if (savedSession.activeActivityItem)
+        layout.setActiveActivityItem(savedSession.activeActivityItem);
+      if (typeof savedSession.isPrimarySidebarOpen === 'boolean')
+        layout.setIsPrimarySidebarOpen(savedSession.isPrimarySidebarOpen);
+      if (savedSession.primaryWidth)
+        layout.setPrimaryWidth(savedSession.primaryWidth);
+      if (typeof savedSession.isSecondarySidebarOpen === 'boolean')
+        layout.setIsSecondarySidebarOpen(savedSession.isSecondarySidebarOpen);
+      if (savedSession.secondaryWidth)
+        layout.setSecondaryWidth(savedSession.secondaryWidth);
+      if (typeof savedSession.isBottomPanelOpen === 'boolean')
+        layout.setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
+      if (savedSession.panelHeight)
+        layout.setPanelHeight(savedSession.panelHeight);
+      if (typeof savedSession.isBottomPanelMaximized === 'boolean')
+        layout.setIsBottomPanelMaximized(savedSession.isBottomPanelMaximized);
+      if (typeof savedSession.isSecondaryMaximized === 'boolean')
+        layout.setIsSecondaryMaximized(savedSession.isSecondaryMaximized);
+      if (typeof savedSession.isActivityBarVisible === 'boolean')
+        layout.setIsActivityBarVisible(savedSession.isActivityBarVisible);
 
-      const restoredTabs = await restoreTabsFromSession(savedSession.openTabs || [], files);
-      const onlySearchImport = restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
+      const restoredTabs = await restoreTabsFromSession(
+        savedSession.openTabs || [],
+        files,
+      );
+      const onlySearchImport =
+        restoredTabs.length === 1 && restoredTabs[0].id === 'search-import';
       const firstPdf = findFirstWorkspacePdf(files);
 
-      if ((restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) && firstPdf) {
+      if (
+        (restoredTabs.length === 0 || (onlySearchImport && isFreshOpen)) &&
+        firstPdf
+      ) {
         openDefaultWorkspaceContent(files);
       } else if (restoredTabs.length > 0) {
         setOpenTabs(restoredTabs);
-        const hasActive = restoredTabs.some((t) => t.id === savedSession.activeTabId);
-        setActiveTabId(hasActive ? savedSession.activeTabId : restoredTabs[0].id);
+        const hasActive = restoredTabs.some(
+          (t) => t.id === savedSession.activeTabId,
+        );
+        setActiveTabId(
+          hasActive ? savedSession.activeTabId : restoredTabs[0].id,
+        );
       } else {
         openDefaultWorkspaceContent(files);
       }
@@ -354,7 +455,10 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
     const handleOpenSettingsEvent = () => handleOpenSettings();
     window.addEventListener('litsift_open_settings', handleOpenSettingsEvent);
     return () => {
-      window.removeEventListener('litsift_open_settings', handleOpenSettingsEvent);
+      window.removeEventListener(
+        'litsift_open_settings',
+        handleOpenSettingsEvent,
+      );
     };
   }, []);
 
@@ -367,7 +471,11 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
 
       const targetTab = openTabs.find((t) => {
         const base = getPaperFileBase(t.path || t.title);
-        if (anchor.fileBase && base.toLowerCase() === anchor.fileBase.toLowerCase()) return true;
+        if (
+          anchor.fileBase &&
+          base.toLowerCase() === anchor.fileBase.toLowerCase()
+        )
+          return true;
         if (
           anchor.doi &&
           (t.id.toLowerCase().includes(anchor.doi.toLowerCase()) ||
@@ -386,7 +494,10 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
           return fBase === cleanBase;
         });
 
-        if (matchedFile && matchedFile.handle && matchedFile.handle.kind === 'file') {
+        if (
+          matchedFile?.handle &&
+          matchedFile.handle.kind === 'file'
+        ) {
           const tabId = matchedFile.path || matchedFile.name;
           const targetBase = getPaperFileBase(tabId);
           const newTab: EditorTab = {
@@ -398,17 +509,22 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
           };
           setOpenTabs((prev) => [...prev, newTab]);
           setActiveTabId(tabId);
-          const targetFormat = (customEvent.detail?.targetFormat === 'pdf' || (anchor.pageNumber && !customEvent.detail?.targetFormat))
-            ? 'pdf'
-            : 'reading';
+          const targetFormat =
+            customEvent.detail?.targetFormat === 'pdf' ||
+            (anchor.pageNumber && !customEvent.detail?.targetFormat)
+              ? 'pdf'
+              : 'reading';
 
           setTimeout(() => {
             window.dispatchEvent(
               new CustomEvent('litsift-set-paper-format', {
                 detail: { tabId, fileBase: targetBase, format: targetFormat },
-              })
+              }),
             );
-            provenanceService.dispatchNavigateToProvenance(anchor, customEvent.detail?.targetFormat);
+            provenanceService.dispatchNavigateToProvenance(
+              anchor,
+              customEvent.detail?.targetFormat,
+            );
           }, 150);
           return;
         }
@@ -417,25 +533,42 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
       if (targetTab) {
         setActiveTabId(targetTab.id);
         const targetBase = getPaperFileBase(targetTab.path || targetTab.title);
-        if (customEvent.detail?.targetFormat === 'pdf' || (anchor.pageNumber && !customEvent.detail?.targetFormat)) {
+        if (
+          customEvent.detail?.targetFormat === 'pdf' ||
+          (anchor.pageNumber && !customEvent.detail?.targetFormat)
+        ) {
           window.dispatchEvent(
             new CustomEvent('litsift-set-paper-format', {
-              detail: { tabId: targetTab.id, fileBase: targetBase, format: 'pdf' },
-            })
+              detail: {
+                tabId: targetTab.id,
+                fileBase: targetBase,
+                format: 'pdf',
+              },
+            }),
           );
         } else if (customEvent.detail?.targetFormat === 'markdown') {
           window.dispatchEvent(
             new CustomEvent('litsift-set-paper-format', {
-              detail: { tabId: targetTab.id, fileBase: targetBase, format: 'reading' },
-            })
+              detail: {
+                tabId: targetTab.id,
+                fileBase: targetBase,
+                format: 'reading',
+              },
+            }),
           );
         }
       }
     };
 
-    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    window.addEventListener(
+      PROVENANCE_NAVIGATE_EVENT,
+      handleProvenanceNavigate,
+    );
     return () => {
-      window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+      window.removeEventListener(
+        PROVENANCE_NAVIGATE_EVENT,
+        handleProvenanceNavigate,
+      );
     };
   }, [openTabs, workspaceFolder]);
 
@@ -443,7 +576,8 @@ export function useEditorTabs({ workspaceFolder, layout }: UseEditorTabsOptions)
     const getTabType = (tab: EditorTab): string => {
       if (tab.id === 'welcome') return 'welcome';
       if (tab.id === 'settings') return 'settings';
-      if (tab.id === 'data-grid' || tab.title.toLowerCase().endsWith('.csv')) return 'grid';
+      if (tab.id === 'data-grid' || tab.title.toLowerCase().endsWith('.csv'))
+        return 'grid';
       if (tab.title.toLowerCase().endsWith('.pdf')) return 'pdf';
       if (tab.title.toLowerCase().endsWith('.md')) return 'markdown';
       return tab.handle ? 'file' : 'tab';

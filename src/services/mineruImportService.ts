@@ -61,9 +61,10 @@ function extractDoiFromText(text: string): string | undefined {
   return match[1].replace(/[.,;:)\]]+$/, '');
 }
 
-function extractMetadataFromStructuredJson(
-  rawJson: string
-): { title?: string; doi?: string } {
+function extractMetadataFromStructuredJson(rawJson: string): {
+  title?: string;
+  doi?: string;
+} {
   try {
     const parsed = JSON.parse(rawJson) as StructuredContentDoc;
     const firstPage = parsed.pages?.[0];
@@ -100,7 +101,7 @@ function sanitizeFileBase(name: string): string {
  * Unpacks MinerU .zip bundles or standalone .md files into staged bundles ready for linking.
  */
 export async function inspectMinerUFiles(
-  inputs: Array<{ file: File; workspaceRelPath?: string }>
+  inputs: Array<{ file: File; workspaceRelPath?: string }>,
 ): Promise<StagedMinerUBundle[]> {
   const results: StagedMinerUBundle[] = [];
 
@@ -144,12 +145,15 @@ export async function inspectMinerUFiles(
 
       if (
         !mdEntryKey &&
-        (lowerPath === 'markdown.md' || lowerPath.endsWith('/markdown.md') || lowerPath.endsWith('.md'))
+        (lowerPath === 'markdown.md' ||
+          lowerPath.endsWith('/markdown.md') ||
+          lowerPath.endsWith('.md'))
       ) {
         mdEntryKey = entryPath;
       } else if (
         !structuredEntryKey &&
-        (lowerPath === 'structured_content.json' || lowerPath.endsWith('/structured_content.json'))
+        (lowerPath === 'structured_content.json' ||
+          lowerPath.endsWith('/structured_content.json'))
       ) {
         structuredEntryKey = entryPath;
       } else if (
@@ -174,7 +178,10 @@ export async function inspectMinerUFiles(
     const parsedMd = parsePaperMarkdown(rawMarkdown);
 
     const title = jsonMeta.title || parsedMd.metadata.title || stem;
-    const doi = jsonMeta.doi || parsedMd.metadata.doi || extractDoiFromText(rawMarkdown.slice(0, 3000));
+    const doi =
+      jsonMeta.doi ||
+      parsedMd.metadata.doi ||
+      extractDoiFromText(rawMarkdown.slice(0, 3000));
 
     results.push({
       id: `bundle-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -199,7 +206,7 @@ export async function inspectMinerUFiles(
 export function matchBundleToWorkspace(
   bundle: StagedMinerUBundle,
   manifest: WorkspaceManifest,
-  paperItems: UnifiedPaperItem[]
+  paperItems: UnifiedPaperItem[],
 ): { matchedFileBase?: string; hasExistingMd: boolean } {
   const entries = Object.values(manifest.papers || {});
 
@@ -209,7 +216,10 @@ export function matchBundleToWorkspace(
     if (byManifest) {
       const base = getPaperFileBase(byManifest.pdfPath);
       const item = paperItems.find((p) => p.fileBase === base);
-      return { matchedFileBase: base, hasExistingMd: Boolean(item?.hasMd || byManifest.mdPath) };
+      return {
+        matchedFileBase: base,
+        hasExistingMd: Boolean(item?.hasMd || byManifest.mdPath),
+      };
     }
     const byBase = paperItems.find((p) => p.fileBase === bundle.pmid);
     if (byBase) {
@@ -224,15 +234,23 @@ export function matchBundleToWorkspace(
     if (byManifest) {
       const base = getPaperFileBase(byManifest.pdfPath);
       const item = paperItems.find((p) => p.fileBase === base);
-      return { matchedFileBase: base, hasExistingMd: Boolean(item?.hasMd || byManifest.mdPath) };
+      return {
+        matchedFileBase: base,
+        hasExistingMd: Boolean(item?.hasMd || byManifest.mdPath),
+      };
     }
   }
 
   // 3. Match by exact fileBase
   const stemLower = bundle.stem.toLowerCase();
-  const exactItem = paperItems.find((p) => !p.isOther && p.fileBase.toLowerCase() === stemLower);
+  const exactItem = paperItems.find(
+    (p) => !p.isOther && p.fileBase.toLowerCase() === stemLower,
+  );
   if (exactItem) {
-    return { matchedFileBase: exactItem.fileBase, hasExistingMd: exactItem.hasMd };
+    return {
+      matchedFileBase: exactItem.fileBase,
+      hasExistingMd: exactItem.hasMd,
+    };
   }
 
   // 4. Match by normalized title or stem
@@ -245,7 +263,10 @@ export function matchBundleToWorkspace(
   });
 
   if (fuzzyItem) {
-    return { matchedFileBase: fuzzyItem.fileBase, hasExistingMd: fuzzyItem.hasMd };
+    return {
+      matchedFileBase: fuzzyItem.fileBase,
+      hasExistingMd: fuzzyItem.hasMd,
+    };
   }
 
   return { matchedFileBase: undefined, hasExistingMd: false };
@@ -255,18 +276,23 @@ export function matchBundleToWorkspace(
  * Scans workspace root and `markdown/` for unconsolidated .zip bundles.
  */
 export async function scanWorkspaceMinerUZips(
-  dirHandle: FileSystemDirectoryHandle
+  dirHandle: FileSystemDirectoryHandle,
 ): Promise<Array<{ file: File; workspaceRelPath: string }>> {
   const found: Array<{ file: File; workspaceRelPath: string }> = [];
 
   const scanDir = async (dir: FileSystemDirectoryHandle, prefix: string) => {
     const iterable = dir as unknown as {
-      entries: () => AsyncIterable<[string, FileSystemFileHandle | FileSystemDirectoryHandle]>;
+      entries: () => AsyncIterable<
+        [string, FileSystemFileHandle | FileSystemDirectoryHandle]
+      >;
     };
     for await (const [name, handle] of iterable.entries()) {
       if (handle.kind === 'file' && name.toLowerCase().endsWith('.zip')) {
         const file = await (handle as FileSystemFileHandle).getFile();
-        found.push({ file, workspaceRelPath: prefix ? `${prefix}/${name}` : name });
+        found.push({
+          file,
+          workspaceRelPath: prefix ? `${prefix}/${name}` : name,
+        });
       }
     }
   };
@@ -294,7 +320,7 @@ export async function scanWorkspaceMinerUZips(
 function normalizeMinerUMarkdown(
   rawMarkdown: string,
   meta: { id: string; title: string; doi?: string; pmid?: string },
-  assetRelDir: string
+  assetRelDir: string,
 ): string {
   let body = rawMarkdown.replace(/\r\n/g, '\n');
 
@@ -309,13 +335,14 @@ function normalizeMinerUMarkdown(
       return normalizedLines.length > 0
         ? `<small>${normalizedLines.join('<br />')}</small>`
         : '';
-    }
+    },
   );
 
   // Rewrite relative image links: ![](images/foo.jpg) -> ![](.litsift/assets/<paperId>/foo.jpg)
   body = body.replace(
     /!\[([^\]]*)\]\((?:[^)]*\/)?images\/([^)/]+)\)/gi,
-    (_m, alt: string, imgName: string) => `![${alt}](${assetRelDir}/${imgName})`
+    (_m, alt: string, imgName: string) =>
+      `![${alt}](${assetRelDir}/${imgName})`,
   );
 
   const parsed = parsePaperMarkdown(body);
@@ -346,22 +373,26 @@ export async function importMinerUBundle(
   workspaceDirHandle: FileSystemDirectoryHandle,
   bundle: StagedMinerUBundle,
   targetFileBase?: string,
-  options: { removeSourceZip?: boolean } = {}
+  options: { removeSourceZip?: boolean } = {},
 ): Promise<{ fileBase: string; paperId: string; mdPath: string }> {
-  const finalBase = sanitizeFileBase(targetFileBase || bundle.title || bundle.stem) || bundle.stem;
+  const finalBase =
+    sanitizeFileBase(targetFileBase || bundle.title || bundle.stem) ||
+    bundle.stem;
   const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
   if (!manifest.papers) manifest.papers = {};
 
   const now = Date.now();
   let entry: ManifestPaperEntry | undefined = findPaperInManifestByPdf(
     manifest,
-    `${finalBase}.pdf`
+    `${finalBase}.pdf`,
   );
 
   if (!entry) {
     // Also check by matching mdPath or title
     entry = Object.values(manifest.papers).find(
-      (p) => getPaperFileBase(p.mdPath || p.pdfPath).toLowerCase() === finalBase.toLowerCase()
+      (p) =>
+        getPaperFileBase(p.mdPath || p.pdfPath).toLowerCase() ===
+        finalBase.toLowerCase(),
     );
   }
 
@@ -379,32 +410,49 @@ export async function importMinerUBundle(
 
   const assetRelDir = `.litsift/assets/${entry.id}`;
   for (const img of bundle.images) {
-    await writeBinaryWorkspaceFile(workspaceDirHandle, `${assetRelDir}/${img.name}`, img.bytes);
+    await writeBinaryWorkspaceFile(
+      workspaceDirHandle,
+      `${assetRelDir}/${img.name}`,
+      img.bytes,
+    );
   }
 
   let mineruJsonPath: string | undefined;
   if (bundle.structuredContentRaw) {
     mineruJsonPath = `.litsift/data/${entry.id}.mineru.json`;
-    await writeBinaryWorkspaceFile(workspaceDirHandle, mineruJsonPath, bundle.structuredContentRaw);
+    await writeBinaryWorkspaceFile(
+      workspaceDirHandle,
+      mineruJsonPath,
+      bundle.structuredContentRaw,
+    );
   }
 
   const normalizedMd = normalizeMinerUMarkdown(
     bundle.rawMarkdown,
     {
       id: entry.id,
-      title: entry.title && entry.title !== finalBase ? entry.title : bundle.title || finalBase,
+      title:
+        entry.title && entry.title !== finalBase
+          ? entry.title
+          : bundle.title || finalBase,
       doi: entry.doi || bundle.doi,
       pmid: entry.pmid || bundle.pmid,
     },
-    assetRelDir
+    assetRelDir,
   );
 
   const mdPath = `markdown/${finalBase}.md`;
   await writeBinaryWorkspaceFile(workspaceDirHandle, mdPath, normalizedMd);
 
   // Invalidate stale LLM context so it regenerates from the new MinerU source
-  await removeFileByRelativePath(workspaceDirHandle, `.litsift/llm/${entry.id}.llm.txt`);
-  await removeFileByRelativePath(workspaceDirHandle, `.litsift/llm/${finalBase}.llm.txt`);
+  await removeFileByRelativePath(
+    workspaceDirHandle,
+    `.litsift/llm/${entry.id}.llm.txt`,
+  );
+  await removeFileByRelativePath(
+    workspaceDirHandle,
+    `.litsift/llm/${finalBase}.llm.txt`,
+  );
 
   entry.mdPath = mdPath;
   entry.isOfflineConverted = true;

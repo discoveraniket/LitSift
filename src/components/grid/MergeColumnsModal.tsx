@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Columns, X, Check, ArrowRight } from 'lucide-react';
 import type { GridColumn, GridRow } from '../../services/gridStateService';
-import { type MergeColumnsOptions, previewMergedRow } from '../../utils/gridOperations';
+import {
+  type MergeColumnsOptions,
+  previewMergedRow,
+} from '../../utils/gridOperations';
 
 interface MergeColumnsModalProps {
   isOpen: boolean;
@@ -12,9 +15,19 @@ interface MergeColumnsModalProps {
   onConfirm: (options: MergeColumnsOptions) => void;
 }
 
-type DelimiterPreset = 'bullet' | 'pipe' | 'comma' | 'space' | 'hyphen' | 'custom';
+type DelimiterPreset =
+  | 'bullet'
+  | 'pipe'
+  | 'comma'
+  | 'space'
+  | 'hyphen'
+  | 'custom';
 
-const DELIMITER_PRESETS: { id: DelimiterPreset; label: string; value: string }[] = [
+const DELIMITER_PRESETS: {
+  id: DelimiterPreset;
+  label: string;
+  value: string;
+}[] = [
   { id: 'bullet', label: 'Bullet (" • ")', value: ' • ' },
   { id: 'pipe', label: 'Pipe (" | ")', value: ' | ' },
   { id: 'comma', label: 'Comma (", ")', value: ', ' },
@@ -33,7 +46,9 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 }) => {
   const selectedCols = useMemo(() => {
     const colMap = new Map(columns.map((c) => [c.id, c]));
-    return selectedColumnIds.map((id) => colMap.get(id)).filter((c): c is GridColumn => Boolean(c));
+    return selectedColumnIds
+      .map((id) => colMap.get(id))
+      .filter((c): c is GridColumn => Boolean(c));
   }, [selectedColumnIds, columns]);
 
   const defaultTitle = useMemo(() => {
@@ -41,7 +56,8 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
   }, [selectedCols]);
 
   const [newColumnName, setNewColumnName] = useState('');
-  const [selectedPreset, setSelectedPreset] = useState<DelimiterPreset>('bullet');
+  const [selectedPreset, setSelectedPreset] =
+    useState<DelimiterPreset>('bullet');
   const [customDelimiter, setCustomDelimiter] = useState(' • ');
   const [deleteSourceColumns, setDeleteSourceColumns] = useState(false);
 
@@ -62,7 +78,8 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
   const previewRows = useMemo(() => {
     return rows.slice(0, 3).map((r, idx) => ({
       index: idx + 1,
-      mergedText: previewMergedRow(r, selectedColumnIds, effectiveDelimiter) || '(empty)',
+      mergedText:
+        previewMergedRow(r, selectedColumnIds, effectiveDelimiter) || '(empty)',
     }));
   }, [rows, selectedColumnIds, effectiveDelimiter]);
 
@@ -87,12 +104,15 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#2b2b2b] bg-[#252526]">
           <div className="flex items-center space-x-2">
             <Columns className="w-4 h-4 text-[#4ec9b0]" />
-            <h3 className="text-sm font-semibold text-white">Merge Selected Columns</h3>
+            <h3 className="text-sm font-semibold text-white">
+              Merge Selected Columns
+            </h3>
             <span className="text-xs bg-[#4ec9b0]/15 text-[#4ec9b0] px-1.5 py-0.5 rounded font-mono">
               {selectedCols.length} columns
             </span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="text-[#888888] hover:text-white p-1 rounded hover:bg-[#333333] transition-colors"
           >
@@ -131,7 +151,6 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
               value={newColumnName}
               onChange={(e) => setNewColumnName(e.target.value)}
               placeholder="e.g. Combined Variables"
-              autoFocus
               className="w-full bg-[#181818] border border-[#3c3c3c] rounded px-3 py-1.5 text-xs text-white outline-none focus:border-[#4ec9b0]"
             />
           </div>
@@ -154,7 +173,9 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
                   }`}
                 >
                   <span>{preset.label}</span>
-                  {selectedPreset === preset.id && <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />}
+                  {selectedPreset === preset.id && (
+                    <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                  )}
                 </button>
               ))}
             </div>
@@ -179,9 +200,16 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
             </label>
             <div className="bg-[#181818] border border-[#2b2b2b] rounded p-2 space-y-1 font-mono text-[11px]">
               {previewRows.map((r) => (
-                <div key={r.index} className="flex items-start space-x-2 truncate">
-                  <span className="text-[#666666] select-none w-4">{r.index}.</span>
-                  <span className="text-[#4ec9b0] truncate">{r.mergedText}</span>
+                <div
+                  key={r.index}
+                  className="flex items-start space-x-2 truncate"
+                >
+                  <span className="text-[#666666] select-none w-4">
+                    {r.index}.
+                  </span>
+                  <span className="text-[#4ec9b0] truncate">
+                    {r.mergedText}
+                  </span>
                 </div>
               ))}
             </div>

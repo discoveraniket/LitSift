@@ -5,7 +5,10 @@
  */
 
 import { db, type PaperTriageStatus } from './db';
-import { readOrCreateWorkspaceManifest, saveWorkspaceManifest } from './fileSystemService';
+import {
+  readOrCreateWorkspaceManifest,
+  saveWorkspaceManifest,
+} from './fileSystemService';
 
 export type { PaperTriageStatus };
 
@@ -60,7 +63,9 @@ function getCache(workspaceId: string): Map<string, PaperTriageStatus> {
     triageCache.set(workspaceId, cache);
     // Hydrate from localStorage while purging any stale non-paper keys
     try {
-      const raw = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}${workspaceId}`);
+      const raw = localStorage.getItem(
+        `${LOCAL_STORAGE_KEY_PREFIX}${workspaceId}`,
+      );
       if (raw) {
         const parsed = JSON.parse(raw) as Record<string, PaperTriageStatus>;
         let prunedStale = false;
@@ -82,13 +87,19 @@ function getCache(workspaceId: string): Map<string, PaperTriageStatus> {
   return cache;
 }
 
-function persistToLocalStorage(workspaceId: string, cache: Map<string, PaperTriageStatus>) {
+function persistToLocalStorage(
+  workspaceId: string,
+  cache: Map<string, PaperTriageStatus>,
+) {
   try {
     const obj: Record<string, PaperTriageStatus> = {};
     for (const [k, v] of cache.entries()) {
       obj[k] = v;
     }
-    localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}${workspaceId}`, JSON.stringify(obj));
+    localStorage.setItem(
+      `${LOCAL_STORAGE_KEY_PREFIX}${workspaceId}`,
+      JSON.stringify(obj),
+    );
   } catch (err) {
     console.warn('Failed to cache triage in localStorage:', err);
   }
@@ -99,7 +110,7 @@ function persistToLocalStorage(workspaceId: string, cache: Map<string, PaperTria
  */
 export async function initWorkspaceTriage(
   workspaceId: string,
-  dirHandle?: FileSystemDirectoryHandle
+  dirHandle?: FileSystemDirectoryHandle,
 ): Promise<Record<string, PaperTriageStatus>> {
   const cache = getCache(workspaceId);
 
@@ -128,7 +139,10 @@ export async function initWorkspaceTriage(
 
   // 2. Hydrate any Dexie records not already present and purge stale non-paper rows
   try {
-    const records = await db.paperTriage.where('workspaceId').equals(workspaceId).toArray();
+    const records = await db.paperTriage
+      .where('workspaceId')
+      .equals(workspaceId)
+      .toArray();
     const staleDbIds: number[] = [];
     for (const rec of records) {
       if (isNonPaperTriageKey(rec.fileBase)) {
@@ -150,11 +164,16 @@ export async function initWorkspaceTriage(
   return getAllPaperStatuses(workspaceId);
 }
 
-export function getPaperStatus(workspaceId: string, fileBase: string): PaperTriageStatus {
+export function getPaperStatus(
+  workspaceId: string,
+  fileBase: string,
+): PaperTriageStatus {
   return getCache(workspaceId).get(fileBase) || 'pending';
 }
 
-export function getAllPaperStatuses(workspaceId: string): Record<string, PaperTriageStatus> {
+export function getAllPaperStatuses(
+  workspaceId: string,
+): Record<string, PaperTriageStatus> {
   const cache = getCache(workspaceId);
   const result: Record<string, PaperTriageStatus> = {};
   for (const [k, v] of cache.entries()) {
@@ -173,7 +192,7 @@ export async function batchSetPaperStatus(
   fileBases: string[],
   newStatus: PaperTriageStatus,
   dirHandle?: FileSystemDirectoryHandle,
-  recordUndo = true
+  recordUndo = true,
 ): Promise<TriageChange[]> {
   if (fileBases.length === 0) return [];
   const cache = getCache(workspaceId);
@@ -234,7 +253,7 @@ export async function batchSetPaperStatus(
   // Async sync to litsift.json
   if (dirHandle) {
     saveTriageToManifest(dirHandle, workspaceId).catch((err) =>
-      console.warn('Failed to save triage to manifest:', err)
+      console.warn('Failed to save triage to manifest:', err),
     );
   }
 
@@ -242,7 +261,7 @@ export async function batchSetPaperStatus(
   window.dispatchEvent(
     new CustomEvent('litsift-triage-updated', {
       detail: { workspaceId, changes, newStatus },
-    })
+    }),
   );
 
   return changes;
@@ -253,14 +272,20 @@ export async function setPaperStatus(
   fileBase: string,
   newStatus: PaperTriageStatus,
   dirHandle?: FileSystemDirectoryHandle,
-  recordUndo = true
+  recordUndo = true,
 ): Promise<void> {
-  await batchSetPaperStatus(workspaceId, [fileBase], newStatus, dirHandle, recordUndo);
+  await batchSetPaperStatus(
+    workspaceId,
+    [fileBase],
+    newStatus,
+    dirHandle,
+    recordUndo,
+  );
 }
 
 export async function saveTriageToManifest(
   dirHandle: FileSystemDirectoryHandle,
-  workspaceId: string
+  workspaceId: string,
 ): Promise<void> {
   try {
     const manifest = await readOrCreateWorkspaceManifest(dirHandle);
@@ -280,7 +305,9 @@ export function canRedo(): boolean {
   return redoStack.length > 0;
 }
 
-export async function undoLastAction(dirHandle?: FileSystemDirectoryHandle): Promise<TriageHistoryAction | null> {
+export async function undoLastAction(
+  dirHandle?: FileSystemDirectoryHandle,
+): Promise<TriageHistoryAction | null> {
   const action = undoStack.pop();
   if (!action) return null;
 
@@ -307,13 +334,15 @@ export async function undoLastAction(dirHandle?: FileSystemDirectoryHandle): Pro
   window.dispatchEvent(
     new CustomEvent('litsift-triage-updated', {
       detail: { workspaceId, changes: revertedChanges },
-    })
+    }),
   );
 
   return action;
 }
 
-export async function redoLastAction(dirHandle?: FileSystemDirectoryHandle): Promise<TriageHistoryAction | null> {
+export async function redoLastAction(
+  dirHandle?: FileSystemDirectoryHandle,
+): Promise<TriageHistoryAction | null> {
   const action = redoStack.pop();
   if (!action) return null;
 
@@ -334,7 +363,7 @@ export async function redoLastAction(dirHandle?: FileSystemDirectoryHandle): Pro
   window.dispatchEvent(
     new CustomEvent('litsift-triage-updated', {
       detail: { workspaceId, changes },
-    })
+    }),
   );
 
   return action;

@@ -8,7 +8,10 @@ import type { ProviderDialect, ReasoningCapability } from '../types/agent';
 import type { ThinkingEffort } from '../types/chat';
 
 export type StructuredOutputMode = 'json_object' | 'json_schema' | 'none';
-export type ThinkingParamMode = 'nvidia_template_kwargs' | 'openai_reasoning_effort' | 'none';
+export type ThinkingParamMode =
+  | 'nvidia_template_kwargs'
+  | 'openai_reasoning_effort'
+  | 'none';
 
 export interface ProviderCapabilities {
   dialect: ProviderDialect;
@@ -18,7 +21,10 @@ export interface ProviderCapabilities {
   allowJsonWithThinking: boolean;
 }
 
-export const PROVIDER_CAPABILITIES: Record<ProviderDialect, ProviderCapabilities> = {
+export const PROVIDER_CAPABILITIES: Record<
+  ProviderDialect,
+  ProviderCapabilities
+> = {
   gemini: {
     dialect: 'gemini',
     badgeLabel: 'Gemini',
@@ -70,10 +76,15 @@ function getDowngradeCacheKey(endpointUrl: string, model: string): string {
   return `${endpointUrl.trim().replace(/\/+$/, '').toLowerCase()}::${model.trim().toLowerCase()}`;
 }
 
-export function getDefaultReasoningCapability(dialect: ProviderDialect): ReasoningCapability {
+export function getDefaultReasoningCapability(
+  dialect: ProviderDialect,
+): ReasoningCapability {
   switch (dialect) {
     case 'gemini':
-      return { mode: 'level', allowedOptions: ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'] };
+      return {
+        mode: 'level',
+        allowedOptions: ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'],
+      };
     case 'nvidia':
       return { mode: 'budget', allowedOptions: ['off', 'low', 'med', 'high'] };
     case 'lmstudio':
@@ -81,15 +92,14 @@ export function getDefaultReasoningCapability(dialect: ProviderDialect): Reasoni
         mode: 'effort',
         allowedOptions: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'],
       };
-    case 'ollama':
-    case 'openrouter':
-    case 'custom':
     default:
       return { mode: 'none' };
   }
 }
 
-export function parseLmStudioReasoningCapability(rawReasoning: unknown): ReasoningCapability {
+export function parseLmStudioReasoningCapability(
+  rawReasoning: unknown,
+): ReasoningCapability {
   if (!rawReasoning || typeof rawReasoning !== 'object') {
     return { mode: 'none' };
   }
@@ -105,8 +115,13 @@ export function parseLmStudioReasoningCapability(rawReasoning: unknown): Reasoni
     return { mode: 'none' };
   }
 
-  const defaultOption = typeof obj.default === 'string' ? obj.default.trim().toLowerCase() : undefined;
-  const isBinaryToggle = allowedOptions.every((opt) => opt === 'off' || opt === 'on');
+  const defaultOption =
+    typeof obj.default === 'string'
+      ? obj.default.trim().toLowerCase()
+      : undefined;
+  const isBinaryToggle = allowedOptions.every(
+    (opt) => opt === 'off' || opt === 'on',
+  );
 
   return {
     mode: isBinaryToggle ? 'toggle' : 'effort',
@@ -135,29 +150,49 @@ function getLmStudioBaseHost(endpointUrl: string): string {
  */
 export async function fetchLmStudioModelsWithCapabilities(
   endpointUrl: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<DiscoveredLmStudioModel[] | null> {
   const baseHost = getLmStudioBaseHost(endpointUrl);
   if (!baseHost) return null;
 
   try {
-    const res = await fetch(`${baseHost}/api/v1/models`, { method: 'GET', signal });
+    const res = await fetch(`${baseHost}/api/v1/models`, {
+      method: 'GET',
+      signal,
+    });
     if (!res.ok) return null;
     const json = await res.json();
-    const rawList = Array.isArray(json?.models) ? json.models : Array.isArray(json?.data) ? json.data : [];
+    const rawList = Array.isArray(json?.models)
+      ? json.models
+      : Array.isArray(json?.data)
+        ? json.data
+        : [];
     const results: DiscoveredLmStudioModel[] = [];
 
     for (const item of rawList) {
       if (!item || typeof item !== 'object') continue;
       const m = item as Record<string, unknown>;
-      const id = typeof m.key === 'string' ? m.key : typeof m.id === 'string' ? m.id : '';
+      const id =
+        typeof m.key === 'string'
+          ? m.key
+          : typeof m.id === 'string'
+            ? m.id
+            : '';
       if (!id) continue;
 
       const capsObj = m.capabilities as Record<string, unknown> | undefined;
-      const reasoningCapability = parseLmStudioReasoningCapability(capsObj?.reasoning);
-      const contextWindow = typeof m.max_context_length === 'number' ? m.max_context_length : undefined;
+      const reasoningCapability = parseLmStudioReasoningCapability(
+        capsObj?.reasoning,
+      );
+      const contextWindow =
+        typeof m.max_context_length === 'number'
+          ? m.max_context_length
+          : undefined;
 
-      discoveredReasoningCache.set(getDowngradeCacheKey(endpointUrl, id), reasoningCapability);
+      discoveredReasoningCache.set(
+        getDowngradeCacheKey(endpointUrl, id),
+        reasoningCapability,
+      );
       results.push({ id, reasoningCapability, contextWindow });
     }
     return results;
@@ -169,7 +204,7 @@ export async function fetchLmStudioModelsWithCapabilities(
 export async function resolveLmStudioReasoningCapability(
   endpointUrl: string,
   model: string,
-  presetCapability?: ReasoningCapability
+  presetCapability?: ReasoningCapability,
 ): Promise<ReasoningCapability> {
   if (presetCapability) {
     return presetCapability;
@@ -191,11 +226,17 @@ export async function resolveLmStudioReasoningCapability(
   return discoveredReasoningCache.get(cacheKey) ?? { mode: 'none' };
 }
 
-export function recordStructuredOutputDowngrade(endpointUrl: string, model: string): void {
+export function recordStructuredOutputDowngrade(
+  endpointUrl: string,
+  model: string,
+): void {
   downgradedJsonEndpoints.add(getDowngradeCacheKey(endpointUrl, model));
 }
 
-export function isStructuredOutputDowngraded(endpointUrl: string, model: string): boolean {
+export function isStructuredOutputDowngraded(
+  endpointUrl: string,
+  model: string,
+): boolean {
   return downgradedJsonEndpoints.has(getDowngradeCacheKey(endpointUrl, model));
 }
 
@@ -214,7 +255,7 @@ export function applyThinkingEffortToOpenAiPayload(
   payload: Record<string, unknown>,
   dialect: ProviderDialect,
   effort: ThinkingEffort,
-  _reasoningCapability?: ReasoningCapability
+  _reasoningCapability?: ReasoningCapability,
 ): void {
   const caps = PROVIDER_CAPABILITIES[dialect];
 
@@ -222,7 +263,11 @@ export function applyThinkingEffortToOpenAiPayload(
     if (effort === 'off') {
       payload.chat_template_kwargs = { enable_thinking: false };
     } else {
-      const budgetMap: Record<string, number> = { low: 1024, med: 2048, high: 8192 };
+      const budgetMap: Record<string, number> = {
+        low: 1024,
+        med: 2048,
+        high: 8192,
+      };
       payload.chat_template_kwargs = { enable_thinking: true };
       payload.reasoning_budget = budgetMap[effort] || 2048;
     }

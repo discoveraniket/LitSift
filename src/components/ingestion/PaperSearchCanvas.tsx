@@ -1,11 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import {
-  Download,
-  Check,
-  AlertCircle,
-  Loader2,
-} from 'lucide-react';
+import { Download, Check, AlertCircle, Loader2 } from 'lucide-react';
 import {
   type SearchResultPaper,
   type BatchImportResult,
@@ -35,7 +30,9 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const [results, setResults] = useState<SearchResultPaper[]>([]);
-  const [batchResult, setBatchResult] = useState<BatchImportResult | null>(null);
+  const [batchResult, setBatchResult] = useState<BatchImportResult | null>(
+    null,
+  );
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -43,7 +40,10 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
   const [importedIds, setImportedIds] = useState<Set<string>>(new Set());
   const [isDragOver, setIsDragOver] = useState(false);
   const [isBatchImporting, setIsBatchImporting] = useState(false);
-  const [batchProgress, setBatchProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
 
   const inputKind = detectInputKind(query);
 
@@ -67,7 +67,8 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
 
   const toggleSelectAll = (papers: SearchResultPaper[]) => {
     const unimported = papers.filter((p) => !importedIds.has(p.id));
-    const allSelected = unimported.length > 0 && unimported.every((p) => selectedIds.has(p.id));
+    const allSelected =
+      unimported.length > 0 && unimported.every((p) => selectedIds.has(p.id));
 
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -95,9 +96,12 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
     try {
       if (inputKind === 'batch') {
         const identifiers = extractBatchIdentifiers(trimmed);
-        const res = await resolveBatchIdentifiers(identifiers, (completed, total) => {
-          setBatchProgress({ completed, total });
-        });
+        const res = await resolveBatchIdentifiers(
+          identifiers,
+          (completed, total) => {
+            setBatchProgress({ completed, total });
+          },
+        );
         setBatchResult(res);
         setSelectedIds(new Set(res.successful.map((p) => p.id)));
       } else {
@@ -106,14 +110,23 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
         setSelectedIds(new Set(res.map((p) => p.id)));
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to search Open Access repositories');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to search Open Access repositories',
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleImportSingle = async (paper: SearchResultPaper) => {
-    if (!workspaceDirHandle || importingIds.has(paper.id) || importedIds.has(paper.id)) return;
+    if (
+      !workspaceDirHandle ||
+      importingIds.has(paper.id) ||
+      importedIds.has(paper.id)
+    )
+      return;
 
     setImportingIds((prev) => new Set(prev).add(paper.id));
     try {
@@ -135,7 +148,9 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
   const handleImportSelected = async (papers: SearchResultPaper[]) => {
     if (!workspaceDirHandle || papers.length === 0 || isBatchImporting) return;
 
-    const toImport = papers.filter((p) => selectedIds.has(p.id) && !importedIds.has(p.id));
+    const toImport = papers.filter(
+      (p) => selectedIds.has(p.id) && !importedIds.has(p.id),
+    );
     if (toImport.length === 0) return;
 
     setIsBatchImporting(true);
@@ -157,12 +172,21 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
     if (files.length === 0) return;
 
     try {
-      const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', { create: true });
+      const papersDir = await workspaceDirHandle.getDirectoryHandle('papers', {
+        create: true,
+      });
       for (const file of files) {
-        const fileHandle = await papersDir.getFileHandle(file.name, { create: true });
-        const writable = await (fileHandle as unknown as {
-          createWritable: () => Promise<{ write: (data: File) => Promise<void>; close: () => Promise<void> }>;
-        }).createWritable();
+        const fileHandle = await papersDir.getFileHandle(file.name, {
+          create: true,
+        });
+        const writable = await (
+          fileHandle as unknown as {
+            createWritable: () => Promise<{
+              write: (data: File) => Promise<void>;
+              close: () => Promise<void>;
+            }>;
+          }
+        ).createWritable();
         await writable.write(file);
         await writable.close();
       }
@@ -217,36 +241,129 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
           </div>
         )}
 
-        {batchResult && (() => {
-          const unimported = batchResult.successful.filter((p) => !importedIds.has(p.id));
-          const selected = unimported.filter((p) => selectedIds.has(p.id));
-          const allSelected = unimported.length > 0 && selected.length === unimported.length;
+        {batchResult &&
+          (() => {
+            const unimported = batchResult.successful.filter(
+              (p) => !importedIds.has(p.id),
+            );
+            const selected = unimported.filter((p) => selectedIds.has(p.id));
+            const allSelected =
+              unimported.length > 0 && selected.length === unimported.length;
 
-          return (
-            <div className="space-y-6">
+            return (
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[#2b2b2b]">
+                    <div className="flex items-center space-x-3">
+                      <label className="flex items-center space-x-2 text-xs font-semibold text-emerald-400 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          onChange={() =>
+                            toggleSelectAll(batchResult.successful)
+                          }
+                          className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#238636] focus:ring-1 focus:ring-[#238636] focus:ring-offset-0 cursor-pointer"
+                        />
+                        <Check className="w-4 h-4" />
+                        <span>Success ({batchResult.successful.length})</span>
+                      </label>
+                      <span className="text-[11px] text-[#858585]">
+                        ({selected.length} selected)
+                      </span>
+                    </div>
+                    {batchResult.successful.length > 0 &&
+                      workspaceDirHandle && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleImportSelected(batchResult.successful)
+                          }
+                          disabled={selected.length === 0 || isBatchImporting}
+                          className="px-3 py-1.5 bg-[#238636] hover:bg-[#2ea043] disabled:opacity-40 disabled:hover:bg-[#238636] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          {isBatchImporting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                          <span>Import Selected ({selected.length})</span>
+                        </button>
+                      )}
+                  </div>
+
+                  {batchResult.successful.length === 0 ? (
+                    <div className="py-2 text-xs text-[#858585] italic">
+                      No papers resolved successfully.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
+                      {batchResult.successful.map((paper) =>
+                        renderPaperRow(paper),
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {batchResult.failed.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-rose-400 pb-1 border-b border-[#2b2b2b]">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>
+                        Failed / Not Found ({batchResult.failed.length})
+                      </span>
+                    </div>
+                    <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[#181818] divide-y divide-[#252525]">
+                      {batchResult.failed.map((f, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 flex items-center justify-between text-xs"
+                        >
+                          <span className="font-mono text-white/90">
+                            {f.identifier}
+                          </span>
+                          <span className="text-[#858585] text-[11px]">
+                            {f.error}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+        {!batchResult &&
+          results.length > 0 &&
+          (() => {
+            const unimported = results.filter((p) => !importedIds.has(p.id));
+            const selected = unimported.filter((p) => selectedIds.has(p.id));
+            const allSelected =
+              unimported.length > 0 && selected.length === unimported.length;
+
+            return (
               <div className="space-y-2">
                 <div className="flex items-center justify-between pb-1.5 border-b border-[#2b2b2b]">
                   <div className="flex items-center space-x-3">
-                    <label className="flex items-center space-x-2 text-xs font-semibold text-emerald-400 cursor-pointer select-none">
+                    <label className="flex items-center space-x-2 text-xs font-semibold text-[#858585] uppercase tracking-wider cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={allSelected}
-                        onChange={() => toggleSelectAll(batchResult.successful)}
-                        className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#238636] focus:ring-1 focus:ring-[#238636] focus:ring-offset-0 cursor-pointer"
+                        onChange={() => toggleSelectAll(results)}
+                        className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#007acc] focus:ring-1 focus:ring-[#007acc] focus:ring-offset-0 cursor-pointer"
                       />
-                      <Check className="w-4 h-4" />
-                      <span>Success ({batchResult.successful.length})</span>
+                      <span>Results ({results.length})</span>
                     </label>
-                    <span className="text-[11px] text-[#858585]">
+                    <span className="text-[11px] text-[#858585] normal-case">
                       ({selected.length} selected)
                     </span>
                   </div>
-                  {batchResult.successful.length > 0 && workspaceDirHandle && (
+                  {results.length > 0 && workspaceDirHandle && (
                     <button
                       type="button"
-                      onClick={() => handleImportSelected(batchResult.successful)}
+                      onClick={() => handleImportSelected(results)}
                       disabled={selected.length === 0 || isBatchImporting}
-                      className="px-3 py-1.5 bg-[#238636] hover:bg-[#2ea043] disabled:opacity-40 disabled:hover:bg-[#238636] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-40 disabled:hover:bg-[#007acc] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isBatchImporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -257,80 +374,12 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                     </button>
                   )}
                 </div>
-
-                {batchResult.successful.length === 0 ? (
-                  <div className="py-2 text-xs text-[#858585] italic">No papers resolved successfully.</div>
-                ) : (
-                  <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
-                    {batchResult.successful.map((paper) => renderPaperRow(paper))}
-                  </div>
-                )}
-              </div>
-
-              {batchResult.failed.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center space-x-2 text-xs font-semibold text-rose-400 pb-1 border-b border-[#2b2b2b]">
-                    <AlertCircle className="w-4 h-4" />
-                    <span>Failed / Not Found ({batchResult.failed.length})</span>
-                  </div>
-                  <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[#181818] divide-y divide-[#252525]">
-                    {batchResult.failed.map((f, idx) => (
-                      <div key={idx} className="p-2.5 flex items-center justify-between text-xs">
-                        <span className="font-mono text-white/90">{f.identifier}</span>
-                        <span className="text-[#858585] text-[11px]">{f.error}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
+                  {results.map((paper) => renderPaperRow(paper))}
                 </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {!batchResult && results.length > 0 && (() => {
-          const unimported = results.filter((p) => !importedIds.has(p.id));
-          const selected = unimported.filter((p) => selectedIds.has(p.id));
-          const allSelected = unimported.length > 0 && selected.length === unimported.length;
-
-          return (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-[#2b2b2b]">
-                <div className="flex items-center space-x-3">
-                  <label className="flex items-center space-x-2 text-xs font-semibold text-[#858585] uppercase tracking-wider cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={() => toggleSelectAll(results)}
-                      className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#007acc] focus:ring-1 focus:ring-[#007acc] focus:ring-offset-0 cursor-pointer"
-                    />
-                    <span>Results ({results.length})</span>
-                  </label>
-                  <span className="text-[11px] text-[#858585] normal-case">
-                    ({selected.length} selected)
-                  </span>
-                </div>
-                {results.length > 0 && workspaceDirHandle && (
-                  <button
-                    type="button"
-                    onClick={() => handleImportSelected(results)}
-                    disabled={selected.length === 0 || isBatchImporting}
-                    className="px-3 py-1.5 bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-40 disabled:hover:bg-[#007acc] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {isBatchImporting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Download className="w-3.5 h-3.5" />
-                    )}
-                    <span>Import Selected ({selected.length})</span>
-                  </button>
-                )}
               </div>
-              <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
-                {results.map((paper) => renderPaperRow(paper))}
-              </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         <SearchDropZone />
       </div>

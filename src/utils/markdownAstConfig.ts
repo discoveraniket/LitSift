@@ -48,7 +48,7 @@ function hasMathOrKatexClass(node: Element): boolean {
       cls === 'language-math' ||
       cls === 'math-inline' ||
       cls === 'math-display' ||
-      cls === 'katex'
+      cls === 'katex',
   );
 }
 
@@ -104,7 +104,11 @@ function splitMathFromText(value: string): ElementContent[] | null {
       let close = i + 2;
       let found = -1;
       while (close < value.length - 1) {
-        if (value[close] === '$' && value[close + 1] === '$' && !isEscaped(value, close)) {
+        if (
+          value[close] === '$' &&
+          value[close + 1] === '$' &&
+          !isEscaped(value, close)
+        ) {
           found = close;
           break;
         }
@@ -142,7 +146,10 @@ function splitMathFromText(value: string): ElementContent[] | null {
       ) {
         const beforeClose = value[close - 1];
         const afterClose = value[close + 1];
-        if (!/\s/.test(beforeClose) && (!afterClose || !/[0-9]/.test(afterClose))) {
+        if (
+          !/\s/.test(beforeClose) &&
+          (!afterClose || !/[0-9]/.test(afterClose))
+        ) {
           found = close;
           break;
         }
@@ -184,7 +191,10 @@ function rehypeMathInSanitizedHtml() {
           idx += replacement.length - 1;
         }
       } else if (child.type === 'element') {
-        if (!SKIP_MATH_SCAN_TAGS.has(child.tagName) && !hasMathOrKatexClass(child)) {
+        if (
+          !SKIP_MATH_SCAN_TAGS.has(child.tagName) &&
+          !hasMathOrKatexClass(child)
+        ) {
           visitParent(child);
         }
       }
@@ -199,7 +209,9 @@ function rehypeMathInSanitizedHtml() {
 /**
  * Extracts concatenated plain text from any HAST element or text tree.
  */
-export function extractHastText(node: Element | ElementContent | undefined): string {
+export function extractHastText(
+  node: Element | ElementContent | undefined,
+): string {
   if (!node) return '';
   if (node.type === 'text') return node.value;
   if ('children' in node && Array.isArray(node.children)) {
@@ -221,7 +233,9 @@ function remarkGuardCurrencyMath() {
       if (node.type === 'inlineMath' && typeof node.value === 'string') {
         const next = parent.children[i + 1];
         const nextStartsWithDigit =
-          next?.type === 'text' && typeof next.value === 'string' && /^[0-9]/.test(next.value);
+          next?.type === 'text' &&
+          typeof next.value === 'string' &&
+          /^[0-9]/.test(next.value);
         const endsWithSpace = /\s$/.test(node.value);
         const startsWithDigit = /^[0-9]/.test(node.value);
         if (startsWithDigit && (endsWithSpace || nextStartsWithDigit)) {

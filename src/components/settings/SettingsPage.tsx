@@ -50,9 +50,12 @@ export const SettingsPage: React.FC = () => {
               <Settings className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-white tracking-tight">Workbench Settings</h1>
+              <h1 className="text-lg font-semibold text-white tracking-tight">
+                Workbench Settings
+              </h1>
               <p className="text-xs text-[#858585]">
-                Configure AI model providers, API credentials, and interface preferences.
+                Configure AI model providers, API credentials, and interface
+                preferences.
               </p>
             </div>
           </div>

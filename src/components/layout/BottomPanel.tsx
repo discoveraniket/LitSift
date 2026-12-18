@@ -51,7 +51,9 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   activeTab: propActiveTab,
   onTabChange,
 }) => {
-  const [internalTab, setInternalTab] = useState<'output' | 'grid'>(propActiveTab || 'output');
+  const [internalTab, setInternalTab] = useState<'output' | 'grid'>(
+    propActiveTab || 'output',
+  );
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalTab;
 
   const setActiveTab = (tab: 'output' | 'grid') => {
@@ -69,15 +71,20 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   const [logCount, setLogCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ right: number; top?: number; bottom?: number } | null>(null);
-  const [gridActionState, setGridActionState] = useState<BottomPanelGridActionState>({
-    hasColumns: false,
-    hasRows: false,
-    isEmptyForPaper: false,
-    canExtract: false,
-    canBackfill: false,
-    isExtracting: false,
-  });
+  const [menuPos, setMenuPos] = useState<{
+    right: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
+  const [gridActionState, setGridActionState] =
+    useState<BottomPanelGridActionState>({
+      hasColumns: false,
+      hasRows: false,
+      isEmptyForPaper: false,
+      canExtract: false,
+      canBackfill: false,
+      isExtracting: false,
+    });
 
   const menuRef = useRef<HTMLDivElement>(null);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +102,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       }
     };
     window.addEventListener('litsift-bottom-panel-tab', handleSetTab);
-    return () => window.removeEventListener('litsift-bottom-panel-tab', handleSetTab);
+    return () =>
+      window.removeEventListener('litsift-bottom-panel-tab', handleSetTab);
   }, []);
 
   useEffect(() => {
@@ -205,7 +213,9 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   <Filter className="w-3 h-3 text-[#666666]" />
                   <select
                     value={filterLevel}
-                    onChange={(e) => setFilterLevel(e.target.value as LogLevel | 'ALL')}
+                    onChange={(e) =>
+                      setFilterLevel(e.target.value as LogLevel | 'ALL')
+                    }
                     className="bg-[#242424] text-[#cccccc] border border-[#333333] rounded px-1.5 py-0.5 text-[10px] focus:outline-none cursor-pointer"
                     title="Filter log levels"
                   >
@@ -224,7 +234,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   title="Copy all interaction logs"
                   className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-[#cccccc] transition-colors cursor-pointer"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
                 </button>
 
                 <button
@@ -245,7 +259,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
               title={isMaximized ? 'Restore Panel Size' : 'Maximize Panel'}
               className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-[#cccccc] transition-colors cursor-pointer"
             >
-              {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isMaximized ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
             </button>
 
             <button
@@ -269,8 +287,12 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
               style={{
                 position: 'fixed',
                 right: `${menuPos.right}px`,
-                ...(menuPos.top !== undefined ? { top: `${menuPos.top}px` } : {}),
-                ...(menuPos.bottom !== undefined ? { bottom: `${menuPos.bottom}px` } : {}),
+                ...(menuPos.top !== undefined
+                  ? { top: `${menuPos.top}px` }
+                  : {}),
+                ...(menuPos.bottom !== undefined
+                  ? { bottom: `${menuPos.bottom}px` }
+                  : {}),
               }}
               className="w-52 rounded-md bg-[#1f1f1f] border border-[#333333] shadow-2xl py-1 z-50 text-[11px] font-sans text-[#cccccc] select-none"
             >
@@ -278,13 +300,16 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 <>
                   <button
                     type="button"
-                    disabled={!gridActionState.isExtracting && !gridActionState.canExtract}
+                    disabled={
+                      !gridActionState.isExtracting &&
+                      !gridActionState.canExtract
+                    }
                     title={
                       gridActionState.isExtracting
                         ? 'Stop running extraction'
                         : gridActionState.canExtract
-                        ? 'Extract structured rows from the active paper'
-                        : gridActionState.disabledReason
+                          ? 'Extract structured rows from the active paper'
+                          : gridActionState.disabledReason
                     }
                     onClick={() => {
                       setIsMenuOpen(false);
@@ -298,8 +323,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                       gridActionState.isExtracting
                         ? 'hover:bg-[#2a2d2e] text-rose-300 cursor-pointer'
                         : gridActionState.canExtract
-                        ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                        : 'text-[#666666] opacity-50 cursor-not-allowed'
+                          ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
+                          : 'text-[#666666] opacity-50 cursor-not-allowed'
                     }`}
                   >
                     {gridActionState.isExtracting ? (
@@ -376,7 +401,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   <button
                     type="button"
                     disabled={!canUndo}
-                    title={canUndo ? `Undo: ${undoDescription || 'action'}` : 'Nothing to undo'}
+                    title={
+                      canUndo
+                        ? `Undo: ${undoDescription || 'action'}`
+                        : 'Nothing to undo'
+                    }
                     onClick={() => {
                       setIsMenuOpen(false);
                       undo();
@@ -397,7 +426,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   <button
                     type="button"
                     disabled={!canRedo}
-                    title={canRedo ? `Redo: ${redoDescription || 'action'}` : 'Nothing to redo'}
+                    title={
+                      canRedo
+                        ? `Redo: ${redoDescription || 'action'}`
+                        : 'Nothing to redo'
+                    }
                     onClick={() => {
                       setIsMenuOpen(false);
                       redo();
@@ -424,7 +457,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                       window.dispatchEvent(
                         new CustomEvent('litsift-workbench-navigate', {
                           detail: { target: 'full_data_grid' },
-                        })
+                        }),
                       );
                     }}
                     className="w-full text-left px-3 py-1.5 hover:bg-[#2a2d2e] flex items-center space-x-2 text-[#cccccc] cursor-pointer"
@@ -438,7 +471,9 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   <div className="px-2.5 py-1 text-[10px] font-semibold text-[#666666] uppercase tracking-wider">
                     Filter Level
                   </div>
-                  {(['ALL', 'INFO', 'API', 'TOOL', 'WARN', 'ERROR'] as const).map((lvl) => (
+                  {(
+                    ['ALL', 'INFO', 'API', 'TOOL', 'WARN', 'ERROR'] as const
+                  ).map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
@@ -447,11 +482,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                         setIsMenuOpen(false);
                       }}
                       className={`w-full text-left px-3 py-1 hover:bg-[#2a2d2e] flex items-center justify-between cursor-pointer ${
-                        filterLevel === lvl ? 'text-[#38bdf8] font-medium' : 'text-[#cccccc]'
+                        filterLevel === lvl
+                          ? 'text-[#38bdf8] font-medium'
+                          : 'text-[#cccccc]'
                       }`}
                     >
                       <span>{lvl}</span>
-                      {filterLevel === lvl && <Check className="w-3 h-3 text-[#38bdf8]" />}
+                      {filterLevel === lvl && (
+                        <Check className="w-3 h-3 text-[#38bdf8]" />
+                      )}
                     </button>
                   ))}
                   <div className="h-[1px] bg-[#2b2b2b] my-1" />
@@ -480,7 +519,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 </>
               )}
             </div>,
-            document.body
+            document.body,
           )}
 
         {/* Panel Body: Output Telemetry or Contextual Filtered Data Grid */}

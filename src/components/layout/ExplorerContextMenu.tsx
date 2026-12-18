@@ -89,9 +89,10 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
   const menuHeight = 380;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 230));
-  const safeY = y + menuHeight > window.innerHeight
-    ? Math.max(10, y - menuHeight)
-    : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
+  const safeY =
+    y + menuHeight > window.innerHeight
+      ? Math.max(10, y - menuHeight)
+      : Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
 
   const isPaper = Boolean(targetItem && !targetItem.isOther);
   const targetFileName = targetItem?.rawFile?.name || targetItem?.title || '';
@@ -119,6 +120,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
           <>
             {onOpenInDataGrid && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenInDataGrid(targetItem);
@@ -132,6 +134,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
             {onOpenAsText && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenAsText(targetItem);
@@ -151,6 +154,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
           <>
             {currentStatus !== 'done' && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onMoveToStatus(targetItem, 'done');
@@ -167,6 +171,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
             {currentStatus !== 'review' && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onMoveToStatus(targetItem, 'review');
@@ -183,6 +188,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
             {currentStatus !== 'pending' && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onMoveToStatus(targetItem, 'pending');
@@ -199,6 +205,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
             {currentStatus !== 'deleted' && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onMoveToStatus(targetItem, 'deleted');
@@ -220,6 +227,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         {/* Reveal in File Explorer */}
         {onRevealInExplorer && (
           <button
+            type="button"
             onClick={() => {
               onClose();
               onRevealInExplorer(targetItem);
@@ -236,6 +244,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
         {/* New File & New Folder */}
         <button
+          type="button"
           onClick={() => {
             onClose();
             onNewFile(parentDirPath);
@@ -250,6 +259,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => {
             onClose();
             onNewFolder(parentDirPath);
@@ -268,6 +278,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         {targetItem && (
           <>
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onCut(targetItem);
@@ -282,6 +293,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onCopy(targetItem);
@@ -298,6 +310,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         )}
 
         <button
+          type="button"
           disabled={!clipboard}
           onClick={() => {
             if (clipboard) {
@@ -306,7 +319,9 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
             }
           }}
           className={`w-full flex items-center justify-between px-3 py-1.5 transition-colors text-left ${
-            clipboard ? 'hover:bg-[#007acc] hover:text-white cursor-pointer' : 'opacity-40 cursor-not-allowed'
+            clipboard
+              ? 'hover:bg-[#007acc] hover:text-white cursor-pointer'
+              : 'opacity-40 cursor-not-allowed'
           }`}
         >
           <div className="flex items-center space-x-2">
@@ -322,6 +337,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         {targetItem && (
           <>
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onRename(targetItem);
@@ -337,6 +353,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
             {targetItem.isOther && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onDuplicate(targetItem);
@@ -353,6 +370,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
             {/* In Deleted section or non-paper file: Hard delete */}
             {(currentStatus === 'deleted' || targetItem.isOther) && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onDelete(targetItem);
@@ -361,13 +379,18 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
               >
                 <div className="flex items-center space-x-2">
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>{currentStatus === 'deleted' ? 'Permanently Delete from Disk' : 'Delete'}</span>
+                  <span>
+                    {currentStatus === 'deleted'
+                      ? 'Permanently Delete from Disk'
+                      : 'Delete'}
+                  </span>
                 </div>
                 <span className="text-[10px] opacity-70">Del</span>
               </button>
             )}
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onCopyPath(targetItem);
@@ -381,6 +404,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onAskAgent(targetItem);
@@ -396,6 +420,6 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         )}
       </div>
     </>,
-    document.body
+    document.body,
   );
 };

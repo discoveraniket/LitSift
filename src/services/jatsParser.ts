@@ -13,7 +13,15 @@ export interface ParsedTable {
 }
 
 export interface ParsedPaperSection {
-  type: 'title' | 'abstract' | 'intro' | 'methods' | 'results' | 'discussion' | 'conclusion' | 'other';
+  type:
+    | 'title'
+    | 'abstract'
+    | 'intro'
+    | 'methods'
+    | 'results'
+    | 'discussion'
+    | 'conclusion'
+    | 'other';
   heading: string;
   paragraphs: string[];
   tables?: ParsedTable[];
@@ -41,10 +49,19 @@ export interface ParsedPaperDocument {
 /**
  * Classify a section heading into standard biomedical section types.
  */
-function classifySectionType(rawHeading: string, secTypeAttr?: string | null): ParsedPaperSection['type'] {
+function classifySectionType(
+  rawHeading: string,
+  secTypeAttr?: string | null,
+): ParsedPaperSection['type'] {
   const text = (secTypeAttr || rawHeading).toLowerCase();
   if (text.includes('intro') || text.includes('background')) return 'intro';
-  if (text.includes('method') || text.includes('material') || text.includes('patient') || text.includes('procedure')) return 'methods';
+  if (
+    text.includes('method') ||
+    text.includes('material') ||
+    text.includes('patient') ||
+    text.includes('procedure')
+  )
+    return 'methods';
   if (text.includes('result') || text.includes('finding')) return 'results';
   if (text.includes('discuss')) return 'discussion';
   if (text.includes('conclu')) return 'conclusion';
@@ -54,7 +71,10 @@ function classifySectionType(rawHeading: string, secTypeAttr?: string | null): P
 /**
  * Parses JATS XML or falls back to paper metadata.
  */
-export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string): ParsedPaperDocument {
+export function parseJatsToDocument(
+  paper: SearchResultPaper,
+  xmlText?: string,
+): ParsedPaperDocument {
   const fallbackDoc: ParsedPaperDocument = {
     id: paper.id,
     title: cleanPaperText(paper.title),
@@ -64,7 +84,9 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     doi: paper.doi,
     pmid: paper.pmid,
     pmcid: paper.pmcid,
-    publisherUrl: paper.publisherUrl || (paper.doi ? `https://doi.org/${paper.doi}` : undefined),
+    publisherUrl:
+      paper.publisherUrl ||
+      (paper.doi ? `https://doi.org/${paper.doi}` : undefined),
     license: paper.license,
     isOpenAccess: paper.isOpenAccess,
     abstract: cleanPaperText(paper.abstract || ''),
@@ -112,31 +134,41 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
 
     for (const contrib of contribs) {
       const contribType = contrib.getAttribute('contrib-type') || '';
-      const parentContentType = contrib.parentElement?.getAttribute('content-type') || '';
+      const parentContentType =
+        contrib.parentElement?.getAttribute('content-type') || '';
       if (contribType === 'editor' || parentContentType === 'editor') {
         continue;
       }
 
-      const surname = contrib.querySelector('surname')?.textContent?.trim() || '';
-      const given = contrib.querySelector('given-names')?.textContent?.trim() || '';
-      const initials = contrib.querySelector('given-names')?.getAttribute('initials') || '';
-      const stringName = contrib.querySelector('string-name')?.textContent?.trim() || '';
+      const surname =
+        contrib.querySelector('surname')?.textContent?.trim() || '';
+      const given =
+        contrib.querySelector('given-names')?.textContent?.trim() || '';
+      const initials =
+        contrib.querySelector('given-names')?.getAttribute('initials') || '';
+      const stringName =
+        contrib.querySelector('string-name')?.textContent?.trim() || '';
 
-      const authorName = surname && initials
-        ? `${surname} ${initials}`
-        : surname && given
-          ? `${given} ${surname}`
-          : surname || stringName;
+      const authorName =
+        surname && initials
+          ? `${surname} ${initials}`
+          : surname && given
+            ? `${given} ${surname}`
+            : surname || stringName;
 
       const isCorrespAttr = contrib.getAttribute('corresp') === 'yes';
       const xrefs = Array.from(contrib.querySelectorAll('xref'));
-      let correspEmail = contrib.querySelector('email')?.textContent?.trim() || '';
+      let correspEmail =
+        contrib.querySelector('email')?.textContent?.trim() || '';
       let isCorrespXref = false;
 
       for (const xref of xrefs) {
         const refType = xref.getAttribute('ref-type') || '';
         const rid = xref.getAttribute('rid') || '';
-        if (refType === 'corresp' || (refType === 'author-notes' && correspMap.has(rid))) {
+        if (
+          refType === 'corresp' ||
+          (refType === 'author-notes' && correspMap.has(rid))
+        ) {
           isCorrespXref = true;
           if (!correspEmail && correspMap.get(rid)) {
             const noteVal = correspMap.get(rid)!;
@@ -147,11 +179,16 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
       }
 
       if (isCorrespAttr || isCorrespXref) {
-        const matched = fallbackDoc.authors.find((a) => {
-          const lowerA = a.toLowerCase();
-          const lowerSur = surname.toLowerCase();
-          return lowerSur && (lowerA.includes(lowerSur) || (authorName && lowerA.includes(authorName.toLowerCase())));
-        }) || authorName;
+        const matched =
+          fallbackDoc.authors.find((a) => {
+            const lowerA = a.toLowerCase();
+            const lowerSur = surname.toLowerCase();
+            return (
+              lowerSur &&
+              (lowerA.includes(lowerSur) ||
+                (authorName && lowerA.includes(authorName.toLowerCase())))
+            );
+          }) || authorName;
 
         if (matched && !correspondingAuthors.includes(matched)) {
           correspondingAuthors.push(matched);
@@ -165,11 +202,15 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     // Fallback: Check if authorNotes mentions any author name
     if (correspondingAuthors.length === 0 && authorNotes) {
       const notesText = authorNotes.textContent || '';
-      const email = authorNotes.querySelector('email')?.textContent?.trim() || '';
+      const email =
+        authorNotes.querySelector('email')?.textContent?.trim() || '';
       for (const author of fallbackDoc.authors) {
         const parts = author.split(/\s+/);
         const surname = parts[0] || author;
-        if (surname.length > 2 && notesText.toLowerCase().includes(surname.toLowerCase())) {
+        if (
+          surname.length > 2 &&
+          notesText.toLowerCase().includes(surname.toLowerCase())
+        ) {
           correspondingAuthors.push(author);
           if (email) correspondingEmails[author] = email;
           break;
@@ -187,8 +228,12 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     if (abstractEl) {
       const pEls = Array.from(abstractEl.querySelectorAll('p'));
       if (pEls.length > 0) {
-        fallbackDoc.abstract = pEls.map((p) => cleanPaperText(p.textContent || '')).join('\n\n');
-        fallbackDoc.abstractSections = parseAbstractSections(fallbackDoc.abstract);
+        fallbackDoc.abstract = pEls
+          .map((p) => cleanPaperText(p.textContent || ''))
+          .join('\n\n');
+        fallbackDoc.abstractSections = parseAbstractSections(
+          fallbackDoc.abstract,
+        );
       }
     }
 
@@ -201,27 +246,39 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
 
     for (const sec of secElements) {
       const titleEl = sec.querySelector(':scope > title');
-      const heading = titleEl ? cleanPaperText(titleEl.textContent || '') : 'Untitled Section';
+      const heading = titleEl
+        ? cleanPaperText(titleEl.textContent || '')
+        : 'Untitled Section';
       const secTypeAttr = sec.getAttribute('sec-type');
 
       // Paragraphs
-      const paragraphs = Array.from(sec.querySelectorAll(':scope > p, :scope > sec > p'))
+      const paragraphs = Array.from(
+        sec.querySelectorAll(':scope > p, :scope > sec > p'),
+      )
         .map((p) => cleanPaperText(p.textContent || ''))
         .filter((p) => p.length > 10);
 
       // Tables
       const tables: ParsedTable[] = [];
-      const tableWraps = Array.from(sec.querySelectorAll(':scope > table-wrap, :scope > sec > table-wrap'));
+      const tableWraps = Array.from(
+        sec.querySelectorAll(':scope > table-wrap, :scope > sec > table-wrap'),
+      );
       for (const tw of tableWraps) {
-        const caption = cleanPaperText(tw.querySelector('caption')?.textContent || '');
+        const caption = cleanPaperText(
+          tw.querySelector('caption')?.textContent || '',
+        );
         const table = tw.querySelector('table');
         if (table) {
-          const headers = Array.from(table.querySelectorAll('thead th, thead td, tr:first-child th'))
+          const headers = Array.from(
+            table.querySelectorAll('thead th, thead td, tr:first-child th'),
+          )
             .map((th) => cleanPaperText(th.textContent || ''))
             .filter(Boolean);
           const rowElements = Array.from(table.querySelectorAll('tbody tr'));
           const rows = rowElements.map((tr) =>
-            Array.from(tr.querySelectorAll('td')).map((td) => cleanPaperText(td.textContent || ''))
+            Array.from(tr.querySelectorAll('td')).map((td) =>
+              cleanPaperText(td.textContent || ''),
+            ),
           );
           if (headers.length > 0 && rows.length > 0) {
             tables.push({ caption, headers, rows });
@@ -242,7 +299,10 @@ export function parseJatsToDocument(paper: SearchResultPaper, xmlText?: string):
     fallbackDoc.bodySections = sections;
     return fallbackDoc;
   } catch (err) {
-    console.warn('JATS parsing error, falling back to bibliographic data:', err);
+    console.warn(
+      'JATS parsing error, falling back to bibliographic data:',
+      err,
+    );
     return fallbackDoc;
   }
 }

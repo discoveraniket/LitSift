@@ -7,7 +7,7 @@ import {
   RefreshCw,
   Loader2,
   AlertCircle,
-  Globe
+  Globe,
 } from 'lucide-react';
 import type { PaperMetadata } from '../../utils/paperReaderUtils';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
@@ -55,13 +55,21 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
 
   if (!isOpen) return null;
 
-  const publisherUrl = metadata?.publisherUrl || (metadata?.doi ? `https://doi.org/${metadata.doi}` : metadata?.oaUrl);
+  const publisherUrl =
+    metadata?.publisherUrl ||
+    (metadata?.doi ? `https://doi.org/${metadata.doi}` : metadata?.oaUrl);
   const title = metadata?.title || fileBase;
 
   const handleProcessFile = async (file: File) => {
-    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    if (
+      !file.name.toLowerCase().endsWith('.pdf') &&
+      file.type !== 'application/pdf'
+    ) {
       setLocalError('Please select a valid .pdf file.');
-      agentLogger.warn('PDF', `Invalid file dropped: ${file.name} is not a PDF`);
+      agentLogger.warn(
+        'PDF',
+        `Invalid file dropped: ${file.name} is not a PDF`,
+      );
       return;
     }
 
@@ -70,7 +78,11 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
 
     try {
       if (workspaceDirHandle) {
-        const res = await saveLocalPdfToWorkspace(workspaceDirHandle, fileBase, file);
+        const res = await saveLocalPdfToWorkspace(
+          workspaceDirHandle,
+          fileBase,
+          file,
+        );
         if (!res.success) {
           setLocalError(res.error || 'Failed to save PDF to workspace');
           return;
@@ -109,7 +121,9 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
     }
   };
 
-  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileInputChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
       await handleProcessFile(file);
@@ -131,7 +145,10 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
             <span className="font-semibold text-sm text-[#e6edf3]">
               {isDownloading ? 'Downloading PDF...' : 'Attach or Download PDF'}
             </span>
-            <span className="text-[11px] text-[#8b949e] truncate mt-0.5" title={title}>
+            <span
+              className="text-[11px] text-[#8b949e] truncate mt-0.5"
+              title={title}
+            >
               {title}
             </span>
           </div>
@@ -155,7 +172,8 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                 Searching Open Access Repositories...
               </div>
               <p className="text-[11px] text-[#7d8590] max-w-xs leading-relaxed">
-                Checking Europe PMC and open access resolvers. Stream telemetry is streaming in the <strong>Output</strong> panel below.
+                Checking Europe PMC and open access resolvers. Stream telemetry
+                is streaming in the <strong>Output</strong> panel below.
               </p>
             </div>
           ) : (
@@ -165,7 +183,9 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                 <div className="bg-[#2d1b1f] border border-[#f85149]/35 rounded-lg p-3 flex items-start space-x-2.5 text-xs text-[#ff7b72]">
                   <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#f85149]" />
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-[#f85149]">Direct download restricted</div>
+                    <div className="font-semibold text-[#f85149]">
+                      Direct download restricted
+                    </div>
                     <div className="text-[11px] text-[#e6edf3]/80 mt-0.5 line-clamp-2">
                       {downloadError}
                     </div>
@@ -221,10 +241,15 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                   )}
                 </div>
                 <div className="text-xs font-medium text-[#e6edf3] mb-0.5">
-                  {isSavingLocal ? 'Attaching PDF...' : 'Drop local PDF here or click to browse'}
+                  {isSavingLocal
+                    ? 'Attaching PDF...'
+                    : 'Drop local PDF here or click to browse'}
                 </div>
                 <div className="text-[11px] text-[#7d8590]">
-                  Saves to <span className="font-mono text-[#8b949e]">papers/{fileBase}.pdf</span>
+                  Saves to{' '}
+                  <span className="font-mono text-[#8b949e]">
+                    papers/{fileBase}.pdf
+                  </span>
                 </div>
               </div>
             </>

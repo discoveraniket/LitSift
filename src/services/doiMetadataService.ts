@@ -66,7 +66,10 @@ export interface ResolvePaperMetadataResult {
 
 const sessionCache = new Map<string, ResolvedDoiMetadata | null>();
 
-function resolveWorkspaceId(manifest?: WorkspaceManifest, explicitId?: string): string {
+function resolveWorkspaceId(
+  manifest?: WorkspaceManifest,
+  explicitId?: string,
+): string {
   if (explicitId) return explicitId;
   if (manifest?.id) return manifest.id;
   try {
@@ -94,18 +97,33 @@ async function getCachedOnlineMetadataFromDb(params: {
     }
     const normDoi = params.doi ? normalizeDoi(params.doi).toLowerCase() : '';
     if (normDoi) {
-      const candidates = await db.paperOnlineMetadata.where('doi').equals(normDoi).toArray();
-      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      const candidates = await db.paperOnlineMetadata
+        .where('doi')
+        .equals(normDoi)
+        .toArray();
+      const match =
+        candidates.find((c) => c.workspaceId === params.workspaceId) ||
+        candidates[0];
       if (match) return match;
     }
     if (params.pmcid) {
-      const candidates = await db.paperOnlineMetadata.where('pmcid').equals(params.pmcid.toUpperCase()).toArray();
-      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      const candidates = await db.paperOnlineMetadata
+        .where('pmcid')
+        .equals(params.pmcid.toUpperCase())
+        .toArray();
+      const match =
+        candidates.find((c) => c.workspaceId === params.workspaceId) ||
+        candidates[0];
       if (match) return match;
     }
     if (params.pmid) {
-      const candidates = await db.paperOnlineMetadata.where('pmid').equals(params.pmid.trim()).toArray();
-      const match = candidates.find((c) => c.workspaceId === params.workspaceId) || candidates[0];
+      const candidates = await db.paperOnlineMetadata
+        .where('pmid')
+        .equals(params.pmid.trim())
+        .toArray();
+      const match =
+        candidates.find((c) => c.workspaceId === params.workspaceId) ||
+        candidates[0];
       if (match) return match;
     }
   } catch {
@@ -115,12 +133,16 @@ async function getCachedOnlineMetadataFromDb(params: {
 }
 
 async function saveOnlineMetadataToDb(
-  record: Omit<PaperOnlineMetadataRecord, 'id' | 'updatedAt'>
+  record: Omit<PaperOnlineMetadataRecord, 'id' | 'updatedAt'>,
 ): Promise<void> {
   try {
     const fileKey = record.fileBase ? normalizePaperKey(record.fileBase) : '';
-    const normDoi = record.doi ? normalizeDoi(record.doi).toLowerCase() : undefined;
-    const normCheckedDoi = record.checkedDoi ? normalizeDoi(record.checkedDoi).toLowerCase() : undefined;
+    const normDoi = record.doi
+      ? normalizeDoi(record.doi).toLowerCase()
+      : undefined;
+    const normCheckedDoi = record.checkedDoi
+      ? normalizeDoi(record.checkedDoi).toLowerCase()
+      : undefined;
     const normPmcid = record.pmcid ? record.pmcid.toUpperCase() : undefined;
     const existing = await getCachedOnlineMetadataFromDb({
       workspaceId: record.workspaceId,
@@ -154,7 +176,7 @@ async function saveOnlineMetadataToDb(
 function mergeManifestEntryWithDbRecord(
   entry: ManifestPaperEntry | undefined,
   dbRec: PaperOnlineMetadataRecord,
-  fallbackFileBase: string
+  fallbackFileBase: string,
 ): ManifestPaperEntry {
   const now = Date.now();
   return {
@@ -177,7 +199,8 @@ function mergeManifestEntryWithDbRecord(
     onlineCheckStatus: dbRec.onlineCheckStatus,
     onlineCheckedAt: dbRec.onlineCheckedAt ?? entry?.onlineCheckedAt,
     checkedDoi: dbRec.checkedDoi ?? entry?.checkedDoi,
-    bibliographicMetadata: dbRec.bibliographicMetadata || entry?.bibliographicMetadata,
+    bibliographicMetadata:
+      dbRec.bibliographicMetadata || entry?.bibliographicMetadata,
     addedAt: entry?.addedAt || now,
     updatedAt: entry?.updatedAt || dbRec.updatedAt || now,
   };
@@ -195,10 +218,12 @@ export async function hydrateManifestEntryWithOnlineCache(options: {
   doi?: string;
 }): Promise<ManifestPaperEntry | null> {
   const entry = options.entry || undefined;
-  const fileBase = options.fileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+  const fileBase =
+    options.fileBase ||
+    (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
   const workspaceId = resolveWorkspaceId(undefined, options.workspaceId);
   const entryHasStatus = Boolean(
-    entry?.onlineCheckStatus && entry.onlineCheckStatus !== 'unchecked'
+    entry?.onlineCheckStatus && entry.onlineCheckStatus !== 'unchecked',
   );
 
   // Mirror authoritative manifest entry into Dexie if present
@@ -235,32 +260,43 @@ export async function hydrateManifestEntryWithOnlineCache(options: {
 
   // Best-effort backfill into litsift.json if write permission is already granted
   if (options.workspaceDirHandle) {
-    const canWrite = await verifyHandlePermission(options.workspaceDirHandle, true, false).catch(() => false);
+    const canWrite = await verifyHandlePermission(
+      options.workspaceDirHandle,
+      true,
+      false,
+    ).catch(() => false);
     if (canWrite) {
-      await mutateWorkspaceManifest(options.workspaceDirHandle, (latestManifest) => {
-        const target = findManifestPaperEntry(latestManifest, {
-          paperEntry: entry,
-          doi: hydrated.doi,
-          fileBase,
-          title: hydrated.title,
-        });
-        if (!target || (target.onlineCheckStatus && target.onlineCheckStatus !== 'unchecked')) {
-          return { save: false, result: undefined };
-        }
-        target.isOpenAccess = hydrated.isOpenAccess;
-        target.hasOnlineJson = hydrated.hasOnlineJson;
-        target.onlineCheckStatus = hydrated.onlineCheckStatus;
-        target.onlineCheckedAt = hydrated.onlineCheckedAt;
-        target.checkedDoi = hydrated.checkedDoi;
-        if (hydrated.doi && !target.doi) target.doi = hydrated.doi;
-        if (hydrated.pmcid && !target.pmcid) target.pmcid = hydrated.pmcid;
-        if (hydrated.pmid && !target.pmid) target.pmid = hydrated.pmid;
-        if (hydrated.bibliographicMetadata && !target.bibliographicMetadata) {
-          target.bibliographicMetadata = hydrated.bibliographicMetadata;
-        }
-        target.updatedAt = Date.now();
-        return { save: true, result: undefined };
-      }).catch(() => {});
+      await mutateWorkspaceManifest(
+        options.workspaceDirHandle,
+        (latestManifest) => {
+          const target = findManifestPaperEntry(latestManifest, {
+            paperEntry: entry,
+            doi: hydrated.doi,
+            fileBase,
+            title: hydrated.title,
+          });
+          if (
+            !target ||
+            (target.onlineCheckStatus &&
+              target.onlineCheckStatus !== 'unchecked')
+          ) {
+            return { save: false, result: undefined };
+          }
+          target.isOpenAccess = hydrated.isOpenAccess;
+          target.hasOnlineJson = hydrated.hasOnlineJson;
+          target.onlineCheckStatus = hydrated.onlineCheckStatus;
+          target.onlineCheckedAt = hydrated.onlineCheckedAt;
+          target.checkedDoi = hydrated.checkedDoi;
+          if (hydrated.doi && !target.doi) target.doi = hydrated.doi;
+          if (hydrated.pmcid && !target.pmcid) target.pmcid = hydrated.pmcid;
+          if (hydrated.pmid && !target.pmid) target.pmid = hydrated.pmid;
+          if (hydrated.bibliographicMetadata && !target.bibliographicMetadata) {
+            target.bibliographicMetadata = hydrated.bibliographicMetadata;
+          }
+          target.updatedAt = Date.now();
+          return { save: true, result: undefined };
+        },
+      ).catch(() => {});
     }
   }
 
@@ -333,7 +369,9 @@ function isUnreportedMarker(value: unknown): boolean {
   );
 }
 
-function pickFirstNonEmpty(...values: Array<string | undefined>): string | undefined {
+function pickFirstNonEmpty(
+  ...values: Array<string | undefined>
+): string | undefined {
   for (const val of values) {
     if (typeof val === 'string' && val.trim() && !isUnreportedMarker(val)) {
       return val.trim();
@@ -344,10 +382,19 @@ function pickFirstNonEmpty(...values: Array<string | undefined>): string | undef
 
 function findManifestPaperEntry(
   manifest: WorkspaceManifest | undefined,
-  opts: { paperEntry?: ManifestPaperEntry; doi?: string; fileBase?: string; title?: string }
+  opts: {
+    paperEntry?: ManifestPaperEntry;
+    doi?: string;
+    fileBase?: string;
+    title?: string;
+  },
 ): ManifestPaperEntry | undefined {
   if (opts.paperEntry) {
-    if (manifest?.papers && opts.paperEntry.id && manifest.papers[opts.paperEntry.id]) {
+    if (
+      manifest?.papers &&
+      opts.paperEntry.id &&
+      manifest.papers[opts.paperEntry.id]
+    ) {
       return manifest.papers[opts.paperEntry.id];
     }
     if (!manifest?.papers) return opts.paperEntry;
@@ -359,29 +406,37 @@ function findManifestPaperEntry(
     const byBase = papers.find(
       (p) =>
         normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
-        (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
-        (p.pmid && p.pmid.trim() === opts.fileBase?.trim())
+        (p.mdPath &&
+          normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
+        (p.pmid && p.pmid.trim() === opts.fileBase?.trim()),
     );
     if (byBase) return byBase;
   }
   const normDoi = opts.doi ? normalizeDoi(opts.doi).toLowerCase() : '';
   if (normDoi) {
-    const byDoi = papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === normDoi);
+    const byDoi = papers.find(
+      (p) => p.doi && normalizeDoi(p.doi).toLowerCase() === normDoi,
+    );
     if (byDoi) return byDoi;
   }
   if (opts.title) {
     const targetKey = normalizePaperKey(opts.title);
-    return papers.find((p) => p.title && normalizePaperKey(p.title) === targetKey);
+    return papers.find(
+      (p) => p.title && normalizePaperKey(p.title) === targetKey,
+    );
   }
   return undefined;
 }
 
 async function readLocalDataJsonMeta(
   workspaceDirHandle: FileSystemDirectoryHandle,
-  entry: ManifestPaperEntry
+  entry: ManifestPaperEntry,
 ): Promise<Partial<ResolvedDoiMetadata> | null> {
   if (!entry.dataPath) return null;
-  const file = await readWorkspaceRelativeFile(workspaceDirHandle, entry.dataPath);
+  const file = await readWorkspaceRelativeFile(
+    workspaceDirHandle,
+    entry.dataPath,
+  );
   if (!file) return null;
   try {
     const parsed = JSON.parse(await file.text()) as {
@@ -405,12 +460,18 @@ async function readLocalDataJsonMeta(
       if (infons.license) meta.license = infons.license;
       if (infons.isOpenAccess === 'true') meta.isOpenAccess = true;
       if (infons.correspondingAuthors) {
-        meta.correspondingAuthor = infons.correspondingAuthors.split(',')[0]?.trim();
+        meta.correspondingAuthor = infons.correspondingAuthors
+          .split(',')[0]
+          ?.trim();
       }
       if (infons.correspondingAuthorEmails) {
         try {
-          const emailMap = JSON.parse(infons.correspondingAuthorEmails) as Record<string, string>;
-          const firstEmail = Object.values(emailMap).find((e) => typeof e === 'string' && e.trim());
+          const emailMap = JSON.parse(
+            infons.correspondingAuthorEmails,
+          ) as Record<string, string>;
+          const firstEmail = Object.values(emailMap).find(
+            (e) => typeof e === 'string' && e.trim(),
+          );
           if (firstEmail) meta.authorEmail = firstEmail.trim();
         } catch {
           // Ignore malformed email map
@@ -418,9 +479,12 @@ async function readLocalDataJsonMeta(
       }
     }
     if (parsed.authors?.[0]) {
-      if (!meta.authorEmail && parsed.authors[0].email) meta.authorEmail = parsed.authors[0].email;
-      if (!meta.authorInstitution && parsed.authors[0].affiliation) meta.authorInstitution = parsed.authors[0].affiliation;
-      if (!meta.authorOrcid && parsed.authors[0].orcid) meta.authorOrcid = parsed.authors[0].orcid;
+      if (!meta.authorEmail && parsed.authors[0].email)
+        meta.authorEmail = parsed.authors[0].email;
+      if (!meta.authorInstitution && parsed.authors[0].affiliation)
+        meta.authorInstitution = parsed.authors[0].affiliation;
+      if (!meta.authorOrcid && parsed.authors[0].orcid)
+        meta.authorOrcid = parsed.authors[0].orcid;
     }
     return meta;
   } catch {
@@ -434,24 +498,35 @@ interface EuropePmcAuthor {
   firstName?: string;
   lastName?: string;
   affiliation?: string;
-  authorAffiliationDetailsList?: { authorAffiliation?: Array<{ affiliation?: string }> };
+  authorAffiliationDetailsList?: {
+    authorAffiliation?: Array<{ affiliation?: string }>;
+  };
   authorId?: { type?: string; value?: string };
 }
 
-function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string): ResolvedDoiMetadata {
+function parseEuropePmcItem(
+  item: Record<string, unknown>,
+  fallbackDoi: string,
+): ResolvedDoiMetadata {
   const doi = item.doi ? normalizeDoi(String(item.doi)) : fallbackDoi;
-  const rawTitle = (item.title as string)?.replace(/<[^>]+>/g, '') || 'Untitled Article';
+  const rawTitle =
+    (item.title as string)?.replace(/<[^>]+>/g, '') || 'Untitled Article';
   const authorString = (item.authorString as string) || '';
-  const authors = authorString ? authorString.split(',').map((a) => a.trim()) : [];
+  const authors = authorString
+    ? authorString.split(',').map((a) => a.trim())
+    : [];
 
   let correspondingAuthor = authors[0] || '';
   let authorEmail = '';
   let authorInstitution = '';
   let authorOrcid = '';
 
-  const authorList = (item.authorList as { author?: EuropePmcAuthor[] } | undefined)?.author;
+  const authorList = (
+    item.authorList as { author?: EuropePmcAuthor[] } | undefined
+  )?.author;
   if (Array.isArray(authorList) && authorList.length > 0) {
-    const targetAuthor = authorList.find((a) => a.corresponding === 'Y') || authorList[0];
+    const targetAuthor =
+      authorList.find((a) => a.corresponding === 'Y') || authorList[0];
 
     if (targetAuthor.fullName) {
       correspondingAuthor = targetAuthor.fullName;
@@ -461,8 +536,13 @@ function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string):
 
     if (targetAuthor.affiliation) {
       authorInstitution = targetAuthor.affiliation;
-    } else if (targetAuthor.authorAffiliationDetailsList?.authorAffiliation?.[0]?.affiliation) {
-      authorInstitution = targetAuthor.authorAffiliationDetailsList.authorAffiliation[0].affiliation || '';
+    } else if (
+      targetAuthor.authorAffiliationDetailsList?.authorAffiliation?.[0]
+        ?.affiliation
+    ) {
+      authorInstitution =
+        targetAuthor.authorAffiliationDetailsList.authorAffiliation[0]
+          .affiliation || '';
     }
 
     const emailMatch = authorInstitution.match(EMAIL_REGEX);
@@ -470,12 +550,17 @@ function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string):
       authorEmail = emailMatch[1];
     }
 
-    if (targetAuthor.authorId?.type?.toLowerCase() === 'orcid' && targetAuthor.authorId.value) {
+    if (
+      targetAuthor.authorId?.type?.toLowerCase() === 'orcid' &&
+      targetAuthor.authorId.value
+    ) {
       authorOrcid = `https://orcid.org/${targetAuthor.authorId.value}`;
     }
   }
 
-  const journalInfo = item.journalInfo as { journal?: { title?: string } } | undefined;
+  const journalInfo = item.journalInfo as
+    | { journal?: { title?: string } }
+    | undefined;
   const pmcid = (item.pmcid as string) || undefined;
   const isOpenAccess = item.isOpenAccess === 'Y';
 
@@ -489,7 +574,8 @@ function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string):
     authorOrcid: authorOrcid || undefined,
     journal: (item.journalTitle as string) || journalInfo?.journal?.title,
     year: item.pubYear ? Number.parseInt(String(item.pubYear), 10) : undefined,
-    license: (item.license as string) || (isOpenAccess ? 'Open Access' : undefined),
+    license:
+      (item.license as string) || (isOpenAccess ? 'Open Access' : undefined),
     pmcid,
     pmid: (item.pmid as string) || undefined,
     isOpenAccess,
@@ -497,20 +583,33 @@ function parseEuropePmcItem(item: Record<string, unknown>, fallbackDoi: string):
   };
 }
 
-function buildLocalMetaFromEntry(entry?: ManifestPaperEntry, fallbackDoi = '', fallbackTitle?: string): ResolvedDoiMetadata | null {
+function buildLocalMetaFromEntry(
+  entry?: ManifestPaperEntry,
+  fallbackDoi = '',
+  fallbackTitle?: string,
+): ResolvedDoiMetadata | null {
   if (!entry && !fallbackDoi && !fallbackTitle) return null;
   const bib = entry?.bibliographicMetadata;
   const pdfBase = entry?.pdfPath ? getPaperFileBase(entry.pdfPath) : '';
   const hasRealEntryTitle =
     Boolean(entry?.title) &&
-    (entry?.title !== pdfBase || Boolean(bib?.source) || Boolean(entry?.dataPath) || Boolean(entry?.authors?.length));
+    (entry?.title !== pdfBase ||
+      Boolean(bib?.source) ||
+      Boolean(entry?.dataPath) ||
+      Boolean(entry?.authors?.length));
   const safeFallbackTitle =
     fallbackTitle && fallbackTitle !== pdfBase ? fallbackTitle : undefined;
   return {
     doi: normalizeDoi(entry?.doi || fallbackDoi),
-    title: pickFirstNonEmpty(hasRealEntryTitle ? entry?.title : undefined, safeFallbackTitle),
+    title: pickFirstNonEmpty(
+      hasRealEntryTitle ? entry?.title : undefined,
+      safeFallbackTitle,
+    ),
     authors: entry?.authors,
-    correspondingAuthor: pickFirstNonEmpty(bib?.correspondingAuthor, entry?.authors?.[0]),
+    correspondingAuthor: pickFirstNonEmpty(
+      bib?.correspondingAuthor,
+      entry?.authors?.[0],
+    ),
     authorEmail: pickFirstNonEmpty(bib?.authorEmail),
     authorInstitution: pickFirstNonEmpty(bib?.authorInstitution),
     authorOrcid: pickFirstNonEmpty(bib?.authorOrcid),
@@ -524,7 +623,10 @@ function buildLocalMetaFromEntry(entry?: ManifestPaperEntry, fallbackDoi = '', f
   };
 }
 
-function mergeResolvedMetadata(base: ResolvedDoiMetadata | null, overlay: Partial<ResolvedDoiMetadata> | null): ResolvedDoiMetadata | null {
+function mergeResolvedMetadata(
+  base: ResolvedDoiMetadata | null,
+  overlay: Partial<ResolvedDoiMetadata> | null,
+): ResolvedDoiMetadata | null {
   if (!base && !overlay) return null;
   const a: Partial<ResolvedDoiMetadata> = base || {};
   const b: Partial<ResolvedDoiMetadata> = overlay || {};
@@ -532,9 +634,15 @@ function mergeResolvedMetadata(base: ResolvedDoiMetadata | null, overlay: Partia
     doi: normalizeDoi(pickFirstNonEmpty(a.doi, b.doi) || ''),
     title: pickFirstNonEmpty(a.title, b.title),
     authors: a.authors?.length ? a.authors : b.authors,
-    correspondingAuthor: pickFirstNonEmpty(a.correspondingAuthor, b.correspondingAuthor),
+    correspondingAuthor: pickFirstNonEmpty(
+      a.correspondingAuthor,
+      b.correspondingAuthor,
+    ),
     authorEmail: pickFirstNonEmpty(a.authorEmail, b.authorEmail),
-    authorInstitution: pickFirstNonEmpty(a.authorInstitution, b.authorInstitution),
+    authorInstitution: pickFirstNonEmpty(
+      a.authorInstitution,
+      b.authorInstitution,
+    ),
     authorOrcid: pickFirstNonEmpty(a.authorOrcid, b.authorOrcid),
     journal: pickFirstNonEmpty(a.journal, b.journal),
     year: a.year || b.year,
@@ -546,11 +654,16 @@ function mergeResolvedMetadata(base: ResolvedDoiMetadata | null, overlay: Partia
   };
 }
 
-function buildEuropePmcQuery(params: { doi?: string; pmcid?: string; pmid?: string; title?: string }): {
+function buildEuropePmcQuery(params: {
+  doi?: string;
+  pmcid?: string;
+  pmid?: string;
+  title?: string;
+}): {
   query: string;
   mode: 'doi' | 'pmcid' | 'pmid' | 'title';
 } | null {
-  if (params.doi && params.doi.includes('/')) {
+  if (params.doi?.includes('/')) {
     return { query: `doi:"${params.doi}"`, mode: 'doi' };
   }
   if (params.pmcid && PMCID_REGEX.test(params.pmcid)) {
@@ -560,7 +673,7 @@ function buildEuropePmcQuery(params: { doi?: string; pmcid?: string; pmid?: stri
     return { query: `ext_id:${params.pmid}`, mode: 'pmid' };
   }
   if (isQueryWorthyTitle(params.title)) {
-    const cleanTitle = params.title!.replace(/"/g, '').trim();
+    const cleanTitle = params.title?.replace(/"/g, '').trim();
     return { query: `TITLE:"${cleanTitle}"`, mode: 'title' };
   }
   return null;
@@ -571,9 +684,13 @@ function buildEuropePmcQuery(params: { doi?: string; pmcid?: string; pmid?: stri
  * when unchecked, and persists hits & misses into `litsift.json`.
  */
 export async function resolvePaperMetadataWithCache(
-  options: ResolvePaperMetadataOptions
+  options: ResolvePaperMetadataOptions,
 ): Promise<ResolvePaperMetadataResult> {
-  const { workspaceDirHandle, forceRefresh = false, persistToManifest = true } = options;
+  const {
+    workspaceDirHandle,
+    forceRefresh = false,
+    persistToManifest = true,
+  } = options;
 
   let manifest = options.manifest;
   if (!manifest && workspaceDirHandle) {
@@ -594,26 +711,42 @@ export async function resolvePaperMetadataWithCache(
   });
 
   const doi = normalizeDoi(initialDoi || entry?.doi || '');
-  const pmid = (options.pmid || entry?.pmid || extractPmidFromFileBase(options.fileBase || entry?.pdfPath) || '').trim();
+  const pmid = (
+    options.pmid ||
+    entry?.pmid ||
+    extractPmidFromFileBase(options.fileBase || entry?.pdfPath) ||
+    ''
+  ).trim();
   const pmcid = (options.pmcid || entry?.pmcid || '').trim();
   const title = pickFirstNonEmpty(options.title, entry?.title);
 
   let merged = buildLocalMetaFromEntry(entry, doi, title);
   if (workspaceDirHandle && entry?.dataPath) {
     const dataMeta = await readLocalDataJsonMeta(workspaceDirHandle, entry);
-    merged = mergeResolvedMetadata(dataMeta ? { doi, ...dataMeta } : null, merged);
+    merged = mergeResolvedMetadata(
+      dataMeta ? { doi, ...dataMeta } : null,
+      merged,
+    );
   }
 
   const workspaceId = resolveWorkspaceId(manifest, options.workspaceId);
   const fileBaseForDb =
-    options.fileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+    options.fileBase ||
+    (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
 
   // Determine whether litsift.json already recorded an authoritative check for this identifier
   const normalizedDoiLower = doi ? doi.toLowerCase() : '';
   const entryStatus = entry?.onlineCheckStatus;
-  const sameDoiOrEmpty = !normalizedDoiLower || !entry?.checkedDoi || entry.checkedDoi === normalizedDoiLower;
-  const alreadyCheckedInManifest =
-    Boolean(entryStatus && entryStatus !== 'unchecked' && entryStatus !== 'no_identifier' && sameDoiOrEmpty);
+  const sameDoiOrEmpty =
+    !normalizedDoiLower ||
+    !entry?.checkedDoi ||
+    entry.checkedDoi === normalizedDoiLower;
+  const alreadyCheckedInManifest = Boolean(
+    entryStatus &&
+      entryStatus !== 'unchecked' &&
+      entryStatus !== 'no_identifier' &&
+      sameDoiOrEmpty,
+  );
 
   if (alreadyCheckedInManifest && !forceRefresh) {
     void saveOnlineMetadataToDb({
@@ -664,7 +797,9 @@ export async function resolvePaperMetadataWithCache(
       pmid,
     });
     const sameDbDoiOrEmpty =
-      !normalizedDoiLower || !dbRec?.checkedDoi || dbRec.checkedDoi === normalizedDoiLower;
+      !normalizedDoiLower ||
+      !dbRec?.checkedDoi ||
+      dbRec.checkedDoi === normalizedDoiLower;
     if (
       dbRec &&
       dbRec.onlineCheckStatus !== 'unchecked' &&
@@ -686,36 +821,54 @@ export async function resolvePaperMetadataWithCache(
         license: dbRec.bibliographicMetadata?.license,
       };
       const combined = mergeResolvedMetadata(merged, dbOverlay);
-      const hydratedEntry = mergeManifestEntryWithDbRecord(entry, dbRec, fileBaseForDb);
+      const hydratedEntry = mergeManifestEntryWithDbRecord(
+        entry,
+        dbRec,
+        fileBaseForDb,
+      );
       let backfilledManifest = false;
 
       if (persistToManifest && workspaceDirHandle) {
-        const canWrite = await verifyHandlePermission(workspaceDirHandle, true, false).catch(() => false);
+        const canWrite = await verifyHandlePermission(
+          workspaceDirHandle,
+          true,
+          false,
+        ).catch(() => false);
         if (canWrite) {
-          backfilledManifest = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
-            const target = findManifestPaperEntry(latestManifest, {
-              paperEntry: entry,
-              doi: hydratedEntry.doi,
-              fileBase: fileBaseForDb,
-              title: hydratedEntry.title,
-            });
-            if (!target || (target.onlineCheckStatus && target.onlineCheckStatus !== 'unchecked')) {
-              return { save: false, result: false };
-            }
-            target.isOpenAccess = dbRec.isOpenAccess;
-            target.hasOnlineJson = dbRec.hasOnlineJson;
-            target.onlineCheckStatus = dbRec.onlineCheckStatus;
-            target.onlineCheckedAt = dbRec.onlineCheckedAt;
-            target.checkedDoi = dbRec.checkedDoi;
-            if (dbRec.doi && !target.doi) target.doi = dbRec.doi;
-            if (dbRec.pmcid && !target.pmcid) target.pmcid = dbRec.pmcid;
-            if (dbRec.pmid && !target.pmid) target.pmid = dbRec.pmid;
-            if (dbRec.bibliographicMetadata && !target.bibliographicMetadata) {
-              target.bibliographicMetadata = dbRec.bibliographicMetadata;
-            }
-            target.updatedAt = Date.now();
-            return { save: true, result: true };
-          }).catch(() => false);
+          backfilledManifest = await mutateWorkspaceManifest(
+            workspaceDirHandle,
+            (latestManifest) => {
+              const target = findManifestPaperEntry(latestManifest, {
+                paperEntry: entry,
+                doi: hydratedEntry.doi,
+                fileBase: fileBaseForDb,
+                title: hydratedEntry.title,
+              });
+              if (
+                !target ||
+                (target.onlineCheckStatus &&
+                  target.onlineCheckStatus !== 'unchecked')
+              ) {
+                return { save: false, result: false };
+              }
+              target.isOpenAccess = dbRec.isOpenAccess;
+              target.hasOnlineJson = dbRec.hasOnlineJson;
+              target.onlineCheckStatus = dbRec.onlineCheckStatus;
+              target.onlineCheckedAt = dbRec.onlineCheckedAt;
+              target.checkedDoi = dbRec.checkedDoi;
+              if (dbRec.doi && !target.doi) target.doi = dbRec.doi;
+              if (dbRec.pmcid && !target.pmcid) target.pmcid = dbRec.pmcid;
+              if (dbRec.pmid && !target.pmid) target.pmid = dbRec.pmid;
+              if (
+                dbRec.bibliographicMetadata &&
+                !target.bibliographicMetadata
+              ) {
+                target.bibliographicMetadata = dbRec.bibliographicMetadata;
+              }
+              target.updatedAt = Date.now();
+              return { save: true, result: true };
+            },
+          ).catch(() => false);
         }
       }
 
@@ -735,19 +888,23 @@ export async function resolvePaperMetadataWithCache(
   const sessionKey = normalizedDoiLower
     ? `doi:${normalizedDoiLower}`
     : pmcid
-    ? `pmcid:${pmcid.toUpperCase()}`
-    : pmid
-    ? `pmid:${pmid}`
-    : isQueryWorthyTitle(title)
-    ? `title:${normalizePaperKey(title!)}`
-    : '';
+      ? `pmcid:${pmcid.toUpperCase()}`
+      : pmid
+        ? `pmid:${pmid}`
+        : isQueryWorthyTitle(title)
+          ? `title:${normalizePaperKey(title!)}`
+          : '';
 
   if (sessionKey && !forceRefresh && sessionCache.has(sessionKey)) {
     const cached = sessionCache.get(sessionKey) || null;
     const combined = mergeResolvedMetadata(merged, cached);
     return {
       metadata: combined,
-      status: cached ? (cached.authorEmail && cached.authorInstitution ? 'resolved' : 'partial') : 'not_found',
+      status: cached
+        ? cached.authorEmail && cached.authorInstitution
+          ? 'resolved'
+          : 'partial'
+        : 'not_found',
       isOpenAccess: cached?.isOpenAccess ?? merged?.isOpenAccess,
       hasOnlineJson: cached?.hasOnlineJson ?? merged?.hasOnlineJson,
       networkCalled: false,
@@ -758,7 +915,10 @@ export async function resolvePaperMetadataWithCache(
 
   const querySpec = buildEuropePmcQuery({ doi, pmcid, pmid, title });
   if (!querySpec) {
-    agentLogger.warn('Metadata', `Skipped Europe PMC lookup (no DOI, PMCID, PMID, or title) for "${options.fileBase || title || 'paper'}"`);
+    agentLogger.warn(
+      'Metadata',
+      `Skipped Europe PMC lookup (no DOI, PMCID, PMID, or title) for "${options.fileBase || title || 'paper'}"`,
+    );
     const now = Date.now();
     await saveOnlineMetadataToDb({
       workspaceId,
@@ -771,23 +931,31 @@ export async function resolvePaperMetadataWithCache(
       onlineCheckedAt: now,
     });
     let manifestUpdated = false;
-    if (entry && persistToManifest && workspaceDirHandle && entry.onlineCheckStatus !== 'no_identifier') {
+    if (
+      entry &&
+      persistToManifest &&
+      workspaceDirHandle &&
+      entry.onlineCheckStatus !== 'no_identifier'
+    ) {
       try {
-        const updatedEntry = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
-          const target = findManifestPaperEntry(latestManifest, {
-            paperEntry: entry,
-            doi,
-            fileBase: fileBaseForDb,
-            title,
-          });
-          if (!target || target.onlineCheckStatus === 'no_identifier') {
-            return { save: false, result: target };
-          }
-          target.onlineCheckStatus = 'no_identifier';
-          target.onlineCheckedAt = now;
-          target.updatedAt = now;
-          return { save: true, result: { ...target } };
-        });
+        const updatedEntry = await mutateWorkspaceManifest(
+          workspaceDirHandle,
+          (latestManifest) => {
+            const target = findManifestPaperEntry(latestManifest, {
+              paperEntry: entry,
+              doi,
+              fileBase: fileBaseForDb,
+              title,
+            });
+            if (!target || target.onlineCheckStatus === 'no_identifier') {
+              return { save: false, result: target };
+            }
+            target.onlineCheckStatus = 'no_identifier';
+            target.onlineCheckedAt = now;
+            target.updatedAt = now;
+            return { save: true, result: { ...target } };
+          },
+        );
         if (updatedEntry) {
           entry = updatedEntry;
           manifestUpdated = true;
@@ -795,7 +963,7 @@ export async function resolvePaperMetadataWithCache(
       } catch (err) {
         agentLogger.warn(
           'Metadata',
-          `Cached "no_identifier" status in browser DB only (litsift.json not writable): ${err instanceof Error ? err.message : String(err)}`
+          `Cached "no_identifier" status in browser DB only (litsift.json not writable): ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
@@ -810,15 +978,23 @@ export async function resolvePaperMetadataWithCache(
 
   // Perform single Europe PMC query
   try {
-    agentLogger.api('Metadata', `Querying Europe PMC (${querySpec.mode}: ${querySpec.query})`);
+    agentLogger.api(
+      'Metadata',
+      `Querying Europe PMC (${querySpec.mode}: ${querySpec.query})`,
+    );
     const endpoint = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(
-      querySpec.query
+      querySpec.query,
     )}&format=json&pageSize=1&resultType=core`;
-    const response = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+    const response = await fetch(endpoint, {
+      headers: { Accept: 'application/json' },
+    });
 
     if (!response.ok) {
       const httpError = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
-      agentLogger.warn('Metadata', `Europe PMC ${httpError} for ${querySpec.query}`);
+      agentLogger.warn(
+        'Metadata',
+        `Europe PMC ${httpError} for ${querySpec.query}`,
+      );
       return {
         metadata: merged,
         status: entry?.onlineCheckStatus || 'unchecked',
@@ -830,12 +1006,17 @@ export async function resolvePaperMetadataWithCache(
     }
 
     const data = await response.json();
-    const rawItem = data?.resultList?.result?.[0] as Record<string, unknown> | undefined;
+    const rawItem = data?.resultList?.result?.[0] as
+      | Record<string, unknown>
+      | undefined;
 
     let remoteMeta: ResolvedDoiMetadata | null = null;
     if (rawItem) {
       const candidate = parseEuropePmcItem(rawItem, doi);
-      if (querySpec.mode !== 'title' || (title && candidate.title && titlesMatchClosely(title, candidate.title))) {
+      if (
+        querySpec.mode !== 'title' ||
+        (title && candidate.title && titlesMatchClosely(title, candidate.title))
+      ) {
         remoteMeta = candidate;
       }
     }
@@ -847,12 +1028,18 @@ export async function resolvePaperMetadataWithCache(
     const combined = mergeResolvedMetadata(remoteMeta, merged);
     const nextStatus: OnlineMetadataCheckStatus = !remoteMeta
       ? 'not_found'
-      : remoteMeta.hasOnlineJson || (remoteMeta.correspondingAuthor && remoteMeta.authorInstitution && remoteMeta.authorEmail)
-      ? 'resolved'
-      : 'partial';
+      : remoteMeta.hasOnlineJson ||
+          (remoteMeta.correspondingAuthor &&
+            remoteMeta.authorInstitution &&
+            remoteMeta.authorEmail)
+        ? 'resolved'
+        : 'partial';
 
     if (!remoteMeta) {
-      agentLogger.warn('Metadata', `Europe PMC returned no matching record for ${querySpec.query}`);
+      agentLogger.warn(
+        'Metadata',
+        `Europe PMC returned no matching record for ${querySpec.query}`,
+      );
     } else {
       agentLogger.info(
         'Metadata',
@@ -865,20 +1052,41 @@ export async function resolvePaperMetadataWithCache(
           hasEmail: Boolean(combined?.authorEmail),
           hasInstitution: Boolean(combined?.authorInstitution),
           hasOrcid: Boolean(combined?.authorOrcid),
-        }
+        },
       );
     }
 
     const now = Date.now();
     const resolvedBib: CachedBibliographicMetadata | undefined = remoteMeta
       ? {
-          correspondingAuthor: pickFirstNonEmpty(entry?.bibliographicMetadata?.correspondingAuthor, remoteMeta.correspondingAuthor),
-          authorEmail: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorEmail, remoteMeta.authorEmail),
-          authorInstitution: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorInstitution, remoteMeta.authorInstitution),
-          authorOrcid: pickFirstNonEmpty(entry?.bibliographicMetadata?.authorOrcid, remoteMeta.authorOrcid),
-          journal: pickFirstNonEmpty(entry?.bibliographicMetadata?.journal, remoteMeta.journal),
-          license: pickFirstNonEmpty(entry?.bibliographicMetadata?.license, remoteMeta.license),
-          source: entry?.bibliographicMetadata?.source === 'llm' ? 'merged' : 'europepmc',
+          correspondingAuthor: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.correspondingAuthor,
+            remoteMeta.correspondingAuthor,
+          ),
+          authorEmail: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.authorEmail,
+            remoteMeta.authorEmail,
+          ),
+          authorInstitution: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.authorInstitution,
+            remoteMeta.authorInstitution,
+          ),
+          authorOrcid: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.authorOrcid,
+            remoteMeta.authorOrcid,
+          ),
+          journal: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.journal,
+            remoteMeta.journal,
+          ),
+          license: pickFirstNonEmpty(
+            entry?.bibliographicMetadata?.license,
+            remoteMeta.license,
+          ),
+          source:
+            entry?.bibliographicMetadata?.source === 'llm'
+              ? 'merged'
+              : 'europepmc',
         }
       : entry?.bibliographicMetadata;
 
@@ -900,59 +1108,89 @@ export async function resolvePaperMetadataWithCache(
     let manifestUpdated = false;
     if (persistToManifest && workspaceDirHandle) {
       try {
-        const savedEntry = await mutateWorkspaceManifest(workspaceDirHandle, (latestManifest) => {
-          if (!latestManifest.papers) latestManifest.papers = {};
-          let targetEntry = findManifestPaperEntry(latestManifest, {
-            paperEntry: entry,
-            doi: combined?.doi || doi,
-            fileBase: options.fileBase || fileBaseForDb,
-            title: combined?.title || title,
-          });
-          if (!targetEntry && (options.fileBase || fileBaseForDb)) {
-            const base = options.fileBase || fileBaseForDb;
-            const newId = `paper-${now}-${Math.random().toString(36).slice(2, 6)}`;
-            targetEntry = {
-              id: newId,
-              title: combined?.title || title || base,
-              pdfPath: `${base}.pdf`,
-              mdPath: `markdown/${base}.md`,
-              addedAt: now,
-              updatedAt: now,
-            };
-            latestManifest.papers[newId] = targetEntry;
-          }
-          if (!targetEntry) {
-            return { save: false, result: undefined };
-          }
-          const prevBib: CachedBibliographicMetadata = targetEntry.bibliographicMetadata || {};
-          targetEntry.isOpenAccess = remoteMeta ? Boolean(remoteMeta.isOpenAccess) : false;
-          targetEntry.hasOnlineJson = remoteMeta ? Boolean(remoteMeta.hasOnlineJson) : false;
-          targetEntry.onlineCheckStatus = nextStatus;
-          targetEntry.onlineCheckedAt = now;
-          targetEntry.checkedDoi = (combined?.doi || doi || '').toLowerCase() || undefined;
-          if (combined?.doi && !targetEntry.doi) targetEntry.doi = combined.doi;
-          if (combined?.pmcid && !targetEntry.pmcid) targetEntry.pmcid = combined.pmcid;
-          if (combined?.pmid && !targetEntry.pmid) targetEntry.pmid = combined.pmid;
-          if (combined?.title && (!targetEntry.title || targetEntry.title === getPaperFileBase(targetEntry.pdfPath))) {
-            targetEntry.title = combined.title;
-          }
-          if (combined?.authors?.length && !targetEntry.authors?.length) targetEntry.authors = combined.authors;
-          if (combined?.year && !targetEntry.year) targetEntry.year = combined.year;
-          if (remoteMeta) {
-            targetEntry.bibliographicMetadata = {
-              correspondingAuthor: pickFirstNonEmpty(prevBib.correspondingAuthor, remoteMeta.correspondingAuthor),
-              authorEmail: pickFirstNonEmpty(prevBib.authorEmail, remoteMeta.authorEmail),
-              authorInstitution: pickFirstNonEmpty(prevBib.authorInstitution, remoteMeta.authorInstitution),
-              authorOrcid: pickFirstNonEmpty(prevBib.authorOrcid, remoteMeta.authorOrcid),
-              journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
-              license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
-              source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
-            };
-          }
-          targetEntry.updatedAt = now;
-          latestManifest.papers[targetEntry.id] = targetEntry;
-          return { save: true, result: { ...targetEntry } };
-        });
+        const savedEntry = await mutateWorkspaceManifest(
+          workspaceDirHandle,
+          (latestManifest) => {
+            if (!latestManifest.papers) latestManifest.papers = {};
+            let targetEntry = findManifestPaperEntry(latestManifest, {
+              paperEntry: entry,
+              doi: combined?.doi || doi,
+              fileBase: options.fileBase || fileBaseForDb,
+              title: combined?.title || title,
+            });
+            if (!targetEntry && (options.fileBase || fileBaseForDb)) {
+              const base = options.fileBase || fileBaseForDb;
+              const newId = `paper-${now}-${Math.random().toString(36).slice(2, 6)}`;
+              targetEntry = {
+                id: newId,
+                title: combined?.title || title || base,
+                pdfPath: `${base}.pdf`,
+                mdPath: `markdown/${base}.md`,
+                addedAt: now,
+                updatedAt: now,
+              };
+              latestManifest.papers[newId] = targetEntry;
+            }
+            if (!targetEntry) {
+              return { save: false, result: undefined };
+            }
+            const prevBib: CachedBibliographicMetadata =
+              targetEntry.bibliographicMetadata || {};
+            targetEntry.isOpenAccess = remoteMeta
+              ? Boolean(remoteMeta.isOpenAccess)
+              : false;
+            targetEntry.hasOnlineJson = remoteMeta
+              ? Boolean(remoteMeta.hasOnlineJson)
+              : false;
+            targetEntry.onlineCheckStatus = nextStatus;
+            targetEntry.onlineCheckedAt = now;
+            targetEntry.checkedDoi =
+              (combined?.doi || doi || '').toLowerCase() || undefined;
+            if (combined?.doi && !targetEntry.doi)
+              targetEntry.doi = combined.doi;
+            if (combined?.pmcid && !targetEntry.pmcid)
+              targetEntry.pmcid = combined.pmcid;
+            if (combined?.pmid && !targetEntry.pmid)
+              targetEntry.pmid = combined.pmid;
+            if (
+              combined?.title &&
+              (!targetEntry.title ||
+                targetEntry.title === getPaperFileBase(targetEntry.pdfPath))
+            ) {
+              targetEntry.title = combined.title;
+            }
+            if (combined?.authors?.length && !targetEntry.authors?.length)
+              targetEntry.authors = combined.authors;
+            if (combined?.year && !targetEntry.year)
+              targetEntry.year = combined.year;
+            if (remoteMeta) {
+              targetEntry.bibliographicMetadata = {
+                correspondingAuthor: pickFirstNonEmpty(
+                  prevBib.correspondingAuthor,
+                  remoteMeta.correspondingAuthor,
+                ),
+                authorEmail: pickFirstNonEmpty(
+                  prevBib.authorEmail,
+                  remoteMeta.authorEmail,
+                ),
+                authorInstitution: pickFirstNonEmpty(
+                  prevBib.authorInstitution,
+                  remoteMeta.authorInstitution,
+                ),
+                authorOrcid: pickFirstNonEmpty(
+                  prevBib.authorOrcid,
+                  remoteMeta.authorOrcid,
+                ),
+                journal: pickFirstNonEmpty(prevBib.journal, remoteMeta.journal),
+                license: pickFirstNonEmpty(prevBib.license, remoteMeta.license),
+                source: prevBib.source === 'llm' ? 'merged' : 'europepmc',
+              };
+            }
+            targetEntry.updatedAt = now;
+            latestManifest.papers[targetEntry.id] = targetEntry;
+            return { save: true, result: { ...targetEntry } };
+          },
+        );
         if (savedEntry) {
           entry = savedEntry;
           manifestUpdated = true;
@@ -960,7 +1198,7 @@ export async function resolvePaperMetadataWithCache(
       } catch (writeErr) {
         agentLogger.warn(
           'Metadata',
-          `Saved Europe PMC status in browser DB; could not write litsift.json: ${writeErr instanceof Error ? writeErr.message : String(writeErr)}`
+          `Saved Europe PMC status in browser DB; could not write litsift.json: ${writeErr instanceof Error ? writeErr.message : String(writeErr)}`,
         );
       }
     }
@@ -1003,7 +1241,10 @@ export async function resolvePaperMetadataWithCache(
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    agentLogger.error('Metadata', `Europe PMC lookup failed (${querySpec.mode}): ${errMsg}`);
+    agentLogger.error(
+      'Metadata',
+      `Europe PMC lookup failed (${querySpec.mode}): ${errMsg}`,
+    );
     return {
       metadata: merged,
       status: entry?.onlineCheckStatus || 'unchecked',
@@ -1020,11 +1261,14 @@ export async function resolvePaperMetadataWithCache(
  */
 export async function resolveDoiMetadata(
   rawDoi: string,
-  workspaceDirHandle?: FileSystemDirectoryHandle
+  workspaceDirHandle?: FileSystemDirectoryHandle,
 ): Promise<ResolvedDoiMetadata | null> {
   const doi = normalizeDoi(rawDoi);
   if (!doi || !doi.includes('/')) return null;
-  const result = await resolvePaperMetadataWithCache({ doi, workspaceDirHandle });
+  const result = await resolvePaperMetadataWithCache({
+    doi,
+    workspaceDirHandle,
+  });
   return result.metadata;
 }
 
@@ -1033,7 +1277,7 @@ export async function resolveDoiMetadata(
  */
 function resolveRawMetadataValueForColumn(
   col: GridColumn,
-  meta: ResolvedDoiMetadata
+  meta: ResolvedDoiMetadata,
 ): string | undefined {
   const lowerName = col.name.trim().toLowerCase();
   const lowerId = col.id.trim().toLowerCase();
@@ -1050,10 +1294,20 @@ function resolveRawMetadataValueForColumn(
   if (lowerName.includes('email') || lowerId.includes('email')) {
     return meta.authorEmail;
   }
-  if (lowerName.includes('institution') || lowerName.includes('affiliation') || lowerId.includes('institution') || lowerId.includes('affiliation')) {
+  if (
+    lowerName.includes('institution') ||
+    lowerName.includes('affiliation') ||
+    lowerId.includes('institution') ||
+    lowerId.includes('affiliation')
+  ) {
     return meta.authorInstitution;
   }
-  if (lowerName.includes('corresponding author') || lowerName === 'author' || lowerName === 'authors' || lowerId === 'author') {
+  if (
+    lowerName.includes('corresponding author') ||
+    lowerName === 'author' ||
+    lowerName === 'authors' ||
+    lowerId === 'author'
+  ) {
     return meta.correspondingAuthor || meta.authors?.[0];
   }
   if (lowerName.includes('journal') || lowerId === 'journal') {
@@ -1080,7 +1334,7 @@ function resolveRawMetadataValueForColumn(
  */
 export function resolveMetadataValueForColumn(
   col: GridColumn,
-  meta?: ResolvedDoiMetadata | null
+  meta?: ResolvedDoiMetadata | null,
 ): string | undefined {
   if (!meta) return undefined;
   const raw = resolveRawMetadataValueForColumn(col, meta);
@@ -1098,7 +1352,7 @@ export function applyMetadataToRow(
   row: GridRow,
   columns: GridColumn[],
   meta: ResolvedDoiMetadata,
-  options: { overwriteNotReported?: boolean } = {}
+  options: { overwriteNotReported?: boolean } = {},
 ): { updatedRow: GridRow; changed: boolean } {
   const { overwriteNotReported = false } = options;
   let changed = false;
@@ -1108,7 +1362,8 @@ export function applyMetadataToRow(
     const value = resolveMetadataValueForColumn(col, meta);
     if (!value) continue;
     const current = String(updatedRow[col.id] ?? '').trim();
-    const canWrite = !current || (overwriteNotReported && isUnreportedMarker(current));
+    const canWrite =
+      !current || (overwriteNotReported && isUnreportedMarker(current));
     if (canWrite && current !== value) {
       updatedRow[col.id] = value;
       changed = true;
@@ -1123,13 +1378,14 @@ export function applyMetadataToRow(
  */
 export function getUnresolvedMetadataColumns(
   columns: GridColumn[],
-  meta?: ResolvedDoiMetadata | null
+  meta?: ResolvedDoiMetadata | null,
 ): GridColumn[] {
   return columns.filter((col) => {
     if (!isMetadataColumn(col)) return false;
     const lowerName = col.name.trim().toLowerCase();
     const lowerId = col.id.trim().toLowerCase();
-    if (col.type === 'doi' || lowerId === 'doi' || lowerName.includes('doi')) return false;
+    if (col.type === 'doi' || lowerId === 'doi' || lowerName.includes('doi'))
+      return false;
     return !resolveMetadataValueForColumn(col, meta);
   });
 }
@@ -1147,7 +1403,8 @@ export async function cacheLlmMetadataInManifest(options: {
   columns: GridColumn[];
 }): Promise<boolean> {
   const { workspaceDirHandle, paperMeta, columns } = options;
-  if (!workspaceDirHandle || !paperMeta || Object.keys(paperMeta).length === 0) return false;
+  if (!workspaceDirHandle || !paperMeta || Object.keys(paperMeta).length === 0)
+    return false;
 
   try {
     return await mutateWorkspaceManifest(workspaceDirHandle, (manifest) => {
@@ -1155,42 +1412,83 @@ export async function cacheLlmMetadataInManifest(options: {
 
       const entry =
         (options.paperId ? manifest.papers[options.paperId] : undefined) ||
-        findManifestPaperEntry(manifest, { doi: options.doi, fileBase: options.paperFileBase });
+        findManifestPaperEntry(manifest, {
+          doi: options.doi,
+          fileBase: options.paperFileBase,
+        });
       if (!entry) return { save: false, result: false };
 
-      const bib: CachedBibliographicMetadata = { ...(entry.bibliographicMetadata || {}) };
+      const bib: CachedBibliographicMetadata = {
+        ...(entry.bibliographicMetadata || {}),
+      };
       let updated = false;
 
       for (const [colName, rawVal] of Object.entries(paperMeta)) {
         if (isUnreportedMarker(rawVal)) continue;
         const val = rawVal.trim();
-        const col = columns.find((c) => c.name.trim().toLowerCase() === colName.trim().toLowerCase());
+        const col = columns.find(
+          (c) => c.name.trim().toLowerCase() === colName.trim().toLowerCase(),
+        );
         const lower = (col?.name || colName).trim().toLowerCase();
         const lowerId = (col?.id || '').trim().toLowerCase();
 
-        if ((lower.includes('title') || lowerId === 'title') && (!entry.title || entry.title === getPaperFileBase(entry.pdfPath))) {
+        if (
+          (lower.includes('title') || lowerId === 'title') &&
+          (!entry.title || entry.title === getPaperFileBase(entry.pdfPath))
+        ) {
           entry.title = val;
           updated = true;
         } else if (lower.includes('orcid') || lowerId.includes('orcid')) {
-          if (!bib.authorOrcid) { bib.authorOrcid = val; updated = true; }
+          if (!bib.authorOrcid) {
+            bib.authorOrcid = val;
+            updated = true;
+          }
         } else if (lower.includes('email') || lowerId.includes('email')) {
-          if (!bib.authorEmail) { bib.authorEmail = val; updated = true; }
-        } else if (lower.includes('institution') || lower.includes('affiliation') || lowerId.includes('institution')) {
-          if (!bib.authorInstitution) { bib.authorInstitution = val; updated = true; }
-        } else if (lower.includes('corresponding author') || lower === 'author' || lower === 'authors' || lowerId === 'author') {
-          if (!bib.correspondingAuthor) { bib.correspondingAuthor = val; updated = true; }
+          if (!bib.authorEmail) {
+            bib.authorEmail = val;
+            updated = true;
+          }
+        } else if (
+          lower.includes('institution') ||
+          lower.includes('affiliation') ||
+          lowerId.includes('institution')
+        ) {
+          if (!bib.authorInstitution) {
+            bib.authorInstitution = val;
+            updated = true;
+          }
+        } else if (
+          lower.includes('corresponding author') ||
+          lower === 'author' ||
+          lower === 'authors' ||
+          lowerId === 'author'
+        ) {
+          if (!bib.correspondingAuthor) {
+            bib.correspondingAuthor = val;
+            updated = true;
+          }
         } else if (lower.includes('journal') || lowerId === 'journal') {
-          if (!bib.journal) { bib.journal = val; updated = true; }
+          if (!bib.journal) {
+            bib.journal = val;
+            updated = true;
+          }
         } else if (lower.includes('year') || lowerId === 'year') {
           const y = Number.parseInt(val, 10);
-          if (!Number.isNaN(y) && !entry.year) { entry.year = y; updated = true; }
+          if (!Number.isNaN(y) && !entry.year) {
+            entry.year = y;
+            updated = true;
+          }
         } else if (lower.includes('license') || lowerId === 'license') {
-          if (!bib.license) { bib.license = val; updated = true; }
+          if (!bib.license) {
+            bib.license = val;
+            updated = true;
+          }
         }
       }
 
       if (!updated) return { save: false, result: false };
-      bib.source = bib.source === 'europepmc' || bib.source === 'jats' ? 'merged' : 'llm';
+      bib.source =
+        bib.source === 'europepmc' || bib.source === 'jats' ? 'merged' : 'llm';
       entry.bibliographicMetadata = bib;
       entry.updatedAt = Date.now();
       return { save: true, result: true };
@@ -1201,14 +1499,18 @@ export async function cacheLlmMetadataInManifest(options: {
 }
 
 export async function getWorkspacePaperSuggestions(
-  workspaceDirHandle?: FileSystemDirectoryHandle
+  workspaceDirHandle?: FileSystemDirectoryHandle,
 ): Promise<Array<{ doi: string; title: string; authors?: string[] }>> {
   if (!workspaceDirHandle) return [];
   try {
     const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
     if (!manifest?.papers) return [];
 
-    const suggestions: Array<{ doi: string; title: string; authors?: string[] }> = [];
+    const suggestions: Array<{
+      doi: string;
+      title: string;
+      authors?: string[];
+    }> = [];
     for (const paper of Object.values(manifest.papers)) {
       if (paper.doi) {
         suggestions.push({
@@ -1232,13 +1534,53 @@ export interface BibliographicFieldDef {
 }
 
 export const BIBLIOGRAPHIC_FIELDS: BibliographicFieldDef[] = [
-  { key: 'title', name: 'Paper Title', type: 'text', getValue: (meta) => meta.title },
-  { key: 'author', name: 'Corresponding Author', type: 'text', getValue: (meta) => meta.correspondingAuthor || meta.authors?.[0] },
-  { key: 'journal', name: 'Journal', type: 'text', getValue: (meta) => meta.journal },
-  { key: 'year', name: 'Publication Year', type: 'number', getValue: (meta) => (meta.year ? String(meta.year) : undefined) },
-  { key: 'institution', name: 'Author Affiliation', type: 'text', getValue: (meta) => meta.authorInstitution },
-  { key: 'email', name: 'Author Email', type: 'text', getValue: (meta) => meta.authorEmail },
-  { key: 'orcid', name: 'Author ORCID', type: 'text', getValue: (meta) => meta.authorOrcid },
-  { key: 'license', name: 'License', type: 'text', getValue: (meta) => meta.license },
+  {
+    key: 'title',
+    name: 'Paper Title',
+    type: 'text',
+    getValue: (meta) => meta.title,
+  },
+  {
+    key: 'author',
+    name: 'Corresponding Author',
+    type: 'text',
+    getValue: (meta) => meta.correspondingAuthor || meta.authors?.[0],
+  },
+  {
+    key: 'journal',
+    name: 'Journal',
+    type: 'text',
+    getValue: (meta) => meta.journal,
+  },
+  {
+    key: 'year',
+    name: 'Publication Year',
+    type: 'number',
+    getValue: (meta) => (meta.year ? String(meta.year) : undefined),
+  },
+  {
+    key: 'institution',
+    name: 'Author Affiliation',
+    type: 'text',
+    getValue: (meta) => meta.authorInstitution,
+  },
+  {
+    key: 'email',
+    name: 'Author Email',
+    type: 'text',
+    getValue: (meta) => meta.authorEmail,
+  },
+  {
+    key: 'orcid',
+    name: 'Author ORCID',
+    type: 'text',
+    getValue: (meta) => meta.authorOrcid,
+  },
+  {
+    key: 'license',
+    name: 'License',
+    type: 'text',
+    getValue: (meta) => meta.license,
+  },
   { key: 'pmcid', name: 'PMCID', type: 'text', getValue: (meta) => meta.pmcid },
 ];

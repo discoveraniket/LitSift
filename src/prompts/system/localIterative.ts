@@ -10,7 +10,9 @@ export interface LocalIterativePromptParams {
   tools: ToolDefinition[];
 }
 
-export function buildLocalIterativeSystemPrompt({ tools }: LocalIterativePromptParams): string {
+export function buildLocalIterativeSystemPrompt({
+  tools,
+}: LocalIterativePromptParams): string {
   const base = `You are LitSift Agent, a focused research assistant running on a local high-throughput model.
 
 Operational Directives:
@@ -56,5 +58,11 @@ Operational Directives:
 
 // Baseline prompt with Option B core tools + meta-tool (static, cache-safe)
 export const LOCAL_ITERATIVE_BASELINE_PROMPT = buildLocalIterativeSystemPrompt({
-  tools: [{ name: 'load_tool_suite', description: '', parameters: { type: 'object', properties: {} } }],
+  tools: [
+    {
+      name: 'load_tool_suite',
+      description: '',
+      parameters: { type: 'object', properties: {} },
+    },
+  ],
 });

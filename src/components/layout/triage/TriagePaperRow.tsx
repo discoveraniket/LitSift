@@ -60,8 +60,8 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
         isSelected
           ? 'bg-[#007acc]/30 text-white border-l-2 border-[#007acc]'
           : isExpanded
-          ? 'bg-[#252526]/80 text-white'
-          : 'text-[#cccccc] hover:bg-[#2a2d2e]'
+            ? 'bg-[#252526]/80 text-white'
+            : 'text-[#cccccc] hover:bg-[#2a2d2e]'
       } ${status === 'done' ? 'opacity-80' : ''}`}
     >
       <div className="flex items-center space-x-1.5 flex-1 min-w-0 mr-1">
@@ -82,10 +82,12 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
         {renderItemIcon(item)}
 
         {isEditing ? (
-          <div className="flex items-center space-x-1 flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="flex items-center space-x-1 flex-1 min-w-0"
+            onClick={(e) => e.stopPropagation()}
+          >
             <input
               type="text"
-              autoFocus
               value={renameDraft}
               onChange={(e) => onRenameDraftChange(e.target.value)}
               onKeyDown={(e) => {
@@ -95,14 +97,20 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               onBlur={onSaveRename}
               className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
             />
-            <button onClick={onSaveRename} className="text-[#38bdf8] hover:text-white p-0.5">
+            <button
+              type="button"
+              onClick={onSaveRename}
+              className="text-[#38bdf8] hover:text-white p-0.5"
+            >
               <Check className="w-3.5 h-3.5" />
             </button>
           </div>
         ) : (
           <span
             className={`truncate font-normal ${
-              status === 'done' ? 'text-[#a0a0a0]' : 'text-[#cccccc] group-hover:text-white'
+              status === 'done'
+                ? 'text-[#a0a0a0]'
+                : 'text-[#cccccc] group-hover:text-white'
             }`}
             title={item.title}
           >
@@ -113,9 +121,13 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
 
       {/* Row quick hover action icons */}
       {!isEditing && isPaper && (
-        <div className="hidden group-hover:flex items-center space-x-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="hidden group-hover:flex items-center space-x-1 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
           {status !== 'done' && (
             <button
+              type="button"
               onClick={() => onMoveToStatus('done')}
               title="Mark as Done (D)"
               className="text-[#858585] hover:text-[#4caf50] p-0.5 rounded transition-colors cursor-pointer"
@@ -126,6 +138,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
 
           {status !== 'review' && (
             <button
+              type="button"
               onClick={() => onMoveToStatus('review')}
               title="Mark for Review (R)"
               className="text-[#858585] hover:text-[#f59e0b] p-0.5 rounded transition-colors cursor-pointer"
@@ -136,6 +149,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
 
           {status === 'done' && (
             <button
+              type="button"
               onClick={() => onMoveToStatus('pending')}
               title="Move to Pending"
               className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
@@ -147,6 +161,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
           {status === 'deleted' && (
             <>
               <button
+                type="button"
                 onClick={() => onMoveToStatus('pending')}
                 title="Restore to Pending"
                 className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
@@ -155,6 +170,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               </button>
               {onPermanentDelete && (
                 <button
+                  type="button"
                   onClick={onPermanentDelete}
                   title="Permanently delete from disk"
                   className="text-[#858585] hover:text-[#f87171] p-0.5 rounded transition-colors cursor-pointer"

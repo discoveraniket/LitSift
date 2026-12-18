@@ -15,7 +15,9 @@ export interface ProvenanceHighlightOverlayProps {
  * Draws a subtle line underline for the matched quote/sentence and a 3s double-flash
  * glowing highlight for any exact-matching keyword.
  */
-export const ProvenanceHighlightOverlay: React.FC<ProvenanceHighlightOverlayProps> = ({
+export const ProvenanceHighlightOverlay: React.FC<
+  ProvenanceHighlightOverlayProps
+> = ({
   highlightId,
   underlineRects,
   keywordRects,
@@ -23,12 +25,18 @@ export const ProvenanceHighlightOverlay: React.FC<ProvenanceHighlightOverlayProp
   firstElementRef,
   zIndexClass = 'z-[1]',
 }) => {
-  if (underlineRects.length === 0 && (!showKeywordFlash || keywordRects.length === 0)) {
+  if (
+    underlineRects.length === 0 &&
+    (!showKeywordFlash || keywordRects.length === 0)
+  ) {
     return null;
   }
 
   return (
-    <div aria-hidden="true" className={`absolute inset-0 pointer-events-none ${zIndexClass}`}>
+    <div
+      aria-hidden="true"
+      className={`absolute inset-0 pointer-events-none ${zIndexClass}`}
+    >
       {underlineRects.map((box, idx) => (
         <div
           key={`ul-${highlightId}-${idx}`}
@@ -46,7 +54,11 @@ export const ProvenanceHighlightOverlay: React.FC<ProvenanceHighlightOverlayProp
         keywordRects.map((box, idx) => (
           <div
             key={`kw-${highlightId}-${idx}`}
-            ref={underlineRects.length === 0 && idx === 0 ? firstElementRef : undefined}
+            ref={
+              underlineRects.length === 0 && idx === 0
+                ? firstElementRef
+                : undefined
+            }
             className="litsift-provenance-keyword-flash"
             style={{
               left: `${box.left - 2}px`,

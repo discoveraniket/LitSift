@@ -16,7 +16,10 @@ import {
   notifyWorkspaceFileChanged,
 } from '../../services/fileSystemService';
 import { getPaperFileBase } from '../../utils/paperReaderUtils';
-import { getPaperStatus, type PaperTriageStatus } from '../../services/paperTriageService';
+import {
+  getPaperStatus,
+  type PaperTriageStatus,
+} from '../../services/paperTriageService';
 
 /**
  * 1. workspace_get_manifest
@@ -33,7 +36,8 @@ export const workspaceGetManifestTool: AgentTool = {
         triageStatus: {
           type: 'string',
           enum: ['all', 'pending', 'done', 'review', 'deleted'],
-          description: 'Filter papers by triage status in the workspace (default: "all"). Useful for finding papers waiting for extraction ("pending").',
+          description:
+            'Filter papers by triage status in the workspace (default: "all"). Useful for finding papers waiting for extraction ("pending").',
         },
         limit: {
           type: 'number',
@@ -52,15 +56,25 @@ export const workspaceGetManifestTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
       };
     }
 
     try {
-      const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
-      const triageFilter = (typeof args.triageStatus === 'string' ? args.triageStatus.toLowerCase() : 'all') as string;
-      const limit = typeof args.limit === 'number' ? Math.max(1, Math.min(args.limit, 100)) : 50;
-      const offset = typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
+      const workspaceId =
+        context?.workspaceId || context?.activeTab?.id || 'default_ws';
+      const triageFilter = (
+        typeof args.triageStatus === 'string'
+          ? args.triageStatus.toLowerCase()
+          : 'all'
+      ) as string;
+      const limit =
+        typeof args.limit === 'number'
+          ? Math.max(1, Math.min(args.limit, 100))
+          : 50;
+      const offset =
+        typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
 
       const manifest = await readOrCreateWorkspaceManifest(handle);
       const allPapers = Object.values(manifest.papers || {});
@@ -68,7 +82,10 @@ export const workspaceGetManifestTool: AgentTool = {
       // Enrich papers with triage status and apply filter
       const enriched = allPapers.map((p) => {
         const fileBase = getPaperFileBase(p.pdfPath || p.id);
-        const triageStatus: PaperTriageStatus = getPaperStatus(workspaceId, fileBase);
+        const triageStatus: PaperTriageStatus = getPaperStatus(
+          workspaceId,
+          fileBase,
+        );
         return {
           id: p.id,
           fileBase,
@@ -82,9 +99,10 @@ export const workspaceGetManifestTool: AgentTool = {
         };
       });
 
-      const filtered = triageFilter === 'all'
-        ? enriched
-        : enriched.filter((p) => p.triageStatus === triageFilter);
+      const filtered =
+        triageFilter === 'all'
+          ? enriched
+          : enriched.filter((p) => p.triageStatus === triageFilter);
 
       const sliced = filtered.slice(offset, offset + limit);
 
@@ -143,14 +161,20 @@ export const workspaceListFilesTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
       };
     }
 
     try {
-      const filterType = typeof args.filter === 'string' ? args.filter.toLowerCase() : 'all';
-      const limit = typeof args.limit === 'number' ? Math.max(1, Math.min(args.limit, 100)) : 25;
-      const offset = typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
+      const filterType =
+        typeof args.filter === 'string' ? args.filter.toLowerCase() : 'all';
+      const limit =
+        typeof args.limit === 'number'
+          ? Math.max(1, Math.min(args.limit, 100))
+          : 25;
+      const offset =
+        typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
 
       const scanned = await scanWorkspaceFiles(handle);
       const filesOnly = scanned.filter((item) => item.kind === 'file');
@@ -160,7 +184,8 @@ export const workspaceListFilesTool: AgentTool = {
         if (filterType === 'pdf') return name.endsWith('.pdf');
         if (filterType === 'markdown') return name.endsWith('.md');
         if (filterType === 'grid') return name.endsWith('.csv');
-        if (filterType === 'notes') return name.endsWith('.md') || name.endsWith('.txt');
+        if (filterType === 'notes')
+          return name.endsWith('.md') || name.endsWith('.txt');
         return true;
       });
 
@@ -202,11 +227,13 @@ export const workspaceReadFileTool: AgentTool = {
       properties: {
         filePath: {
           type: 'string',
-          description: 'Relative path of the text file to read (e.g. "notes.md", "README.md", "matrix.csv").',
+          description:
+            'Relative path of the text file to read (e.g. "notes.md", "README.md", "matrix.csv").',
         },
         maxLines: {
           type: 'number',
-          description: 'Maximum lines of text to return to conserve tokens (default 100).',
+          description:
+            'Maximum lines of text to return to conserve tokens (default 100).',
         },
       },
       required: ['filePath'],
@@ -217,15 +244,18 @@ export const workspaceReadFileTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
       };
     }
 
-    const rawPath = typeof args.filePath === 'string' ? args.filePath.trim() : '';
+    const rawPath =
+      typeof args.filePath === 'string' ? args.filePath.trim() : '';
     if (!rawPath) {
       return {
         success: false,
-        error: 'Missing required parameter "filePath". Please specify the relative path of the file to read.',
+        error:
+          'Missing required parameter "filePath". Please specify the relative path of the file to read.',
       };
     }
 
@@ -245,7 +275,10 @@ export const workspaceReadFileTool: AgentTool = {
       };
     }
 
-    const maxLines = typeof args.maxLines === 'number' ? Math.max(1, Math.min(args.maxLines, 500)) : 100;
+    const maxLines =
+      typeof args.maxLines === 'number'
+        ? Math.max(1, Math.min(args.maxLines, 500))
+        : 100;
 
     try {
       // Traverse subdirectories if needed
@@ -262,7 +295,9 @@ export const workspaceReadFileTool: AgentTool = {
       const lines = text.split(/\r?\n/);
 
       const isTruncated = lines.length > maxLines;
-      const returnedText = isTruncated ? lines.slice(0, maxLines).join('\n') : text;
+      const returnedText = isTruncated
+        ? lines.slice(0, maxLines).join('\n')
+        : text;
 
       return {
         success: true,
@@ -272,7 +307,9 @@ export const workspaceReadFileTool: AgentTool = {
         isTruncated,
         content: returnedText,
         ...(isTruncated
-          ? { note: `Content was truncated at ${maxLines} lines out of ${lines.length}. Increase maxLines if more lines are needed.` }
+          ? {
+              note: `Content was truncated at ${maxLines} lines out of ${lines.length}. Increase maxLines if more lines are needed.`,
+            }
           : {}),
       };
     } catch {
@@ -289,7 +326,9 @@ export const workspaceReadFileTool: AgentTool = {
       return {
         success: false,
         error: `File "${rawPath}" was not found in the workspace.${
-          candidates.length > 0 ? ` Available text files: [${candidates.join(', ')}].` : ''
+          candidates.length > 0
+            ? ` Available text files: [${candidates.join(', ')}].`
+            : ''
         }`,
       };
     }
@@ -310,7 +349,8 @@ export const workspaceSaveNoteTool: AgentTool = {
       properties: {
         fileName: {
           type: 'string',
-          description: 'Filename for the note (e.g. "synthesis_summary.md", "screening_log.md"). Must end with .md or .txt.',
+          description:
+            'Filename for the note (e.g. "synthesis_summary.md", "screening_log.md"). Must end with .md or .txt.',
         },
         content: {
           type: 'string',
@@ -325,11 +365,13 @@ export const workspaceSaveNoteTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
       };
     }
 
-    const rawName = typeof args.fileName === 'string' ? args.fileName.trim() : '';
+    const rawName =
+      typeof args.fileName === 'string' ? args.fileName.trim() : '';
     const content = typeof args.content === 'string' ? args.content : '';
 
     if (!rawName) {
@@ -341,18 +383,25 @@ export const workspaceSaveNoteTool: AgentTool = {
 
     // Strip path traversal and directory separators
     let cleanName = rawName.replace(/[/\\]/g, '').replace(/^[.]+/, '');
-    if (!cleanName.toLowerCase().endsWith('.md') && !cleanName.toLowerCase().endsWith('.txt')) {
+    if (
+      !cleanName.toLowerCase().endsWith('.md') &&
+      !cleanName.toLowerCase().endsWith('.txt')
+    ) {
       cleanName = `${cleanName}.md`;
     }
 
     try {
-      const fileHandle = await handle.getFileHandle(cleanName, { create: true });
-      const writable = await (fileHandle as unknown as {
-        createWritable: () => Promise<{
-          write: (data: string) => Promise<void>;
-          close: () => Promise<void>;
-        }>;
-      }).createWritable();
+      const fileHandle = await handle.getFileHandle(cleanName, {
+        create: true,
+      });
+      const writable = await (
+        fileHandle as unknown as {
+          createWritable: () => Promise<{
+            write: (data: string) => Promise<void>;
+            close: () => Promise<void>;
+          }>;
+        }
+      ).createWritable();
 
       await writable.write(content);
       await writable.close();
@@ -397,7 +446,8 @@ export const workspaceRenamePaperTool: AgentTool = {
         },
         newPdfName: {
           type: 'string',
-          description: 'New desired filename for the PDF (e.g. "Author2024_Topic.pdf"). Must end with .pdf.',
+          description:
+            'New desired filename for the PDF (e.g. "Author2024_Topic.pdf"). Must end with .pdf.',
         },
       },
       required: ['currentPdfName', 'newPdfName'],
@@ -408,21 +458,28 @@ export const workspaceRenamePaperTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please prompt the user to open a workspace folder first.',
       };
     }
 
-    const currentName = typeof args.currentPdfName === 'string' ? args.currentPdfName.trim() : '';
-    const newName = typeof args.newPdfName === 'string' ? args.newPdfName.trim() : '';
+    const currentName =
+      typeof args.currentPdfName === 'string' ? args.currentPdfName.trim() : '';
+    const newName =
+      typeof args.newPdfName === 'string' ? args.newPdfName.trim() : '';
 
     if (!currentName || !newName) {
       return {
         success: false,
-        error: 'Both "currentPdfName" and "newPdfName" parameters are required.',
+        error:
+          'Both "currentPdfName" and "newPdfName" parameters are required.',
       };
     }
 
-    if (!currentName.toLowerCase().endsWith('.pdf') || !newName.toLowerCase().endsWith('.pdf')) {
+    if (
+      !currentName.toLowerCase().endsWith('.pdf') ||
+      !newName.toLowerCase().endsWith('.pdf')
+    ) {
       return {
         success: false,
         error: 'Both currentPdfName and newPdfName must end with ".pdf".',
@@ -444,7 +501,9 @@ export const workspaceRenamePaperTool: AgentTool = {
         return {
           success: false,
           error: `Could not rename "${currentName}": ${res.error || 'File not found'}.${
-            availablePdfs.length > 0 ? ` Available PDFs in manifest: [${availablePdfs.join(', ')}].` : ''
+            availablePdfs.length > 0
+              ? ` Available PDFs in manifest: [${availablePdfs.join(', ')}].`
+              : ''
           }`,
         };
       }
@@ -487,15 +546,18 @@ export const workspaceCreateFileTool: AgentTool = {
       properties: {
         path: {
           type: 'string',
-          description: 'Relative path of the file to create (e.g. "synthesis_report.md", "notes/screening_criteria.md").',
+          description:
+            'Relative path of the file to create (e.g. "synthesis_report.md", "notes/screening_criteria.md").',
         },
         content: {
           type: 'string',
-          description: 'Initial text content to write into the file (optional).',
+          description:
+            'Initial text content to write into the file (optional).',
         },
         overwrite: {
           type: 'boolean',
-          description: 'Whether to overwrite the file if it already exists (default false).',
+          description:
+            'Whether to overwrite the file if it already exists (default false).',
         },
       },
       required: ['path'],
@@ -504,7 +566,10 @@ export const workspaceCreateFileTool: AgentTool = {
   execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
-      return { success: false, error: 'No active workspace directory is open.' };
+      return {
+        success: false,
+        error: 'No active workspace directory is open.',
+      };
     }
 
     const filePath = String(args.path || '').trim();
@@ -563,7 +628,8 @@ export const workspaceWriteFileTool: AgentTool = {
       properties: {
         path: {
           type: 'string',
-          description: 'Relative path of the file to write (e.g. "synthesis.md", "notes/criteria.md").',
+          description:
+            'Relative path of the file to write (e.g. "synthesis.md", "notes/criteria.md").',
         },
         content: {
           type: 'string',
@@ -576,7 +642,10 @@ export const workspaceWriteFileTool: AgentTool = {
   execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
-      return { success: false, error: 'No active workspace directory is open.' };
+      return {
+        success: false,
+        error: 'No active workspace directory is open.',
+      };
     }
 
     const filePath = String(args.path || '').trim();
@@ -584,14 +653,21 @@ export const workspaceWriteFileTool: AgentTool = {
       return { success: false, error: 'File path cannot be empty.' };
     }
 
-    if (filePath.toLowerCase() === 'litsift.json' || filePath.toLowerCase().startsWith('.litsift')) {
+    if (
+      filePath.toLowerCase() === 'litsift.json' ||
+      filePath.toLowerCase().startsWith('.litsift')
+    ) {
       return {
         success: false,
-        error: 'Permission denied: Cannot overwrite protected system metadata via workspace_write_file.',
+        error:
+          'Permission denied: Cannot overwrite protected system metadata via workspace_write_file.',
       };
     }
 
-    const content = typeof args.content === 'string' ? args.content : String(args.content ?? '');
+    const content =
+      typeof args.content === 'string'
+        ? args.content
+        : String(args.content ?? '');
 
     try {
       const res = await createWorkspaceFile(handle, filePath, content, {
@@ -649,7 +725,8 @@ export const workspaceAppendFileTool: AgentTool = {
         },
         addNewline: {
           type: 'boolean',
-          description: 'Whether to ensure a newline precedes the appended content (default true).',
+          description:
+            'Whether to ensure a newline precedes the appended content (default true).',
         },
       },
       required: ['path', 'content'],
@@ -658,7 +735,10 @@ export const workspaceAppendFileTool: AgentTool = {
   execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
-      return { success: false, error: 'No active workspace directory is open.' };
+      return {
+        success: false,
+        error: 'No active workspace directory is open.',
+      };
     }
 
     const filePath = String(args.path || '').trim();
@@ -666,27 +746,40 @@ export const workspaceAppendFileTool: AgentTool = {
       return { success: false, error: 'File path cannot be empty.' };
     }
 
-    if (filePath.toLowerCase() === 'litsift.json' || filePath.toLowerCase().startsWith('.litsift')) {
+    if (
+      filePath.toLowerCase() === 'litsift.json' ||
+      filePath.toLowerCase().startsWith('.litsift')
+    ) {
       return {
         success: false,
         error: 'Permission denied: Cannot modify protected system files.',
       };
     }
 
-    const contentToAppend = typeof args.content === 'string' ? args.content : String(args.content ?? '');
+    const contentToAppend =
+      typeof args.content === 'string'
+        ? args.content
+        : String(args.content ?? '');
     const addNewline = args.addNewline !== false;
 
     try {
       const files = await scanWorkspaceFiles(handle);
       const normalizedTarget = filePath.replace(/\\/g, '/').toLowerCase();
       const existingFile = files.find(
-        (f) => f.kind === 'file' && f.relativePath.replace(/\\/g, '/').toLowerCase() === normalizedTarget
+        (f) =>
+          f.kind === 'file' &&
+          f.relativePath.replace(/\\/g, '/').toLowerCase() === normalizedTarget,
       );
 
       let existingText = '';
-      if (existingFile && existingFile.handle && existingFile.handle.kind === 'file') {
+      if (
+        existingFile?.handle &&
+        existingFile.handle.kind === 'file'
+      ) {
         try {
-          existingText = await readTextFileHandle(existingFile.handle as FileSystemFileHandle);
+          existingText = await readTextFileHandle(
+            existingFile.handle as FileSystemFileHandle,
+          );
         } catch {
           existingText = '';
         }
@@ -746,7 +839,8 @@ export const workspaceCreateFolderTool: AgentTool = {
       properties: {
         path: {
           type: 'string',
-          description: 'Relative path of the directory to create (e.g. "reports", "synthesis/2026").',
+          description:
+            'Relative path of the directory to create (e.g. "reports", "synthesis/2026").',
         },
       },
       required: ['path'],
@@ -755,7 +849,10 @@ export const workspaceCreateFolderTool: AgentTool = {
   execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
-      return { success: false, error: 'No active workspace directory is open.' };
+      return {
+        success: false,
+        error: 'No active workspace directory is open.',
+      };
     }
 
     const folderPath = String(args.path || '').trim();
@@ -811,7 +908,8 @@ export const workspaceDeleteFileTool: AgentTool = {
         },
         recursive: {
           type: 'boolean',
-          description: 'If deleting a non-empty folder, whether to delete recursively (default false).',
+          description:
+            'If deleting a non-empty folder, whether to delete recursively (default false).',
         },
       },
       required: ['path'],
@@ -820,7 +918,10 @@ export const workspaceDeleteFileTool: AgentTool = {
   execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
-      return { success: false, error: 'No active workspace directory is open.' };
+      return {
+        success: false,
+        error: 'No active workspace directory is open.',
+      };
     }
 
     const targetPath = String(args.path || '').trim();

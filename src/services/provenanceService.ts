@@ -34,20 +34,22 @@ export interface ProvenancePreviewEventDetail {
  */
 export function normalizeText(text: string): string {
   if (!text) return '';
-  return text
-    .normalize('NFKD')
-    // Replace common ligatures
-    .replace(/ﬁ/g, 'fi')
-    .replace(/ﬂ/g, 'fl')
-    .replace(/ﬀ/g, 'ff')
-    .replace(/ﬃ/g, 'ffi')
-    .replace(/ﬄ/g, 'ffl')
-    // Remove soft hyphens and hyphenated line breaks (e.g., "differ-\n entiation" -> "differentiation")
-    .replace(/\u00ad/g, '')
-    .replace(/(\w+)-\s*\n\s*(\w+)/g, '$1$2')
-    // Collapse all whitespace (tabs, newlines, multi-spaces) to single space
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    text
+      .normalize('NFKD')
+      // Replace common ligatures
+      .replace(/ﬁ/g, 'fi')
+      .replace(/ﬂ/g, 'fl')
+      .replace(/ﬀ/g, 'ff')
+      .replace(/ﬃ/g, 'ffi')
+      .replace(/ﬄ/g, 'ffl')
+      // Remove soft hyphens and hyphenated line breaks (e.g., "differ-\n entiation" -> "differentiation")
+      .replace(/\u00ad/g, '')
+      .replace(/(\w+)-\s*\n\s*(\w+)/g, '$1$2')
+      // Collapse all whitespace (tabs, newlines, multi-spaces) to single space
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 class ProvenanceService {
@@ -63,7 +65,7 @@ class ProvenanceService {
    */
   public dispatchNavigateToProvenance(
     anchor: ProvenanceAnchor,
-    targetFormat: 'markdown' | 'pdf' | 'auto' = 'auto'
+    targetFormat: 'markdown' | 'pdf' | 'auto' = 'auto',
   ): void {
     if (typeof window === 'undefined') return;
 
@@ -74,17 +76,20 @@ class ProvenanceService {
     };
 
     window.dispatchEvent(
-      new CustomEvent<ProvenanceNavigateEventDetail>(PROVENANCE_NAVIGATE_EVENT, {
-        detail: {
-          anchor,
-          targetFormat,
+      new CustomEvent<ProvenanceNavigateEventDetail>(
+        PROVENANCE_NAVIGATE_EVENT,
+        {
+          detail: {
+            anchor,
+            targetFormat,
+          },
         },
-      })
+      ),
     );
     window.dispatchEvent(
       new CustomEvent<ProvenancePreviewEventDetail>(PROVENANCE_PREVIEW_EVENT, {
         detail: { anchor },
-      })
+      }),
     );
   }
 
@@ -92,7 +97,9 @@ class ProvenanceService {
    * Returns a recently dispatched navigation request for newly mounted readers
    * that missed the initial synchronous CustomEvent while loading.
    */
-  public peekPendingNavigation(maxAgeMs = 8000): ProvenanceNavigateEventDetail | null {
+  public peekPendingNavigation(
+    maxAgeMs = 8000,
+  ): ProvenanceNavigateEventDetail | null {
     if (!this.pendingNavigation) return null;
     if (Date.now() - this.pendingNavigation.timestamp > maxAgeMs) {
       this.pendingNavigation = null;

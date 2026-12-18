@@ -19,7 +19,9 @@ export function cleanDoi(raw: string): string {
 /**
  * Extracts a DOI from PDF document metadata or page text content.
  */
-export async function extractDoiFromPdf(pdfDoc: pdfjsLib.PDFDocumentProxy): Promise<string | null> {
+export async function extractDoiFromPdf(
+  pdfDoc: pdfjsLib.PDFDocumentProxy,
+): Promise<string | null> {
   const doiRegex = /\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+\b/g;
 
   // 1. Check embedded PDF document metadata
@@ -31,7 +33,7 @@ export async function extractDoiFromPdf(pdfDoc: pdfjsLib.PDFDocumentProxy): Prom
       for (const val of Object.values(info)) {
         if (typeof val === 'string') {
           const match = val.match(doiRegex);
-          if (match && match[0]) {
+          if (match?.[0]) {
             return cleanDoi(match[0]);
           }
         }
@@ -39,13 +41,15 @@ export async function extractDoiFromPdf(pdfDoc: pdfjsLib.PDFDocumentProxy): Prom
     }
 
     if (meta?.metadata) {
-      const metadataObj = meta.metadata as unknown as { getAll?: () => Record<string, unknown> };
+      const metadataObj = meta.metadata as unknown as {
+        getAll?: () => Record<string, unknown>;
+      };
       if (typeof metadataObj.getAll === 'function') {
         const allMeta = metadataObj.getAll();
         for (const val of Object.values(allMeta)) {
           if (typeof val === 'string') {
             const match = val.match(doiRegex);
-            if (match && match[0]) {
+            if (match?.[0]) {
               return cleanDoi(match[0]);
             }
           }

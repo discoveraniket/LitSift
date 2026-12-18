@@ -1,17 +1,31 @@
 export type MessageRole = 'user' | 'assistant' | 'system';
-export type MessageStatus = 'idle' | 'sending' | 'executing' | 'streaming' | 'complete' | 'error';
-export type ThinkingEffort = 'off' | 'low' | 'med' | 'high' | 'none' | 'minimal' | 'medium' | 'xhigh';
+export type MessageStatus =
+  | 'idle'
+  | 'sending'
+  | 'executing'
+  | 'streaming'
+  | 'complete'
+  | 'error';
+export type ThinkingEffort =
+  | 'off'
+  | 'low'
+  | 'med'
+  | 'high'
+  | 'none'
+  | 'minimal'
+  | 'medium'
+  | 'xhigh';
 
 export interface PerformanceMetrics {
-  ttftMs?: number;        // Time To First Token in ms
-  totalTimeMs?: number;   // Total generation duration in ms
-  tokensPerSec?: number;  // Generation speed in tokens/sec
-  activeGenMs?: number;   // Cumulative pure token generation duration excluding network/prefill
+  ttftMs?: number; // Time To First Token in ms
+  totalTimeMs?: number; // Total generation duration in ms
+  tokensPerSec?: number; // Generation speed in tokens/sec
+  activeGenMs?: number; // Cumulative pure token generation duration excluding network/prefill
   reasoningTokens?: number; // Thinking / reasoning tokens generated
   prefillTokensPerSec?: number; // Context prefill throughput
   contextTokens?: number; // Input prompt context size estimation
-  cachedTokens?: number;  // Prompt tokens served from cache
-  outputTokens?: number;  // Generated output token count estimation
+  cachedTokens?: number; // Prompt tokens served from cache
+  outputTokens?: number; // Generated output token count estimation
   totalTokens?: number;
 }
 
@@ -25,9 +39,9 @@ export interface ContextPill {
 
 export interface ToolStep {
   id: string;
-  label: string;             // e.g. "terminal:esbuild", "search:pubmed"
+  label: string; // e.g. "terminal:esbuild", "search:pubmed"
   iconType: 'terminal' | 'search' | 'tool' | 'code' | 'bolt';
-  durationText?: string;     // e.g. "Worked for 4m"
+  durationText?: string; // e.g. "Worked for 4m"
   status: 'completed' | 'running' | 'error';
   command?: string;
   output?: string;
@@ -103,7 +117,12 @@ export interface ChatSession {
   messages?: ChatMessage[];
 }
 
-import type { ModelTier, ModelProviderType, ProviderDialect, ReasoningCapability } from './agent';
+import type {
+  ModelTier,
+  ModelProviderType,
+  ProviderDialect,
+  ReasoningCapability,
+} from './agent';
 import type { TurnAttachmentRecord } from './context';
 
 export interface AIModelOption {
@@ -163,7 +182,8 @@ export const QUICK_MODELS: AIModelOption[] = [
     tier: 'local',
     provider: 'openai-compatible',
     providerDialect: 'openrouter',
-    description: 'Fast small model via OpenRouter (daily limit 50 free requests)',
+    description:
+      'Fast small model via OpenRouter (daily limit 50 free requests)',
     contextWindow: 32_768,
     endpointUrl: 'https://openrouter.ai/api/v1',
   },

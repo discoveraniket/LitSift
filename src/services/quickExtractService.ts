@@ -18,7 +18,12 @@ import {
 } from './modelConfigService';
 import { setStatusBarMessage } from '../components/layout/StatusBar';
 import type { ExtractionOutcomeStatus, RejectedSummary } from '../types/agent';
-import type { ChatMessage, ChatSession, ContextPill, TimelineTurn } from '../types/chat';
+import type {
+  ChatMessage,
+  ChatSession,
+  ContextPill,
+  TimelineTurn,
+} from '../types/chat';
 import {
   readOrCreateWorkspaceManifest,
   writeDelimitedFileHandle,
@@ -85,7 +90,7 @@ export function getQuickExtractState(): QuickExtractState {
 }
 
 export function subscribeToQuickExtractState(
-  listener: (state: QuickExtractState) => void
+  listener: (state: QuickExtractState) => void,
 ): () => void {
   extractListeners.add(listener);
   return () => {
@@ -118,7 +123,7 @@ export function cancelDirectPaperExtraction(): void {
 
   appendOrientationTurnToActiveSession(
     `Stopped extraction${label ? ` for "${label}"` : ''}.`,
-    'complete'
+    'complete',
   );
   setStatusBarMessage('Extraction stopped', {
     kind: 'info',
@@ -133,13 +138,15 @@ export function cancelDirectPaperExtraction(): void {
 export function appendOrientationTurnToActiveSession(
   content: string,
   status: 'complete' | 'error' = 'complete',
-  contextPills?: ContextPill[]
+  contextPills?: ContextPill[],
 ): void {
   if (typeof window === 'undefined') return;
 
   try {
     const rawSessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
-    let sessions: ChatSession[] = rawSessions ? (JSON.parse(rawSessions) as ChatSession[]) : [];
+    let sessions: ChatSession[] = rawSessions
+      ? (JSON.parse(rawSessions) as ChatSession[])
+      : [];
     if (!Array.isArray(sessions) || sessions.length === 0) {
       const id = `session-${Date.now()}`;
       sessions = [
@@ -154,8 +161,10 @@ export function appendOrientationTurnToActiveSession(
       localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, id);
     }
 
-    const activeId = localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY) || sessions[0].id;
-    const targetSession = sessions.find((s) => s.id === activeId) || sessions[0];
+    const activeId =
+      localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY) || sessions[0].id;
+    const targetSession =
+      sessions.find((s) => s.id === activeId) || sessions[0];
 
     const turn: ChatMessage = {
       id: `msg-agent-sync-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -174,14 +183,17 @@ export function appendOrientationTurnToActiveSession(
             updatedAt: Date.now(),
             turns: [...(s.turns || []), turn as unknown as TimelineTurn],
           }
-        : s
+        : s,
     );
 
     localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updatedSessions));
     window.dispatchEvent(
       new CustomEvent(CHAT_SESSIONS_UPDATED_EVENT, {
-        detail: { sessions: updatedSessions, activeSessionId: targetSession.id },
-      })
+        detail: {
+          sessions: updatedSessions,
+          activeSessionId: targetSession.id,
+        },
+      }),
     );
   } catch (err) {
     console.warn('Could not sync orientation turn to chat session:', err);
@@ -193,14 +205,14 @@ export function appendOrientationTurnToActiveSession(
  */
 export function handoffExtractionErrorToAgent(
   paper: ActivePaperInfo | null | undefined,
-  errorMessage: string
+  errorMessage: string,
 ): void {
   if (typeof window === 'undefined') return;
 
   window.dispatchEvent(
     new CustomEvent('litsift-workbench-navigate', {
       detail: { target: 'chat_sidebar' },
-    })
+    }),
   );
 
   const label = paper?.title || paper?.fileBase || 'the active paper';
@@ -210,7 +222,7 @@ export function handoffExtractionErrorToAgent(
     window.dispatchEvent(
       new CustomEvent(CHAT_RUN_PROMPT_EVENT, {
         detail: { prompt },
-      })
+      }),
     );
   }, 80);
 }
@@ -225,7 +237,8 @@ export async function runDirectPaperExtraction(params: {
   onRefreshWorkspace?: () => Promise<void> | void;
 }): Promise<DirectExtractionResult> {
   const { workspaceDirHandle, paperContext, onRefreshWorkspace } = params;
-  const paperLabel = paperContext?.title || paperContext?.fileBase || 'active paper';
+  const paperLabel =
+    paperContext?.title || paperContext?.fileBase || 'active paper';
   const gridTitle = loadActiveGridState().title || 'Data Grid';
 
   if (currentExtractState.isExtracting) {
@@ -262,28 +275,52 @@ export async function runDirectPaperExtraction(params: {
   };
 
   try {
-    const { extractStructuredRowsTool } = await import('../agent/tools/gridTools');
+    const { extractStructuredRowsTool } = await import(
+      '../agent/tools/gridTools'
+    );
     const rawResult = await extractStructuredRowsTool.execute({}, context);
 
     if (runId !== activeRunId || controller.signal.aborted) {
       return { success: false, insertedCount: 0, targetFile: gridTitle };
     }
 
-    const status = (typeof rawResult?.status === 'string'
-      ? rawResult.status
-      : rawResult?.success
-        ? 'clean'
-        : 'failed') as ExtractionOutcomeStatus;
-    const insertedCount = typeof rawResult?.insertedCount === 'number' ? rawResult.insertedCount : 0;
-    const rejectedCount = typeof rawResult?.rejectedCount === 'number' ? rawResult.rejectedCount : 0;
-    const rejectedSummary = rawResult?.rejectedSummary as RejectedSummary | undefined;
+    const status = (
+      typeof rawResult?.status === 'string'
+        ? rawResult.status
+        : rawResult?.success
+          ? 'clean'
+          : 'failed'
+    ) as ExtractionOutcomeStatus;
+    const insertedCount =
+      typeof rawResult?.insertedCount === 'number'
+        ? rawResult.insertedCount
+        : 0;
+    const rejectedCount =
+      typeof rawResult?.rejectedCount === 'number'
+        ? rawResult.rejectedCount
+        : 0;
+    const rejectedSummary = rawResult?.rejectedSummary as
+      | RejectedSummary
+      | undefined;
     const targetFile = loadActiveGridState().title || gridTitle;
 
     const orientationPills: ContextPill[] = [
       ...(paperContext?.fileBase
-        ? [{ id: `paper:${paperContext.fileBase}`, label: paperLabel, icon: 'paper' as const, mode: 'full' as const }]
+        ? [
+            {
+              id: `paper:${paperContext.fileBase}`,
+              label: paperLabel,
+              icon: 'paper' as const,
+              mode: 'full' as const,
+            },
+          ]
         : []),
-      { id: `grid:${targetFile}`, label: targetFile, icon: 'grid' as const, mode: 'reference' as const },
+      {
+        id: `grid:${targetFile}`,
+        label: targetFile,
+        icon: 'grid' as const,
+        mode: 'reference' as const,
+      },
     ];
 
     const formatRejectedHint = (summary?: RejectedSummary): string => {
@@ -304,7 +341,7 @@ export async function runDirectPaperExtraction(params: {
       appendOrientationTurnToActiveSession(
         `Extracted ${insertedCount} row${insertedCount === 1 ? '' : 's'} from "${paperLabel}" into \`${targetFile}\` (status: \`done\`).`,
         'complete',
-        orientationPills
+        orientationPills,
       );
       setStatusBarMessage(
         `Extracted ${insertedCount} row${insertedCount === 1 ? '' : 's'} into ${targetFile}`,
@@ -312,7 +349,7 @@ export async function runDirectPaperExtraction(params: {
           kind: 'success',
           duration: 4500,
           actionTarget: 'chat',
-        }
+        },
       );
       return { success: true, status, insertedCount, targetFile };
     }
@@ -327,7 +364,7 @@ export async function runDirectPaperExtraction(params: {
       appendOrientationTurnToActiveSession(
         `Partial extraction for "${paperLabel}" into \`${targetFile}\`: ${detail}`,
         'complete',
-        orientationPills
+        orientationPills,
       );
       setStatusBarMessage(
         `Inserted ${insertedCount} row${insertedCount === 1 ? '' : 's'}; ${rejectedCount} quarantined · Review`,
@@ -335,7 +372,7 @@ export async function runDirectPaperExtraction(params: {
           kind: 'info',
           duration: 5500,
           actionTarget: 'chat',
-        }
+        },
       );
       return { success: true, status, insertedCount, targetFile };
     }
@@ -345,7 +382,8 @@ export async function runDirectPaperExtraction(params: {
       (typeof rawResult?.error === 'string' && rawResult.error) ||
       'Extraction did not insert any rows.';
     const detail = `${errMsg}${formatRejectedHint(rejectedSummary)}`;
-    const needsReviewStatus = status === 'blocked_by_schema' || status === 'empty';
+    const needsReviewStatus =
+      status === 'blocked_by_schema' || status === 'empty';
 
     updateExtractState({
       isExtracting: false,
@@ -357,20 +395,26 @@ export async function runDirectPaperExtraction(params: {
         ? `Extraction for "${paperLabel}" needs review (status: \`review\`, ${status}): ${detail}`
         : `Direct extraction for "${paperLabel}" failed: ${detail}`,
       'error',
-      orientationPills
+      orientationPills,
     );
     setStatusBarMessage(
       needsReviewStatus
         ? `Extraction needs review (${status}) · Check Agent panel`
-        : `Extraction failed · Check Agent panel`,
+        : 'Extraction failed · Check Agent panel',
       {
         kind: needsReviewStatus ? 'info' : 'error',
         duration: 6000,
         actionTarget: 'chat',
-      }
+      },
     );
 
-    return { success: false, status, insertedCount: 0, targetFile, error: detail };
+    return {
+      success: false,
+      status,
+      insertedCount: 0,
+      targetFile,
+      error: detail,
+    };
   } catch (err) {
     if (runId !== activeRunId || controller.signal.aborted) {
       return { success: false, insertedCount: 0, targetFile: gridTitle };
@@ -384,14 +428,19 @@ export async function runDirectPaperExtraction(params: {
     });
     appendOrientationTurnToActiveSession(
       `Direct extraction for "${paperLabel}" threw an error: ${errMsg}`,
-      'error'
+      'error',
     );
-    setStatusBarMessage(`Extraction error · Check Agent panel`, {
+    setStatusBarMessage('Extraction error · Check Agent panel', {
       kind: 'error',
       duration: 6000,
       actionTarget: 'chat',
     });
-    return { success: false, insertedCount: 0, targetFile: gridTitle, error: errMsg };
+    return {
+      success: false,
+      insertedCount: 0,
+      targetFile: gridTitle,
+      error: errMsg,
+    };
   } finally {
     if (activeAbortController === controller) {
       activeAbortController = null;
@@ -402,8 +451,14 @@ export async function runDirectPaperExtraction(params: {
 function getRowPaperIdentity(
   row: GridRow,
   columns: GridColumn[],
-  allPapers: ManifestPaperEntry[]
-): { doi: string; fileBase: string; title: string; entry?: ManifestPaperEntry; groupKey: string } {
+  allPapers: ManifestPaperEntry[],
+): {
+  doi: string;
+  fileBase: string;
+  title: string;
+  entry?: ManifestPaperEntry;
+  groupKey: string;
+} {
   let rowDoi = '';
   let rowTitle = '';
   let provFileBase = '';
@@ -413,7 +468,10 @@ function getRowPaperIdentity(
     if (!val || val.toLowerCase() === 'not reported') continue;
     const lowerName = col.name.trim().toLowerCase();
     const lowerId = col.id.trim().toLowerCase();
-    if (!rowDoi && (col.type === 'doi' || lowerId === 'doi' || lowerName.includes('doi'))) {
+    if (
+      !rowDoi &&
+      (col.type === 'doi' || lowerId === 'doi' || lowerName.includes('doi'))
+    ) {
       rowDoi = normalizeDoi(val);
     }
     if (!rowTitle && (lowerId === 'title' || lowerName.includes('title'))) {
@@ -430,15 +488,28 @@ function getRowPaperIdentity(
 
   const entry = allPapers.find(
     (p) =>
-      (provFileBase && getPaperFileBase(p.pdfPath || p.id).toLowerCase() === provFileBase.toLowerCase()) ||
-      (rowDoi && p.doi && normalizeDoi(p.doi).toLowerCase() === rowDoi.toLowerCase()) ||
-      (rowTitle && p.title && normalizePaperKey(p.title) === normalizePaperKey(rowTitle))
+      (provFileBase &&
+        getPaperFileBase(p.pdfPath || p.id).toLowerCase() ===
+          provFileBase.toLowerCase()) ||
+      (rowDoi &&
+        p.doi &&
+        normalizeDoi(p.doi).toLowerCase() === rowDoi.toLowerCase()) ||
+      (rowTitle &&
+        p.title &&
+        normalizePaperKey(p.title) === normalizePaperKey(rowTitle)),
   );
 
-  const fileBase = provFileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
+  const fileBase =
+    provFileBase || (entry ? getPaperFileBase(entry.pdfPath || entry.id) : '');
   const doi = rowDoi || entry?.doi || '';
   const title = rowTitle || entry?.title || fileBase;
-  const groupKey = entry?.id || (doi ? `doi:${doi.toLowerCase()}` : fileBase ? `base:${fileBase}` : `title:${normalizePaperKey(title)}`);
+  const groupKey =
+    entry?.id ||
+    (doi
+      ? `doi:${doi.toLowerCase()}`
+      : fileBase
+        ? `base:${fileBase}`
+        : `title:${normalizePaperKey(title)}`);
 
   return { doi, fileBase, title, entry, groupKey };
 }
@@ -454,16 +525,28 @@ export async function runBackfillPaperMetadata(params: {
 }): Promise<{ success: boolean; updatedRows: number; error?: string }> {
   const { workspaceDirHandle, paperContext } = params;
   if (!workspaceDirHandle) {
-    return { success: false, updatedRows: 0, error: 'Open a workspace folder first.' };
+    return {
+      success: false,
+      updatedRows: 0,
+      error: 'Open a workspace folder first.',
+    };
   }
   if (currentExtractState.isExtracting) {
-    return { success: false, updatedRows: 0, error: 'An extraction or backfill task is already running.' };
+    return {
+      success: false,
+      updatedRows: 0,
+      error: 'An extraction or backfill task is already running.',
+    };
   }
 
   const gridState = loadActiveGridState();
   const metadataCols = gridState.columns.filter((c) => isMetadataColumn(c));
   if (metadataCols.length === 0 || gridState.rows.length === 0) {
-    return { success: false, updatedRows: 0, error: 'No rows or metadata columns to backfill.' };
+    return {
+      success: false,
+      updatedRows: 0,
+      error: 'No rows or metadata columns to backfill.',
+    };
   }
 
   const runId = ++activeRunId;
@@ -475,37 +558,62 @@ export async function runBackfillPaperMetadata(params: {
     extractingLabel: 'metadata backfill',
     extractError: null,
   });
-  setStatusBarMessage('Backfilling paper metadata...', { kind: 'loading', duration: 0 });
+  setStatusBarMessage('Backfilling paper metadata...', {
+    kind: 'loading',
+    duration: 0,
+  });
 
   try {
     const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
     const allPapers = Object.values(manifest.papers || {});
 
-    const { resolvePaperDocumentSource, loadPaperFrontMatterSnippet } = await import(
-      '../agent/adapters/documentIngestionAdapter'
+    const { resolvePaperDocumentSource, loadPaperFrontMatterSnippet } =
+      await import('../agent/adapters/documentIngestionAdapter');
+    const { extractPaperMetaOnly } = await import(
+      '../agent/extractionSubAgent'
     );
-    const { extractPaperMetaOnly } = await import('../agent/extractionSubAgent');
-    const { target: extractionTarget } = resolveExtractionTarget(getActiveModelTarget());
+    const { target: extractionTarget } = resolveExtractionTarget(
+      getActiveModelTarget(),
+    );
     const provider = extractionTarget.provider;
 
     const nextRows = gridState.rows.map((r) => ({ ...r }));
-    const rowGroups = new Map<string, { info: ReturnType<typeof getRowPaperIdentity>; indices: number[] }>();
+    const rowGroups = new Map<
+      string,
+      { info: ReturnType<typeof getRowPaperIdentity>; indices: number[] }
+    >();
 
     const targetBase = (paperContext?.fileBase || '').trim().toLowerCase();
-    const targetDoi = paperContext?.doi ? normalizeDoi(paperContext.doi).toLowerCase() : '';
-    const targetTitleKey = paperContext?.title ? normalizePaperKey(paperContext.title) : '';
+    const targetDoi = paperContext?.doi
+      ? normalizeDoi(paperContext.doi).toLowerCase()
+      : '';
+    const targetTitleKey = paperContext?.title
+      ? normalizePaperKey(paperContext.title)
+      : '';
 
     for (let i = 0; i < nextRows.length; i++) {
       const row = nextRows[i];
-      const hasBlankMeta = metadataCols.some((c) => !String(row[c.id] ?? '').trim());
+      const hasBlankMeta = metadataCols.some(
+        (c) => !String(row[c.id] ?? '').trim(),
+      );
       if (!hasBlankMeta) continue;
       const info = getRowPaperIdentity(row, gridState.columns, allPapers);
       if (!info.doi && !info.fileBase && !info.title) continue;
 
       if (paperContext) {
-        const matchesBase = Boolean(targetBase && info.fileBase.trim().toLowerCase() === targetBase);
-        const matchesDoi = Boolean(targetDoi && info.doi && normalizeDoi(info.doi).toLowerCase() === targetDoi);
-        const matchesTitle = Boolean(targetTitleKey && info.title && normalizePaperKey(info.title) === targetTitleKey);
+        const matchesBase = Boolean(
+          targetBase && info.fileBase.trim().toLowerCase() === targetBase,
+        );
+        const matchesDoi = Boolean(
+          targetDoi &&
+            info.doi &&
+            normalizeDoi(info.doi).toLowerCase() === targetDoi,
+        );
+        const matchesTitle = Boolean(
+          targetTitleKey &&
+            info.title &&
+            normalizePaperKey(info.title) === targetTitleKey,
+        );
         if (!matchesBase && !matchesDoi && !matchesTitle) continue;
       }
 
@@ -523,13 +631,18 @@ export async function runBackfillPaperMetadata(params: {
 
       processedGroups++;
       const rawLabel = info.title || info.fileBase || info.doi || 'paper';
-      const shortLabel = rawLabel.length > 44 ? `${rawLabel.slice(0, 41)}...` : rawLabel;
-      const progressPrefix = totalGroups > 1 ? `(${processedGroups}/${totalGroups}) ` : '';
+      const shortLabel =
+        rawLabel.length > 44 ? `${rawLabel.slice(0, 41)}...` : rawLabel;
+      const progressPrefix =
+        totalGroups > 1 ? `(${processedGroups}/${totalGroups}) ` : '';
       updateExtractState({ extractingLabel: `${progressPrefix}${shortLabel}` });
-      setStatusBarMessage(`Backfilling metadata ${progressPrefix}: ${shortLabel}`, {
-        kind: 'loading',
-        duration: 0,
-      });
+      setStatusBarMessage(
+        `Backfilling metadata ${progressPrefix}: ${shortLabel}`,
+        {
+          kind: 'loading',
+          duration: 0,
+        },
+      );
 
       const frontMatter = info.fileBase
         ? await loadPaperFrontMatterSnippet({
@@ -551,11 +664,16 @@ export async function runBackfillPaperMetadata(params: {
 
       const canonicalDoi = stage1.metadata?.doi || info.doi;
       if (canonicalDoi && info.entry && !info.entry.doi) {
-        await updatePaperInManifest(workspaceDirHandle, info.entry.id, { doi: canonicalDoi }).catch(() => {});
+        await updatePaperInManifest(workspaceDirHandle, info.entry.id, {
+          doi: canonicalDoi,
+        }).catch(() => {});
       }
 
-      const unresolvedCols = getUnresolvedMetadataColumns(gridState.columns, stage1.metadata).filter((col) =>
-        indices.some((idx) => !String(nextRows[idx][col.id] ?? '').trim())
+      const unresolvedCols = getUnresolvedMetadataColumns(
+        gridState.columns,
+        stage1.metadata,
+      ).filter((col) =>
+        indices.some((idx) => !String(nextRows[idx][col.id] ?? '').trim()),
       );
 
       let llmMeta: Record<string, string> = {};
@@ -598,24 +716,33 @@ export async function runBackfillPaperMetadata(params: {
         let rowChanged = false;
 
         if (stage1.metadata) {
-          const applied = applyMetadataToRow(row, gridState.columns, stage1.metadata, {
-            overwriteNotReported: true,
-          });
+          const applied = applyMetadataToRow(
+            row,
+            gridState.columns,
+            stage1.metadata,
+            {
+              overwriteNotReported: true,
+            },
+          );
           row = applied.updatedRow;
           rowChanged = rowChanged || applied.changed;
         }
 
         if (unresolvedCols.length > 0 && Object.keys(llmMeta).length > 0) {
-          const nextProv: Record<string, ProvenanceAnchor> = { ...(row._provenance || {}) };
+          const nextProv: Record<string, ProvenanceAnchor> = {
+            ...(row._provenance || {}),
+          };
           for (const col of unresolvedCols) {
             if (String(row[col.id] ?? '').trim()) continue;
-            const metaKey = Object.keys(llmMeta).find((k) => k.trim().toLowerCase() === col.name.trim().toLowerCase());
+            const metaKey = Object.keys(llmMeta).find(
+              (k) => k.trim().toLowerCase() === col.name.trim().toLowerCase(),
+            );
             const val = metaKey ? llmMeta[metaKey].trim() : '';
             if (val) {
               row[col.id] = val;
               rowChanged = true;
               const evKey = Object.keys(llmEvidence).find(
-                (k) => k.trim().toLowerCase() === col.name.trim().toLowerCase()
+                (k) => k.trim().toLowerCase() === col.name.trim().toLowerCase(),
               );
               const quote = evKey ? llmEvidence[evKey] : undefined;
               if (quote && val.toLowerCase() !== 'not reported') {
@@ -644,29 +771,41 @@ export async function runBackfillPaperMetadata(params: {
     if (updatedRowCount > 0) {
       saveActiveGridState(
         { ...gridState, rows: nextRows },
-        { description: `Backfill metadata (${updatedRowCount} row(s))` }
+        { description: `Backfill metadata (${updatedRowCount} row(s))` },
       );
-      const targetFilename = manifest.activeExtractionTarget || gridState.filePath || gridState.title;
+      const targetFilename =
+        manifest.activeExtractionTarget ||
+        gridState.filePath ||
+        gridState.title;
       if (targetFilename) {
         const cleanName = targetFilename.split(/[/\\]/).pop() || targetFilename;
-        if (cleanName.toLowerCase().endsWith('.csv') || cleanName.toLowerCase().endsWith('.tsv')) {
-          const fileHandle = await workspaceDirHandle.getFileHandle(cleanName, { create: true });
+        if (
+          cleanName.toLowerCase().endsWith('.csv') ||
+          cleanName.toLowerCase().endsWith('.tsv')
+        ) {
+          const fileHandle = await workspaceDirHandle.getFileHandle(cleanName, {
+            create: true,
+          });
           const delimited = exportGridToDelimitedText(
             gridState.columns,
             nextRows,
-            cleanName.toLowerCase().endsWith('.tsv') ? '\t' : ','
+            cleanName.toLowerCase().endsWith('.tsv') ? '\t' : ',',
           );
           await writeDelimitedFileHandle(fileHandle, delimited);
         }
       }
     }
 
-    updateExtractState({ isExtracting: false, extractingLabel: null, extractError: null });
+    updateExtractState({
+      isExtracting: false,
+      extractingLabel: null,
+      extractError: null,
+    });
     setStatusBarMessage(
       updatedRowCount > 0
         ? `Backfilled metadata for ${updatedRowCount} row${updatedRowCount === 1 ? '' : 's'}`
         : 'All metadata fields already up to date',
-      { kind: 'success', duration: 4000, actionTarget: 'grid' }
+      { kind: 'success', duration: 4000, actionTarget: 'grid' },
     );
     return { success: true, updatedRows: updatedRowCount };
   } catch (err) {
@@ -674,8 +813,16 @@ export async function runBackfillPaperMetadata(params: {
       return { success: false, updatedRows: 0 };
     }
     const errMsg = err instanceof Error ? err.message : String(err);
-    updateExtractState({ isExtracting: false, extractingLabel: null, extractError: errMsg });
-    setStatusBarMessage('Metadata backfill failed', { kind: 'error', duration: 5000, actionTarget: 'grid' });
+    updateExtractState({
+      isExtracting: false,
+      extractingLabel: null,
+      extractError: errMsg,
+    });
+    setStatusBarMessage('Metadata backfill failed', {
+      kind: 'error',
+      duration: 5000,
+      actionTarget: 'grid',
+    });
     return { success: false, updatedRows: 0, error: errMsg };
   } finally {
     if (activeAbortController === controller) {

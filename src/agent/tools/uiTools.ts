@@ -33,7 +33,8 @@ export const uiNavigateTool: AgentTool = {
     },
   },
   execute: async (args) => {
-    const rawTarget = typeof args?.target === 'string' ? args.target.trim().toLowerCase() : '';
+    const rawTarget =
+      typeof args?.target === 'string' ? args.target.trim().toLowerCase() : '';
 
     let normalizedTarget: WorkbenchNavigationTarget | null = null;
     if (
@@ -47,7 +48,10 @@ export const uiNavigateTool: AgentTool = {
       normalizedTarget = rawTarget as WorkbenchNavigationTarget;
     } else if (
       rawTarget.includes('grid') &&
-      (rawTarget.includes('bottom') || rawTarget.includes('panel') || rawTarget === 'data_grid' || rawTarget === 'grid')
+      (rawTarget.includes('bottom') ||
+        rawTarget.includes('panel') ||
+        rawTarget === 'data_grid' ||
+        rawTarget === 'grid')
     ) {
       normalizedTarget = 'bottom_data_grid';
     } else if (
@@ -66,7 +70,11 @@ export const uiNavigateTool: AgentTool = {
       normalizedTarget = 'full_data_grid';
     } else if (rawTarget.includes('search')) {
       normalizedTarget = 'search_sidebar';
-    } else if (rawTarget.includes('paper') || rawTarget.includes('corpus') || rawTarget.includes('file')) {
+    } else if (
+      rawTarget.includes('paper') ||
+      rawTarget.includes('corpus') ||
+      rawTarget.includes('file')
+    ) {
       normalizedTarget = 'papers_sidebar';
     } else if (rawTarget.includes('close') || rawTarget.includes('hide')) {
       normalizedTarget = 'close_bottom_panel';
@@ -83,7 +91,7 @@ export const uiNavigateTool: AgentTool = {
       window.dispatchEvent(
         new CustomEvent('litsift-workbench-navigate', {
           detail: { target: normalizedTarget },
-        })
+        }),
       );
     }
 

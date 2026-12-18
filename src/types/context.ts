@@ -27,7 +27,12 @@ export interface AmbientGridPointer {
   title: string;
   filePath?: string;
   totalRows: number;
-  columns: Array<{ id: string; name: string; type: string; isMetadata: boolean }>;
+  columns: Array<{
+    id: string;
+    name: string;
+    type: string;
+    isMetadata: boolean;
+  }>;
 }
 
 export interface AmbientContextSnapshot {
@@ -80,7 +85,11 @@ export interface TurnAttachmentRecord {
 export interface BuiltTurnContext {
   ambientText: string;
   attachmentTextBlocks: string[];
-  attachmentPdfParts: Array<{ base64: string; mimeType: 'application/pdf'; filename: string }>;
+  attachmentPdfParts: Array<{
+    base64: string;
+    mimeType: 'application/pdf';
+    filename: string;
+  }>;
   contextPills: ContextPill[];
   attachmentRecords: TurnAttachmentRecord[];
   estimatedTokens: number;

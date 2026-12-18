@@ -19,9 +19,10 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [wide, setWide] = useState(false);
   const [copied, setCopied] = useState(false);
-  const quoteText = typeof evidence.quote === 'string'
-    ? evidence.quote
-    : (evidence.quote?.exact || '');
+  const quoteText =
+    typeof evidence.quote === 'string'
+      ? evidence.quote
+      : evidence.quote?.exact || '';
 
   // Dismiss on Escape key
   useEffect(() => {
@@ -34,15 +35,23 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
 
   useEffect(() => {
     const handleOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !pillRef.current?.contains(event.target)) onClose();
+      if (
+        event.target instanceof Node &&
+        !pillRef.current?.contains(event.target)
+      )
+        onClose();
     };
     document.addEventListener('pointerdown', handleOutsidePointer);
-    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
+    return () =>
+      document.removeEventListener('pointerdown', handleOutsidePointer);
   }, [onClose]);
 
-  useEffect(() => () => {
-    if (expandTimerRef.current) clearTimeout(expandTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (expandTimerRef.current) clearTimeout(expandTimerRef.current);
+    },
+    [],
+  );
 
   const expand = () => {
     if (expanded) return;
@@ -84,25 +93,52 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
         tabIndex={0}
         aria-expanded={expanded}
         aria-label={expanded ? 'Evidence quote' : 'Expand evidence quote'}
-        onKeyDown={(event) => { if (!expanded && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); expand(); } }}
+        onKeyDown={(event) => {
+          if (!expanded && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            expand();
+          }
+        }}
       >
         {/* Verbatim quote text */}
-        <blockquote className={`min-w-0 overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200 ${expanded ? 'w-[min(76vw,42rem)] max-h-[45vh] whitespace-pre-wrap' : 'max-w-[min(70vw,30rem)] h-5 truncate whitespace-nowrap'}`}>
+        <blockquote
+          className={`min-w-0 overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200 ${expanded ? 'w-[min(76vw,42rem)] max-h-[45vh] whitespace-pre-wrap' : 'max-w-[min(70vw,30rem)] h-5 truncate whitespace-nowrap'}`}
+        >
           &ldquo;{quoteText}&rdquo;
         </blockquote>
 
-        <button type="button" onClick={(event) => { event.stopPropagation(); void copyQuote(); }} aria-label="Copy evidence quote" title="Copy quote" className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-all flex-shrink-0">{copied ? <Check className="w-3.5 h-3.5 text-[#4ec9b0]" /> : <Copy className="w-3.5 h-3.5" />}</button>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            void copyQuote();
+          }}
+          aria-label="Copy evidence quote"
+          title="Copy quote"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-all flex-shrink-0"
+        >
+          {copied ? (
+            <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
+        </button>
 
         {/* Minimize control shown only while expanded */}
-        {expanded && <button
-          type="button"
-          onClick={(event) => { event.stopPropagation(); minimize(); }}
-          aria-label="Minimize evidence quote"
-          title="Minimize"
-          className="p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-colors cursor-pointer flex-shrink-0"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>}
+        {expanded && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              minimize();
+            }}
+            aria-label="Minimize evidence quote"
+            title="Minimize"
+            className="p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-colors cursor-pointer flex-shrink-0"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

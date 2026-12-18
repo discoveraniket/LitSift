@@ -3,7 +3,11 @@ import { useState, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
 import { useContextStaging } from '../../hooks/useContextStaging';
-import type { ChatMessage, TimelineTurn, ThinkingEffort } from '../../types/chat';
+import type {
+  ChatMessage,
+  TimelineTurn,
+  ThinkingEffort,
+} from '../../types/chat';
 import {
   getStoredThinkingEffort,
   setStoredThinkingEffort,
@@ -44,7 +48,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort>(getStoredThinkingEffort);
+  const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort>(
+    getStoredThinkingEffort,
+  );
   const chatHook = useChat();
   const agentHook = useAgent({ context: toolContext, thinkingEffort });
   const contextStaging = useContextStaging({
@@ -62,7 +68,11 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       }
     };
     window.addEventListener(THINKING_EFFORT_CHANGE_EVENT, handleEffortChange);
-    return () => window.removeEventListener(THINKING_EFFORT_CHANGE_EVENT, handleEffortChange);
+    return () =>
+      window.removeEventListener(
+        THINKING_EFFORT_CHANGE_EVENT,
+        handleEffortChange,
+      );
   }, []);
 
   const handleEffortChange = (newEffort: ThinkingEffort) => {
@@ -71,12 +81,15 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   };
 
   const messages = externalMessages ?? chatHook.messages;
-  const isLoading = externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
+  const isLoading =
+    externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
 
   // Listen for external agent intervention prompts (e.g. Ask Agent on extraction error)
   useEffect(() => {
     const handleRunPrompt = (e: Event) => {
-      const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt?.trim();
+      const prompt = (
+        e as CustomEvent<{ prompt?: string }>
+      ).detail?.prompt?.trim();
       if (!prompt || isLoading) return;
       if (onSendMessage) {
         onSendMessage(prompt);
@@ -85,13 +98,21 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
           prompt,
           agentHook.executeAgentTurn,
           thinkingEffort,
-          contextStaging.buildContextForTurn
+          contextStaging.buildContextForTurn,
         );
       }
     };
     window.addEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
-    return () => window.removeEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
-  }, [isLoading, onSendMessage, chatHook, agentHook.executeAgentTurn, thinkingEffort, contextStaging.buildContextForTurn]);
+    return () =>
+      window.removeEventListener(CHAT_RUN_PROMPT_EVENT, handleRunPrompt);
+  }, [
+    isLoading,
+    onSendMessage,
+    chatHook,
+    agentHook.executeAgentTurn,
+    thinkingEffort,
+    contextStaging.buildContextForTurn,
+  ]);
 
   const handleSubmit = () => {
     const text = inputPrompt.trim();
@@ -104,7 +125,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         text,
         agentHook.executeAgentTurn,
         thinkingEffort,
-        contextStaging.buildContextForTurn
+        contextStaging.buildContextForTurn,
       );
     }
     setInputPrompt('');
@@ -119,8 +140,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   };
 
   const currentPresetId = chatHook.selectedPresetId;
-  const modelLabel =
-    selectedModelName ?? chatHook.selectedModelTarget.name;
+  const modelLabel = selectedModelName ?? chatHook.selectedModelTarget.name;
 
   const handleSelectModel = (presetId: string) => {
     if (onSelectModel) {
@@ -137,12 +157,16 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const lines: string[] = [`# ${chatHook.sessionTitle}\n`];
     messages.forEach((m) => {
       if (m.role === 'user' || m.kind === 'user') {
-        lines.push(`### Researcher (${new Date(m.timestamp).toLocaleTimeString()})\n${m.prompt || m.content}\n`);
+        lines.push(
+          `### Researcher (${new Date(m.timestamp).toLocaleTimeString()})\n${m.prompt || m.content}\n`,
+        );
       } else {
         lines.push(`### LitSift Agent\n${m.content}\n`);
       }
     });
-    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/markdown;charset=utf-8;',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -174,7 +198,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         onToggleMaximize={onToggleMaximize}
         onClose={onClose}
         onNewChat={handleReset}
-        onRenameTitle={(newTitle) => chatHook.renameSession(chatHook.activeSessionId, newTitle)}
+        onRenameTitle={(newTitle) =>
+          chatHook.renameSession(chatHook.activeSessionId, newTitle)
+        }
         onClearThread={chatHook.clearCurrentSession}
         onExportMarkdown={handleExportMarkdown}
       />
@@ -185,7 +211,11 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         isLoading={isLoading}
         onSelectChip={handleSelectChip}
         onDeleteTurn={chatHook.deleteMessage}
-        onEmptyStateAction={() => setInputPrompt('What literature do we currently have in this workspace?')}
+        onEmptyStateAction={() =>
+          setInputPrompt(
+            'What literature do we currently have in this workspace?',
+          )
+        }
       />
 
       {/* 3. Bottom Floating Prompt Box with controls */}
@@ -206,9 +236,15 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         availableContextItems={contextStaging.availableItems}
         hasContextOverrides={contextStaging.hasOverrides}
         onToggleContextMode={contextStaging.setItemMode}
-        onExcludeContextItem={(itemId) => contextStaging.setItemExcluded(itemId, true)}
-        onAddManualContextItem={(item) => void contextStaging.addManualItem(item)}
-        onReenableContextItem={(itemId) => contextStaging.setItemExcluded(itemId, false)}
+        onExcludeContextItem={(itemId) =>
+          contextStaging.setItemExcluded(itemId, true)
+        }
+        onAddManualContextItem={(item) =>
+          void contextStaging.addManualItem(item)
+        }
+        onReenableContextItem={(itemId) =>
+          contextStaging.setItemExcluded(itemId, false)
+        }
         onResetContextOverrides={contextStaging.resetOverrides}
       />
     </div>

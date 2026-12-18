@@ -1,8 +1,18 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Link2, Pencil, Search, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Link2,
+  Pencil,
+  Search,
+  X,
+} from 'lucide-react';
 import type { WorkspaceFile, WorkspaceFolder } from '../../types/layout';
-import { groupWorkspaceFilesIntoPapers, type UnifiedPaperItem } from '../../utils/paperReaderUtils';
+import {
+  groupWorkspaceFilesIntoPapers,
+  type UnifiedPaperItem,
+} from '../../utils/paperReaderUtils';
 import {
   readOrCreateWorkspaceManifest,
   WORKSPACE_FILE_CHANGED_EVENT,
@@ -22,15 +32,17 @@ interface PdfConversionSideBarPanelProps {
   onRefreshFolder?: () => void;
 }
 
-export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps> = ({
-  workspaceFolder,
-  onOpenFile,
-  onRefreshFolder,
-}) => {
+export const PdfConversionSideBarPanel: React.FC<
+  PdfConversionSideBarPanelProps
+> = ({ workspaceFolder, onOpenFile, onRefreshFolder }) => {
   const [filterQuery, setFilterQuery] = useState('');
-  const [pendingBundles, setPendingBundles] = useState<StagedMinerUBundle[]>([]);
+  const [pendingBundles, setPendingBundles] = useState<StagedMinerUBundle[]>(
+    [],
+  );
   const [targetMap, setTargetMap] = useState<Record<string, string>>({});
-  const [manifestPapers, setManifestPapers] = useState<Record<string, ManifestPaperEntry>>({});
+  const [manifestPapers, setManifestPapers] = useState<
+    Record<string, ManifestPaperEntry>
+  >({});
   const [removeZipAfterImport, setRemoveZipAfterImport] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -44,14 +56,18 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
   const paperItems = useMemo(() => {
     if (!workspaceFolder?.files) return [];
-    return groupWorkspaceFilesIntoPapers(workspaceFolder.files).filter((item) => !item.isOther);
+    return groupWorkspaceFilesIntoPapers(workspaceFolder.files).filter(
+      (item) => !item.isOther,
+    );
   }, [workspaceFolder?.files]);
 
   const filteredPapers = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
     if (!q) return paperItems;
     return paperItems.filter(
-      (p) => p.fileBase.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)
+      (p) =>
+        p.fileBase.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q),
     );
   }, [paperItems, filterQuery]);
 
@@ -70,7 +86,7 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
   const matchedPendingCount = useMemo(
     () => pendingBundles.filter((b) => Boolean(targetMap[b.id])).length,
-    [pendingBundles, targetMap]
+    [pendingBundles, targetMap],
   );
 
   const loadManifestAndScanZips = useCallback(async () => {
@@ -82,7 +98,9 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
     }
 
     try {
-      const manifest = await readOrCreateWorkspaceManifest(workspaceFolder.handle);
+      const manifest = await readOrCreateWorkspaceManifest(
+        workspaceFolder.handle,
+      );
       setManifestPapers(manifest.papers || {});
 
       const zipInputs = await scanWorkspaceMinerUZips(workspaceFolder.handle);
@@ -151,15 +169,22 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
       directTargetBaseRef.current = null;
 
       if (forcedBase && bundles.length === 1) {
-        await importMinerUBundle(workspaceFolder.handle, bundles[0], forcedBase, {
-          removeSourceZip: false,
-        });
+        await importMinerUBundle(
+          workspaceFolder.handle,
+          bundles[0],
+          forcedBase,
+          {
+            removeSourceZip: false,
+          },
+        );
         onRefreshFolder?.();
         setStatusNote(`Linked ${forcedBase}`);
         return;
       }
 
-      const manifest = await readOrCreateWorkspaceManifest(workspaceFolder.handle);
+      const manifest = await readOrCreateWorkspaceManifest(
+        workspaceFolder.handle,
+      );
       const toStage: StagedMinerUBundle[] = [];
       const nextTargets: Record<string, string> = {};
       let autoImported = 0;
@@ -167,9 +192,14 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
       for (const bundle of bundles) {
         const match = matchBundleToWorkspace(bundle, manifest, paperItems);
         if (match.matchedFileBase && !match.hasExistingMd) {
-          await importMinerUBundle(workspaceFolder.handle, bundle, match.matchedFileBase, {
-            removeSourceZip: false,
-          });
+          await importMinerUBundle(
+            workspaceFolder.handle,
+            bundle,
+            match.matchedFileBase,
+            {
+              removeSourceZip: false,
+            },
+          );
           autoImported += 1;
         } else {
           nextTargets[bundle.id] = match.matchedFileBase || '';
@@ -183,7 +213,9 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
       if (autoImported > 0) {
         onRefreshFolder?.();
-        setStatusNote(`Linked ${autoImported} paper${autoImported > 1 ? 's' : ''}`);
+        setStatusNote(
+          `Linked ${autoImported} paper${autoImported > 1 ? 's' : ''}`,
+        );
       }
       if (toStage.length > 0) {
         setPendingBundles((prev) => [...prev, ...toStage]);
@@ -245,7 +277,7 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
       setStatusNote(`Linked ${completed} paper${completed === 1 ? '' : 's'}`);
     } catch (err) {
       setStatusNote(
-        `Linked ${completed}/${toLink.length}: ${err instanceof Error ? err.message : 'Failed'}`
+        `Linked ${completed}/${toLink.length}: ${err instanceof Error ? err.message : 'Failed'}`,
       );
     } finally {
       isBatchImportingRef.current = false;
@@ -256,7 +288,7 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
   const getPaperStatusLabel = (item: UnifiedPaperItem): string => {
     const entry = Object.values(manifestPapers).find(
-      (p) => p.pdfPath === item.pdfFile?.path || p.mdPath === item.mdFile?.path
+      (p) => p.pdfPath === item.pdfFile?.path || p.mdPath === item.mdFile?.path,
     );
     if (item.hasMd && entry?.mineruJsonPath) return 'md·json';
     if (item.hasMd) return 'md';
@@ -326,7 +358,9 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
 
       {/* Minimal Status Line */}
       {statusNote && (
-        <div className="px-1 text-[11px] text-[#8b949e] truncate">{statusNote}</div>
+        <div className="px-1 text-[11px] text-[#8b949e] truncate">
+          {statusNote}
+        </div>
       )}
 
       {/* Pending / Unlinked Bundles */}
@@ -378,7 +412,8 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
             <div className="space-y-0.5 flex-1 min-h-0 overflow-y-auto">
               {filteredPending.map((bundle) => {
                 const selectedTarget = targetMap[bundle.id] ?? '';
-                const isEditing = editingBundleId === bundle.id || !selectedTarget;
+                const isEditing =
+                  editingBundleId === bundle.id || !selectedTarget;
 
                 if (!isEditing) {
                   return (
@@ -387,11 +422,19 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
                       className="flex items-center justify-between px-1.5 py-1 rounded hover:bg-[#252526] group"
                     >
                       <div className="flex items-center space-x-1.5 min-w-0 flex-1 pr-1">
-                        <span className="truncate text-[11px] text-[#cccccc]" title={bundle.sourceName}>
+                        <span
+                          className="truncate text-[11px] text-[#cccccc]"
+                          title={bundle.sourceName}
+                        >
                           {bundle.sourceName}
                         </span>
-                        <span className="text-[10px] text-[#6e7681] shrink-0">→</span>
-                        <span className="truncate text-[11px] text-[#8b949e] font-mono" title={selectedTarget}>
+                        <span className="text-[10px] text-[#6e7681] shrink-0">
+                          →
+                        </span>
+                        <span
+                          className="truncate text-[11px] text-[#8b949e] font-mono"
+                          title={selectedTarget}
+                        >
                           {selectedTarget}
                         </span>
                       </div>
@@ -416,7 +459,9 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
                         <button
                           type="button"
                           onClick={() =>
-                            setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id))
+                            setPendingBundles((prev) =>
+                              prev.filter((b) => b.id !== bundle.id),
+                            )
                           }
                           className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-[#cccccc] cursor-pointer transition-opacity"
                           title="Dismiss"
@@ -434,17 +479,28 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
                     className="px-1.5 py-1 rounded bg-[#202021] border border-[#2d2d2d] space-y-1"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-[11px] text-[#cccccc]" title={bundle.sourceName}>
+                      <span
+                        className="truncate text-[11px] text-[#cccccc]"
+                        title={bundle.sourceName}
+                      >
                         {bundle.sourceName}
                       </span>
                       <button
                         type="button"
                         onClick={() => {
-                          if (editingBundleId === bundle.id) setEditingBundleId(null);
-                          else setPendingBundles((prev) => prev.filter((b) => b.id !== bundle.id));
+                          if (editingBundleId === bundle.id)
+                            setEditingBundleId(null);
+                          else
+                            setPendingBundles((prev) =>
+                              prev.filter((b) => b.id !== bundle.id),
+                            );
                         }}
                         className="text-[#6e7681] hover:text-[#cccccc] cursor-pointer"
-                        title={editingBundleId === bundle.id ? 'Done editing' : 'Dismiss'}
+                        title={
+                          editingBundleId === bundle.id
+                            ? 'Done editing'
+                            : 'Dismiss'
+                        }
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -454,7 +510,10 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
                       <select
                         value={selectedTarget}
                         onChange={(e) =>
-                          setTargetMap((prev) => ({ ...prev, [bundle.id]: e.target.value }))
+                          setTargetMap((prev) => ({
+                            ...prev,
+                            [bundle.id]: e.target.value,
+                          }))
                         }
                         className="flex-1 min-w-0 bg-[#181818] border border-[#333333] rounded px-1 py-0.5 text-[11px] text-[#cccccc] outline-none"
                       >
@@ -471,7 +530,9 @@ export const PdfConversionSideBarPanel: React.FC<PdfConversionSideBarPanelProps>
                         onClick={() => void handleConfirmLink(bundle)}
                         className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[11px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {bundle.hasExistingMd && selectedTarget ? 'Overwrite' : 'Link'}
+                        {bundle.hasExistingMd && selectedTarget
+                          ? 'Overwrite'
+                          : 'Link'}
                       </button>
                     </div>
                   </div>

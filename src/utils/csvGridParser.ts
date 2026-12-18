@@ -54,7 +54,10 @@ export function sanitizeHeaders(rawHeaders: string[]): string[] {
  * Automatically detects delimiter, normalizes ragged rows, and constructs
  * ready-to-use GridColumn and GridRow structures.
  */
-export function parseTabularText(raw: string, filename?: string): ParsedGridResult {
+export function parseTabularText(
+  raw: string,
+  filename?: string,
+): ParsedGridResult {
   const clean = stripBom(raw || '');
   if (!clean.trim()) {
     return { headers: [], rows: [], delimiter: ',', columns: [], gridRows: [] };
@@ -69,7 +72,13 @@ export function parseTabularText(raw: string, filename?: string): ParsedGridResu
 
   const data = parsed.data || [];
   if (data.length === 0) {
-    return { headers: [], rows: [], delimiter: parsed.meta?.delimiter || ',', columns: [], gridRows: [] };
+    return {
+      headers: [],
+      rows: [],
+      delimiter: parsed.meta?.delimiter || ',',
+      columns: [],
+      gridRows: [],
+    };
   }
 
   // Row 0 is headers
@@ -163,7 +172,7 @@ export function parseCsvText(raw: string): ParsedCsvResult {
 export function exportGridToDelimitedText(
   columns: GridColumn[],
   rows: GridRow[],
-  delimiter = ','
+  delimiter = ',',
 ): string {
   if (columns.length === 0) return '';
   const fields = columns.map((c) => c.name);
@@ -178,6 +187,6 @@ export function exportGridToDelimitedText(
       delimiter,
       newline: '\n',
       quotes: false, // Quotes will only be added where necessary (RFC 4180)
-    }
+    },
   );
 }

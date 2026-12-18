@@ -29,7 +29,7 @@ import {
 async function resolvePaper(
   handle: FileSystemDirectoryHandle,
   rawPaperId: unknown,
-  context?: ToolExecutionContext
+  context?: ToolExecutionContext,
 ): Promise<{
   success: boolean;
   paper?: ManifestPaperEntry;
@@ -59,16 +59,24 @@ async function resolvePaper(
       if (p.id && p.id.toLowerCase() === queryLower) return true;
       if (p.doi && p.doi.toLowerCase() === queryLower) return true;
       if (p.pdfPath && p.pdfPath.toLowerCase() === queryLower) return true;
-      if (p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === queryBase) return true;
-      if (p.mdPath && getPaperFileBase(p.mdPath).toLowerCase() === queryBase) return true;
+      if (p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === queryBase)
+        return true;
+      if (p.mdPath && getPaperFileBase(p.mdPath).toLowerCase() === queryBase)
+        return true;
       if (p.title && normalizePaperKey(p.title) === queryKey) return true;
-      if (p.pdfPath && normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey) return true;
+      if (
+        p.pdfPath &&
+        normalizePaperKey(getPaperFileBase(p.pdfPath)) === queryKey
+      )
+        return true;
       if (p.title && normalizePaperKey(p.title).includes(queryKey)) return true;
       return false;
     });
 
     if (matched) {
-      const fileBase = matched.pdfPath ? getPaperFileBase(matched.pdfPath) : matched.id;
+      const fileBase = matched.pdfPath
+        ? getPaperFileBase(matched.pdfPath)
+        : matched.id;
       return { success: true, paper: matched, fileBase };
     }
 
@@ -96,14 +104,27 @@ async function resolvePaper(
 
     const matched = papers.find((p) => {
       if (activeDoi && p.doi && p.doi.toLowerCase() === activeDoi) return true;
-      if (activeBase && p.pdfPath && getPaperFileBase(p.pdfPath).toLowerCase() === activeBase) return true;
-      if (activeBase && p.mdPath && getPaperFileBase(p.mdPath).toLowerCase() === activeBase) return true;
-      if (activeTitle && p.title && p.title.toLowerCase() === activeTitle) return true;
+      if (
+        activeBase &&
+        p.pdfPath &&
+        getPaperFileBase(p.pdfPath).toLowerCase() === activeBase
+      )
+        return true;
+      if (
+        activeBase &&
+        p.mdPath &&
+        getPaperFileBase(p.mdPath).toLowerCase() === activeBase
+      )
+        return true;
+      if (activeTitle && p.title && p.title.toLowerCase() === activeTitle)
+        return true;
       return false;
     });
 
     if (matched) {
-      const fileBase = matched.pdfPath ? getPaperFileBase(matched.pdfPath) : matched.id;
+      const fileBase = matched.pdfPath
+        ? getPaperFileBase(matched.pdfPath)
+        : matched.id;
       return { success: true, paper: matched, fileBase };
     }
 
@@ -118,7 +139,11 @@ async function resolvePaper(
         addedAt: Date.now(),
         updatedAt: Date.now(),
       };
-      return { success: true, paper: syntheticEntry, fileBase: activeCtx.fileBase };
+      return {
+        success: true,
+        paper: syntheticEntry,
+        fileBase: activeCtx.fileBase,
+      };
     }
   }
 
@@ -144,14 +169,17 @@ async function resolvePaper(
 async function loadPaperMarkdownText(
   handle: FileSystemDirectoryHandle,
   paper: ManifestPaperEntry,
-  fileBase?: string
+  fileBase?: string,
 ): Promise<{ text: string; sourcePath: string }> {
-  const base = fileBase || (paper.pdfPath ? getPaperFileBase(paper.pdfPath) : paper.id);
+  const base =
+    fileBase || (paper.pdfPath ? getPaperFileBase(paper.pdfPath) : paper.id);
 
   // Strategy 1: Check markdown/ subfolder
   try {
     const mdDir = await handle.getDirectoryHandle('markdown');
-    const targetFile = paper.mdPath ? paper.mdPath.replace(/^markdown[/\\]/, '') : `${base}.md`;
+    const targetFile = paper.mdPath
+      ? paper.mdPath.replace(/^markdown[/\\]/, '')
+      : `${base}.md`;
     const fileHandle = await mdDir.getFileHandle(targetFile);
     const text = await readTextFileHandle(fileHandle);
     return { text, sourcePath: `markdown/${targetFile}` };
@@ -176,7 +204,7 @@ async function loadPaperMarkdownText(
 
   throw new Error(
     `Paper "${paper.title || base}" (${paper.id}) only exists as a raw PDF and has no companion Markdown notes file. ` +
-    `For structured tabular data extraction directly from raw PDFs, invoke "extract_structured_rows({ paperId: "${paper.id}" })".`
+      `For structured tabular data extraction directly from raw PDFs, invoke "extract_structured_rows({ paperId: "${paper.id}" })".`,
   );
 }
 
@@ -206,7 +234,8 @@ export const paperGetMetadataTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please open a workspace folder first.',
       };
     }
 
@@ -220,15 +249,22 @@ export const paperGetMetadataTool: AgentTool = {
     let abstractText = '';
 
     try {
-      const { text } = await loadPaperMarkdownText(handle, paper, resolved.fileBase);
+      const { text } = await loadPaperMarkdownText(
+        handle,
+        paper,
+        resolved.fileBase,
+      );
       const parsed = parsePaperMarkdown(text);
       markdownMeta = parsed.metadata as unknown as Record<string, unknown>;
 
       // Extract abstract from parsed metadata or markdown body
       if (parsed.metadata.doi && !paper.doi) paper.doi = parsed.metadata.doi;
-      if (parsed.metadata.title && !paper.title) paper.title = parsed.metadata.title;
+      if (parsed.metadata.title && !paper.title)
+        paper.title = parsed.metadata.title;
 
-      const abstractMatch = text.match(/##\s*Abstract([\s\S]*?)(?=##|\n---|$)/i);
+      const abstractMatch = text.match(
+        /##\s*Abstract([\s\S]*?)(?=##|\n---|$)/i,
+      );
       if (abstractMatch) {
         abstractText = abstractMatch[1].trim();
       }
@@ -243,12 +279,17 @@ export const paperGetMetadataTool: AgentTool = {
       pmid: paper.pmid || markdownMeta.pmid,
       authors: paper.authors || markdownMeta.authors || [],
       correspondingAuthors: markdownMeta.correspondingAuthors || [],
-      journal: paper.year ? `${markdownMeta.journal || 'Journal'} (${paper.year})` : markdownMeta.journal,
+      journal: paper.year
+        ? `${markdownMeta.journal || 'Journal'} (${paper.year})`
+        : markdownMeta.journal,
       year: paper.year || markdownMeta.year,
       isOpenAccess: markdownMeta.isOpenAccess ?? true,
       hasPdf: Boolean(paper.pdfPath),
       hasMarkdown: Boolean(paper.mdPath),
-      abstract: abstractText || (markdownMeta.abstract as string) || 'No abstract text available in markdown.',
+      abstract:
+        abstractText ||
+        (markdownMeta.abstract as string) ||
+        'No abstract text available in markdown.',
     };
   },
 };
@@ -279,7 +320,8 @@ export const paperListSectionsTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please open a workspace folder first.',
       };
     }
 
@@ -290,7 +332,11 @@ export const paperListSectionsTool: AgentTool = {
 
     const paper = resolved.paper;
     try {
-      const { text } = await loadPaperMarkdownText(handle, paper, resolved.fileBase);
+      const { text } = await loadPaperMarkdownText(
+        handle,
+        paper,
+        resolved.fileBase,
+      );
       const toc = extractTocFromMarkdown(text);
 
       return {
@@ -336,7 +382,8 @@ export const paperReadSectionTool: AgentTool = {
         },
         maxWords: {
           type: 'number',
-          description: 'Maximum words to return to conserve token budget (default 2500).',
+          description:
+            'Maximum words to return to conserve token budget (default 2500).',
         },
       },
       required: ['sectionName'],
@@ -347,15 +394,18 @@ export const paperReadSectionTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please open a workspace folder first.',
       };
     }
 
-    const sectionQuery = typeof args.sectionName === 'string' ? args.sectionName.trim() : '';
+    const sectionQuery =
+      typeof args.sectionName === 'string' ? args.sectionName.trim() : '';
     if (!sectionQuery) {
       return {
         success: false,
-        error: 'Missing required parameter "sectionName". Please specify which section to read.',
+        error:
+          'Missing required parameter "sectionName". Please specify which section to read.',
       };
     }
 
@@ -366,7 +416,11 @@ export const paperReadSectionTool: AgentTool = {
 
     const paper = resolved.paper;
     try {
-      const { text } = await loadPaperMarkdownText(handle, paper, resolved.fileBase);
+      const { text } = await loadPaperMarkdownText(
+        handle,
+        paper,
+        resolved.fileBase,
+      );
       const toc = extractTocFromMarkdown(text);
 
       if (toc.length === 0) {
@@ -379,12 +433,14 @@ export const paperReadSectionTool: AgentTool = {
       // Fuzzy matching against TOC headings
       const qLower = sectionQuery.toLowerCase();
       let matchedHeading: TocItem | undefined = toc.find(
-        (t) => t.title.toLowerCase() === qLower
+        (t) => t.title.toLowerCase() === qLower,
       );
 
       if (!matchedHeading) {
         matchedHeading = toc.find(
-          (t) => t.title.toLowerCase().includes(qLower) || qLower.includes(t.title.toLowerCase())
+          (t) =>
+            t.title.toLowerCase().includes(qLower) ||
+            qLower.includes(t.title.toLowerCase()),
         );
       }
 
@@ -414,7 +470,7 @@ export const paperReadSectionTool: AgentTool = {
               capture = true;
               sectionLines.push(line);
               continue;
-            } else if (capture) {
+            }if (capture) {
               const hLevel = match[1].length;
               if (hLevel <= matchedHeading.level) {
                 // Reached next section of equal or higher rank
@@ -431,9 +487,14 @@ export const paperReadSectionTool: AgentTool = {
 
       const fullSectionText = sectionLines.join('\n').trim();
       const words = fullSectionText.split(/\s+/).filter(Boolean);
-      const maxWords = typeof args.maxWords === 'number' ? Math.max(100, Math.min(args.maxWords, 6000)) : 2500;
+      const maxWords =
+        typeof args.maxWords === 'number'
+          ? Math.max(100, Math.min(args.maxWords, 6000))
+          : 2500;
       const isTruncated = words.length > maxWords;
-      const returnedText = isTruncated ? words.slice(0, maxWords).join(' ') + '\n\n[...section truncated for token budget...]' : fullSectionText;
+      const returnedText = isTruncated
+        ? `${words.slice(0, maxWords).join(' ')}\n\n[...section truncated for token budget...]`
+        : fullSectionText;
 
       return {
         success: true,
@@ -477,7 +538,8 @@ export const paperSearchTextTool: AgentTool = {
         },
         maxMatches: {
           type: 'number',
-          description: 'Maximum matching snippets to return (default 3, max 10).',
+          description:
+            'Maximum matching snippets to return (default 3, max 10).',
         },
       },
       required: ['query'],
@@ -488,7 +550,8 @@ export const paperSearchTextTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please open a workspace folder first.',
       };
     }
 
@@ -496,7 +559,8 @@ export const paperSearchTextTool: AgentTool = {
     if (!searchQuery) {
       return {
         success: false,
-        error: 'Missing required parameter "query". Please provide a search term.',
+        error:
+          'Missing required parameter "query". Please provide a search term.',
       };
     }
 
@@ -507,8 +571,15 @@ export const paperSearchTextTool: AgentTool = {
 
     const paper = resolved.paper;
     try {
-      const { text } = await loadPaperMarkdownText(handle, paper, resolved.fileBase);
-      const maxMatches = typeof args.maxMatches === 'number' ? Math.max(1, Math.min(args.maxMatches, 10)) : 3;
+      const { text } = await loadPaperMarkdownText(
+        handle,
+        paper,
+        resolved.fileBase,
+      );
+      const maxMatches =
+        typeof args.maxMatches === 'number'
+          ? Math.max(1, Math.min(args.maxMatches, 10))
+          : 3;
 
       // Break text into paragraphs while keeping track of current section heading
       const paragraphs = text.split(/\n\s*\n/);
@@ -532,7 +603,10 @@ export const paperSearchTextTool: AgentTool = {
           const cleanSnippet = trimmed.replace(/\r?\n/g, ' ').trim();
           matches.push({
             section: currentSection,
-            snippet: cleanSnippet.length > 500 ? cleanSnippet.slice(0, 500) + '...' : cleanSnippet,
+            snippet:
+              cleanSnippet.length > 500
+                ? `${cleanSnippet.slice(0, 500)}...`
+                : cleanSnippet,
           });
 
           if (matches.length >= maxMatches) break;
@@ -595,7 +669,8 @@ export const paperReadFullContextTool: AgentTool = {
     if (!handle) {
       return {
         success: false,
-        error: 'No active workspace directory is open. Please open a workspace folder first.',
+        error:
+          'No active workspace directory is open. Please open a workspace folder first.',
       };
     }
 
@@ -605,7 +680,9 @@ export const paperReadFullContextTool: AgentTool = {
     }
 
     const paper = resolved.paper;
-    const base = resolved.fileBase || (paper.pdfPath ? getPaperFileBase(paper.pdfPath) : paper.id);
+    const base =
+      resolved.fileBase ||
+      (paper.pdfPath ? getPaperFileBase(paper.pdfPath) : paper.id);
     let fullText = '';
     let sourceFormat: 'llm_semantic_xml' | 'markdown' = 'llm_semantic_xml';
 
@@ -633,9 +710,14 @@ export const paperReadFullContextTool: AgentTool = {
     }
 
     const lines = fullText.split(/\r?\n/);
-    const maxLines = typeof args.maxLines === 'number' ? Math.max(50, Math.min(args.maxLines, 1000)) : 400;
+    const maxLines =
+      typeof args.maxLines === 'number'
+        ? Math.max(50, Math.min(args.maxLines, 1000))
+        : 400;
     const isTruncated = lines.length > maxLines;
-    const returnedText = isTruncated ? lines.slice(0, maxLines).join('\n') : fullText;
+    const returnedText = isTruncated
+      ? lines.slice(0, maxLines).join('\n')
+      : fullText;
 
     return {
       success: true,
@@ -647,7 +729,9 @@ export const paperReadFullContextTool: AgentTool = {
       isTruncated,
       content: returnedText,
       ...(isTruncated
-        ? { note: `Context truncated at ${maxLines} lines out of ${lines.length}. Increase maxLines if more lines are needed.` }
+        ? {
+            note: `Context truncated at ${maxLines} lines out of ${lines.length}. Increase maxLines if more lines are needed.`,
+          }
         : {}),
     };
   },
@@ -659,14 +743,16 @@ export const paperReadFullContextTool: AgentTool = {
 export const paperUpdateTriageStatusTool: AgentTool = {
   definition: {
     name: 'paper_update_triage_status',
-    description: 'Update the triage status (pending, done, review, deleted) of one or multiple papers in the workspace.',
+    description:
+      'Update the triage status (pending, done, review, deleted) of one or multiple papers in the workspace.',
     parameters: {
       type: 'object',
       properties: {
         paperIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Array of paper IDs, filenames, or file bases to update.',
+          description:
+            'Array of paper IDs, filenames, or file bases to update.',
         },
         status: {
           type: 'string',
@@ -678,20 +764,32 @@ export const paperUpdateTriageStatusTool: AgentTool = {
     },
   },
   async execute(args, context) {
-    const handle = context?.workspaceDirHandle || context?.workspaceDirectoryHandle;
-    const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
-    const paperIds = Array.isArray(args.paperIds) ? (args.paperIds as string[]) : [];
+    const handle =
+      context?.workspaceDirHandle || context?.workspaceDirectoryHandle;
+    const workspaceId =
+      context?.workspaceId || context?.activeTab?.id || 'default_ws';
+    const paperIds = Array.isArray(args.paperIds)
+      ? (args.paperIds as string[])
+      : [];
     const status = args.status as PaperTriageStatus;
 
     if (paperIds.length === 0) {
       return { success: false, error: 'paperIds array cannot be empty.' };
     }
     if (!['pending', 'done', 'review', 'deleted'].includes(status)) {
-      return { success: false, error: `Invalid status "${status}". Allowed: pending, done, review, deleted.` };
+      return {
+        success: false,
+        error: `Invalid status "${status}". Allowed: pending, done, review, deleted.`,
+      };
     }
 
     const fileBases = paperIds.map((p) => getPaperFileBase(p));
-    const changes = await batchSetPaperStatus(workspaceId, fileBases, status, handle);
+    const changes = await batchSetPaperStatus(
+      workspaceId,
+      fileBases,
+      status,
+      handle,
+    );
 
     return {
       success: true,
@@ -708,7 +806,8 @@ export const paperUpdateTriageStatusTool: AgentTool = {
 export const paperGetTriageStatusTool: AgentTool = {
   definition: {
     name: 'paper_get_triage_status',
-    description: 'Retrieve the current triage status of papers in the workspace, optionally filtering by status.',
+    description:
+      'Retrieve the current triage status of papers in the workspace, optionally filtering by status.',
     parameters: {
       type: 'object',
       properties: {
@@ -721,8 +820,11 @@ export const paperGetTriageStatusTool: AgentTool = {
     },
   },
   async execute(args, context) {
-    const workspaceId = context?.workspaceId || context?.activeTab?.id || 'default_ws';
-    const filter = (typeof args.status === 'string' ? args.status.toLowerCase() : 'all') as string;
+    const workspaceId =
+      context?.workspaceId || context?.activeTab?.id || 'default_ws';
+    const filter = (
+      typeof args.status === 'string' ? args.status.toLowerCase() : 'all'
+    ) as string;
     const allStatuses = getAllPaperStatuses(workspaceId);
 
     const filtered: Record<string, PaperTriageStatus> = {};

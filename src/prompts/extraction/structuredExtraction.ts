@@ -33,21 +33,23 @@ export function buildStructuredExtractionPrompt({
 }: StructuredExtractionPromptParams): string {
   const rowKeyStr = contract.rowKey.join(' + ');
   const allColsStr = contract.allColumns.join(' | ');
-  const hasMetaFallback = Boolean(unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0);
+  const hasMetaFallback = Boolean(
+    unresolvedMetadataColumns && unresolvedMetadataColumns.length > 0,
+  );
   const metaColsStr = unresolvedMetadataColumns?.join(' | ') || '';
 
   const errorBlock =
-    priorSyntaxError && priorSyntaxError.trim()
+    priorSyntaxError?.trim()
       ? `\nYour previous output could not be parsed as complete valid JSON (${priorSyntaxError.trim()}). Output ONLY complete, syntactically valid JSON with no truncation, markdown fences, or commentary.\n`
       : '';
 
   const guidanceBlock =
-    guidance && guidance.trim()
+    guidance?.trim()
       ? `\n<orchestrator_guidance>\n${guidance.trim()}\n</orchestrator_guidance>\n`
       : '';
 
   const frontMatterSection =
-    frontMatterHint && frontMatterHint.trim()
+    frontMatterHint?.trim()
       ? `<front_matter_excerpt>\n${frontMatterHint.trim()}\n</front_matter_excerpt>\n\n`
       : '';
 

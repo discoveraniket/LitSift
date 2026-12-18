@@ -24,7 +24,9 @@ export interface WorkspaceDocumentEditorProps {
   onContentSave?: (tabId: string, newContent: string) => void;
 }
 
-export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = ({
+export const WorkspaceDocumentEditor: React.FC<
+  WorkspaceDocumentEditorProps
+> = ({
   tabId,
   filePath,
   fileName,
@@ -39,7 +41,10 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
   const [savedContent, setSavedContent] = useState<string>(initialContent);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
+  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({
+    line: 1,
+    col: 1,
+  });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
@@ -70,9 +75,14 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
         if (fileHandle) {
           await writeWorkspaceFileContent(fileHandle, contentToSave);
         } else if (workspaceDirHandle) {
-          await createWorkspaceFile(workspaceDirHandle, filePath, contentToSave, {
-            overwrite: true,
-          });
+          await createWorkspaceFile(
+            workspaceDirHandle,
+            filePath,
+            contentToSave,
+            {
+              overwrite: true,
+            },
+          );
         }
         setSavedContent(contentToSave);
         onContentSave?.(tabId, contentToSave);
@@ -84,12 +94,14 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
         });
       } catch (err: unknown) {
         console.error('Failed to save document:', err);
-        setSaveError(err instanceof Error ? err.message : 'Failed to save to disk');
+        setSaveError(
+          err instanceof Error ? err.message : 'Failed to save to disk',
+        );
       } finally {
         setIsSaving(false);
       }
     },
-    [fileHandle, workspaceDirHandle, filePath, tabId, onContentSave]
+    [fileHandle, workspaceDirHandle, filePath, tabId, onContentSave],
   );
 
   // Debounced auto-save (1.5s after typing ceases)
@@ -132,7 +144,11 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
     };
 
     window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleExternalChange);
-    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleExternalChange);
+    return () =>
+      window.removeEventListener(
+        WORKSPACE_FILE_CHANGED_EVENT,
+        handleExternalChange,
+      );
   }, [filePath, isDirty, fileHandle]);
 
   // Keyboard shortcut Ctrl+S / Cmd+S and Tab indentation
@@ -151,7 +167,8 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
       const start = target.selectionStart;
       const end = target.selectionEnd;
 
-      const newContent = content.substring(0, start) + '  ' + content.substring(end);
+      const newContent =
+        `${content.substring(0, start)}  ${content.substring(end)}`;
       setContent(newContent);
 
       setTimeout(() => {
@@ -168,7 +185,9 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
   };
 
   // Track cursor position for status bar
-  const handleSelectOrKeyUp = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
+  const handleSelectOrKeyUp = (
+    e: React.SyntheticEvent<HTMLTextAreaElement>,
+  ) => {
     const target = e.currentTarget;
     const textBefore = content.substring(0, target.selectionStart);
     const lines = textBefore.split('\n');
@@ -188,7 +207,9 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
       <div className="flex-1 flex overflow-hidden relative">
         {/* Live Edit Mode / Left Split Pane */}
         {(viewMode === 'edit' || viewMode === 'split') && (
-          <div className={`flex h-full ${viewMode === 'split' ? 'w-1/2 border-r border-[#2d2d2d]' : 'w-full'}`}>
+          <div
+            className={`flex h-full ${viewMode === 'split' ? 'w-1/2 border-r border-[#2d2d2d]' : 'w-full'}`}
+          >
             {/* Line Number Gutter */}
             <div
               ref={lineNumbersRef}
@@ -211,7 +232,6 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
                 onKeyUp={handleSelectOrKeyUp}
                 onClick={handleSelectOrKeyUp}
                 spellCheck={false}
-                autoFocus
                 placeholder="Type your notes, markdown, or code here..."
                 style={{ lineHeight: '1.6rem' }}
                 className="w-full h-full bg-[#1e1e1e] text-[#d4d4d4] font-mono text-xs p-3 pt-3 pl-3 outline-none resize-none border-0 selection:bg-[#264f78] selection:text-white overflow-y-auto leading-relaxed"
@@ -270,7 +290,10 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
               <span>Unsaved changes (Ctrl+S)</span>
             </div>
           ) : saveError ? (
-            <div className="flex items-center space-x-1 text-rose-400" title={saveError}>
+            <div
+              className="flex items-center space-x-1 text-rose-400"
+              title={saveError}
+            >
               <AlertCircle className="w-3 h-3" />
               <span>Save error</span>
             </div>
@@ -282,7 +305,9 @@ export const WorkspaceDocumentEditor: React.FC<WorkspaceDocumentEditorProps> = (
           )}
 
           <span className="border-l border-[#333333] pl-2.5">UTF-8</span>
-          <span className="capitalize">{isMarkdown ? 'Markdown' : fileName.split('.').pop() || 'Text'}</span>
+          <span className="capitalize">
+            {isMarkdown ? 'Markdown' : fileName.split('.').pop() || 'Text'}
+          </span>
         </div>
       </div>
     </div>

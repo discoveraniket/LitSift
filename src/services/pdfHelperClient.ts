@@ -85,7 +85,9 @@ export async function stopHelper(): Promise<boolean> {
 /**
  * Sends PDF bytes to the local helper for extraction and general-purpose cleanup.
  */
-export async function parsePdfWithHelper(pdfBytes: ArrayBuffer): Promise<PyMuPdfParseResult> {
+export async function parsePdfWithHelper(
+  pdfBytes: ArrayBuffer,
+): Promise<PyMuPdfParseResult> {
   let response: Response;
   try {
     response = await fetch(`${HELPER_BASE_URL}/parse`, {
@@ -97,18 +99,23 @@ export async function parsePdfWithHelper(pdfBytes: ArrayBuffer): Promise<PyMuPdf
     });
   } catch (error) {
     throw new HelperOfflineError(
-      'Cannot connect to local PDF helper. Please launch the helper and retry.'
+      'Cannot connect to local PDF helper. Please launch the helper and retry.',
     );
   }
 
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMsg = payload?.error || `Helper returned HTTP ${response.status}`;
+    const errorMsg =
+      payload?.error || `Helper returned HTTP ${response.status}`;
     throw new Error(errorMsg);
   }
 
-  if (!payload || !Array.isArray(payload.pages) || typeof payload.markdown !== 'string') {
+  if (
+    !payload ||
+    !Array.isArray(payload.pages) ||
+    typeof payload.markdown !== 'string'
+  ) {
     throw new Error('Helper returned an invalid payload structure.');
   }
 

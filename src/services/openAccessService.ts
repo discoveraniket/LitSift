@@ -46,7 +46,10 @@ export function detectInputKind(raw: string): InputDetectionKind {
   if (!trimmed) return 'keyword';
 
   // Check if multi-line or contains multiple delimiters
-  const lines = trimmed.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
+  const lines = trimmed
+    .split(/[\r\n]+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length > 1) {
     return 'batch';
   }
@@ -116,19 +119,30 @@ export function extractBatchIdentifiers(raw: string): string[] {
  * Map raw Europe PMC API result item into SearchResultPaper.
  */
 function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
-  const id = (item.pmcid as string) || (item.doi as string) || (item.pmid as string) || String(item.id || Date.now());
-  const title = (item.title as string)?.replace(/<[^>]+>/g, '') || 'Untitled Article';
+  const id =
+    (item.pmcid as string) ||
+    (item.doi as string) ||
+    (item.pmid as string) ||
+    String(item.id || Date.now());
+  const title =
+    (item.title as string)?.replace(/<[^>]+>/g, '') || 'Untitled Article';
   const authorString = (item.authorString as string) || '';
-  const authors = authorString ? authorString.split(',').map((a) => a.trim()) : [];
+  const authors = authorString
+    ? authorString.split(',').map((a) => a.trim())
+    : [];
 
-  const pubYear = item.pubYear ? Number.parseInt(String(item.pubYear), 10) : undefined;
+  const pubYear = item.pubYear
+    ? Number.parseInt(String(item.pubYear), 10)
+    : undefined;
   const isOpenAccess = item.isOpenAccess === 'Y';
 
   let pdfUrl: string | undefined;
   let oaUrl: string | undefined;
   let publisherUrl: string | undefined;
 
-  const urlList = (item.fullTextUrlList as { fullTextUrl?: Array<Record<string, unknown>> })?.fullTextUrl || [];
+  const urlList =
+    (item.fullTextUrlList as { fullTextUrl?: Array<Record<string, unknown>> })
+      ?.fullTextUrl || [];
   for (const u of urlList) {
     const docStyle = String(u.documentStyle || '').toLowerCase();
     const site = String(u.site || '').toLowerCase();
@@ -139,7 +153,12 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
     if (!oaUrl && url) {
       oaUrl = url;
     }
-    if (!publisherUrl && url && !site.includes('europe') && !site.includes('pubmedcentral')) {
+    if (
+      !publisherUrl &&
+      url &&
+      !site.includes('europe') &&
+      !site.includes('pubmedcentral')
+    ) {
       publisherUrl = url;
     }
   }
@@ -166,14 +185,18 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
     doi,
     pmid: (item.pmid as string) || undefined,
     pmcid,
-    abstract: (item.abstractText as string)?.replace(/<[^>]+>/g, '') || undefined,
+    abstract:
+      (item.abstractText as string)?.replace(/<[^>]+>/g, '') || undefined,
     isOpenAccess,
     oaUrl,
     publisherUrl,
     pdfUrl,
     hasFullTextXml: Boolean(pmcid),
-    xmlUrl: pmcid ? `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML` : undefined,
-    citationCount: typeof item.citedByCount === 'number' ? item.citedByCount : undefined,
+    xmlUrl: pmcid
+      ? `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`
+      : undefined,
+    citationCount:
+      typeof item.citedByCount === 'number' ? item.citedByCount : undefined,
   };
 }
 
@@ -182,7 +205,7 @@ function mapEuropePmcResult(item: Record<string, unknown>): SearchResultPaper {
  */
 export async function searchOpenAccessPapers(
   query: string,
-  pageSize = 15
+  pageSize = 15,
 ): Promise<SearchResultPaper[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
@@ -202,7 +225,7 @@ export async function searchOpenAccessPapers(
   }
 
   const endpoint = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(
-    formattedQuery
+    formattedQuery,
   )}&format=json&pageSize=${pageSize}&resultType=core`;
 
   try {
@@ -233,7 +256,9 @@ export async function searchOpenAccessPapers(
 /**
  * Resolve a single identifier (DOI, PMID, PMCID).
  */
-export async function resolveSingleIdentifier(identifier: string): Promise<SearchResultPaper | null> {
+export async function resolveSingleIdentifier(
+  identifier: string,
+): Promise<SearchResultPaper | null> {
   const results = await searchOpenAccessPapers(identifier, 1);
   return results[0] || null;
 }
@@ -243,7 +268,7 @@ export async function resolveSingleIdentifier(identifier: string): Promise<Searc
  */
 export async function resolveBatchIdentifiers(
   identifiers: string[],
-  onProgress?: (completed: number, total: number) => void
+  onProgress?: (completed: number, total: number) => void,
 ): Promise<BatchImportResult> {
   const successful: SearchResultPaper[] = [];
   const failed: Array<{ identifier: string; error: string }> = [];
@@ -294,8 +319,13 @@ import { registerPaperInManifest } from './fileSystemService';
 export async function downloadPaperToWorkspaceFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
   paper: SearchResultPaper,
-  options: { preferredFileBase?: string; existingPaperId?: string } = {}
-): Promise<{ pdfSaved: boolean; mdSaved: boolean; mdPath?: string; error?: string }> {
+  options: { preferredFileBase?: string; existingPaperId?: string } = {},
+): Promise<{
+  pdfSaved: boolean;
+  mdSaved: boolean;
+  mdPath?: string;
+  error?: string;
+}> {
   const fileBase =
     options.preferredFileBase?.trim() ||
     sanitizePaperFilename(paper.title, paper.pmcid || paper.pmid || paper.id);
@@ -303,15 +333,24 @@ export async function downloadPaperToWorkspaceFolder(
     options.existingPaperId?.trim() ||
     paper.pmcid ||
     paper.pmid ||
-    (paper.doi ? 'doi_' + paper.doi.replace(/[^a-zA-Z0-9]/g, '_') : 'p_' + Date.now());
+    (paper.doi
+      ? `doi_${paper.doi.replace(/[^a-zA-Z0-9]/g, '_')}`
+      : `p_${Date.now()}`);
 
   try {
     // 1. Get or create visible "markdown/" subfolder in workspace
-    const markdownDir = await workspaceDirHandle.getDirectoryHandle('markdown', { create: true });
+    const markdownDir = await workspaceDirHandle.getDirectoryHandle(
+      'markdown',
+      { create: true },
+    );
 
     // 2. Get or create hidden ".litsift/" subfolders for machine JSON & LLM context
-    const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift', { create: true });
-    const dataDir = await litsiftDir.getDirectoryHandle('data', { create: true });
+    const litsiftDir = await workspaceDirHandle.getDirectoryHandle('.litsift', {
+      create: true,
+    });
+    const dataDir = await litsiftDir.getDirectoryHandle('data', {
+      create: true,
+    });
     const llmDir = await litsiftDir.getDirectoryHandle('llm', { create: true });
 
     let pdfSaved = false;
@@ -321,15 +360,24 @@ export async function downloadPaperToWorkspaceFolder(
     let xmlText: string | undefined;
     if (paper.xmlUrl) {
       try {
-        agentLogger.api('OpenAccess', `Fetching full-text JATS XML (${paper.pmcid || fileBase})...`);
+        agentLogger.api(
+          'OpenAccess',
+          `Fetching full-text JATS XML (${paper.pmcid || fileBase})...`,
+        );
         const xmlResp = await fetch(paper.xmlUrl);
         if (xmlResp.ok) {
           xmlText = await xmlResp.text();
         } else {
-          agentLogger.warn('OpenAccess', `JATS XML fetch returned HTTP ${xmlResp.status}`);
+          agentLogger.warn(
+            'OpenAccess',
+            `JATS XML fetch returned HTTP ${xmlResp.status}`,
+          );
         }
       } catch (e) {
-        agentLogger.warn('OpenAccess', `Could not fetch full-text JATS XML: ${e instanceof Error ? e.message : String(e)}`);
+        agentLogger.warn(
+          'OpenAccess',
+          `Could not fetch full-text JATS XML: ${e instanceof Error ? e.message : String(e)}`,
+        );
       }
     }
 
@@ -343,27 +391,48 @@ export async function downloadPaperToWorkspaceFolder(
 
     // 6. Write visible human-friendly Markdown: markdown/{fileBase}.md
     const mdPath = `markdown/${fileBase}.md`;
-    const mdFileHandle = await markdownDir.getFileHandle(`${fileBase}.md`, { create: true });
-    const mdWritable = await (mdFileHandle as unknown as {
-      createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
-    }).createWritable();
+    const mdFileHandle = await markdownDir.getFileHandle(`${fileBase}.md`, {
+      create: true,
+    });
+    const mdWritable = await (
+      mdFileHandle as unknown as {
+        createWritable: () => Promise<{
+          write: (data: string) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }
+    ).createWritable();
     await mdWritable.write(markdownContent);
     await mdWritable.close();
     mdSaved = true;
 
     // 7. Write hidden machine-readable BioC JSON: .litsift/data/{paperId}.json
-    const jsonFileHandle = await dataDir.getFileHandle(`${paperId}.json`, { create: true });
-    const jsonWritable = await (jsonFileHandle as unknown as {
-      createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
-    }).createWritable();
+    const jsonFileHandle = await dataDir.getFileHandle(`${paperId}.json`, {
+      create: true,
+    });
+    const jsonWritable = await (
+      jsonFileHandle as unknown as {
+        createWritable: () => Promise<{
+          write: (data: string) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }
+    ).createWritable();
     await jsonWritable.write(bioCJson);
     await jsonWritable.close();
 
     // 8. Write hidden token-optimized LLM format: .litsift/llm/{paperId}.llm.txt
-    const llmFileHandle = await llmDir.getFileHandle(`${paperId}.llm.txt`, { create: true });
-    const llmWritable = await (llmFileHandle as unknown as {
-      createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
-    }).createWritable();
+    const llmFileHandle = await llmDir.getFileHandle(`${paperId}.llm.txt`, {
+      create: true,
+    });
+    const llmWritable = await (
+      llmFileHandle as unknown as {
+        createWritable: () => Promise<{
+          write: (data: string) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }
+    ).createWritable();
     await llmWritable.write(llmContent);
     await llmWritable.close();
 
@@ -373,16 +442,27 @@ export async function downloadPaperToWorkspaceFolder(
         const pdfResp = await fetch(paper.pdfUrl);
         if (pdfResp.ok) {
           const blob = await pdfResp.blob();
-          const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
-          const pdfWritable = await (pdfFileHandle as unknown as {
-            createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
-          }).createWritable();
+          const pdfFileHandle = await workspaceDirHandle.getFileHandle(
+            `${fileBase}.pdf`,
+            { create: true },
+          );
+          const pdfWritable = await (
+            pdfFileHandle as unknown as {
+              createWritable: () => Promise<{
+                write: (data: Blob) => Promise<void>;
+                close: () => Promise<void>;
+              }>;
+            }
+          ).createWritable();
           await pdfWritable.write(blob);
           await pdfWritable.close();
           pdfSaved = true;
         }
       } catch (pdfErr) {
-        agentLogger.warn('OpenAccess', `Direct PDF download skipped (CORS/Paywall): ${pdfErr instanceof Error ? pdfErr.message : String(pdfErr)}`);
+        agentLogger.warn(
+          'OpenAccess',
+          `Direct PDF download skipped (CORS/Paywall): ${pdfErr instanceof Error ? pdfErr.message : String(pdfErr)}`,
+        );
       }
     }
 
@@ -406,7 +486,8 @@ export async function downloadPaperToWorkspaceFolder(
         onlineCheckedAt: Date.now(),
         checkedDoi: paper.doi?.trim().toLowerCase(),
         bibliographicMetadata: {
-          correspondingAuthor: doc.correspondingAuthors?.[0] || paper.authors?.[0],
+          correspondingAuthor:
+            doc.correspondingAuthors?.[0] || paper.authors?.[0],
           authorEmail: doc.correspondingAuthorEmails
             ? Object.values(doc.correspondingAuthorEmails).find(Boolean)
             : undefined,
@@ -416,14 +497,23 @@ export async function downloadPaperToWorkspaceFolder(
         },
       });
     } catch (manifestErr) {
-      agentLogger.warn('OpenAccess', `Could not register paper in manifest: ${manifestErr instanceof Error ? manifestErr.message : String(manifestErr)}`);
+      agentLogger.warn(
+        'OpenAccess',
+        `Could not register paper in manifest: ${manifestErr instanceof Error ? manifestErr.message : String(manifestErr)}`,
+      );
     }
 
-    agentLogger.info('OpenAccess', `Saved Open Access files (${mdPath}, pdfSaved=${pdfSaved})`);
+    agentLogger.info(
+      'OpenAccess',
+      `Saved Open Access files (${mdPath}, pdfSaved=${pdfSaved})`,
+    );
     return { pdfSaved, mdSaved, mdPath };
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    agentLogger.error('OpenAccess', `downloadPaperToWorkspaceFolder failed: ${errMsg}`);
+    agentLogger.error(
+      'OpenAccess',
+      `downloadPaperToWorkspaceFolder failed: ${errMsg}`,
+    );
     return {
       pdfSaved: false,
       mdSaved: false,
@@ -439,28 +529,53 @@ export async function downloadPaperToWorkspaceFolder(
 export async function downloadPaperPdfToWorkspace(
   workspaceDirHandle: FileSystemDirectoryHandle,
   fileBase: string,
-  metadata: { doi?: string; pmcid?: string; pmid?: string; title?: string; publisherUrl?: string; oaUrl?: string }
-): Promise<{ success: boolean; error?: string; publisherUrl?: string; blob?: Blob }> {
+  metadata: {
+    doi?: string;
+    pmcid?: string;
+    pmid?: string;
+    title?: string;
+    publisherUrl?: string;
+    oaUrl?: string;
+  },
+): Promise<{
+  success: boolean;
+  error?: string;
+  publisherUrl?: string;
+  blob?: Blob;
+}> {
   const paperTitle = metadata.title || fileBase;
-  const canonicalPublisherUrl = metadata.publisherUrl || (metadata.doi ? `https://doi.org/${metadata.doi}` : metadata.oaUrl);
+  const canonicalPublisherUrl =
+    metadata.publisherUrl ||
+    (metadata.doi ? `https://doi.org/${metadata.doi}` : metadata.oaUrl);
 
-  agentLogger.info('PDF', `Initiating background PDF auto-download for "${paperTitle}"...`);
+  agentLogger.info(
+    'PDF',
+    `Initiating background PDF auto-download for "${paperTitle}"...`,
+  );
 
   try {
     const candidateUrls: string[] = [];
 
     // 1. Direct Europe PMC PDF endpoint if PMCID exists
     if (metadata.pmcid) {
-      candidateUrls.push(`https://europepmc.org/backend/ptpmcrender.fcgi?accid=${metadata.pmcid}&blobtype=pdf`);
+      candidateUrls.push(
+        `https://europepmc.org/backend/ptpmcrender.fcgi?accid=${metadata.pmcid}&blobtype=pdf`,
+      );
     }
 
     // 2. Query Europe PMC API to resolve direct open access fullTextUrl
     const queryId = metadata.pmcid || metadata.doi || metadata.pmid;
     if (queryId) {
       try {
-        agentLogger.info('PDF', `Resolving Open Access endpoints for identifier: ${queryId}`);
+        agentLogger.info(
+          'PDF',
+          `Resolving Open Access endpoints for identifier: ${queryId}`,
+        );
         const resolvedPaper = await resolveSingleIdentifier(queryId);
-        if (resolvedPaper?.pdfUrl && !candidateUrls.includes(resolvedPaper.pdfUrl)) {
+        if (
+          resolvedPaper?.pdfUrl &&
+          !candidateUrls.includes(resolvedPaper.pdfUrl)
+        ) {
           candidateUrls.push(resolvedPaper.pdfUrl);
         }
       } catch (e) {
@@ -469,7 +584,10 @@ export async function downloadPaperPdfToWorkspace(
     }
 
     if (candidateUrls.length === 0) {
-      agentLogger.warn('PDF', `No open access PDF repository link discovered for "${paperTitle}". Publisher webpage recommended.`);
+      agentLogger.warn(
+        'PDF',
+        `No open access PDF repository link discovered for "${paperTitle}". Publisher webpage recommended.`,
+      );
       return {
         success: false,
         error: 'No public Open Access PDF repository link found.',
@@ -491,33 +609,53 @@ export async function downloadPaperPdfToWorkspace(
         const contentType = resp.headers.get('content-type') || '';
         // Guard against HTML landing pages served with 200 OK by paywalled portals
         if (contentType.includes('text/html')) {
-          agentLogger.warn('PDF', `Received HTML response instead of PDF stream from ${url}`);
+          agentLogger.warn(
+            'PDF',
+            `Received HTML response instead of PDF stream from ${url}`,
+          );
           continue;
         }
 
         const blob = await resp.blob();
         if (blob.size < 1000) {
           // Suspiciously small (<1KB)
-          agentLogger.warn('PDF', `Downloaded blob size too small (${blob.size} bytes), skipping.`);
+          agentLogger.warn(
+            'PDF',
+            `Downloaded blob size too small (${blob.size} bytes), skipping.`,
+          );
           continue;
         }
 
         // Save PDF to workspace root: /{fileBase}.pdf
-        const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
-        const pdfWritable = await (pdfFileHandle as unknown as {
-          createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
-        }).createWritable();
+        const pdfFileHandle = await workspaceDirHandle.getFileHandle(
+          `${fileBase}.pdf`,
+          { create: true },
+        );
+        const pdfWritable = await (
+          pdfFileHandle as unknown as {
+            createWritable: () => Promise<{
+              write: (data: Blob) => Promise<void>;
+              close: () => Promise<void>;
+            }>;
+          }
+        ).createWritable();
         await pdfWritable.write(blob);
         await pdfWritable.close();
 
-        agentLogger.info('PDF', `PDF downloaded successfully (${Math.round(blob.size / 1024)} KB) and saved to /${fileBase}.pdf`);
+        agentLogger.info(
+          'PDF',
+          `PDF downloaded successfully (${Math.round(blob.size / 1024)} KB) and saved to /${fileBase}.pdf`,
+        );
         return { success: true, blob };
       } catch (streamErr) {
         agentLogger.warn('PDF', `Stream fetch error for ${url}: ${streamErr}`);
       }
     }
 
-    agentLogger.warn('PDF', `Auto-download restricted (CORS or Publisher Paywall). Directing to publisher page.`);
+    agentLogger.warn(
+      'PDF',
+      'Auto-download restricted (CORS or Publisher Paywall). Directing to publisher page.',
+    );
     return {
       success: false,
       error: 'Direct PDF download restricted by repository or publisher.',
@@ -540,18 +678,32 @@ export async function downloadPaperPdfToWorkspace(
 export async function saveLocalPdfToWorkspace(
   workspaceDirHandle: FileSystemDirectoryHandle,
   fileBase: string,
-  pdfBlobOrFile: Blob | File
+  pdfBlobOrFile: Blob | File,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    agentLogger.info('PDF', `Attaching local PDF to workspace for "${fileBase}" (${Math.round(pdfBlobOrFile.size / 1024)} KB)...`);
-    const pdfFileHandle = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`, { create: true });
-    const pdfWritable = await (pdfFileHandle as unknown as {
-      createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
-    }).createWritable();
+    agentLogger.info(
+      'PDF',
+      `Attaching local PDF to workspace for "${fileBase}" (${Math.round(pdfBlobOrFile.size / 1024)} KB)...`,
+    );
+    const pdfFileHandle = await workspaceDirHandle.getFileHandle(
+      `${fileBase}.pdf`,
+      { create: true },
+    );
+    const pdfWritable = await (
+      pdfFileHandle as unknown as {
+        createWritable: () => Promise<{
+          write: (data: Blob) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }
+    ).createWritable();
     await pdfWritable.write(pdfBlobOrFile);
     await pdfWritable.close();
 
-    agentLogger.info('PDF', `Local PDF successfully attached to /${fileBase}.pdf`);
+    agentLogger.info(
+      'PDF',
+      `Local PDF successfully attached to /${fileBase}.pdf`,
+    );
     return { success: true };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);

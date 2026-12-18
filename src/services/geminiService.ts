@@ -1,4 +1,9 @@
-import { type ChatMessage, DEFAULT_GEMINI_WIRE_MODEL, type PerformanceMetrics, type ThinkingEffort } from '../types/chat';
+import {
+  type ChatMessage,
+  DEFAULT_GEMINI_WIRE_MODEL,
+  type PerformanceMetrics,
+  type ThinkingEffort,
+} from '../types/chat';
 import type { ToolDefinition } from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import { parseRateLimitDelay, sleepWithSignal } from '../utils/rateLimitUtils';
@@ -89,15 +94,20 @@ export interface GeminiWithToolsResult {
   metrics?: PerformanceMetrics;
 }
 
-
-
 export const DEFAULT_MODEL = DEFAULT_GEMINI_WIRE_MODEL;
 
-export function parseThinkingAndContent(rawText: string): { thinking?: string; content: string } {
-  const thoughtMatch = rawText.match(/<(?:thought|think)>([\s\S]*?)<\/(?:thought|think)>/i);
+export function parseThinkingAndContent(rawText: string): {
+  thinking?: string;
+  content: string;
+} {
+  const thoughtMatch = rawText.match(
+    /<(?:thought|think)>([\s\S]*?)<\/(?:thought|think)>/i,
+  );
   if (thoughtMatch) {
     const thinking = thoughtMatch[1].trim();
-    const content = rawText.replace(/<(?:thought|think)>[\s\S]*?<\/(?:thought|think)>/gi, '').trim();
+    const content = rawText
+      .replace(/<(?:thought|think)>[\s\S]*?<\/(?:thought|think)>/gi, '')
+      .trim();
     return { thinking, content };
   }
 
@@ -118,13 +128,17 @@ export function parseThinkingAndContent(rawText: string): { thinking?: string; c
  */
 export async function sendChatMessageToGemini(
   messages: ChatMessage[],
-  options: SendMessageOptions = {}
-): Promise<{ content: string; thinking?: string; metrics: PerformanceMetrics }> {
+  options: SendMessageOptions = {},
+): Promise<{
+  content: string;
+  thinking?: string;
+  metrics: PerformanceMetrics;
+}> {
   const apiKey = options.apiKey || getGeminiApiKey();
 
   if (!apiKey) {
     throw new Error(
-      'Gemini API key not found. Please provide GEMINI_API_KEY in your environment or .env file.'
+      'Gemini API key not found. Please provide GEMINI_API_KEY in your environment or .env file.',
     );
   }
 
@@ -157,7 +171,9 @@ export async function sendChatMessageToGemini(
 
   const payload = {
     system_instruction: {
-      parts: [{ text: options.systemInstruction || DEFAULT_GEMINI_SYSTEM_PROMPT }],
+      parts: [
+        { text: options.systemInstruction || DEFAULT_GEMINI_SYSTEM_PROMPT },
+      ],
     },
     contents,
     generationConfig,
@@ -171,7 +187,11 @@ export async function sendChatMessageToGemini(
   let response!: Response;
   const MAX_RATE_LIMIT_RETRIES = 2;
 
-  for (let rateAttempt = 0; rateAttempt <= MAX_RATE_LIMIT_RETRIES; rateAttempt++) {
+  for (
+    let rateAttempt = 0;
+    rateAttempt <= MAX_RATE_LIMIT_RETRIES;
+    rateAttempt++
+  ) {
     try {
       response = await fetch(endpoint, {
         method: 'POST',
@@ -185,7 +205,9 @@ export async function sendChatMessageToGemini(
       if (err instanceof Error && err.name === 'AbortError') {
         throw err;
       }
-      throw new Error(`Network error connecting to Gemini API: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(
+        `Network error connecting to Gemini API: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
 
     if (!response.ok) {
@@ -201,7 +223,10 @@ export async function sendChatMessageToGemini(
         const rateInfo = parseRateLimitDelay(errorDetail, rateAttempt);
         const delayMs = rateInfo.retryAfterMs || 15000;
         const delaySec = Math.round(delayMs / 1000);
-        agentLogger.warn('geminiService', `Gemini rate limit 429 encountered in stream. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
+        agentLogger.warn(
+          'geminiService',
+          `Gemini rate limit 429 encountered in stream. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`,
+        );
 
         options.onChunk?.('', {
           thinking: `[Rate limit reached on Gemini API. Automatically pausing for ${delaySec}s before retrying...]`,
@@ -233,7 +258,8 @@ export async function sendChatMessageToGemini(
   let apiTotalTokens: number | undefined;
 
   const fallbackContextTokens = Math.round(
-    messages.reduce((acc, m) => acc + (m.content ? m.content.length : 0), 0) / 4
+    messages.reduce((acc, m) => acc + (m.content ? m.content.length : 0), 0) /
+      4,
   );
 
   try {
@@ -263,7 +289,9 @@ export async function sendChatMessageToGemini(
             if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
               apiContextTokens = parsed.usageMetadata.promptTokenCount;
             }
-            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+            if (
+              typeof parsed.usageMetadata.cachedContentTokenCount === 'number'
+            ) {
               apiCachedTokens = parsed.usageMetadata.cachedContentTokenCount;
             }
             if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
@@ -279,11 +307,17 @@ export async function sendChatMessageToGemini(
             accumulatedText += chunk;
             const parsedChunk = parseThinkingAndContent(accumulatedText);
             const currentDurationMs = Math.round(performance.now() - startTime);
-            const outputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+            const outputTokens =
+              apiOutputTokens ?? Math.round(accumulatedText.length / 4);
             const contextTokens = apiContextTokens ?? fallbackContextTokens;
-            const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
+            const activeGenSec =
+              ttftMs !== undefined && currentDurationMs > ttftMs
+                ? (currentDurationMs - ttftMs) / 1000
+                : currentDurationMs / 1000;
             const tokensPerSec =
-              activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : 0;
+              activeGenSec > 0.05 && outputTokens > 0
+                ? Math.round((outputTokens / activeGenSec) * 10) / 10
+                : 0;
 
             if (options.onChunk) {
               options.onChunk(chunk, {
@@ -311,11 +345,17 @@ export async function sendChatMessageToGemini(
   }
 
   const totalTimeMs = Math.round(performance.now() - startTime);
-  const finalOutputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+  const finalOutputTokens =
+    apiOutputTokens ?? Math.round(accumulatedText.length / 4);
   const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
-  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const activeGenSec =
+    ttftMs !== undefined && totalTimeMs > ttftMs
+      ? (totalTimeMs - ttftMs) / 1000
+      : totalTimeMs / 1000;
   const finalTokensPerSec =
-    activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : 0;
+    activeGenSec > 0.05 && finalOutputTokens > 0
+      ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10
+      : 0;
 
   const finalParsed = parseThinkingAndContent(accumulatedText);
 
@@ -329,7 +369,7 @@ export async function sendChatMessageToGemini(
       contextTokens: finalContextTokens,
       cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
-      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
+      totalTokens: apiTotalTokens ?? finalContextTokens + finalOutputTokens,
     },
   };
 }
@@ -338,13 +378,13 @@ export async function sendChatMessageToGemini(
  * Executes a function-calling enabled step with Google Gemini for the Agent Loop.
  */
 export async function sendGeminiWithTools(
-  options: SendGeminiWithToolsOptions
+  options: SendGeminiWithToolsOptions,
 ): Promise<GeminiWithToolsResult> {
   const apiKey = options.apiKey || getGeminiApiKey();
 
   if (!apiKey) {
     throw new Error(
-      'Gemini API key not found. Please configure GEMINI_API_KEY in your environment.'
+      'Gemini API key not found. Please configure GEMINI_API_KEY in your environment.',
     );
   }
 
@@ -374,7 +414,10 @@ export async function sendGeminiWithTools(
     maxOutputTokens: options.maxOutputTokens || 8192,
   };
 
-  if (options.responseMimeType && (!toolsPayload || toolsPayload.length === 0)) {
+  if (
+    options.responseMimeType &&
+    (!toolsPayload || toolsPayload.length === 0)
+  ) {
     generationConfig.responseMimeType = options.responseMimeType;
   }
 
@@ -389,7 +432,9 @@ export async function sendGeminiWithTools(
     high: 'HIGH',
     xhigh: 'HIGH',
   };
-  generationConfig.thinkingConfig = { thinkingLevel: thinkingLevelMap[effort] || 'MEDIUM' };
+  generationConfig.thinkingConfig = {
+    thinkingLevel: thinkingLevelMap[effort] || 'MEDIUM',
+  };
 
   const payload: Record<string, unknown> = {
     system_instruction: {
@@ -415,7 +460,11 @@ export async function sendGeminiWithTools(
   let response!: Response;
   const MAX_RATE_LIMIT_RETRIES = 2;
 
-  for (let rateAttempt = 0; rateAttempt <= MAX_RATE_LIMIT_RETRIES; rateAttempt++) {
+  for (
+    let rateAttempt = 0;
+    rateAttempt <= MAX_RATE_LIMIT_RETRIES;
+    rateAttempt++
+  ) {
     try {
       response = await fetch(endpoint, {
         method: 'POST',
@@ -449,7 +498,10 @@ export async function sendGeminiWithTools(
         const rateInfo = parseRateLimitDelay(errorDetail, rateAttempt);
         const delayMs = rateInfo.retryAfterMs || 15000;
         const delaySec = Math.round(delayMs / 1000);
-        agentLogger.warn('geminiService', `Gemini rate limit 429 encountered. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`);
+        agentLogger.warn(
+          'geminiService',
+          `Gemini rate limit 429 encountered. Backing off for ${delaySec}s before automatic retry ${rateAttempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`,
+        );
 
         // Push visual thinking status to UI stream if onChunk is listening
         options.onChunk?.('', {
@@ -463,7 +515,10 @@ export async function sendGeminiWithTools(
       }
 
       const errorMsg = `Gemini API Error (${response.status}): ${errorDetail}`;
-      agentLogger.error('geminiService', errorMsg, { status: response.status, errorDetail });
+      agentLogger.error('geminiService', errorMsg, {
+        status: response.status,
+        errorDetail,
+      });
       throw new Error(errorMsg);
     }
 
@@ -494,14 +549,20 @@ export async function sendGeminiWithTools(
           (pAcc, p) =>
             pAcc +
             (p.text ? p.text.length : 0) +
-            (p.functionResponse ? JSON.stringify(p.functionResponse).length : 0),
-          0
+            (p.functionResponse
+              ? JSON.stringify(p.functionResponse).length
+              : 0),
+          0,
         ),
-      0
-    ) / 4
+      0,
+    ) / 4,
   );
 
-  const toolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
+  const toolCalls: Array<{
+    id: string;
+    name: string;
+    args: Record<string, unknown>;
+  }> = [];
   const rawModelParts: GeminiContentPart[] = [];
   let finishReason: string | undefined;
 
@@ -532,7 +593,9 @@ export async function sendGeminiWithTools(
             if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
               apiContextTokens = parsed.usageMetadata.promptTokenCount;
             }
-            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+            if (
+              typeof parsed.usageMetadata.cachedContentTokenCount === 'number'
+            ) {
               apiCachedTokens = parsed.usageMetadata.cachedContentTokenCount;
             }
             if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
@@ -552,7 +615,9 @@ export async function sendGeminiWithTools(
           for (const part of parts) {
             if (part.functionCall) {
               toolCalls.push({
-                id: (part.functionCall.id as string) || `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                id:
+                  (part.functionCall.id as string) ||
+                  `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
                 name: part.functionCall.name,
                 args: (part.functionCall.args as Record<string, unknown>) || {},
               });
@@ -567,8 +632,11 @@ export async function sendGeminiWithTools(
               }
               accumulatedText += part.text;
 
-              const currentDurationMs = Math.round(performance.now() - startTime);
-              const outputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+              const currentDurationMs = Math.round(
+                performance.now() - startTime,
+              );
+              const outputTokens =
+                apiOutputTokens ?? Math.round(accumulatedText.length / 4);
               const contextTokens = apiContextTokens ?? fallbackContextTokens;
               const activeGenSec =
                 ttftMs !== undefined && currentDurationMs > ttftMs
@@ -579,11 +647,16 @@ export async function sendGeminiWithTools(
                   ? Math.round((outputTokens / activeGenSec) * 10) / 10
                   : 0;
 
-              const parsedChunk = parseThinkingAndContent(accumulatedContentText || accumulatedText);
+              const parsedChunk = parseThinkingAndContent(
+                accumulatedContentText || accumulatedText,
+              );
               const thinkingCombined =
                 (
                   accumulatedThoughtText +
-                  (parsedChunk.thinking ? (accumulatedThoughtText ? '\n' : '') + parsedChunk.thinking : '')
+                  (parsedChunk.thinking
+                    ? (accumulatedThoughtText ? '\n' : '') +
+                      parsedChunk.thinking
+                    : '')
                 ).trim() || undefined;
 
               if (options.onChunk) {
@@ -613,17 +686,27 @@ export async function sendGeminiWithTools(
   }
 
   const totalTimeMs = Math.round(performance.now() - startTime);
-  const finalOutputTokens = apiOutputTokens ?? Math.round(accumulatedText.length / 4);
+  const finalOutputTokens =
+    apiOutputTokens ?? Math.round(accumulatedText.length / 4);
   const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
-  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
+  const activeGenSec =
+    ttftMs !== undefined && totalTimeMs > ttftMs
+      ? (totalTimeMs - ttftMs) / 1000
+      : totalTimeMs / 1000;
   const finalTokensPerSec =
-    activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : 0;
+    activeGenSec > 0.05 && finalOutputTokens > 0
+      ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10
+      : 0;
 
-  const finalParsed = parseThinkingAndContent(accumulatedContentText || accumulatedText);
+  const finalParsed = parseThinkingAndContent(
+    accumulatedContentText || accumulatedText,
+  );
   const finalThinking =
     (
       accumulatedThoughtText +
-      (finalParsed.thinking ? (accumulatedThoughtText ? '\n' : '') + finalParsed.thinking : '')
+      (finalParsed.thinking
+        ? (accumulatedThoughtText ? '\n' : '') + finalParsed.thinking
+        : '')
     ).trim() || undefined;
 
   // Ensure rawModelParts contains the accumulated text part if present
@@ -631,7 +714,7 @@ export async function sendGeminiWithTools(
     rawModelParts.unshift({ text: finalParsed.content || accumulatedText });
   }
 
-  agentLogger.api('geminiService', `Received streaming response from Gemini`, {
+  agentLogger.api('geminiService', 'Received streaming response from Gemini', {
     hasText: Boolean(finalParsed.content),
     toolCallsCount: toolCalls.length,
     toolCallNames: toolCalls.map((tc) => tc.name),
@@ -653,7 +736,7 @@ export async function sendGeminiWithTools(
       contextTokens: finalContextTokens,
       cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
-      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
+      totalTokens: apiTotalTokens ?? finalContextTokens + finalOutputTokens,
     },
   };
 }

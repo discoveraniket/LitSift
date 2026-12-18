@@ -44,6 +44,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             <span>{isCreate ? 'Create New Folder' : 'Open Folder'}</span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="text-[#858585] hover:text-white p-1 rounded"
           >
@@ -55,14 +56,19 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs text-[#cccccc]">
-              {isCreate ? 'Folder / Workspace Name:' : 'Select or Enter Folder Path:'}
+              {isCreate
+                ? 'Folder / Workspace Name:'
+                : 'Select or Enter Folder Path:'}
             </label>
             <input
               type="text"
-              autoFocus
               value={folderName}
               onChange={(e) => setFolderName(e.target.value)}
-              placeholder={isCreate ? 'e.g. my-research-project' : 'e.g. literature-review-2025'}
+              placeholder={
+                isCreate
+                  ? 'e.g. my-research-project'
+                  : 'e.g. literature-review-2025'
+              }
               className="w-full bg-[#1e1e1e] border border-[#3c3c3c] focus:border-[#007acc] rounded px-3 py-2 text-xs text-white placeholder-[#6e7681] focus:outline-none"
             />
           </div>

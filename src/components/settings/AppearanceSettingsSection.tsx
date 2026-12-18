@@ -34,7 +34,9 @@ export function getStoredReaderPreferences(): ReaderPreferences {
 export function saveStoredReaderPreferences(prefs: ReaderPreferences): void {
   try {
     localStorage.setItem('litsift_reader_preferences', JSON.stringify(prefs));
-    window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: prefs }));
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: prefs }),
+    );
   } catch (e) {
     console.warn('Failed to save reader preferences', e);
   }
@@ -44,9 +46,14 @@ interface AppearanceSettingsSectionProps {
   onFeedback: (msg: string) => void;
 }
 
-export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({ onFeedback }) => {
-  const [globalTypography, setGlobalTypography] = useState<GlobalTypographyPreferences>(getStoredGlobalTypography);
-  const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
+export const AppearanceSettingsSection: React.FC<
+  AppearanceSettingsSectionProps
+> = ({ onFeedback }) => {
+  const [globalTypography, setGlobalTypography] =
+    useState<GlobalTypographyPreferences>(getStoredGlobalTypography);
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(
+    getStoredReaderPreferences,
+  );
 
   useEffect(() => {
     const handleTypo = () => setGlobalTypography(getStoredGlobalTypography());
@@ -61,7 +68,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
 
   const updateGlobalTypography = <K extends keyof GlobalTypographyPreferences>(
     key: K,
-    value: GlobalTypographyPreferences[K]
+    value: GlobalTypographyPreferences[K],
   ) => {
     const updated = { ...globalTypography, [key]: value };
     setGlobalTypography(updated);
@@ -69,7 +76,10 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
     onFeedback('Typography settings updated');
   };
 
-  const updateReaderPref = <K extends keyof ReaderPreferences>(key: K, value: ReaderPreferences[K]) => {
+  const updateReaderPref = <K extends keyof ReaderPreferences>(
+    key: K,
+    value: ReaderPreferences[K],
+  ) => {
     const updated = { ...readerPrefs, [key]: value };
     setReaderPrefs(updated);
     saveStoredReaderPreferences(updated);
@@ -89,9 +99,12 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         {/* Font Size Scale */}
         <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-white">Global Font Size</span>
+            <span className="text-xs font-medium text-white">
+              Global Font Size
+            </span>
             <span className="text-[10px] font-mono text-[#888888]">
-              {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize || '16px'}
+              {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize ||
+                '16px'}
             </span>
           </div>
           <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
@@ -106,7 +119,13 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                     : 'text-[#888888] hover:text-[#cccccc]'
                 }`}
               >
-                {scale === 'small' ? '14px' : scale === 'medium' ? '16px' : scale === 'large' ? '18px' : '20px'}
+                {scale === 'small'
+                  ? '14px'
+                  : scale === 'medium'
+                    ? '16px'
+                    : scale === 'large'
+                      ? '18px'
+                      : '20px'}
               </button>
             ))}
           </div>
@@ -114,7 +133,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
 
         {/* Font Family */}
         <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
-          <span className="text-xs font-medium text-white block">Font Family</span>
+          <span className="text-xs font-medium text-white block">
+            Font Family
+          </span>
           <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
             {(
               [
@@ -145,7 +166,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <Columns className="w-3.5 h-3.5 text-[#58a6ff]" />
-              <span className="text-xs font-medium text-white">Reader Column Width</span>
+              <span className="text-xs font-medium text-white">
+                Reader Column Width
+              </span>
             </div>
             <span className="text-[10.5px] font-mono text-[#888888]">
               {readerPrefs.columnWidth === 'normal' ? '768px' : '1024px'}

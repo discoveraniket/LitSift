@@ -11,7 +11,12 @@ import type {
   AgentPipelineStrategy,
   ResolvedModelTarget,
 } from '../../types/agent';
-import type { ToolStep, PerformanceMetrics, ThinkingSegment, ThinkingEffort } from '../../types/chat';
+import type {
+  ToolStep,
+  PerformanceMetrics,
+  ThinkingSegment,
+  ThinkingEffort,
+} from '../../types/chat';
 import {
   getRegisteredToolDefinitions,
   executeToolCall,
@@ -79,7 +84,8 @@ function mapToolToBadge(name: string): string {
 
 function mapToolToIcon(name: string): ToolStep['iconType'] {
   if (name.includes('search') || name.includes('query')) return 'search';
-  if (name.includes('read') || name.includes('doc') || name.includes('file')) return 'code';
+  if (name.includes('read') || name.includes('doc') || name.includes('file'))
+    return 'code';
   if (name.includes('terminal') || name.includes('shell')) return 'terminal';
   return 'tool';
 }
@@ -88,7 +94,7 @@ function mapToolToIcon(name: string): ToolStep['iconType'] {
  * Converts internal GeminiContentMessage transcript to OpenAI-compatible messages.
  */
 export function convertTranscriptToOpenAiMessages(
-  messages: GeminiContentMessage[]
+  messages: GeminiContentMessage[],
 ): OpenAiMessage[] {
   const openAiMessages: OpenAiMessage[] = [];
 
@@ -102,11 +108,13 @@ export function convertTranscriptToOpenAiMessages(
       const toolCalls = m.parts
         .filter((p) => p.functionCall)
         .map((p, idx) => ({
-          id: (p.functionCall?.id as string) || `call-${p.functionCall?.name || 'tool'}-${idx}`,
+          id:
+            (p.functionCall?.id as string) ||
+            `call-${p.functionCall?.name || 'tool'}-${idx}`,
           type: 'function' as const,
           function: {
-            name: p.functionCall!.name,
-            arguments: JSON.stringify(p.functionCall!.args || {}),
+            name: p.functionCall?.name || 'unknown',
+            arguments: JSON.stringify(p.functionCall?.args || {}),
           },
         }));
 
@@ -121,12 +129,16 @@ export function convertTranscriptToOpenAiMessages(
 
       if (functionResponses.length > 0) {
         for (const fr of functionResponses) {
-          const resp = fr.functionResponse!;
+          const resp = fr.functionResponse;
+          if (!resp) continue;
           openAiMessages.push({
             role: 'tool',
             tool_call_id: (resp.id as string) || `call-${resp.name}`,
             name: resp.name,
-            content: typeof resp.response === 'string' ? resp.response : JSON.stringify(resp.response),
+            content:
+              typeof resp.response === 'string'
+                ? resp.response
+                : JSON.stringify(resp.response),
           });
         }
       } else {
@@ -152,7 +164,7 @@ export function convertTranscriptToOpenAiMessages(
 export async function runAgentLoop(
   history: GeminiContentMessage[],
   userPrompt: string,
-  options: RunAgentLoopOptions
+  options: RunAgentLoopOptions,
 ): Promise<AgentLoopResult> {
   const { modelTarget, turnContext } = options;
   const strategy = options.strategy || getStrategyForTarget(modelTarget);
@@ -163,17 +175,25 @@ export async function runAgentLoop(
   // Layer 1: Immutable system instruction (never mutated mid-loop so KV/prefix caches remain valid)
   const currentSystemInstruction =
     options.systemInstruction ||
-    (strategy.getSystemPrompt ? strategy.getSystemPrompt(currentExposedTools) : strategy.systemPrompt);
+    (strategy.getSystemPrompt
+      ? strategy.getSystemPrompt(currentExposedTools)
+      : strategy.systemPrompt);
 
   const followUpChips: string[] = [];
   const toolSteps: ToolStep[] = [];
 
   // Layer 4: Budget-aware history compaction
-  const compactedHistory = compactHistoryToBudget(history, budget.maxHistoryTokens);
+  const compactedHistory = compactHistoryToBudget(
+    history,
+    budget.maxHistoryTokens,
+  );
 
   // Layer 2 & 3: Build current user turn parts (PDF inlineData first for Gemini prefix stability, then attachments + ambient pointers + user prompt)
   const userTurnParts: GeminiContentPart[] = [];
-  if (modelTarget.provider === 'gemini' && turnContext?.attachmentPdfParts.length) {
+  if (
+    modelTarget.provider === 'gemini' &&
+    turnContext?.attachmentPdfParts.length
+  ) {
     for (const pdfPart of turnContext.attachmentPdfParts) {
       userTurnParts.push({
         inlineData: {
@@ -230,8 +250,12 @@ export async function runAgentLoop(
 
   const computeAggregatedMetrics = (): PerformanceMetrics => {
     const overallTotalTimeMs = Math.round(performance.now() - loopStartTime);
-    const ttftMs = firstTokenTimeMs ?? latestMetrics?.ttftMs ?? overallTotalTimeMs;
-    const activeGenSec = cumulativeActiveGenMs > 50 ? cumulativeActiveGenMs / 1000 : overallTotalTimeMs / 1000;
+    const ttftMs =
+      firstTokenTimeMs ?? latestMetrics?.ttftMs ?? overallTotalTimeMs;
+    const activeGenSec =
+      cumulativeActiveGenMs > 50
+        ? cumulativeActiveGenMs / 1000
+        : overallTotalTimeMs / 1000;
     const tokensPerSec =
       cumulativeOutputTokens > 0 && activeGenSec > 0.05
         ? Math.round((cumulativeOutputTokens / activeGenSec) * 10) / 10
@@ -242,19 +266,29 @@ export async function runAgentLoop(
       totalTimeMs: overallTotalTimeMs,
       tokensPerSec,
       activeGenMs: cumulativeActiveGenMs,
-      reasoningTokens: cumulativeReasoningTokens > 0 ? cumulativeReasoningTokens : undefined,
+      reasoningTokens:
+        cumulativeReasoningTokens > 0 ? cumulativeReasoningTokens : undefined,
       contextTokens: latestContextTokens ?? latestMetrics?.contextTokens,
       cachedTokens: latestCachedTokens ?? latestMetrics?.cachedTokens,
-      outputTokens: cumulativeOutputTokens > 0 ? cumulativeOutputTokens : latestMetrics?.outputTokens,
-      totalTokens: latestContextTokens ? latestContextTokens + cumulativeOutputTokens : latestMetrics?.totalTokens,
+      outputTokens:
+        cumulativeOutputTokens > 0
+          ? cumulativeOutputTokens
+          : latestMetrics?.outputTokens,
+      totalTokens: latestContextTokens
+        ? latestContextTokens + cumulativeOutputTokens
+        : latestMetrics?.totalTokens,
     };
   };
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     if (options.signal?.aborted) {
-      agentLogger.info('agentLoop', `Loop halted mid-flight by user.`);
+      agentLogger.info('agentLoop', 'Loop halted mid-flight by user.');
       const finalMetrics = computeAggregatedMetrics();
-      options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+      options.onEvent({
+        type: 'complete',
+        finishReason: 'aborted',
+        metrics: finalMetrics,
+      });
       return {
         finalContent: accumulatedContent,
         thinking: serializeThinkingSegments(thinkingSegments),
@@ -266,7 +300,10 @@ export async function runAgentLoop(
       };
     }
 
-    agentLogger.info('agentLoop', `Starting loop iteration ${iteration}/${maxIterations}`);
+    agentLogger.info(
+      'agentLoop',
+      `Starting loop iteration ${iteration}/${maxIterations}`,
+    );
 
     options.onEvent({
       type: 'step_start',
@@ -277,7 +314,11 @@ export async function runAgentLoop(
     let stepResponse: {
       content: string;
       thinking?: string;
-      toolCalls?: Array<{ id: string; name: string; args: Record<string, unknown> }>;
+      toolCalls?: Array<{
+        id: string;
+        name: string;
+        args: Record<string, unknown>;
+      }>;
       rawModelParts?: GeminiContentPart[];
       metrics?: PerformanceMetrics;
     };
@@ -287,11 +328,18 @@ export async function runAgentLoop(
 
     const handleStreamChunk = (
       _delta: string,
-      streamState: { thinking?: string; content: string; metrics?: PerformanceMetrics }
+      streamState: {
+        thinking?: string;
+        content: string;
+        metrics?: PerformanceMetrics;
+      },
     ) => {
       if (streamState.metrics) {
         latestMetrics = streamState.metrics;
-        if (firstTokenTimeMs === undefined && streamState.metrics.ttftMs !== undefined) {
+        if (
+          firstTokenTimeMs === undefined &&
+          streamState.metrics.ttftMs !== undefined
+        ) {
           firstTokenTimeMs = streamState.metrics.ttftMs;
         }
         if (streamState.metrics.cachedTokens !== undefined) {
@@ -309,11 +357,13 @@ export async function runAgentLoop(
       }
 
       if (streamState.content.length > lastDispatchedContentLength) {
-        let contentDelta = streamState.content.slice(lastDispatchedContentLength);
+        let contentDelta = streamState.content.slice(
+          lastDispatchedContentLength,
+        );
         lastDispatchedContentLength = streamState.content.length;
 
         if (isFirstContentChunkOfStep && accumulatedContent.trim().length > 0) {
-          contentDelta = '\n\n' + contentDelta;
+          contentDelta = `\n\n${contentDelta}`;
           isFirstContentChunkOfStep = false;
         }
         options.onEvent({ type: 'message_chunk', text: contentDelta });
@@ -321,7 +371,10 @@ export async function runAgentLoop(
     };
 
     try {
-      const workingMessages = pruneWorkingLoopMessages(conversationMessages, budget.maxLoopWorkingTokens);
+      const workingMessages = pruneWorkingLoopMessages(
+        conversationMessages,
+        budget.maxLoopWorkingTokens,
+      );
       if (modelTarget.provider === 'gemini') {
         stepResponse = await sendGeminiWithTools({
           messages: workingMessages,
@@ -334,7 +387,8 @@ export async function runAgentLoop(
           onChunk: handleStreamChunk,
         });
       } else {
-        const openAiMessages = convertTranscriptToOpenAiMessages(workingMessages);
+        const openAiMessages =
+          convertTranscriptToOpenAiMessages(workingMessages);
         const result = await sendOpenAiCompatibleWithTools({
           target: modelTarget,
           messages: openAiMessages,
@@ -355,11 +409,20 @@ export async function runAgentLoop(
     } catch (err: unknown) {
       if (
         options.signal?.aborted ||
-        (err instanceof Error && (err.name === 'AbortError' || err.message.toLowerCase().includes('abort')))
+        (err instanceof Error &&
+          (err.name === 'AbortError' ||
+            err.message.toLowerCase().includes('abort')))
       ) {
-        agentLogger.info('agentLoop', `Iteration ${iteration} stream aborted by user.`);
+        agentLogger.info(
+          'agentLoop',
+          `Iteration ${iteration} stream aborted by user.`,
+        );
         const finalMetrics = computeAggregatedMetrics();
-        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        options.onEvent({
+          type: 'complete',
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        });
         return {
           finalContent: accumulatedContent,
           thinking: serializeThinkingSegments(thinkingSegments),
@@ -372,7 +435,10 @@ export async function runAgentLoop(
       }
 
       const errMsg = err instanceof Error ? err.message : String(err);
-      agentLogger.error('agentLoop', `Iteration ${iteration} failed: ${errMsg}`);
+      agentLogger.error(
+        'agentLoop',
+        `Iteration ${iteration} failed: ${errMsg}`,
+      );
       options.onEvent({ type: 'error', error: errMsg });
       return {
         finalContent: accumulatedContent,
@@ -386,7 +452,10 @@ export async function runAgentLoop(
 
     if (stepResponse.metrics) {
       latestMetrics = stepResponse.metrics;
-      if (firstTokenTimeMs === undefined && stepResponse.metrics.ttftMs !== undefined) {
+      if (
+        firstTokenTimeMs === undefined &&
+        stepResponse.metrics.ttftMs !== undefined
+      ) {
         firstTokenTimeMs = stepResponse.metrics.ttftMs;
       }
       if (stepResponse.metrics.outputTokens) {
@@ -401,11 +470,15 @@ export async function runAgentLoop(
       if (stepResponse.metrics.reasoningTokens) {
         cumulativeReasoningTokens += stepResponse.metrics.reasoningTokens;
       }
-      const stepGenMs = stepResponse.metrics.activeGenMs ?? (
-        stepResponse.metrics.totalTimeMs && stepResponse.metrics.ttftMs !== undefined
-          ? Math.max(0, stepResponse.metrics.totalTimeMs - stepResponse.metrics.ttftMs)
-          : stepResponse.metrics.totalTimeMs || 0
-      );
+      const stepGenMs =
+        stepResponse.metrics.activeGenMs ??
+        (stepResponse.metrics.totalTimeMs &&
+        stepResponse.metrics.ttftMs !== undefined
+          ? Math.max(
+              0,
+              stepResponse.metrics.totalTimeMs - stepResponse.metrics.ttftMs,
+            )
+          : stepResponse.metrics.totalTimeMs || 0);
       cumulativeActiveGenMs += stepGenMs;
     }
 
@@ -413,7 +486,7 @@ export async function runAgentLoop(
     if (stepResponse.content.length > lastDispatchedContentLength) {
       let remaining = stepResponse.content.slice(lastDispatchedContentLength);
       if (isFirstContentChunkOfStep && accumulatedContent.trim().length > 0) {
-        remaining = '\n\n' + remaining;
+        remaining = `\n\n${remaining}`;
       }
       options.onEvent({ type: 'message_chunk', text: remaining });
     }
@@ -429,14 +502,23 @@ export async function runAgentLoop(
     }
 
     if (stepResponse.content) {
-      accumulatedContent = (accumulatedContent ? `${accumulatedContent}\n\n` : '') + stepResponse.content;
+      accumulatedContent =
+        (accumulatedContent ? `${accumulatedContent}\n\n` : '') +
+        stepResponse.content;
     }
 
     // If the model did not call any tools, the response is final
     if (!stepResponse.toolCalls || stepResponse.toolCalls.length === 0) {
-      agentLogger.info('agentLoop', `Iteration ${iteration} concluded with no tool calls. Loop complete.`);
+      agentLogger.info(
+        'agentLoop',
+        `Iteration ${iteration} concluded with no tool calls. Loop complete.`,
+      );
       const finalMetrics = computeAggregatedMetrics();
-      options.onEvent({ type: 'complete', finishReason: 'completed', metrics: finalMetrics });
+      options.onEvent({
+        type: 'complete',
+        finishReason: 'completed',
+        metrics: finalMetrics,
+      });
       return {
         finalContent: accumulatedContent,
         thinking: serializeThinkingSegments(thinkingSegments),
@@ -449,18 +531,19 @@ export async function runAgentLoop(
     }
 
     // Append model output with function calls to transcript
-    const modelPartsToAppend: GeminiContentPart[] = stepResponse.rawModelParts && stepResponse.rawModelParts.length > 0
-      ? stepResponse.rawModelParts
-      : [
-          ...(stepResponse.content ? [{ text: stepResponse.content }] : []),
-          ...stepResponse.toolCalls.map((tc) => ({
-            functionCall: {
-              id: tc.id,
-              name: tc.name,
-              args: tc.args,
-            },
-          })),
-        ];
+    const modelPartsToAppend: GeminiContentPart[] =
+      stepResponse.rawModelParts && stepResponse.rawModelParts.length > 0
+        ? stepResponse.rawModelParts
+        : [
+            ...(stepResponse.content ? [{ text: stepResponse.content }] : []),
+            ...stepResponse.toolCalls.map((tc) => ({
+              functionCall: {
+                id: tc.id,
+                name: tc.name,
+                args: tc.args,
+              },
+            })),
+          ];
 
     conversationMessages.push({
       role: 'model',
@@ -472,9 +555,16 @@ export async function runAgentLoop(
 
     for (const toolCall of stepResponse.toolCalls) {
       if (options.signal?.aborted) {
-        agentLogger.info('agentLoop', 'Halting tool execution chain mid-flight due to abort.');
+        agentLogger.info(
+          'agentLoop',
+          'Halting tool execution chain mid-flight due to abort.',
+        );
         const finalMetrics = computeAggregatedMetrics();
-        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        options.onEvent({
+          type: 'complete',
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        });
         return {
           finalContent: accumulatedContent,
           thinking: serializeThinkingSegments(thinkingSegments),
@@ -486,7 +576,11 @@ export async function runAgentLoop(
         };
       }
 
-      agentLogger.tool('agentLoop', `Executing tool: ${toolCall.name}`, toolCall.args);
+      agentLogger.tool(
+        'agentLoop',
+        `Executing tool: ${toolCall.name}`,
+        toolCall.args,
+      );
 
       const toolStep: ToolStep = {
         id: toolCall.id,
@@ -534,7 +628,7 @@ export async function runAgentLoop(
               segments: snapshot,
             });
           },
-        }
+        },
       );
       const elapsed = Math.round(performance.now() - startTime);
 
@@ -544,7 +638,10 @@ export async function runAgentLoop(
         if (m.outputTokens) {
           cumulativeOutputTokens += m.outputTokens;
         }
-        if (m.contextTokens && (!latestContextTokens || m.contextTokens > latestContextTokens)) {
+        if (
+          m.contextTokens &&
+          (!latestContextTokens || m.contextTokens > latestContextTokens)
+        ) {
           latestContextTokens = m.contextTokens;
         }
         if (m.cachedTokens) {
@@ -560,7 +657,11 @@ export async function runAgentLoop(
       toolStep.durationText = `${elapsed}ms`;
       toolStep.output = JSON.stringify(execResult.result);
 
-      agentLogger.tool('agentLoop', `Tool finished: ${toolCall.name} in ${elapsed}ms`, execResult.result);
+      agentLogger.tool(
+        'agentLoop',
+        `Tool finished: ${toolCall.name} in ${elapsed}ms`,
+        execResult.result,
+      );
 
       options.onEvent({
         type: 'tool_result',
@@ -581,7 +682,10 @@ export async function runAgentLoop(
         const resData = execResult.result as { loadedSuites?: ToolSuiteId[] };
         const loadedSuites = resData.loadedSuites || [];
         if (loadedSuites.length > 0) {
-          const unlockedTools = filterToolsBySuites(loadedSuites, allToolDefinitions);
+          const unlockedTools = filterToolsBySuites(
+            loadedSuites,
+            allToolDefinitions,
+          );
           const existingNames = new Set(currentExposedTools.map((t) => t.name));
           let newlyAddedCount = 0;
           for (const nt of unlockedTools) {
@@ -593,15 +697,22 @@ export async function runAgentLoop(
           }
           agentLogger.info(
             'agentLoop',
-            `Unlocked tool suites [${loadedSuites.join(', ')}]. Added ${newlyAddedCount} tools. Total exposed: ${currentExposedTools.length}`
+            `Unlocked tool suites [${loadedSuites.join(', ')}]. Added ${newlyAddedCount} tools. Total exposed: ${currentExposedTools.length}`,
           );
         }
       }
 
       if (options.signal?.aborted) {
-        agentLogger.info('agentLoop', 'Tool finished but abort requested; stopping execution chain.');
+        agentLogger.info(
+          'agentLoop',
+          'Tool finished but abort requested; stopping execution chain.',
+        );
         const finalMetrics = computeAggregatedMetrics();
-        options.onEvent({ type: 'complete', finishReason: 'aborted', metrics: finalMetrics });
+        options.onEvent({
+          type: 'complete',
+          finishReason: 'aborted',
+          metrics: finalMetrics,
+        });
         return {
           finalContent: accumulatedContent,
           thinking: serializeThinkingSegments(thinkingSegments),
@@ -622,7 +733,11 @@ export async function runAgentLoop(
   }
 
   const finalMetrics = computeAggregatedMetrics();
-  options.onEvent({ type: 'complete', finishReason: 'max_iterations', metrics: finalMetrics });
+  options.onEvent({
+    type: 'complete',
+    finishReason: 'max_iterations',
+    metrics: finalMetrics,
+  });
   return {
     finalContent: accumulatedContent,
     thinking: serializeThinkingSegments(thinkingSegments),

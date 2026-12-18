@@ -19,7 +19,10 @@ export interface ExtractedPaperFields {
 /**
  * Heuristically extracts core bibliographic fields from a grid row and columns.
  */
-export function extractBibliographicFields(columns: GridColumn[], row: GridRow): ExtractedPaperFields {
+export function extractBibliographicFields(
+  columns: GridColumn[],
+  row: GridRow,
+): ExtractedPaperFields {
   const fields: ExtractedPaperFields = {};
 
   for (const col of columns) {
@@ -29,9 +32,17 @@ export function extractBibliographicFields(columns: GridColumn[], row: GridRow):
     const lowerId = col.id.toLowerCase();
     const lowerName = col.name.toLowerCase();
 
-    if (!fields.doi && (col.type === 'doi' || lowerId.includes('doi') || lowerName.includes('doi'))) {
+    if (
+      !fields.doi &&
+      (col.type === 'doi' ||
+        lowerId.includes('doi') ||
+        lowerName.includes('doi'))
+    ) {
       fields.doi = val;
-    } else if (!fields.title && (lowerId.includes('title') || lowerName.includes('title'))) {
+    } else if (
+      !fields.title &&
+      (lowerId.includes('title') || lowerName.includes('title'))
+    ) {
       fields.title = val;
     } else if (
       !fields.author &&
@@ -41,23 +52,45 @@ export function extractBibliographicFields(columns: GridColumn[], row: GridRow):
       !lowerId.includes('orcid')
     ) {
       fields.author = val;
-    } else if (!fields.journal && (lowerId.includes('journal') || lowerName.includes('journal'))) {
+    } else if (
+      !fields.journal &&
+      (lowerId.includes('journal') || lowerName.includes('journal'))
+    ) {
       fields.journal = val;
-    } else if (!fields.year && (lowerId.includes('year') || lowerName.includes('year'))) {
+    } else if (
+      !fields.year &&
+      (lowerId.includes('year') || lowerName.includes('year'))
+    ) {
       fields.year = val;
-    } else if (!fields.pmcid && (lowerId.includes('pmcid') || lowerName.includes('pmcid'))) {
+    } else if (
+      !fields.pmcid &&
+      (lowerId.includes('pmcid') || lowerName.includes('pmcid'))
+    ) {
       fields.pmcid = val;
-    } else if (!fields.pmid && (lowerId.includes('pmid') || lowerName.includes('pmid'))) {
+    } else if (
+      !fields.pmid &&
+      (lowerId.includes('pmid') || lowerName.includes('pmid'))
+    ) {
       fields.pmid = val;
     }
   }
 
   // Fallbacks from raw row properties if unmapped
-  if (!fields.doi && (row.doi || row.DOI || row['Article DOI'])) fields.doi = String(row.doi || row.DOI || row['Article DOI']).trim();
-  if (!fields.title && (row.title || row.Title || row['Paper Title'])) fields.title = String(row.title || row.Title || row['Paper Title']).trim();
-  if (!fields.author && (row.author || row.Author || row['Corresponding Author'])) fields.author = String(row.author || row.Author || row['Corresponding Author']).trim();
-  if (!fields.journal && (row.journal || row.Journal)) fields.journal = String(row.journal || row.Journal).trim();
-  if (!fields.year && (row.year || row.Year)) fields.year = String(row.year || row.Year).trim();
+  if (!fields.doi && (row.doi || row.DOI || row['Article DOI']))
+    fields.doi = String(row.doi || row.DOI || row['Article DOI']).trim();
+  if (!fields.title && (row.title || row.Title || row['Paper Title']))
+    fields.title = String(row.title || row.Title || row['Paper Title']).trim();
+  if (
+    !fields.author &&
+    (row.author || row.Author || row['Corresponding Author'])
+  )
+    fields.author = String(
+      row.author || row.Author || row['Corresponding Author'],
+    ).trim();
+  if (!fields.journal && (row.journal || row.Journal))
+    fields.journal = String(row.journal || row.Journal).trim();
+  if (!fields.year && (row.year || row.Year))
+    fields.year = String(row.year || row.Year).trim();
 
   return fields;
 }
@@ -65,7 +98,10 @@ export function extractBibliographicFields(columns: GridColumn[], row: GridRow):
 /**
  * Generates an alphanumeric citation key for BibTeX (e.g. "vaswani2017" or "paper_1").
  */
-export function generateCitationKey(fields: ExtractedPaperFields, index: number): string {
+export function generateCitationKey(
+  fields: ExtractedPaperFields,
+  index: number,
+): string {
   let authorPart = '';
   if (fields.author) {
     const lastName = fields.author.split(/[\s,]+/)[0];
@@ -78,7 +114,11 @@ export function generateCitationKey(fields: ExtractedPaperFields, index: number)
   }
 
   if (fields.title) {
-    const firstWord = fields.title.split(/\s+/)[0]?.replace(/[^a-zA-Z]/g, '').toLowerCase() || '';
+    const firstWord =
+      fields.title
+        .split(/\s+/)[0]
+        ?.replace(/[^a-zA-Z]/g, '')
+        .toLowerCase() || '';
     if (firstWord) {
       return `${firstWord}${yearPart || index + 1}`;
     }
@@ -167,7 +207,11 @@ export function exportToCsv(columns: GridColumn[], rows: GridRow[]): string {
 /**
  * Triggers a client-side file download via an invisible link anchor.
  */
-export function triggerFileDownload(content: string, filename: string, mimeType: string): void {
+export function triggerFileDownload(
+  content: string,
+  filename: string,
+  mimeType: string,
+): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

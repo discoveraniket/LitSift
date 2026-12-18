@@ -1,12 +1,30 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { BookOpen, Mail, Check, RefreshCw, Cpu, Loader2, AlertCircle, Sparkles } from 'lucide-react';
-import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from 'react';
+import {
+  BookOpen,
+  Mail,
+  Check,
+  RefreshCw,
+  Cpu,
+  Loader2,
+  AlertCircle,
+  Sparkles,
+} from 'lucide-react';
+import {
+  checkHelperStatus,
+  launchHelper,
+} from '../../services/pdfHelperClient';
 import type { ParsedMarkdownFile } from '../../utils/paperReaderUtils';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import {
   getStoredReaderPreferences,
   SETTINGS_CHANGE_EVENT,
-  type ReaderPreferences
+  type ReaderPreferences,
 } from '../settings/SettingsPage';
 import {
   PROVENANCE_NAVIGATE_EVENT,
@@ -42,7 +60,10 @@ function normalizeHeadingText(text: string): string {
  * Removes a duplicate leading Markdown title heading when it matches the UI header title,
  * scanning past front-matter banners (e.g. "ORIGINAL ARTICLE") before the first "##" section.
  */
-function deduplicateLeadingTitleHeading(markdown: string, headerTitle?: string): string {
+function deduplicateLeadingTitleHeading(
+  markdown: string,
+  headerTitle?: string,
+): string {
   if (!markdown || !headerTitle) return markdown;
   const normalizedHeader = normalizeHeadingText(headerTitle);
   if (!normalizedHeader) return markdown;
@@ -73,11 +94,13 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   const { metadata, bodyMarkdown } = parsed;
   const displayMarkdown = useMemo(
     () => deduplicateLeadingTitleHeading(bodyMarkdown, metadata.title),
-    [bodyMarkdown, metadata.title]
+    [bodyMarkdown, metadata.title],
   );
   const [copiedAuthor, setCopiedAuthor] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
-  const [refetchResult, setRefetchResult] = useState<'success' | 'failed' | null>(null);
+  const [refetchResult, setRefetchResult] = useState<
+    'success' | 'failed' | null
+  >(null);
   const articleRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const firstHighlightElRef = useRef<HTMLDivElement | null>(null);
@@ -140,7 +163,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   };
 
   // Read preferences from localStorage and listen to live changes from SettingsPage
-  const [prefs, setPrefs] = useState<ReaderPreferences>(getStoredReaderPreferences);
+  const [prefs, setPrefs] = useState<ReaderPreferences>(
+    getStoredReaderPreferences,
+  );
 
   useEffect(() => {
     const handleSettingsChange = (e: Event) => {
@@ -172,13 +197,16 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         (entries) => {
           const visible = entries.filter((e) => e.isIntersecting);
           if (visible.length > 0) {
-            visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-            const activeSlug = visible[0].target.getAttribute('data-section-slug');
+            visible.sort(
+              (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+            );
+            const activeSlug =
+              visible[0].target.getAttribute('data-section-slug');
             if (activeSlug) {
               window.dispatchEvent(
                 new CustomEvent('litsift-active-section', {
                   detail: { sectionId: activeSlug },
-                })
+                }),
               );
             }
           }
@@ -187,7 +215,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
           root: article,
           rootMargin: '0px 0px -65% 0px',
           threshold: [0, 0.5, 1.0],
-        }
+        },
       );
 
       headingElements.forEach((el) => observer?.observe(el));
@@ -209,41 +237,49 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       const article = articleRef.current;
       if (!article) return;
 
-      const target = article.querySelector(`[data-section-slug="${sectionId}"]`);
+      const target = article.querySelector(
+        `[data-section-slug="${sectionId}"]`,
+      );
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     };
 
     window.addEventListener('litsift-scroll-to-section', handleScrollTo);
-    return () => window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
+    return () =>
+      window.removeEventListener('litsift-scroll-to-section', handleScrollTo);
   }, []);
 
-  const navigateToAnchor = useCallback((anchor: ProvenanceAnchor, targetFormat?: 'markdown' | 'pdf' | 'auto') => {
-    if (!anchor) return;
-    if (targetFormat === 'pdf') return;
+  const navigateToAnchor = useCallback(
+    (anchor: ProvenanceAnchor, targetFormat?: 'markdown' | 'pdf' | 'auto') => {
+      if (!anchor) return;
+      if (targetFormat === 'pdf') return;
 
-    const quoteText =
-      typeof anchor.quote === 'string'
-        ? anchor.quote
-        : anchor.quote?.exact || '';
-    const keywordText = (anchor.cellValue || '').trim();
+      const quoteText =
+        typeof anchor.quote === 'string'
+          ? anchor.quote
+          : anchor.quote?.exact || '';
+      const keywordText = (anchor.cellValue || '').trim();
 
-    if (!quoteText.trim() && !keywordText) {
-      console.warn('[Provenance] Empty quote and keyword; Markdown navigation skipped');
-      return;
-    }
+      if (!quoteText.trim() && !keywordText) {
+        console.warn(
+          '[Provenance] Empty quote and keyword; Markdown navigation skipped',
+        );
+        return;
+      }
 
-    provenanceService.clearPendingNavigation();
-    highlightNonceRef.current += 1;
-    lastScrolledIdRef.current = null;
-    setActiveHighlight({
-      id: highlightNonceRef.current,
-      quote: quoteText,
-      keyword: keywordText || undefined,
-      section: anchor.section || undefined,
-    });
-  }, []);
+      provenanceService.clearPendingNavigation();
+      highlightNonceRef.current += 1;
+      lastScrolledIdRef.current = null;
+      setActiveHighlight({
+        id: highlightNonceRef.current,
+        quote: quoteText,
+        keyword: keywordText || undefined,
+        section: anchor.section || undefined,
+      });
+    },
+    [],
+  );
 
   // Listen to provenance navigation events
   useEffect(() => {
@@ -254,8 +290,15 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       navigateToAnchor(anchor, targetFormat);
     };
 
-    window.addEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
-    return () => window.removeEventListener(PROVENANCE_NAVIGATE_EVENT, handleProvenanceNavigate);
+    window.addEventListener(
+      PROVENANCE_NAVIGATE_EVENT,
+      handleProvenanceNavigate,
+    );
+    return () =>
+      window.removeEventListener(
+        PROVENANCE_NAVIGATE_EVENT,
+        handleProvenanceNavigate,
+      );
   }, [navigateToAnchor]);
 
   // Consume pending navigation if tab just opened or switched from PDF
@@ -281,7 +324,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   // Compute and maintain unified geometry overlays
   const recomputeHighlightBoxes = useCallback(() => {
     if (!activeHighlight || !contentRef.current) {
-      setOverlayState({ highlightId: null, underlineRects: [], keywordRects: [] });
+      setOverlayState({
+        highlightId: null,
+        underlineRects: [],
+        keywordRects: [],
+      });
       if (!activeHighlight) {
         setShowKeywordFlash(false);
         activeFlashIdRef.current = null;
@@ -303,7 +350,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         {
           insertSpanBoundaries: false,
           preferredSection: activeHighlight.section,
-        }
+        },
       );
 
     setOverlayState({
@@ -312,7 +359,10 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       keywordRects: nextKeywords,
     });
 
-    if (nextKeywords.length > 0 && activeFlashIdRef.current !== activeHighlight.id) {
+    if (
+      nextKeywords.length > 0 &&
+      activeFlashIdRef.current !== activeHighlight.id
+    ) {
       activeFlashIdRef.current = activeHighlight.id;
       setShowKeywordFlash(true);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
@@ -348,21 +398,33 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
   // Smoothly center the matched line once overlay renders for the current highlightId
   useEffect(() => {
-    if (!activeHighlight || overlayState.highlightId !== activeHighlight.id) return;
-    if (overlayState.underlineRects.length === 0 && overlayState.keywordRects.length === 0) return;
+    if (!activeHighlight || overlayState.highlightId !== activeHighlight.id)
+      return;
+    if (
+      overlayState.underlineRects.length === 0 &&
+      overlayState.keywordRects.length === 0
+    )
+      return;
     if (lastScrolledIdRef.current === activeHighlight.id) return;
 
     const rafId = requestAnimationFrame(() => {
       if (firstHighlightElRef.current) {
         lastScrolledIdRef.current = activeHighlight.id;
-        firstHighlightElRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        firstHighlightElRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
       }
     });
     return () => cancelAnimationFrame(rafId);
   }, [activeHighlight, overlayState]);
 
   const isCorresponding = (authorName: string): boolean => {
-    if (!metadata.correspondingAuthors || metadata.correspondingAuthors.length === 0) return false;
+    if (
+      !metadata.correspondingAuthors ||
+      metadata.correspondingAuthors.length === 0
+    )
+      return false;
     const lowerA = authorName.toLowerCase();
     return metadata.correspondingAuthors.some((ca) => {
       const lowerCa = ca.toLowerCase();
@@ -372,17 +434,24 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         lowerA === lowerCa ||
         lowerA.includes(lowerCa) ||
         lowerCa.includes(lowerA) ||
-        (surname.length > 2 && (lowerCa.includes(surname) || lowerA.includes(caSurname)))
+        (surname.length > 2 &&
+          (lowerCa.includes(surname) || lowerA.includes(caSurname)))
       );
     });
   };
 
   const getAuthorEmail = (authorName: string): string | undefined => {
     if (!metadata.correspondingAuthorEmails) return undefined;
-    for (const [name, email] of Object.entries(metadata.correspondingAuthorEmails)) {
+    for (const [name, email] of Object.entries(
+      metadata.correspondingAuthorEmails,
+    )) {
       const lowerN = name.toLowerCase();
       const lowerA = authorName.toLowerCase();
-      if (lowerN === lowerA || lowerN.includes(lowerA) || lowerA.includes(lowerN)) {
+      if (
+        lowerN === lowerA ||
+        lowerN.includes(lowerA) ||
+        lowerA.includes(lowerN)
+      ) {
         return email;
       }
     }
@@ -390,7 +459,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
     return emails.length === 1 ? emails[0] : undefined;
   };
 
-  const handleEmailAction = (e: React.MouseEvent, author: string, email?: string) => {
+  const handleEmailAction = (
+    e: React.MouseEvent,
+    author: string,
+    email?: string,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
     if (!email) return;
@@ -448,7 +521,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
                 return (
                   <React.Fragment key={idx}>
-                    {idx > 0 && <span className="mx-1.5 text-[#444444] select-none">•</span>}
+                    {idx > 0 && (
+                      <span className="mx-1.5 text-[#444444] select-none">
+                        •
+                      </span>
+                    )}
                     {corresp ? (
                       <span className="text-[#58a6ff] font-medium inline-flex items-center">
                         <span>{author}</span>
@@ -471,7 +548,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                           {isCopied ? (
                             <>
                               <Check className="w-2.5 h-2.5 mr-1" />
-                              <span className="text-[10px] font-medium leading-none">Copied!</span>
+                              <span className="text-[10px] font-medium leading-none">
+                                Copied!
+                              </span>
                             </>
                           ) : (
                             <Mail className="w-2.5 h-2.5 text-[#58a6ff]" />
@@ -479,7 +558,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                         </button>
                       </span>
                     ) : (
-                      <span className="text-[#a0a0a0] hover:text-[#cccccc] transition-colors">{author}</span>
+                      <span className="text-[#a0a0a0] hover:text-[#cccccc] transition-colors">
+                        {author}
+                      </span>
                     )}
                   </React.Fragment>
                 );
@@ -521,8 +602,16 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                   className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#252526] hover:bg-[#2e2e30] border border-[#3c3c3c] text-[#8b949e] hover:text-[#cccccc] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   title="Try extracting the full text from the local PDF while keeping this online abstract"
                 >
-                  {isExtractingPdfText ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Cpu className="w-2.5 h-2.5" />}
-                  <span>{isExtractingPdfText ? 'Extracting PDF...' : 'Try PDF extraction'}</span>
+                  {isExtractingPdfText ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : (
+                    <Cpu className="w-2.5 h-2.5" />
+                  )}
+                  <span>
+                    {isExtractingPdfText
+                      ? 'Extracting PDF...'
+                      : 'Try PDF extraction'}
+                  </span>
                 </button>
 
                 {(isHelperOnline === false || pdfExtractionError) && (
@@ -533,8 +622,16 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                     className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#238636] hover:bg-[#2ea043] border border-[#2ea043] text-white text-[10px] font-mono transition-colors cursor-pointer shadow-sm disabled:opacity-60"
                     title="Launch local PyMuPDF4LLM helper via 1-click"
                   >
-                    {isLaunchingHelper ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Sparkles className="w-2.5 h-2.5" />}
-                    <span>{isLaunchingHelper ? 'Launching helper...' : '🚀 Launch Parser (1-Click)'}</span>
+                    {isLaunchingHelper ? (
+                      <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-2.5 h-2.5" />
+                    )}
+                    <span>
+                      {isLaunchingHelper
+                        ? 'Launching helper...'
+                        : '🚀 Launch Parser (1-Click)'}
+                    </span>
                   </button>
                 )}
               </div>
@@ -548,15 +645,17 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#252526] hover:bg-[#2e2e30] border border-[#3c3c3c] text-[#8b949e] hover:text-[#cccccc] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
                 title="Re-fetch and synchronize article from Open Access repositories"
               >
-                <RefreshCw className={`w-2.5 h-2.5 ${isRefetching ? 'animate-spin text-[#58a6ff]' : ''}`} />
+                <RefreshCw
+                  className={`w-2.5 h-2.5 ${isRefetching ? 'animate-spin text-[#58a6ff]' : ''}`}
+                />
                 <span>
                   {isRefetching
                     ? 'Re-fetching...'
                     : refetchResult === 'success'
-                    ? 'Updated!'
-                    : refetchResult === 'failed'
-                    ? 'Failed'
-                    : 'Re-fetch Article'}
+                      ? 'Updated!'
+                      : refetchResult === 'failed'
+                        ? 'Failed'
+                        : 'Re-fetch Article'}
                 </span>
               </button>
             )}
@@ -566,7 +665,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center space-x-2 text-[#f0883e]">
                   <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span className="font-semibold text-xs">PDF Extraction Needs Local Helper</span>
+                  <span className="font-semibold text-xs">
+                    PDF Extraction Needs Local Helper
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -576,8 +677,16 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                     className="px-2.5 py-1 rounded bg-[#238636] hover:bg-[#2ea043] text-white font-medium text-[11px] flex items-center space-x-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
                     title="Launch local PyMuPDF4LLM helper via 1-click"
                   >
-                    {isLaunchingHelper ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                    <span>{isLaunchingHelper ? 'Launching helper...' : '🚀 Launch Parser (1-Click)'}</span>
+                    {isLaunchingHelper ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3 h-3" />
+                    )}
+                    <span>
+                      {isLaunchingHelper
+                        ? 'Launching helper...'
+                        : '🚀 Launch Parser (1-Click)'}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -593,25 +702,38 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 PDF extraction failed: {pdfExtractionError}
               </p>
               <div className="text-[10px] text-[#8b949e] border-t border-[#3c3c3c]/60 pt-1.5 flex flex-wrap items-center justify-between gap-1">
-                <span>1-Click launch triggers <code className="text-[#58a6ff]">litsift://start-helper</code>. LitSift will auto-connect once running.</span>
-                <span>Terminal fallback: run <code className="text-[#e3b341]">scripts\start_helper.bat</code></span>
+                <span>
+                  1-Click launch triggers{' '}
+                  <code className="text-[#58a6ff]">litsift://start-helper</code>
+                  . LitSift will auto-connect once running.
+                </span>
+                <span>
+                  Terminal fallback: run{' '}
+                  <code className="text-[#e3b341]">
+                    scripts\start_helper.bat
+                  </code>
+                </span>
               </div>
             </div>
           )}
         </header>
 
         {/* Pure Distraction-Free Reading Canvas */}
-        <div ref={contentRef} className="relative leading-[1.75] text-[#d4d4d8] text-base">
-          {activeHighlight && overlayState.highlightId === activeHighlight.id && (
-            <ProvenanceHighlightOverlay
-              highlightId={activeHighlight.id}
-              underlineRects={overlayState.underlineRects}
-              keywordRects={overlayState.keywordRects}
-              showKeywordFlash={showKeywordFlash}
-              firstElementRef={firstHighlightElRef}
-              zIndexClass="z-[3]"
-            />
-          )}
+        <div
+          ref={contentRef}
+          className="relative leading-[1.75] text-[#d4d4d8] text-base"
+        >
+          {activeHighlight &&
+            overlayState.highlightId === activeHighlight.id && (
+              <ProvenanceHighlightOverlay
+                highlightId={activeHighlight.id}
+                underlineRects={overlayState.underlineRects}
+                keywordRects={overlayState.keywordRects}
+                showKeywordFlash={showKeywordFlash}
+                firstElementRef={firstHighlightElRef}
+                zIndexClass="z-[3]"
+              />
+            )}
           <div className="relative z-[2]">
             <MarkdownAndLatexRenderer
               content={displayMarkdown}

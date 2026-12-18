@@ -1,14 +1,25 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { UserTurn } from '../../types/chat';
-import { Copy, Check, Trash2, FileText, Tag, BookOpen, Table2 } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Trash2,
+  FileText,
+  Tag,
+  BookOpen,
+  Table2,
+} from 'lucide-react';
 
 interface UserTurnItemProps {
   turn: UserTurn;
   onDelete?: (id: string) => void;
 }
 
-export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) => {
+export const UserTurnItem: React.FC<UserTurnItemProps> = ({
+  turn,
+  onDelete,
+}) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -48,7 +59,11 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) =>
             title="Copy prompt"
             className="p-1 text-[#777777] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
           >
-            {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
+            {copied ? (
+              <Check className="w-3 h-3 text-green-400" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
           </button>
 
           {onDelete && (
@@ -80,7 +95,9 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({ turn, onDelete }) =>
               {renderContextIcon(pill.icon)}
               <span>{pill.label}</span>
               {pill.tokensLabel && (
-                <span className="text-[10px] text-[#858585]">· {pill.tokensLabel}</span>
+                <span className="text-[10px] text-[#858585]">
+                  · {pill.tokensLabel}
+                </span>
               )}
               {pill.mode === 'reference' && (
                 <span className="text-[10px] text-[#858585]">· ref</span>

@@ -1,4 +1,8 @@
-import type { ActiveGridState, GridColumn, GridRow } from '../services/gridStateService';
+import type {
+  ActiveGridState,
+  GridColumn,
+  GridRow,
+} from '../services/gridStateService';
 
 /**
  * Common paper metadata column identifiers.
@@ -33,7 +37,10 @@ export function isMetadataColumn(col: GridColumn): boolean {
   if (col.type === 'doi') return true;
   const normalizedId = col.id.trim().toLowerCase();
   const normalizedName = col.name.trim().toLowerCase();
-  return KNOWN_METADATA_KEYS.has(normalizedId) || KNOWN_METADATA_KEYS.has(normalizedName);
+  return (
+    KNOWN_METADATA_KEYS.has(normalizedId) ||
+    KNOWN_METADATA_KEYS.has(normalizedName)
+  );
 }
 
 /**
@@ -55,7 +62,7 @@ export function generateGridId(prefix: 'row' | 'col' = 'row'): string {
  */
 export function splitRows(
   state: ActiveGridState,
-  targetRowIds: string[]
+  targetRowIds: string[],
 ): { nextState: ActiveGridState; newRowIds: string[] } | null {
   if (targetRowIds.length === 0) return null;
   const targetIdSet = new Set(targetRowIds);
@@ -95,7 +102,7 @@ export function splitRows(
  */
 export function splitRow(
   state: ActiveGridState,
-  targetRowId: string
+  targetRowId: string,
 ): { nextState: ActiveGridState; newRowId: string } | null {
   const result = splitRows(state, [targetRowId]);
   if (!result || result.newRowIds.length === 0) return null;
@@ -118,9 +125,14 @@ export interface MergeColumnsOptions {
  */
 export function mergeColumns(
   state: ActiveGridState,
-  options: MergeColumnsOptions
+  options: MergeColumnsOptions,
 ): ActiveGridState {
-  const { columnIds, newColumnName, delimiter = ' • ', deleteSourceColumns = false } = options;
+  const {
+    columnIds,
+    newColumnName,
+    delimiter = ' • ',
+    deleteSourceColumns = false,
+  } = options;
   if (columnIds.length < 2) return state;
 
   const selectedColSet = new Set(columnIds);
@@ -196,7 +208,7 @@ export function mergeColumns(
 export function previewMergedRow(
   row: GridRow,
   columnIds: string[],
-  delimiter: string
+  delimiter: string,
 ): string {
   const values: string[] = [];
   for (const colId of columnIds) {
@@ -219,7 +231,7 @@ export function previewMergedRow(
  */
 export function mergeRows(
   state: ActiveGridState,
-  rowIds: string[]
+  rowIds: string[],
 ): { nextState: ActiveGridState; mergedRowId: string } | null {
   if (rowIds.length < 2) return null;
 
@@ -235,7 +247,11 @@ export function mergeRows(
 
   for (const col of state.columns) {
     const rawValues = selectedRows
-      .map((r) => (r[col.id] !== undefined && r[col.id] !== null ? String(r[col.id]).trim() : ''))
+      .map((r) =>
+        r[col.id] !== undefined && r[col.id] !== null
+          ? String(r[col.id]).trim()
+          : '',
+      )
       .filter((v) => v.length > 0);
 
     if (rawValues.length === 0) {
@@ -249,7 +265,10 @@ export function mergeRows(
 
     for (const val of rawValues) {
       const subItems = val.includes('\n')
-        ? val.split('\n').map((s) => s.replace(/^[•\s*-]+/, '').trim()).filter((s) => s.length > 0)
+        ? val
+            .split('\n')
+            .map((s) => s.replace(/^[•\s*-]+/, '').trim())
+            .filter((s) => s.length > 0)
         : [val.replace(/^[•\s*-]+/, '').trim()];
 
       for (const item of subItems) {
@@ -287,7 +306,10 @@ export function mergeRows(
 /**
  * Deletes multiple rows by ID.
  */
-export function deleteRowsById(state: ActiveGridState, rowIds: string[]): ActiveGridState {
+export function deleteRowsById(
+  state: ActiveGridState,
+  rowIds: string[],
+): ActiveGridState {
   const toDelete = new Set(rowIds);
   return {
     ...state,
@@ -300,11 +322,11 @@ export function deleteRowsById(state: ActiveGridState, rowIds: string[]): Active
  */
 export function deleteColumns(
   state: ActiveGridState,
-  columnIdsOrNames: string[]
+  columnIdsOrNames: string[],
 ): ActiveGridState {
   const targets = new Set(columnIdsOrNames.map((s) => s.trim().toLowerCase()));
   const removedCols = state.columns.filter(
-    (c) => targets.has(c.id.toLowerCase()) || targets.has(c.name.toLowerCase())
+    (c) => targets.has(c.id.toLowerCase()) || targets.has(c.name.toLowerCase()),
   );
   const removedColIds = new Set(removedCols.map((c) => c.id));
 

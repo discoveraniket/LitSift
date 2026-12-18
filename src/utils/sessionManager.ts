@@ -70,16 +70,51 @@ export function loadWorkbenchLayout(): WorkbenchLayoutState {
     if (!raw) return { ...DEFAULT_WORKBENCH_LAYOUT };
     const parsed = JSON.parse(raw) as Partial<WorkbenchLayoutState>;
     return {
-      isActivityBarVisible: typeof parsed.isActivityBarVisible === 'boolean' ? parsed.isActivityBarVisible : DEFAULT_WORKBENCH_LAYOUT.isActivityBarVisible,
-      isPrimarySidebarOpen: typeof parsed.isPrimarySidebarOpen === 'boolean' ? parsed.isPrimarySidebarOpen : DEFAULT_WORKBENCH_LAYOUT.isPrimarySidebarOpen,
-      isSecondarySidebarOpen: typeof parsed.isSecondarySidebarOpen === 'boolean' ? parsed.isSecondarySidebarOpen : DEFAULT_WORKBENCH_LAYOUT.isSecondarySidebarOpen,
-      isBottomPanelOpen: typeof parsed.isBottomPanelOpen === 'boolean' ? parsed.isBottomPanelOpen : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
-      isBottomPanelMaximized: typeof parsed.isBottomPanelMaximized === 'boolean' ? parsed.isBottomPanelMaximized : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelMaximized,
-      isSecondaryMaximized: typeof parsed.isSecondaryMaximized === 'boolean' ? parsed.isSecondaryMaximized : DEFAULT_WORKBENCH_LAYOUT.isSecondaryMaximized,
-      activeActivityItem: parsed.activeActivityItem || DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,
-      primaryWidth: typeof parsed.primaryWidth === 'number' && parsed.primaryWidth >= 160 && parsed.primaryWidth <= 600 ? parsed.primaryWidth : DEFAULT_WORKBENCH_LAYOUT.primaryWidth,
-      secondaryWidth: typeof parsed.secondaryWidth === 'number' && parsed.secondaryWidth >= 200 && parsed.secondaryWidth <= 800 ? parsed.secondaryWidth : DEFAULT_WORKBENCH_LAYOUT.secondaryWidth,
-      panelHeight: typeof parsed.panelHeight === 'number' && parsed.panelHeight >= 80 && parsed.panelHeight <= 600 ? parsed.panelHeight : DEFAULT_WORKBENCH_LAYOUT.panelHeight,
+      isActivityBarVisible:
+        typeof parsed.isActivityBarVisible === 'boolean'
+          ? parsed.isActivityBarVisible
+          : DEFAULT_WORKBENCH_LAYOUT.isActivityBarVisible,
+      isPrimarySidebarOpen:
+        typeof parsed.isPrimarySidebarOpen === 'boolean'
+          ? parsed.isPrimarySidebarOpen
+          : DEFAULT_WORKBENCH_LAYOUT.isPrimarySidebarOpen,
+      isSecondarySidebarOpen:
+        typeof parsed.isSecondarySidebarOpen === 'boolean'
+          ? parsed.isSecondarySidebarOpen
+          : DEFAULT_WORKBENCH_LAYOUT.isSecondarySidebarOpen,
+      isBottomPanelOpen:
+        typeof parsed.isBottomPanelOpen === 'boolean'
+          ? parsed.isBottomPanelOpen
+          : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
+      isBottomPanelMaximized:
+        typeof parsed.isBottomPanelMaximized === 'boolean'
+          ? parsed.isBottomPanelMaximized
+          : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelMaximized,
+      isSecondaryMaximized:
+        typeof parsed.isSecondaryMaximized === 'boolean'
+          ? parsed.isSecondaryMaximized
+          : DEFAULT_WORKBENCH_LAYOUT.isSecondaryMaximized,
+      activeActivityItem:
+        parsed.activeActivityItem ||
+        DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,
+      primaryWidth:
+        typeof parsed.primaryWidth === 'number' &&
+        parsed.primaryWidth >= 160 &&
+        parsed.primaryWidth <= 600
+          ? parsed.primaryWidth
+          : DEFAULT_WORKBENCH_LAYOUT.primaryWidth,
+      secondaryWidth:
+        typeof parsed.secondaryWidth === 'number' &&
+        parsed.secondaryWidth >= 200 &&
+        parsed.secondaryWidth <= 800
+          ? parsed.secondaryWidth
+          : DEFAULT_WORKBENCH_LAYOUT.secondaryWidth,
+      panelHeight:
+        typeof parsed.panelHeight === 'number' &&
+        parsed.panelHeight >= 80 &&
+        parsed.panelHeight <= 600
+          ? parsed.panelHeight
+          : DEFAULT_WORKBENCH_LAYOUT.panelHeight,
     };
   } catch (err) {
     console.warn('Could not load workbench layout:', err);
@@ -114,7 +149,9 @@ export function saveWorkspaceSession(session: WorkspaceSessionState): void {
 /**
  * Load workspace session from localStorage.
  */
-export function loadWorkspaceSession(workspaceId: string): WorkspaceSessionState | null {
+export function loadWorkspaceSession(
+  workspaceId: string,
+): WorkspaceSessionState | null {
   if (!workspaceId) return null;
   try {
     const key = `${SESSION_PREFIX}${workspaceId}`;
@@ -160,7 +197,13 @@ export function savePreferredReaderFormat(format: ReaderViewFormat): void {
 export function loadPreferredReaderFormat(): ReaderViewFormat | null {
   try {
     const format = localStorage.getItem(READER_FORMAT_KEY);
-    if (format === 'reading' || format === 'pdf' || format === 'llm' || format === 'json' || format === 'source') {
+    if (
+      format === 'reading' ||
+      format === 'pdf' ||
+      format === 'llm' ||
+      format === 'json' ||
+      format === 'source'
+    ) {
       return format;
     }
   } catch (err) {

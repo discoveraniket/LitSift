@@ -14,7 +14,10 @@ export interface TocItem {
 /**
  * Creates a URL-safe, deterministic anchor slug from heading text.
  */
-export function slugifyHeading(text: string, existingSlugs?: Set<string>): string {
+export function slugifyHeading(
+  text: string,
+  existingSlugs?: Set<string>,
+): string {
   let slug = text
     .toLowerCase()
     .trim()

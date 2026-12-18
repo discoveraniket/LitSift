@@ -51,16 +51,28 @@ export function estimateMessageTokens(msg: GeminiContentMessage): number {
   return total;
 }
 
-export function computeSafeContextBudget(target: ResolvedModelTarget): SafeContextBudget {
-  const contextWindow = target.contextWindow ?? (target.tier === 'frontier' ? 1_000_000 : 32_768);
+export function computeSafeContextBudget(
+  target: ResolvedModelTarget,
+): SafeContextBudget {
+  const contextWindow =
+    target.contextWindow ?? (target.tier === 'frontier' ? 1_000_000 : 32_768);
   const isFrontier = target.tier === 'frontier';
 
   return {
     contextWindow,
-    maxHistoryTokens: Math.min(Math.floor(contextWindow * 0.25), isFrontier ? 120_000 : 12_000),
-    maxAttachmentTokens: Math.min(Math.floor(contextWindow * 0.45), isFrontier ? 200_000 : 16_000),
+    maxHistoryTokens: Math.min(
+      Math.floor(contextWindow * 0.25),
+      isFrontier ? 120_000 : 12_000,
+    ),
+    maxAttachmentTokens: Math.min(
+      Math.floor(contextWindow * 0.45),
+      isFrontier ? 200_000 : 16_000,
+    ),
     maxExtractionInputTokens: Math.floor(contextWindow * 0.72),
-    maxLoopWorkingTokens: Math.min(Math.floor(contextWindow * 0.7), isFrontier ? 400_000 : 24_000),
+    maxLoopWorkingTokens: Math.min(
+      Math.floor(contextWindow * 0.7),
+      isFrontier ? 400_000 : 24_000,
+    ),
   };
 }
 
@@ -70,7 +82,7 @@ export function computeSafeContextBudget(target: ResolvedModelTarget): SafeConte
  */
 export function compactHistoryToBudget(
   history: GeminiContentMessage[],
-  maxTokens: number
+  maxTokens: number,
 ): { messages: GeminiContentMessage[]; droppedTurns: number } {
   if (history.length === 0) {
     return { messages: [], droppedTurns: 0 };
@@ -112,9 +124,12 @@ export function compactHistoryToBudget(
  */
 export function pruneWorkingLoopMessages(
   messages: GeminiContentMessage[],
-  maxLoopTokens: number
+  maxLoopTokens: number,
 ): GeminiContentMessage[] {
-  const totalTokens = messages.reduce((sum, m) => sum + estimateMessageTokens(m), 0);
+  const totalTokens = messages.reduce(
+    (sum, m) => sum + estimateMessageTokens(m),
+    0,
+  );
   if (totalTokens <= maxLoopTokens) {
     return messages;
   }

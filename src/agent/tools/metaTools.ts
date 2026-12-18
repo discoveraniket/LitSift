@@ -33,7 +33,8 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   workspace: {
     id: 'workspace',
     name: 'Workspace Management',
-    description: 'Inspect, read, create, write, rename, and manage files in the research workspace directory.',
+    description:
+      'Inspect, read, create, write, rename, and manage files in the research workspace directory.',
     toolNames: [
       'workspace_get_manifest',
       'workspace_list_files',
@@ -50,7 +51,8 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   paper: {
     id: 'paper',
     name: 'Paper Reading & Analysis',
-    description: 'Inspect paper metadata, read sections, search full text, and check paper triage status.',
+    description:
+      'Inspect paper metadata, read sections, search full text, and check paper triage status.',
     toolNames: [
       'paper_get_metadata',
       'paper_list_sections',
@@ -64,7 +66,8 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   grid: {
     id: 'grid',
     name: 'Data Grid & Structured Extraction',
-    description: 'Extract document data into tables, insert/update/merge rows and columns, and query grid schema.',
+    description:
+      'Extract document data into tables, insert/update/merge rows and columns, and query grid schema.',
     toolNames: [
       'grid_get_schema',
       'grid_get_rows',
@@ -83,7 +86,8 @@ export const TOOL_SUITES: Record<ToolSuiteId, ToolSuiteMeta> = {
   ui: {
     id: 'ui',
     name: 'UI Navigation',
-    description: 'Navigate workbench panels and sidebars (e.g. data grid, telemetry output, search, papers list).',
+    description:
+      'Navigate workbench panels and sidebars (e.g. data grid, telemetry output, search, papers list).',
     toolNames: ['ui_navigate'],
   },
 };
@@ -110,7 +114,9 @@ export const LOAD_TOOL_SUITE_TOOL: AgentTool = {
     },
   },
   execute: (args: Record<string, unknown>) => {
-    const rawSuites = Array.isArray(args.suites) ? args.suites : [args.suites].filter(Boolean);
+    const rawSuites = Array.isArray(args.suites)
+      ? args.suites
+      : [args.suites].filter(Boolean);
     const validSuites: ToolSuiteId[] = rawSuites
       .map((s) => String(s).toLowerCase().trim() as ToolSuiteId)
       .filter((s) => s in TOOL_SUITES);
@@ -119,11 +125,14 @@ export const LOAD_TOOL_SUITE_TOOL: AgentTool = {
       return {
         success: false,
         loadedSuites: [],
-        message: 'No valid suites specified. Choose from: workspace, paper, grid, ui.',
+        message:
+          'No valid suites specified. Choose from: workspace, paper, grid, ui.',
       };
     }
 
-    const toolNames = Array.from(new Set(validSuites.flatMap((s) => TOOL_SUITES[s].toolNames)));
+    const toolNames = Array.from(
+      new Set(validSuites.flatMap((s) => TOOL_SUITES[s].toolNames)),
+    );
 
     return {
       success: true,
@@ -142,8 +151,10 @@ export const META_TOOLS: AgentTool[] = [LOAD_TOOL_SUITE_TOOL];
  */
 export function filterToolsBySuites(
   suiteIds: ToolSuiteId[],
-  availableTools: ToolDefinition[]
+  availableTools: ToolDefinition[],
 ): ToolDefinition[] {
-  const allowedNames = new Set(suiteIds.flatMap((id) => TOOL_SUITES[id]?.toolNames || []));
+  const allowedNames = new Set(
+    suiteIds.flatMap((id) => TOOL_SUITES[id]?.toolNames || []),
+  );
   return availableTools.filter((t) => allowedNames.has(t.name));
 }

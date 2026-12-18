@@ -7,7 +7,10 @@
 import type { AgentPipelineStrategy, ToolDefinition } from '../../types/agent';
 import { getStoredMetaToolingEnabled } from '../../services/modelConfigService';
 import { LOCAL_CORE_TOOL_NAMES } from '../tools/metaTools';
-import { buildLocalIterativeSystemPrompt, LOCAL_ITERATIVE_BASELINE_PROMPT } from '../../prompts';
+import {
+  buildLocalIterativeSystemPrompt,
+  LOCAL_ITERATIVE_BASELINE_PROMPT,
+} from '../../prompts';
 
 export class LocalIterativeStrategy implements AgentPipelineStrategy {
   readonly tier = 'local' as const;
@@ -29,7 +32,8 @@ export class LocalIterativeStrategy implements AgentPipelineStrategy {
 
     // Direct exposure mode (minus heavy full context tool)
     return availableTools.filter(
-      (t) => t.name !== 'paper_read_full_context' && t.name !== 'load_tool_suite'
+      (t) =>
+        t.name !== 'paper_read_full_context' && t.name !== 'load_tool_suite',
     );
   }
 }

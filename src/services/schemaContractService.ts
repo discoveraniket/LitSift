@@ -7,7 +7,11 @@
  */
 
 import type { ExtractionSchemaContract } from '../types/agent';
-import type { ActiveGridState, ExtractionGranularityMode, GridColumn } from './gridStateService';
+import type {
+  ActiveGridState,
+  ExtractionGranularityMode,
+  GridColumn,
+} from './gridStateService';
 
 /**
  * Property and measurement tokens.
@@ -15,13 +19,52 @@ import type { ActiveGridState, ExtractionGranularityMode, GridColumn } from './g
  * it is considered a property or measurement rather than an entity identifier.
  */
 const PROPERTY_OR_MEASUREMENT_TOKENS = new Set([
-  'size', 'content', 'dimension', 'dimensions', 'morphology', 'taxonomy',
-  'period', 'temperature', 'ph', 'moi', 'characteristic', 'characteristics',
-  'similarity', 'email', 'orcid', 'institution', 'author', 'collection',
-  'isolation', 'accession', 'burst', 'latent', 'plaque', 'rate', 'count',
-  'yield', 'level', 'concentration', 'volume', 'mass', 'weight', 'time',
-  'duration', 'activity', 'titer', 'ratio', 'percentage', 'percent',
-  'score', 'index', 'value', 'status', 'date', 'year', 'doi', 'shape',
+  'size',
+  'content',
+  'dimension',
+  'dimensions',
+  'morphology',
+  'taxonomy',
+  'period',
+  'temperature',
+  'ph',
+  'moi',
+  'characteristic',
+  'characteristics',
+  'similarity',
+  'email',
+  'orcid',
+  'institution',
+  'author',
+  'collection',
+  'isolation',
+  'accession',
+  'burst',
+  'latent',
+  'plaque',
+  'rate',
+  'count',
+  'yield',
+  'level',
+  'concentration',
+  'volume',
+  'mass',
+  'weight',
+  'time',
+  'duration',
+  'activity',
+  'titer',
+  'ratio',
+  'percentage',
+  'percent',
+  'score',
+  'index',
+  'value',
+  'status',
+  'date',
+  'year',
+  'doi',
+  'shape',
 ]);
 
 /**
@@ -29,12 +72,41 @@ const PROPERTY_OR_MEASUREMENT_TOKENS = new Set([
  * or distinguishing classification keys (e.g. species, host, type, lifestyle, lifecycle).
  */
 const PRIMARY_IDENTIFIER_TOKENS = new Set([
-  'name', 'species', 'strain', 'gene', 'drug', 'compound', 'organism',
-  'isolate', 'variant', 'allele', 'protein', 'peptide', 'antibody',
-  'host', 'pathogen', 'target', 'ligand', 'receptor', 'catalyst',
-  'polymer', 'microbe', 'fungus', 'bacteria', 'bacterium', 'virus',
-  'phage', 'cell', 'line', 'model', 'treatment', 'condition',
-  'type', 'lifestyle', 'lifecycle', 'class',
+  'name',
+  'species',
+  'strain',
+  'gene',
+  'drug',
+  'compound',
+  'organism',
+  'isolate',
+  'variant',
+  'allele',
+  'protein',
+  'peptide',
+  'antibody',
+  'host',
+  'pathogen',
+  'target',
+  'ligand',
+  'receptor',
+  'catalyst',
+  'polymer',
+  'microbe',
+  'fungus',
+  'bacteria',
+  'bacterium',
+  'virus',
+  'phage',
+  'cell',
+  'line',
+  'model',
+  'treatment',
+  'condition',
+  'type',
+  'lifestyle',
+  'lifecycle',
+  'class',
 ]);
 
 function hasWholeWord(text: string, token: string): boolean {
@@ -70,7 +142,7 @@ function partitionColumnsAroundKeys(
   dataColumns: GridColumn[],
   keyColumnIds: Set<string>,
   granularityMode: ExtractionGranularityMode,
-  isUserConfigured: boolean
+  isUserConfigured: boolean,
 ): ExtractionSchemaContract {
   if (dataColumns.length === 0) {
     return {
@@ -110,7 +182,9 @@ function partitionColumnsAroundKeys(
     }
   }
 
-  const interactionLevelColumns = dataColumns.slice(lastKeyIdx + 1).map((c) => c.name);
+  const interactionLevelColumns = dataColumns
+    .slice(lastKeyIdx + 1)
+    .map((c) => c.name);
 
   return {
     rowKey,
@@ -127,13 +201,18 @@ function partitionColumnsAroundKeys(
  */
 export function inferContractFromColumns(
   columns: GridColumn[],
-  granularityMode: ExtractionGranularityMode = 'per_combination'
+  granularityMode: ExtractionGranularityMode = 'per_combination',
 ): ExtractionSchemaContract {
   const dataColumns = columns.filter((c) => !c.isMetadata);
   const inferredIds = new Set(
-    dataColumns.filter((c) => isIdentifierColumn(c.name)).map((c) => c.id)
+    dataColumns.filter((c) => isIdentifierColumn(c.name)).map((c) => c.id),
   );
-  return partitionColumnsAroundKeys(dataColumns, inferredIds, granularityMode, false);
+  return partitionColumnsAroundKeys(
+    dataColumns,
+    inferredIds,
+    granularityMode,
+    false,
+  );
 }
 
 /**
@@ -141,16 +220,30 @@ export function inferContractFromColumns(
  * honors explicit user rowKeyColumnIds when valid, otherwise falls back to auto-inference.
  */
 export function resolveSchemaContract(
-  gridState: Pick<ActiveGridState, 'columns' | 'rowKeyColumnIds' | 'rowGranularity'>
+  gridState: Pick<
+    ActiveGridState,
+    'columns' | 'rowKeyColumnIds' | 'rowGranularity'
+  >,
 ): ExtractionSchemaContract {
   const dataColumns = gridState.columns.filter((c) => !c.isMetadata);
-  const granularityMode: ExtractionGranularityMode = gridState.rowGranularity || 'per_combination';
+  const granularityMode: ExtractionGranularityMode =
+    gridState.rowGranularity || 'per_combination';
 
-  if (Array.isArray(gridState.rowKeyColumnIds) && gridState.rowKeyColumnIds.length > 0) {
+  if (
+    Array.isArray(gridState.rowKeyColumnIds) &&
+    gridState.rowKeyColumnIds.length > 0
+  ) {
     const selectedSet = new Set(gridState.rowKeyColumnIds);
-    const validKeyIds = new Set(dataColumns.filter((c) => selectedSet.has(c.id)).map((c) => c.id));
+    const validKeyIds = new Set(
+      dataColumns.filter((c) => selectedSet.has(c.id)).map((c) => c.id),
+    );
     if (validKeyIds.size > 0) {
-      return partitionColumnsAroundKeys(dataColumns, validKeyIds, granularityMode, true);
+      return partitionColumnsAroundKeys(
+        dataColumns,
+        validKeyIds,
+        granularityMode,
+        true,
+      );
     }
   }
 

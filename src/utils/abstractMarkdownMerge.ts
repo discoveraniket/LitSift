@@ -7,7 +7,10 @@ function normalizeText(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
-function getFrontmatter(content: string): { frontmatter: string; body: string } {
+function getFrontmatter(content: string): {
+  frontmatter: string;
+  body: string;
+} {
   const trimmed = content.trim();
   if (!trimmed.startsWith('---')) return { frontmatter: '', body: trimmed };
   const end = trimmed.indexOf('\n---', 3);
@@ -18,7 +21,10 @@ function getFrontmatter(content: string): { frontmatter: string; body: string } 
   };
 }
 
-function updateFrontmatter(frontmatter: string, updates: Record<string, string>): string {
+function updateFrontmatter(
+  frontmatter: string,
+  updates: Record<string, string>,
+): string {
   const remaining = new Map(Object.entries(updates));
   const lines = frontmatter ? frontmatter.split('\n') : [];
   const updatedLines = lines.map((line) => {
@@ -34,9 +40,14 @@ function updateFrontmatter(frontmatter: string, updates: Record<string, string>)
   return `---\n${updatedLines.join('\n')}\n---`;
 }
 
-function removeLabeledAbstract(body: string): { body: string; removed: boolean } {
+function removeLabeledAbstract(body: string): {
+  body: string;
+  removed: boolean;
+} {
   const lines = body.split('\n');
-  const headingIndex = lines.findIndex((line) => /^#{1,6}\s+(?:\d+[.)]?\s*)?abstract\b.*$/i.test(line.trim()));
+  const headingIndex = lines.findIndex((line) =>
+    /^#{1,6}\s+(?:\d+[.)]?\s*)?abstract\b.*$/i.test(line.trim()),
+  );
   if (headingIndex < 0) return { body, removed: false };
 
   const level = (lines[headingIndex].match(/^#+/) || ['##'])[0].length;
@@ -49,12 +60,20 @@ function removeLabeledAbstract(body: string): { body: string; removed: boolean }
     }
   }
   lines.splice(headingIndex, endIndex - headingIndex);
-  return { body: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), removed: true };
+  return {
+    body: lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+    removed: true,
+  };
 }
 
 function extractOnlineAbstract(body: string): string {
   const lines = body.split('\n');
-  const headingIndex = lines.findIndex((line) => /^#{1,6}\s+abstract\s*$/i.test(line.trim()));
+  const headingIndex = lines.findIndex((line) =>
+    /^#{1,6}\s+abstract\s*$/i.test(line.trim()),
+  );
   if (headingIndex < 0) return body;
 
   const level = (lines[headingIndex].match(/^#+/) || ['##'])[0].length;
@@ -66,32 +85,49 @@ function extractOnlineAbstract(body: string): string {
       break;
     }
   }
-  return lines.slice(headingIndex + 1, endIndex).join('\n').trim();
+  return lines
+    .slice(headingIndex + 1, endIndex)
+    .join('\n')
+    .trim();
 }
 
 function isCloseAbstractMatch(paragraph: string, abstract: string): boolean {
   const normalizedParagraph = normalizeText(paragraph);
   const normalizedAbstract = normalizeText(abstract);
-  if (normalizedParagraph.length < 80 || normalizedAbstract.length < 80) return false;
+  if (normalizedParagraph.length < 80 || normalizedAbstract.length < 80)
+    return false;
   if (normalizedParagraph === normalizedAbstract) return true;
-  if (normalizedParagraph.includes(normalizedAbstract) || normalizedAbstract.includes(normalizedParagraph)) {
-    const shorterLength = Math.min(normalizedParagraph.length, normalizedAbstract.length);
-    const longerLength = Math.max(normalizedParagraph.length, normalizedAbstract.length);
+  if (
+    normalizedParagraph.includes(normalizedAbstract) ||
+    normalizedAbstract.includes(normalizedParagraph)
+  ) {
+    const shorterLength = Math.min(
+      normalizedParagraph.length,
+      normalizedAbstract.length,
+    );
+    const longerLength = Math.max(
+      normalizedParagraph.length,
+      normalizedAbstract.length,
+    );
     if (shorterLength / longerLength >= 0.85) return true;
   }
 
   const paragraphWords = new Set(normalizedParagraph.split(' '));
   const abstractWords = new Set(normalizedAbstract.split(' '));
-  const overlap = [...paragraphWords].filter((word) => abstractWords.has(word)).length;
-  const coverage = overlap / Math.max(1, Math.min(paragraphWords.size, abstractWords.size));
-  const jaccard = overlap / Math.max(1, new Set([...paragraphWords, ...abstractWords]).size);
+  const overlap = [...paragraphWords].filter((word) =>
+    abstractWords.has(word),
+  ).length;
+  const coverage =
+    overlap / Math.max(1, Math.min(paragraphWords.size, abstractWords.size));
+  const jaccard =
+    overlap / Math.max(1, new Set([...paragraphWords, ...abstractWords]).size);
   return coverage >= 0.9 && jaccard >= 0.75;
 }
 
 /** Keep the publisher abstract while adding non-duplicate text extracted from the PDF. */
 export function mergeAbstractWithExtractedMarkdown(
   onlineMarkdown: string,
-  extractedMarkdown: string
+  extractedMarkdown: string,
 ): string {
   const online = getFrontmatter(onlineMarkdown);
   const extracted = getFrontmatter(extractedMarkdown);

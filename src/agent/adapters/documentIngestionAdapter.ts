@@ -62,7 +62,7 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
  */
 async function readRelativeFile(
   root: FileSystemDirectoryHandle,
-  relativePath: string
+  relativePath: string,
 ): Promise<File | null> {
   try {
     const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
@@ -89,13 +89,18 @@ async function readRelativeFile(
     const targetExt = targetExtMatch ? targetExtMatch[1].toLowerCase() : '';
     const targetKey = normalizePaperKey(fileName);
 
-    const iterableDir = dir as unknown as { entries?: () => AsyncIterable<[string, FileSystemHandle]> };
+    const iterableDir = dir as unknown as {
+      entries?: () => AsyncIterable<[string, FileSystemHandle]>;
+    };
     if (typeof iterableDir.entries === 'function') {
       for await (const [entryName, entryHandle] of iterableDir.entries()) {
         if (entryHandle.kind === 'file') {
           const entryExtMatch = entryName.match(/\.([a-z0-9]+)$/i);
           const entryExt = entryExtMatch ? entryExtMatch[1].toLowerCase() : '';
-          if (entryExt === targetExt && normalizePaperKey(entryName) === targetKey) {
+          if (
+            entryExt === targetExt &&
+            normalizePaperKey(entryName) === targetKey
+          ) {
             return await (entryHandle as FileSystemFileHandle).getFile();
           }
         }
@@ -112,9 +117,16 @@ async function readRelativeFile(
  * Extracts up to ~1,500 chars right before References/Bibliography (or the end of text)
  * so author/correspondence/ORCID blocks at the end of an article are also captured.
  */
-function extractPreReferencesTailSnippet(raw: string, headEndIndex: number): string {
-  const refMatch = /^\s*#{1,6}\s+(?:references|bibliography|literature cited|works cited)\b/im.exec(raw);
-  const tailEnd = refMatch && refMatch.index > headEndIndex ? refMatch.index : raw.length;
+function extractPreReferencesTailSnippet(
+  raw: string,
+  headEndIndex: number,
+): string {
+  const refMatch =
+    /^\s*#{1,6}\s+(?:references|bibliography|literature cited|works cited)\b/im.exec(
+      raw,
+    );
+  const tailEnd =
+    refMatch && refMatch.index > headEndIndex ? refMatch.index : raw.length;
   const tailStart = Math.max(headEndIndex, tailEnd - 1500);
   if (tailEnd - tailStart < 80) return '';
   return raw.slice(tailStart, tailEnd).trim();
@@ -149,10 +161,12 @@ export async function loadPaperFrontMatterSnippet(options: {
       const headEnd = bodyStart !== -1 ? bodyStart + 3500 : 3500;
       const head =
         bodyStart !== -1
-          ? raw.slice(0, bodyStart + 4) + '\n' + raw.slice(bodyStart + 4, headEnd)
+          ? `${raw.slice(0, bodyStart + 4)}\n${raw.slice(bodyStart + 4, headEnd)}`
           : raw.slice(0, headEnd);
       const tail = extractPreReferencesTailSnippet(raw, headEnd);
-      const combined = tail ? `${head.trim()}\n\n[...]\n\n${tail}` : head.trim();
+      const combined = tail
+        ? `${head.trim()}\n\n[...]\n\n${tail}`
+        : head.trim();
       return normalizeScientificTextForLlm(combined);
     } catch {
       // Continue trying fallback candidates
@@ -160,7 +174,11 @@ export async function loadPaperFrontMatterSnippet(options: {
   }
 
   // Fallback to page 1 of MinerU JSON if present
-  const mineruPath = resolvedPaper?.mineruJsonPath || (resolvedPaper?.id ? `.litsift/data/${resolvedPaper.id}.mineru.json` : undefined);
+  const mineruPath =
+    resolvedPaper?.mineruJsonPath ||
+    (resolvedPaper?.id
+      ? `.litsift/data/${resolvedPaper.id}.mineru.json`
+      : undefined);
   if (mineruPath) {
     const mineruFile = await readRelativeFile(handle, mineruPath);
     if (mineruFile) {
@@ -189,7 +207,7 @@ export async function loadPaperFrontMatterSnippet(options: {
  * available workspace files and the active model provider capabilities.
  */
 export async function resolvePaperDocumentSource(
-  options: ResolveDocumentSourceOptions
+  options: ResolveDocumentSourceOptions,
 ): Promise<ResolveDocumentSourceResult> {
   const { handle, paperBase, resolvedPaper, provider } = options;
   const paperTitle = resolvedPaper?.title || paperBase;
@@ -263,16 +281,13 @@ export async function resolvePaperDocumentSource(
           sizeBytes: pdfFile.size,
         },
       };
-    } else {
+    }
       // Local model (NIM, Ollama, OpenRouter) without multimodal PDF support
       return {
         success: false,
         error:
-          `Paper "${paperTitle}" only exists as a raw PDF in the workspace. ` +
-          `The active provider (${provider}) requires text. ` +
-          `Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
+          `Paper "${paperTitle}" only exists as a raw PDF in the workspace. The active provider (${provider}) requires text. Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
       };
-    }
   }
 
   return {

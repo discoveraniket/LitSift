@@ -1,6 +1,13 @@
 import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
-import { Wrench, Loader2, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
+import {
+  Wrench,
+  Loader2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Check,
+} from 'lucide-react';
 import type { ToolStep } from '../../types/chat';
 import { ToolExecutionBadge, formatToolStepLog } from './ToolExecutionBadge';
 
@@ -32,7 +39,6 @@ function calculateTotalDuration(steps: ToolStep[]): string {
     if (matchM) {
       totalMs += (Number.parseFloat(matchM[1]) || 0) * 60000;
       hasValidDuration = true;
-      continue;
     }
   }
 
@@ -45,7 +51,8 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
   toolSteps,
   isStreaming = false,
 }) => {
-  const isRunning = isStreaming || toolSteps.some((t) => t.status === 'running');
+  const isRunning =
+    isStreaming || toolSteps.some((t) => t.status === 'running');
   const [isOpen, setIsOpen] = useState(isRunning);
   const [copied, setCopied] = useState(false);
   const prevRunningRef = useRef(isRunning);
@@ -63,7 +70,9 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
 
   const totalDuration = calculateTotalDuration(toolSteps);
   const runningTool = toolSteps.find((t) => t.status === 'running');
-  const completedCount = toolSteps.filter((t) => t.status === 'completed').length;
+  const completedCount = toolSteps.filter(
+    (t) => t.status === 'completed',
+  ).length;
   const hasError = toolSteps.some((t) => t.status === 'error');
 
   const handleCopy = (e: React.MouseEvent) => {
@@ -103,8 +112,8 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
                 ? `Running ${runningTool.label}...`
                 : `Executing tools (${completedCount}/${toolSteps.length})...`
               : totalDuration
-              ? `Used ${toolSteps.length} ${toolSteps.length === 1 ? 'tool' : 'tools'} · ${totalDuration}`
-              : `Used ${toolSteps.length} ${toolSteps.length === 1 ? 'tool' : 'tools'}`}
+                ? `Used ${toolSteps.length} ${toolSteps.length === 1 ? 'tool' : 'tools'} · ${totalDuration}`
+                : `Used ${toolSteps.length} ${toolSteps.length === 1 ? 'tool' : 'tools'}`}
           </span>
 
           {isOpen ? (

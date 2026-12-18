@@ -8,25 +8,42 @@ import {
   isFileSystemAccessSupported,
   verifyHandlePermission,
   renamePaperWithCascade,
-  syncWorkspacePdfRegistry
+  syncWorkspacePdfRegistry,
 } from '../services/fileSystemService';
 import { db } from '../services/db';
 
 export interface UseWorkspaceManagerOptions {
-  onWorkspaceLoaded?: (workspaceId: string, files: WorkspaceFile[], isFreshOpen: boolean) => Promise<void> | void;
+  onWorkspaceLoaded?: (
+    workspaceId: string,
+    files: WorkspaceFile[],
+    isFreshOpen: boolean,
+  ) => Promise<void> | void;
   onWorkspaceClosed?: () => void;
-  onRenameFileCascade?: (oldBase: string, newBase: string, newPdfName: string) => void;
+  onRenameFileCascade?: (
+    oldBase: string,
+    newBase: string,
+    newPdfName: string,
+  ) => void;
   onDefaultContentRequested?: (files: WorkspaceFile[]) => void;
 }
 
 export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
-  const { onWorkspaceLoaded, onWorkspaceClosed, onRenameFileCascade, onDefaultContentRequested } = options;
+  const {
+    onWorkspaceLoaded,
+    onWorkspaceClosed,
+    onRenameFileCascade,
+    onDefaultContentRequested,
+  } = options;
 
   // Workspace Folder State (Null by default: No folder opened)
-  const [workspaceFolder, setWorkspaceFolder] = useState<WorkspaceFolder | null>(null);
+  const [workspaceFolder, setWorkspaceFolder] =
+    useState<WorkspaceFolder | null>(null);
 
   // Modal dialog state for Open / Create Folder
-  const [folderModalState, setFolderModalState] = useState<{ isOpen: boolean; mode: 'open' | 'create' }>({
+  const [folderModalState, setFolderModalState] = useState<{
+    isOpen: boolean;
+    mode: 'open' | 'create';
+  }>({
     isOpen: false,
     mode: 'open',
   });
@@ -39,8 +56,12 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         if (!lastId) return;
 
         const record = await db.workspaces.get(lastId);
-        if (record && record.handle) {
-          const hasPerm = await verifyHandlePermission(record.handle, false, false);
+        if (record?.handle) {
+          const hasPerm = await verifyHandlePermission(
+            record.handle,
+            false,
+            false,
+          );
           if (hasPerm) {
             const scannedItems = await scanWorkspaceFiles(record.handle);
             const files: WorkspaceFile[] = scannedItems.map((item) => ({
@@ -194,10 +215,18 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
 
   const handleRenameFile = async (file: WorkspaceFile, newName: string) => {
     if (!workspaceFolder?.handle) return;
-    const res = await renamePaperWithCascade(workspaceFolder.handle, file.name, newName);
+    const res = await renamePaperWithCascade(
+      workspaceFolder.handle,
+      file.name,
+      newName,
+    );
     if (res.success) {
       if (onRenameFileCascade) {
-        onRenameFileCascade(file.path || file.name, res.newPdfName, res.newPdfName);
+        onRenameFileCascade(
+          file.path || file.name,
+          res.newPdfName,
+          res.newPdfName,
+        );
       }
       await handleRefreshFolder();
     }

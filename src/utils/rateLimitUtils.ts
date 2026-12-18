@@ -29,7 +29,7 @@ export interface RateLimitOptions {
 export function parseRateLimitDelay(
   errorOrResponse: unknown,
   fallbackAttempt = 0,
-  options?: RateLimitOptions
+  options?: RateLimitOptions,
 ): RateLimitInfo {
   let isRateLimit = false;
   let retryAfterSeconds: number | undefined;
@@ -41,18 +41,27 @@ export function parseRateLimitDelay(
       const headerVal = errorOrResponse.headers.get('retry-after');
       if (headerVal) {
         const sec = Number.parseFloat(headerVal);
-        if (!isNaN(sec) && sec > 0) {
+        if (!Number.isNaN(sec) && sec > 0) {
           retryAfterSeconds = sec;
         } else {
           const dateMs = Date.parse(headerVal);
-          if (!isNaN(dateMs)) {
-            retryAfterSeconds = Math.max(1, Math.round((dateMs - Date.now()) / 1000));
+          if (!Number.isNaN(dateMs)) {
+            retryAfterSeconds = Math.max(
+              1,
+              Math.round((dateMs - Date.now()) / 1000),
+            );
           }
         }
       }
     }
-  } else if (errorOrResponse instanceof Error || typeof errorOrResponse === 'string') {
-    rawMessage = errorOrResponse instanceof Error ? errorOrResponse.message : errorOrResponse;
+  } else if (
+    errorOrResponse instanceof Error ||
+    typeof errorOrResponse === 'string'
+  ) {
+    rawMessage =
+      errorOrResponse instanceof Error
+        ? errorOrResponse.message
+        : errorOrResponse;
     const lower = rawMessage.toLowerCase();
     if (
       lower.includes('429') ||
@@ -66,10 +75,12 @@ export function parseRateLimitDelay(
 
     // Look for explicit duration in error message
     // e.g. "retry after 21.3s", "retry after 21s", "retry in 54.88236044s", "wait 15s"
-    const match = rawMessage.match(/(?:retry|wait)(?:\s+after|\s+in)?\s+([0-9]+(?:\.[0-9]+)?)\s*(?:s|sec|seconds?)/i);
-    if (match && match[1]) {
+    const match = rawMessage.match(
+      /(?:retry|wait)(?:\s+after|\s+in)?\s+([0-9]+(?:\.[0-9]+)?)\s*(?:s|sec|seconds?)/i,
+    );
+    if (match?.[1]) {
       const parsed = Number.parseFloat(match[1]);
-      if (!isNaN(parsed) && parsed > 0) {
+      if (!Number.isNaN(parsed) && parsed > 0) {
         // Add 1.5s margin to ensure quota counter has ticked over on server
         retryAfterSeconds = parsed + 1.5;
       }
@@ -91,8 +102,8 @@ export function parseRateLimitDelay(
     options?.minCooldownMs !== undefined
       ? options.minCooldownMs / 1000
       : isPerMinuteQuota
-      ? 60
-      : 5;
+        ? 60
+        : 5;
 
   let effectiveSeconds: number;
   if (retryAfterSeconds !== undefined) {
@@ -101,7 +112,10 @@ export function parseRateLimitDelay(
     effectiveSeconds = Math.max(retryAfterSeconds, minCooldownSec);
   } else {
     // Fallback exponential backoff: floor at minCooldownSec
-    effectiveSeconds = Math.max(minCooldownSec, 10 * Math.pow(2, fallbackAttempt));
+    effectiveSeconds = Math.max(
+      minCooldownSec,
+      10 * 2 ** fallbackAttempt,
+    );
   }
 
   return {
@@ -114,7 +128,10 @@ export function parseRateLimitDelay(
 /**
  * Asynchronously pauses for the specified duration, respecting an AbortSignal.
  */
-export async function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+export async function sleepWithSignal(
+  ms: number,
+  signal?: AbortSignal,
+): Promise<void> {
   if (signal?.aborted) return;
   return new Promise((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | null = null;

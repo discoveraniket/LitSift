@@ -1,6 +1,9 @@
 import type React from 'react';
 import { FileText, Table2, File, X, RotateCcw } from 'lucide-react';
-import type { ContextAttachmentMode, StagedContextItem } from '../../types/context';
+import type {
+  ContextAttachmentMode,
+  StagedContextItem,
+} from '../../types/context';
 import { formatTokensShort } from '../../services/context/tokenBudget';
 
 interface ContextAttachmentChipBarProps {
@@ -11,7 +14,9 @@ interface ContextAttachmentChipBarProps {
   onResetOverrides: () => void;
 }
 
-export const ContextAttachmentChipBar: React.FC<ContextAttachmentChipBarProps> = ({
+export const ContextAttachmentChipBar: React.FC<
+  ContextAttachmentChipBarProps
+> = ({
   items,
   hasOverrides,
   onToggleMode,

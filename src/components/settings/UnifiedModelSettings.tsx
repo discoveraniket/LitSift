@@ -26,7 +26,11 @@ import {
   SAVED_MODELS_CHANGE_EVENT,
   ACTIVE_MODEL_CHANGE_EVENT,
 } from '../../services/modelConfigService';
-import type { ModelTier, ProviderDialect, ReasoningCapability } from '../../types/agent';
+import type {
+  ModelTier,
+  ProviderDialect,
+  ReasoningCapability,
+} from '../../types/agent';
 import {
   fetchLmStudioModelsWithCapabilities,
   PROVIDER_CAPABILITIES,
@@ -51,7 +55,9 @@ interface EditingModel {
 }
 
 function getDefaultTierForProvider(provider: ProviderKey): ModelTier {
-  return provider === 'gemini' || provider === 'openrouter' ? 'frontier' : 'local';
+  return provider === 'gemini' || provider === 'openrouter'
+    ? 'frontier'
+    : 'local';
 }
 
 interface UnifiedModelSettingsProps {
@@ -80,19 +86,61 @@ const ENV_API_KEY_PLACEHOLDERS: Record<ProviderKey, string> = {
   custom: 'nvapi-... or custom key',
 };
 
-const PROVIDER_OPTIONS: { key: ProviderKey; label: string; needsEndpoint: boolean; needsApiKey: boolean; defaultEndpoint: string }[] = [
-  { key: 'gemini', label: 'Google Gemini', needsEndpoint: false, needsApiKey: true, defaultEndpoint: '' },
-  { key: 'ollama', label: 'Ollama (Local)', needsEndpoint: true, needsApiKey: false, defaultEndpoint: 'http://localhost:11434/v1' },
-  { key: 'lmstudio', label: 'LM Studio (Local)', needsEndpoint: true, needsApiKey: false, defaultEndpoint: 'http://localhost:1234/v1' },
-  { key: 'nvidia', label: 'NVIDIA NIM', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'https://integrate.api.nvidia.com/v1' },
-  { key: 'openrouter', label: 'OpenRouter', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'https://openrouter.ai/api/v1' },
-  { key: 'custom', label: 'Custom OpenAI-Compatible', needsEndpoint: true, needsApiKey: true, defaultEndpoint: 'http://localhost:8000/v1' },
+const PROVIDER_OPTIONS: {
+  key: ProviderKey;
+  label: string;
+  needsEndpoint: boolean;
+  needsApiKey: boolean;
+  defaultEndpoint: string;
+}[] = [
+  {
+    key: 'gemini',
+    label: 'Google Gemini',
+    needsEndpoint: false,
+    needsApiKey: true,
+    defaultEndpoint: '',
+  },
+  {
+    key: 'ollama',
+    label: 'Ollama (Local)',
+    needsEndpoint: true,
+    needsApiKey: false,
+    defaultEndpoint: 'http://localhost:11434/v1',
+  },
+  {
+    key: 'lmstudio',
+    label: 'LM Studio (Local)',
+    needsEndpoint: true,
+    needsApiKey: false,
+    defaultEndpoint: 'http://localhost:1234/v1',
+  },
+  {
+    key: 'nvidia',
+    label: 'NVIDIA NIM',
+    needsEndpoint: true,
+    needsApiKey: true,
+    defaultEndpoint: 'https://integrate.api.nvidia.com/v1',
+  },
+  {
+    key: 'openrouter',
+    label: 'OpenRouter',
+    needsEndpoint: true,
+    needsApiKey: true,
+    defaultEndpoint: 'https://openrouter.ai/api/v1',
+  },
+  {
+    key: 'custom',
+    label: 'Custom OpenAI-Compatible',
+    needsEndpoint: true,
+    needsApiKey: true,
+    defaultEndpoint: 'http://localhost:8000/v1',
+  },
 ];
 
 /* --- Helper: detect which env var name to show --- */
 function getEnvApiKeyName(provider: ProviderKey): string | undefined {
   const name = ENV_API_KEY_NAMES[provider];
-  return name && name.trim() ? name : undefined;
+  return name?.trim() ? name : undefined;
 }
 
 function getEnvApiKeyPlaceholder(provider: ProviderKey): string {
@@ -115,7 +163,9 @@ function getEnvApiKey(provider: ProviderKey): string {
 }
 
 /* --- Component --- */
-export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFeedback }) => {
+export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
+  onFeedback,
+}) => {
   // Form state
   const [providerKey, setProviderKey] = useState<ProviderKey>('gemini');
   const [modelId, setModelId] = useState<string>('');
@@ -129,7 +179,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
 
   // Auto-discovered local models (LM Studio / Ollama)
   const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
-  const [discoveredMeta, setDiscoveredMeta] = useState<Record<string, DiscoveredLmStudioModel>>({});
+  const [discoveredMeta, setDiscoveredMeta] = useState<
+    Record<string, DiscoveredLmStudioModel>
+  >({});
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [modelFetchError, setModelFetchError] = useState<string | null>(null);
 
@@ -137,7 +189,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   const [savedModels, setSavedModels] = useState<SavedModel[]>([]);
 
   // Task assignments (bound to presetId)
-  const [mainPresetId, setMainPresetId] = useState<string>(() => getActiveModelTarget().presetId);
+  const [mainPresetId, setMainPresetId] = useState<string>(
+    () => getActiveModelTarget().presetId,
+  );
   const [extractionPresetId, setExtractionPresetId] = useState<string>('');
   const [extractionEnabled, setExtractionEnabled] = useState(false);
   const [metaToolingEnabled, setMetaToolingEnabled] = useState(false);
@@ -146,15 +200,17 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
   useEffect(() => {
     const loadModels = () => {
       const models = getAllAvailableModels();
-      setSavedModels(models.map((m) => ({
-        id: m.id,
-        modelId: m.modelId,
-        name: m.name,
-        provider: m.provider,
-        providerDialect: m.providerDialect,
-        tier: m.tier,
-        endpointUrl: m.endpointUrl,
-      })));
+      setSavedModels(
+        models.map((m) => ({
+          id: m.id,
+          modelId: m.modelId,
+          name: m.name,
+          provider: m.provider,
+          providerDialect: m.providerDialect,
+          tier: m.tier,
+          endpointUrl: m.endpointUrl,
+        })),
+      );
       setMainPresetId(getActiveModelTarget().presetId);
     };
     loadModels();
@@ -175,12 +231,15 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     setExtractionEnabled(extractionCfg.enabled);
     const available = getAllAvailableModels();
     const matched = available.find((m) => m.id === extractionCfg.presetId);
-    setExtractionPresetId(matched ? matched.id : available[0]?.id || extractionCfg.presetId);
+    setExtractionPresetId(
+      matched ? matched.id : available[0]?.id || extractionCfg.presetId,
+    );
   }, []);
 
-  const currentProvider = PROVIDER_OPTIONS.find(p => p.key === providerKey)!;
+  const currentProvider = PROVIDER_OPTIONS.find((p) => p.key === providerKey)!;
   const showEndpoint = currentProvider.needsEndpoint;
-  const supportsModelDiscovery = providerKey === 'lmstudio' || providerKey === 'ollama';
+  const supportsModelDiscovery =
+    providerKey === 'lmstudio' || providerKey === 'ollama';
 
   const fetchAvailableModels = async (baseUrl: string) => {
     const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
@@ -211,7 +270,11 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
       }
       const json = await res.json();
       const ids: string[] = Array.isArray(json?.data)
-        ? json.data.map((m: { id?: unknown }) => (typeof m?.id === 'string' ? m.id : '')).filter(Boolean)
+        ? json.data
+            .map((m: { id?: unknown }) =>
+              typeof m?.id === 'string' ? m.id : '',
+            )
+            .filter(Boolean)
         : [];
       setDiscoveredMeta({});
       setDiscoveredModels(ids);
@@ -223,7 +286,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     } catch {
       setDiscoveredMeta({});
       setDiscoveredModels([]);
-      setModelFetchError(`Could not reach ${cleanUrl}/models — enter model ID manually or start server.`);
+      setModelFetchError(
+        `Could not reach ${cleanUrl}/models — enter model ID manually or start server.`,
+      );
     } finally {
       setIsFetchingModels(false);
     }
@@ -282,7 +347,8 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     if (providerKey === 'custom' && apiKey) setCustomApiKey(apiKey);
 
     const meta = discoveredMeta[finalModelId];
-    const reasoningCapability: ReasoningCapability | undefined = meta?.reasoningCapability;
+    const reasoningCapability: ReasoningCapability | undefined =
+      meta?.reasoningCapability;
 
     const saved = saveModelPreset({
       id: editingModel?.id,
@@ -333,14 +399,23 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     setExtractionEnabled(enabled);
     const available = getAllAvailableModels();
     const effectiveId =
-      available.find((m) => m.id === extractionPresetId)?.id || available[0]?.id || extractionPresetId;
+      available.find((m) => m.id === extractionPresetId)?.id ||
+      available[0]?.id ||
+      extractionPresetId;
     if (enabled && effectiveId) {
       setExtractionPresetId(effectiveId);
-      setDedicatedExtractionModelConfig({ enabled: true, presetId: effectiveId });
+      setDedicatedExtractionModelConfig({
+        enabled: true,
+        presetId: effectiveId,
+      });
     } else {
       setDedicatedExtractionModelConfig({ enabled });
     }
-    onFeedback(enabled ? `Extraction sub-agent enabled` : 'Extraction sub-agent disabled');
+    onFeedback(
+      enabled
+        ? 'Extraction sub-agent enabled'
+        : 'Extraction sub-agent disabled',
+    );
   };
 
   const handleExtractionModelChange = (presetId: string) => {
@@ -361,17 +436,23 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
     <div className="space-y-8">
       {/* SAVE MODEL FORM */}
       <section className="space-y-4">
-        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">SAVE MODEL</h3>
+        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
+          SAVE MODEL
+        </h3>
 
         <form onSubmit={handleSaveModel} className="space-y-3">
           <div className="space-y-1">
             <select
               value={providerKey}
-              onChange={(e) => handleProviderChange(e.target.value as ProviderKey)}
+              onChange={(e) =>
+                handleProviderChange(e.target.value as ProviderKey)
+              }
               className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
-              {PROVIDER_OPTIONS.map(p => (
-                <option key={p.key} value={p.key}>{p.label}</option>
+              {PROVIDER_OPTIONS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
               ))}
             </select>
           </div>
@@ -383,17 +464,26 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                   value={editingModel ? editingModel.modelId : modelId}
                   onChange={(e) => {
                     setModelId(e.target.value);
-                    setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
+                    setEditingModel((prev) =>
+                      prev ? { ...prev, modelId: e.target.value } : null,
+                    );
                   }}
                   className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
                 >
-                  {!discoveredModels.includes(editingModel ? editingModel.modelId : modelId) && (editingModel ? editingModel.modelId : modelId) && (
-                    <option value={editingModel ? editingModel.modelId : modelId}>
-                      {editingModel ? editingModel.modelId : modelId} (custom)
-                    </option>
-                  )}
+                  {!discoveredModels.includes(
+                    editingModel ? editingModel.modelId : modelId,
+                  ) &&
+                    (editingModel ? editingModel.modelId : modelId) && (
+                      <option
+                        value={editingModel ? editingModel.modelId : modelId}
+                      >
+                        {editingModel ? editingModel.modelId : modelId} (custom)
+                      </option>
+                    )}
                   {discoveredModels.map((id) => (
-                    <option key={id} value={id}>{id}</option>
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
                   ))}
                 </select>
                 <button
@@ -413,7 +503,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                   value={editingModel ? editingModel.modelId : modelId}
                   onChange={(e) => {
                     setModelId(e.target.value);
-                    setEditingModel(prev => prev ? { ...prev, modelId: e.target.value } : null);
+                    setEditingModel((prev) =>
+                      prev ? { ...prev, modelId: e.target.value } : null,
+                    );
                   }}
                   placeholder="Model ID (e.g. gemini-2.5-flash, llama3.2:latest, nvidia/nemotron-70b)"
                   className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
@@ -442,7 +534,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
               value={editingModel ? editingModel.name : friendlyName}
               onChange={(e) => {
                 setFriendlyName(e.target.value);
-                setEditingModel(prev => prev ? { ...prev, name: e.target.value } : null);
+                setEditingModel((prev) =>
+                  prev ? { ...prev, name: e.target.value } : null,
+                );
               }}
               placeholder="Label (optional, e.g. My Fast Model)"
               className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none"
@@ -466,7 +560,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
               <div className="flex justify-between text-[10px] font-mono">
                 <label className="text-[#888888]">API Key:</label>
                 {getEnvApiKey(providerKey) && (
-                  <span className="text-emerald-400">Detected in .env ({getEnvApiKeyName(providerKey)})</span>
+                  <span className="text-emerald-400">
+                    Detected in .env ({getEnvApiKeyName(providerKey)})
+                  </span>
                 )}
               </div>
               <input
@@ -480,7 +576,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           )}
 
           <div className="space-y-1">
-            <label className="block text-[10px] font-mono text-[#888888]">Pipeline Tier:</label>
+            <label className="block text-[10px] font-mono text-[#888888]">
+              Pipeline Tier:
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -492,7 +590,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                 }`}
               >
                 <div className="font-medium">Frontier</div>
-                <div className="text-[10px] opacity-75">Full paper + tools in turn</div>
+                <div className="text-[10px] opacity-75">
+                  Full paper + tools in turn
+                </div>
               </button>
               <button
                 type="button"
@@ -504,7 +604,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                 }`}
               >
                 <div className="font-medium">Local / Iterative</div>
-                <div className="text-[10px] opacity-75">Reference pointers + tools JIT</div>
+                <div className="text-[10px] opacity-75">
+                  Reference pointers + tools JIT
+                </div>
               </button>
             </div>
           </div>
@@ -527,10 +629,12 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         </div>
 
         {savedModels.length === 0 ? (
-          <p className="text-xs text-[#666666]">No models saved yet. Add one above.</p>
+          <p className="text-xs text-[#666666]">
+            No models saved yet. Add one above.
+          </p>
         ) : (
           <div className="space-y-1">
-            {savedModels.map(m => (
+            {savedModels.map((m) => (
               <div
                 key={m.id}
                 className="flex items-center justify-between gap-3 py-2 text-sm"
@@ -562,7 +666,8 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                     onClick={() => {
                       const targetProvider = m.providerDialect;
                       const defaultEp =
-                        PROVIDER_OPTIONS.find((p) => p.key === targetProvider)?.defaultEndpoint || '';
+                        PROVIDER_OPTIONS.find((p) => p.key === targetProvider)
+                          ?.defaultEndpoint || '';
                       setProviderKey(targetProvider);
                       setEndpointUrl(m.endpointUrl || defaultEp);
                       setApiKey(loadStoredApiKeyForProvider(targetProvider));
@@ -598,7 +703,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
 
       {/* TASK ASSIGNMENTS */}
       <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
-        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">TASK ASSIGNMENTS</h3>
+        <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
+          TASK ASSIGNMENTS
+        </h3>
 
         {/* Main Agent */}
         <div className="space-y-2">
@@ -606,11 +713,18 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
             <p className="text-xs font-medium text-white">Main Agent</p>
             <select
               value={mainPresetId}
-              onChange={(e) => handleUseModel(e.target.value, savedModels.find(m => m.id === e.target.value)?.name || '')}
+              onChange={(e) =>
+                handleUseModel(
+                  e.target.value,
+                  savedModels.find((m) => m.id === e.target.value)?.name || '',
+                )
+              }
               className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
-              {savedModels.map(m => (
-                <option key={m.id} value={m.id}>{m.name} ({m.modelId})</option>
+              {savedModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.modelId})
+                </option>
               ))}
             </select>
           </div>
@@ -619,7 +733,10 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
           <label className="flex items-center justify-between py-2">
             <div>
               <p className="text-sm font-medium text-white">Meta-Tooling</p>
-              <p className="text-xs text-[#888888]">Load tool suites on-demand for local models (reduces prompt tokens)</p>
+              <p className="text-xs text-[#888888]">
+                Load tool suites on-demand for local models (reduces prompt
+                tokens)
+              </p>
             </div>
             <input
               type="checkbox"
@@ -634,8 +751,12 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
         <div className="space-y-2 pt-4 border-t border-[#2b2b2b]">
           <label className="flex items-center justify-between py-2">
             <div>
-              <p className="text-sm font-medium text-white">Extraction Sub-Agent</p>
-              <p className="text-xs text-[#888888}">Dedicated model for PDF extraction (vision/multimodal)</p>
+              <p className="text-sm font-medium text-white">
+                Extraction Sub-Agent
+              </p>
+              <p className="text-xs text-[#888888}">
+                Dedicated model for PDF extraction (vision/multimodal)
+              </p>
             </div>
             <input
               type="checkbox"
@@ -652,8 +773,10 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({ onFe
                 onChange={(e) => handleExtractionModelChange(e.target.value)}
                 className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
               >
-                {savedModels.map(m => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.modelId})</option>
+                {savedModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.modelId})
+                  </option>
                 ))}
               </select>
             </div>

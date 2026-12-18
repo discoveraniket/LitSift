@@ -1,13 +1,24 @@
 import type React from 'react';
 import { useState } from 'react';
 import { type AgentTurn, DEFAULT_MODEL_PRESET_ID } from '../../types/chat';
-import { getAllAvailableModels, setActivePresetId } from '../../services/modelConfigService';
+import {
+  getAllAvailableModels,
+  setActivePresetId,
+} from '../../services/modelConfigService';
 import { ToolGroupDisclosure } from './ToolGroupDisclosure';
 import { ReasoningDisclosure } from './ReasoningDisclosure';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import { FollowUpChipsGroup } from './FollowUpChipsGroup';
 import { PerformanceMetricsBar } from './PerformanceMetricsBar';
-import { Copy, Check, Trash2, AlertCircle, ArrowRight, Sparkles, Cpu } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Trash2,
+  AlertCircle,
+  ArrowRight,
+  Sparkles,
+  Cpu,
+} from 'lucide-react';
 
 interface AgentTurnItemProps {
   turn: AgentTurn;
@@ -39,7 +50,9 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       )}
 
       {/* 2. Reasoning Disclosure */}
-      {(turn.reasoning?.segments?.length || turn.reasoning?.thinking || turn.thinking) && (
+      {(turn.reasoning?.segments?.length ||
+        turn.reasoning?.thinking ||
+        turn.thinking) && (
         <ReasoningDisclosure
           thinking={turn.reasoning?.thinking || turn.thinking || ''}
           segments={turn.reasoning?.segments}
@@ -53,14 +66,22 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       <div className="text-[#cccccc] select-text">
         <MarkdownAndLatexRenderer content={turn.content} />
         {turn.status === 'streaming' &&
-          (Boolean(turn.content) || !(turn.reasoning?.segments?.length || turn.reasoning?.thinking || turn.thinking)) && (
+          (Boolean(turn.content) ||
+            !(
+              turn.reasoning?.segments?.length ||
+              turn.reasoning?.thinking ||
+              turn.thinking
+            )) && (
             <span className="inline-block w-1.5 h-3.5 ml-1 bg-[#38bdf8] animate-pulse align-middle" />
           )}
       </div>
 
       {/* 4. Follow-Up Chips */}
       {turn.followUpChips && turn.followUpChips.length > 0 && (
-        <FollowUpChipsGroup chips={turn.followUpChips} onSelectChip={onSelectChip} />
+        <FollowUpChipsGroup
+          chips={turn.followUpChips}
+          onSelectChip={onSelectChip}
+        />
       )}
 
       {/* 5. Error Banner if generation failed */}
@@ -79,7 +100,9 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-400" />
                 <div className="space-y-1">
                   <div className="font-medium text-[11.5px] text-amber-300">
-                    {turn.error.includes('429') ? 'Provider Rate Limit' : 'Provider API Alert'}
+                    {turn.error.includes('429')
+                      ? 'Provider Rate Limit'
+                      : 'Provider API Alert'}
                   </div>
                   <p className="text-[11px] text-[#cccccc] leading-relaxed">
                     {turn.error}
@@ -102,11 +125,15 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const nvidiaPreset = getAllAvailableModels().find((m) => m.providerDialect === 'nvidia');
+                    const nvidiaPreset = getAllAvailableModels().find(
+                      (m) => m.providerDialect === 'nvidia',
+                    );
                     if (nvidiaPreset) {
                       setActivePresetId(nvidiaPreset.id);
                     } else {
-                      window.dispatchEvent(new CustomEvent('litsift_open_settings'));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift_open_settings'),
+                      );
                     }
                   }}
                   className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
@@ -121,7 +148,9 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
           ) : (
             <div className="flex items-center space-x-1.5 text-red-400 text-[11px]">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{turn.error || 'Agent execution encountered an error.'}</span>
+              <span>
+                {turn.error || 'Agent execution encountered an error.'}
+              </span>
             </div>
           )}
         </div>
@@ -141,7 +170,11 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
             title="Copy response"
             className="p-1 text-[#777777] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
           </button>
           {onDelete && (
             <button

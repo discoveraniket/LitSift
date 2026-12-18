@@ -106,7 +106,7 @@ class GridHistoryManager {
     newState: ActiveGridState,
     description: string,
     source: 'user' | 'agent' = 'user',
-    affected?: { rowIds?: string[]; columnIds?: string[] }
+    affected?: { rowIds?: string[]; columnIds?: string[] },
   ): void {
     if (this.isApplyingHistory) return;
 
@@ -164,7 +164,9 @@ class GridHistoryManager {
       } else {
         localStorage.removeItem(STORAGE_KEY);
       }
-      window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: this.present }));
+      window.dispatchEvent(
+        new CustomEvent(EVENT_NAME, { detail: this.present }),
+      );
     } catch (e) {
       console.warn('Failed to commit undo state to storage', e);
     }
@@ -203,7 +205,9 @@ class GridHistoryManager {
       } else {
         localStorage.removeItem(STORAGE_KEY);
       }
-      window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: this.present }));
+      window.dispatchEvent(
+        new CustomEvent(EVENT_NAME, { detail: this.present }),
+      );
     } catch (e) {
       console.warn('Failed to commit redo state to storage', e);
     }
@@ -225,7 +229,7 @@ class GridHistoryManager {
     window.dispatchEvent(
       new CustomEvent(HISTORY_EVENT_NAME, {
         detail: this.getHistoryState(),
-      })
+      }),
     );
   }
 

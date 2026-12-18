@@ -5,7 +5,11 @@
  */
 
 import type { PerformanceMetrics, ThinkingEffort } from '../types/chat';
-import type { ProviderDialect, ResolvedModelTarget, ToolDefinition } from '../types/agent';
+import type {
+  ProviderDialect,
+  ResolvedModelTarget,
+  ToolDefinition,
+} from '../types/agent';
 import { agentLogger } from '../agent/telemetry/logger';
 import {
   applyThinkingEffortToOpenAiPayload,
@@ -27,7 +31,7 @@ export interface ProviderApiErrorInfo {
 export function parseProviderHttpError(
   status: number,
   rawDetail: string,
-  dialect: ProviderDialect
+  dialect: ProviderDialect,
 ): ProviderApiErrorInfo {
   const isRateLimit = status === 429;
   const isDailyQuotaExhausted =
@@ -40,22 +44,29 @@ export function parseProviderHttpError(
   let suggestedAction: string | undefined;
 
   if (isDailyQuotaExhausted) {
-    message = 'OpenRouter daily free-tier limit reached (50/50 requests used today).';
-    suggestedAction = 'Switch to Gemini 3.1 Flash Lite or NVIDIA NIM in the model selector, or add credits to OpenRouter to continue.';
+    message =
+      'OpenRouter daily free-tier limit reached (50/50 requests used today).';
+    suggestedAction =
+      'Switch to Gemini 3.1 Flash Lite or NVIDIA NIM in the model selector, or add credits to OpenRouter to continue.';
   } else if (isRateLimit) {
     if (dialect === 'nvidia') {
       message = `NVIDIA NIM rate limit exceeded: ${rawDetail}`;
-      suggestedAction = 'Wait a moment before retrying, or switch to Gemini 3.1 Flash Lite.';
+      suggestedAction =
+        'Wait a moment before retrying, or switch to Gemini 3.1 Flash Lite.';
     } else {
       message = `Rate limit exceeded (HTTP 429): ${rawDetail}`;
-      suggestedAction = 'Wait a few seconds before sending another request, or switch model provider.';
+      suggestedAction =
+        'Wait a few seconds before sending another request, or switch model provider.';
     }
   } else if (status === 403 && dialect === 'nvidia') {
-    message = 'NVIDIA NIM Authorization Error (403): Your account lacks Public API Endpoint permissions or the key is not active for chat inference.';
-    suggestedAction = 'Verify your API key permissions at build.nvidia.com or switch to Google Gemini.';
+    message =
+      'NVIDIA NIM Authorization Error (403): Your account lacks Public API Endpoint permissions or the key is not active for chat inference.';
+    suggestedAction =
+      'Verify your API key permissions at build.nvidia.com or switch to Google Gemini.';
   } else if (status === 401) {
     message = `Provider Authentication Error (401): ${rawDetail}`;
-    suggestedAction = 'Please verify your API key in Settings or environment variables.';
+    suggestedAction =
+      'Please verify your API key in Settings or environment variables.';
   }
 
   return {
@@ -71,7 +82,7 @@ export function formatNetworkErrorMessage(
   err: unknown,
   originalUrl: string,
   targetUrl: string,
-  dialect: ProviderDialect
+  dialect: ProviderDialect,
 ): string {
   if (err instanceof Error && err.name === 'AbortError') {
     return 'Request aborted by user';
@@ -120,7 +131,10 @@ export interface SendOpenAiWithToolsOptions {
   temperature?: number;
   thinkingEffort?: ThinkingEffort;
   responseFormat?: OpenAiResponseFormatPayload;
-  onChunk?: (chunk: string, parsed: { thinking?: string; content: string; metrics: PerformanceMetrics }) => void;
+  onChunk?: (
+    chunk: string,
+    parsed: { thinking?: string; content: string; metrics: PerformanceMetrics },
+  ) => void;
 }
 
 export interface OpenAiWithToolsResult {
@@ -143,7 +157,9 @@ export interface OpenAiWithToolsResult {
 export function normalizeChatCompletionsUrl(endpointUrl?: string): string {
   const trimmed = endpointUrl?.trim().replace(/\/+$/, '');
   if (!trimmed) {
-    throw new Error('OpenAI-compatible endpointUrl is required and cannot be empty.');
+    throw new Error(
+      'OpenAI-compatible endpointUrl is required and cannot be empty.',
+    );
   }
   if (trimmed.endsWith('/chat/completions')) {
     return trimmed;
@@ -160,8 +176,14 @@ export function normalizeChatCompletionsUrl(endpointUrl?: string): string {
  * for browser origins, so it is transparently routed through Vite's `/api/nvidia` proxy.
  */
 export function resolveProxyUrl(url: string): string {
-  if (typeof window !== 'undefined' && url.includes('integrate.api.nvidia.com')) {
-    return url.replace(/^https?:\/\/integrate\.api\.nvidia\.com/, '/api/nvidia');
+  if (
+    typeof window !== 'undefined' &&
+    url.includes('integrate.api.nvidia.com')
+  ) {
+    return url.replace(
+      /^https?:\/\/integrate\.api\.nvidia\.com/,
+      '/api/nvidia',
+    );
   }
   return url;
 }
@@ -171,7 +193,7 @@ export function resolveProxyUrl(url: string): string {
  */
 export function parseOpenAiThinkingAndContent(
   rawText: string,
-  reasoningContent?: string
+  reasoningContent?: string,
 ): { thinking?: string; content: string } {
   let thinking = reasoningContent?.trim() || '';
   let content = rawText || '';
@@ -203,7 +225,7 @@ export function parseOpenAiThinkingAndContent(
  * or extraction sub-agent using a pre-resolved ResolvedModelTarget.
  */
 export async function sendOpenAiCompatibleWithTools(
-  options: SendOpenAiWithToolsOptions
+  options: SendOpenAiWithToolsOptions,
 ): Promise<OpenAiWithToolsResult> {
   const { target } = options;
   const url = normalizeChatCompletionsUrl(target.endpointUrl);
@@ -212,13 +234,15 @@ export async function sendOpenAiCompatibleWithTools(
   const dialect = target.dialect;
 
   if (!apiKey && dialect === 'openrouter') {
-    const errorMsg = 'OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).';
+    const errorMsg =
+      'OpenRouter API key is required for OpenRouter models. Please configure your OpenRouter API key in Settings (or .env as VITE_OPENROUTER_API_KEY).';
     agentLogger.error('openAiCompatibleService', errorMsg);
     throw new Error(errorMsg);
   }
 
   if (!apiKey && dialect === 'nvidia') {
-    const errorMsg = 'NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure it in Settings.';
+    const errorMsg =
+      'NVIDIA NIM API key is required. Please set NVIDIA_API_KEY in your environment or configure it in Settings.';
     agentLogger.error('openAiCompatibleService', errorMsg);
     throw new Error(errorMsg);
   }
@@ -234,16 +258,17 @@ export async function sendOpenAiCompatibleWithTools(
   messagesPayload.push(...options.messages);
 
   // Format tool declarations into standard OpenAI function calling schema
-  const toolsPayload = options.tools && options.tools.length > 0
-    ? options.tools.map((t) => ({
-        type: 'function' as const,
-        function: {
-          name: t.name,
-          description: t.description,
-          parameters: t.parameters,
-        },
-      }))
-    : undefined;
+  const toolsPayload =
+    options.tools && options.tools.length > 0
+      ? options.tools.map((t) => ({
+          type: 'function' as const,
+          function: {
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters,
+          },
+        }))
+      : undefined;
 
   const requestPayload: Record<string, unknown> = {
     model,
@@ -264,9 +289,18 @@ export async function sendOpenAiCompatibleWithTools(
   const effort = options.thinkingEffort || getStoredThinkingEffort();
   const resolvedReasoningCap =
     dialect === 'lmstudio'
-      ? await resolveLmStudioReasoningCapability(url, model, target.reasoningCapability)
+      ? await resolveLmStudioReasoningCapability(
+          url,
+          model,
+          target.reasoningCapability,
+        )
       : target.reasoningCapability;
-  applyThinkingEffortToOpenAiPayload(requestPayload, dialect, effort, resolvedReasoningCap);
+  applyThinkingEffortToOpenAiPayload(
+    requestPayload,
+    dialect,
+    effort,
+    resolvedReasoningCap,
+  );
 
   const resolvedResponseFormat =
     !toolsPayload || toolsPayload.length === 0
@@ -282,19 +316,23 @@ export async function sendOpenAiCompatibleWithTools(
     requestPayload.response_format = resolvedResponseFormat;
   }
 
-  agentLogger.api('openAiCompatibleService', `Sending request to OpenAI-compatible endpoint (${url}, model: ${model})`, {
-    presetId: target.presetId,
-    messageCount: messagesPayload.length,
-    toolsProvided: options.tools?.map((t) => t.name),
-    thinkingEffort: effort,
-    dialect,
-  });
+  agentLogger.api(
+    'openAiCompatibleService',
+    `Sending request to OpenAI-compatible endpoint (${url}, model: ${model})`,
+    {
+      presetId: target.presetId,
+      messageCount: messagesPayload.length,
+      toolsProvided: options.tools?.map((t) => t.name),
+      thinkingEffort: effort,
+      dialect,
+    },
+  );
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
   if (apiKey) {
-    headers['Authorization'] = `Bearer ${apiKey}`;
+    headers.Authorization = `Bearer ${apiKey}`;
   }
   if (dialect === 'openrouter') {
     headers['HTTP-Referer'] = 'https://litsift.local';
@@ -305,7 +343,9 @@ export async function sendOpenAiCompatibleWithTools(
   let ttftMs: number | undefined;
   const targetUrl = resolveProxyUrl(url);
 
-  const postCompletions = async (bodyPayload: Record<string, unknown>): Promise<Response> => {
+  const postCompletions = async (
+    bodyPayload: Record<string, unknown>,
+  ): Promise<Response> => {
     try {
       return await fetch(targetUrl, {
         method: 'POST',
@@ -326,20 +366,25 @@ export async function sendOpenAiCompatibleWithTools(
 
   let response = await postCompletions(requestPayload);
 
-  if (!response.ok && (response.status === 400 || response.status === 422) && requestPayload.response_format) {
+  if (
+    !response.ok &&
+    (response.status === 400 || response.status === 422) &&
+    requestPayload.response_format
+  ) {
     let rejectDetail = '';
     try {
       const errJson = await response.json();
-      rejectDetail = errJson.error?.message || errJson.message || response.statusText;
+      rejectDetail =
+        errJson.error?.message || errJson.message || response.statusText;
     } catch {
       rejectDetail = response.statusText;
     }
     agentLogger.warn(
       'openAiCompatibleService',
-      `Endpoint rejected response_format (${response.status}: ${rejectDetail}); caching downgrade and retrying without response_format`
+      `Endpoint rejected response_format (${response.status}: ${rejectDetail}); caching downgrade and retrying without response_format`,
     );
     recordStructuredOutputDowngrade(url, model);
-    delete requestPayload.response_format;
+    requestPayload.response_format = undefined;
     response = await postCompletions(requestPayload);
   }
 
@@ -347,11 +392,16 @@ export async function sendOpenAiCompatibleWithTools(
     let errorDetail = '';
     try {
       const errJson = await response.json();
-      errorDetail = errJson.error?.message || errJson.message || response.statusText;
+      errorDetail =
+        errJson.error?.message || errJson.message || response.statusText;
     } catch {
       errorDetail = response.statusText;
     }
-    const parsed = parseProviderHttpError(response.status, errorDetail, dialect);
+    const parsed = parseProviderHttpError(
+      response.status,
+      errorDetail,
+      dialect,
+    );
     const finalMsg = parsed.suggestedAction
       ? `Provider Rate Limit (${response.status}): ${parsed.message} ${parsed.suggestedAction}`
       : `Provider API Error (${response.status}): ${errorDetail}`;
@@ -383,7 +433,10 @@ export async function sendOpenAiCompatibleWithTools(
   let finishReason: string | undefined;
 
   const fallbackContextTokens = Math.round(
-    messagesPayload.reduce((acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0), 0) / 4
+    messagesPayload.reduce(
+      (acc, m) => acc + (typeof m.content === 'string' ? m.content.length : 0),
+      0,
+    ) / 4,
   );
 
   interface PartialToolCall {
@@ -417,14 +470,17 @@ export async function sendOpenAiCompatibleWithTools(
             if (typeof parsed.usage.prompt_tokens === 'number') {
               apiContextTokens = parsed.usage.prompt_tokens;
             }
-            const cached = parsed.usage.prompt_tokens_details?.cached_tokens ?? parsed.usage.cached_tokens;
+            const cached =
+              parsed.usage.prompt_tokens_details?.cached_tokens ??
+              parsed.usage.cached_tokens;
             if (typeof cached === 'number') {
               apiCachedTokens = cached;
             }
             if (typeof parsed.usage.completion_tokens === 'number') {
               apiOutputTokens = parsed.usage.completion_tokens;
             }
-            const reasoning = parsed.usage.completion_tokens_details?.reasoning_tokens;
+            const reasoning =
+              parsed.usage.completion_tokens_details?.reasoning_tokens;
             if (typeof reasoning === 'number') {
               apiReasoningTokens = reasoning;
             }
@@ -440,14 +496,18 @@ export async function sendOpenAiCompatibleWithTools(
           const delta = choice?.delta;
           if (!delta && !parsed.usage) continue;
 
-          if (ttftMs === undefined && (delta?.content || delta?.reasoning_content || delta?.tool_calls)) {
+          if (
+            ttftMs === undefined &&
+            (delta?.content || delta?.reasoning_content || delta?.tool_calls)
+          ) {
             ttftMs = Math.round(performance.now() - startTime);
           }
 
           if (delta?.reasoning_content) {
             accumulatedThinking += delta.reasoning_content;
           } else if ((delta as Record<string, unknown>)?.reasoning) {
-            accumulatedThinking += (delta as Record<string, unknown>).reasoning as string;
+            accumulatedThinking += (delta as Record<string, unknown>)
+              .reasoning as string;
           }
 
           if (delta?.content) {
@@ -462,14 +522,17 @@ export async function sendOpenAiCompatibleWithTools(
               if (!existing) {
                 existing = {
                   index: idx,
-                  id: tcDelta.id || `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                  id:
+                    tcDelta.id ||
+                    `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
                   name: tcDelta.function?.name || '',
                   arguments: '',
                 };
                 toolCallsByIndex.set(idx, existing);
               } else {
                 if (tcDelta.id) existing.id = tcDelta.id;
-                if (tcDelta.function?.name) existing.name += tcDelta.function.name;
+                if (tcDelta.function?.name)
+                  existing.name += tcDelta.function.name;
               }
               if (tcDelta.function?.arguments) {
                 existing.arguments += tcDelta.function.arguments;
@@ -477,13 +540,28 @@ export async function sendOpenAiCompatibleWithTools(
             }
           }
 
-          if (delta?.content || delta?.reasoning_content || (delta as Record<string, unknown>)?.reasoning) {
-            const parsedStream = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
+          if (
+            delta?.content ||
+            delta?.reasoning_content ||
+            (delta as Record<string, unknown>)?.reasoning
+          ) {
+            const parsedStream = parseOpenAiThinkingAndContent(
+              accumulatedContent,
+              accumulatedThinking,
+            );
             const currentDurationMs = Math.round(performance.now() - startTime);
-            const outputTokens = apiOutputTokens ?? (tokenCount + Math.round(accumulatedThinking.length / 4));
+            const outputTokens =
+              apiOutputTokens ??
+              tokenCount + Math.round(accumulatedThinking.length / 4);
             const contextTokens = apiContextTokens ?? fallbackContextTokens;
-            const activeGenSec = ttftMs !== undefined && currentDurationMs > ttftMs ? (currentDurationMs - ttftMs) / 1000 : currentDurationMs / 1000;
-            const tokensPerSecond = activeGenSec > 0.05 && outputTokens > 0 ? Math.round((outputTokens / activeGenSec) * 10) / 10 : undefined;
+            const activeGenSec =
+              ttftMs !== undefined && currentDurationMs > ttftMs
+                ? (currentDurationMs - ttftMs) / 1000
+                : currentDurationMs / 1000;
+            const tokensPerSecond =
+              activeGenSec > 0.05 && outputTokens > 0
+                ? Math.round((outputTokens / activeGenSec) * 10) / 10
+                : undefined;
 
             options.onChunk?.(delta?.content || '', {
               thinking: parsedStream.thinking,
@@ -495,7 +573,7 @@ export async function sendOpenAiCompatibleWithTools(
                 contextTokens,
                 cachedTokens: apiCachedTokens,
                 outputTokens,
-                totalTokens: apiTotalTokens ?? (contextTokens + outputTokens),
+                totalTokens: apiTotalTokens ?? contextTokens + outputTokens,
               },
             });
           }
@@ -510,10 +588,16 @@ export async function sendOpenAiCompatibleWithTools(
 
   const totalTimeMs = Math.round(performance.now() - startTime);
 
-  const parsedToolCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
+  const parsedToolCalls: Array<{
+    id: string;
+    name: string;
+    args: Record<string, unknown>;
+  }> = [];
   const rawToolCalls: OpenAiToolCall[] = [];
 
-  for (const [, item] of Array.from(toolCallsByIndex.entries()).sort((a, b) => a[0] - b[0])) {
+  for (const [, item] of Array.from(toolCallsByIndex.entries()).sort(
+    (a, b) => a[0] - b[0],
+  )) {
     let parsedArgs: Record<string, unknown> = {};
     if (item.arguments.trim()) {
       try {
@@ -539,7 +623,10 @@ export async function sendOpenAiCompatibleWithTools(
     });
   }
 
-  const parsedFinal = parseOpenAiThinkingAndContent(accumulatedContent, accumulatedThinking);
+  const parsedFinal = parseOpenAiThinkingAndContent(
+    accumulatedContent,
+    accumulatedThinking,
+  );
 
   // If a reasoning endpoint returned empty content under structured response_format (e.g. grammar suppressed output),
   // cache the downgrade and retry once without response_format.
@@ -552,15 +639,25 @@ export async function sendOpenAiCompatibleWithTools(
   ) {
     agentLogger.warn(
       'openAiCompatibleService',
-      'Endpoint returned empty content with response_format; caching downgrade and retrying without response_format'
+      'Endpoint returned empty content with response_format; caching downgrade and retrying without response_format',
     );
     recordStructuredOutputDowngrade(url, model);
-    return sendOpenAiCompatibleWithTools({ ...options, responseFormat: undefined });
+    return sendOpenAiCompatibleWithTools({
+      ...options,
+      responseFormat: undefined,
+    });
   }
-  const finalOutputTokens = apiOutputTokens ?? (tokenCount + Math.round(accumulatedThinking.length / 4));
+  const finalOutputTokens =
+    apiOutputTokens ?? tokenCount + Math.round(accumulatedThinking.length / 4);
   const finalContextTokens = apiContextTokens ?? fallbackContextTokens;
-  const activeGenSec = ttftMs !== undefined && totalTimeMs > ttftMs ? (totalTimeMs - ttftMs) / 1000 : totalTimeMs / 1000;
-  const finalTokensPerSecond = activeGenSec > 0.05 && finalOutputTokens > 0 ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10 : undefined;
+  const activeGenSec =
+    ttftMs !== undefined && totalTimeMs > ttftMs
+      ? (totalTimeMs - ttftMs) / 1000
+      : totalTimeMs / 1000;
+  const finalTokensPerSecond =
+    activeGenSec > 0.05 && finalOutputTokens > 0
+      ? Math.round((finalOutputTokens / activeGenSec) * 10) / 10
+      : undefined;
 
   const rawMessage: OpenAiMessage = {
     role: 'assistant',
@@ -568,14 +665,18 @@ export async function sendOpenAiCompatibleWithTools(
     tool_calls: rawToolCalls.length > 0 ? rawToolCalls : undefined,
   };
 
-  agentLogger.api('openAiCompatibleService', 'Received streaming response from provider', {
-    hasText: Boolean(parsedFinal.content),
-    toolCallsCount: parsedToolCalls.length,
-    toolCallNames: parsedToolCalls.map((tc) => tc.name),
-    finishReason,
-    tokensPerSec: finalTokensPerSecond,
-    totalTimeMs,
-  });
+  agentLogger.api(
+    'openAiCompatibleService',
+    'Received streaming response from provider',
+    {
+      hasText: Boolean(parsedFinal.content),
+      toolCallsCount: parsedToolCalls.length,
+      toolCallNames: parsedToolCalls.map((tc) => tc.name),
+      finishReason,
+      tokensPerSec: finalTokensPerSecond,
+      totalTimeMs,
+    },
+  );
 
   return {
     content: parsedFinal.content,
@@ -592,7 +693,7 @@ export async function sendOpenAiCompatibleWithTools(
       contextTokens: finalContextTokens,
       cachedTokens: apiCachedTokens,
       outputTokens: finalOutputTokens,
-      totalTokens: apiTotalTokens ?? (finalContextTokens + finalOutputTokens),
+      totalTokens: apiTotalTokens ?? finalContextTokens + finalOutputTokens,
     },
   };
 }

@@ -2,7 +2,11 @@ import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { Check, Settings } from 'lucide-react';
 import type { AIModelOption } from '../../types/chat';
-import { getAllAvailableModels, SAVED_MODELS_CHANGE_EVENT, MODEL_CONFIG_CHANGE_EVENT } from '../../services/modelConfigService';
+import {
+  getAllAvailableModels,
+  SAVED_MODELS_CHANGE_EVENT,
+  MODEL_CONFIG_CHANGE_EVENT,
+} from '../../services/modelConfigService';
 import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
 
 interface ModelSelectorPopoverProps {
@@ -17,7 +21,9 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   onClose,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [availableModels, setAvailableModels] = useState<AIModelOption[]>(getAllAvailableModels);
+  const [availableModels, setAvailableModels] = useState<AIModelOption[]>(
+    getAllAvailableModels,
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,7 +41,10 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   // Outside click & Escape listener
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node)
+      ) {
         onClose();
       }
     };
@@ -54,9 +63,10 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
     };
   }, [onClose]);
 
-  const filteredModels = availableModels.filter((m) =>
-    m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    m.modelId.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredModels = availableModels.filter(
+    (m) =>
+      m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      m.modelId.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const frontierModels = filteredModels.filter((m) => m.tier === 'frontier');
@@ -105,7 +115,6 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search models..."
-          autoFocus
           className="w-full bg-[#1b1b1b] border border-[#383838] focus:border-[#58a6ff] rounded px-2.5 py-1 text-xs text-[#cccccc] placeholder-[#777777] outline-none"
         />
       </div>

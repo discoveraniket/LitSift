@@ -24,9 +24,7 @@ export {
   type FrontierDensePromptParams,
 } from './system/frontierDense';
 
-export {
-  DEFAULT_GEMINI_SYSTEM_PROMPT,
-} from './system/defaultGemini';
+export { DEFAULT_GEMINI_SYSTEM_PROMPT } from './system/defaultGemini';
 
 // Extraction Prompts
 export {

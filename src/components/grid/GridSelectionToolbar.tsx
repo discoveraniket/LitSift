@@ -1,7 +1,22 @@
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
-import { Columns, Split, Trash2, X, Edit2, Merge, Check, RotateCcw, Copy, Compass, Pin } from 'lucide-react';
-import { type ProvenanceAnchor, provenanceService } from '../../services/provenanceService';
+import {
+  Columns,
+  Split,
+  Trash2,
+  X,
+  Edit2,
+  Merge,
+  Check,
+  RotateCcw,
+  Copy,
+  Compass,
+  Pin,
+} from 'lucide-react';
+import {
+  type ProvenanceAnchor,
+  provenanceService,
+} from '../../services/provenanceService';
 
 export interface ActiveCellInfo {
   rowId: string;
@@ -18,7 +33,11 @@ interface GridSelectionToolbarProps {
   activeCell?: ActiveCellInfo | null;
   isPinned?: boolean;
   onTogglePin?: () => void;
-  onUpdateActiveCellValue?: (rowId: string, colId: string, value: string) => void;
+  onUpdateActiveCellValue?: (
+    rowId: string,
+    colId: string,
+    value: string,
+  ) => void;
   onClearActiveCell?: () => void;
   onAcceptAgentDiff?: () => void;
   onRejectAgentDiff?: () => void;
@@ -58,10 +77,15 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
   const colCount = selectedColIds.size;
   const hasSelectionOrDiff = rowCount > 0 || colCount > 0 || hasAgentDiff;
 
-  const firstSelectedRowId = rowCount === 1 ? Array.from(selectedRowIds)[0] : null;
-  const firstSelectedColId = colCount === 1 ? Array.from(selectedColIds)[0] : null;
+  const firstSelectedRowId =
+    rowCount === 1 ? Array.from(selectedRowIds)[0] : null;
+  const firstSelectedColId =
+    colCount === 1 ? Array.from(selectedColIds)[0] : null;
 
-  const cellText = activeCell?.value !== undefined && activeCell?.value !== null ? String(activeCell.value) : '';
+  const cellText =
+    activeCell?.value !== undefined && activeCell?.value !== null
+      ? String(activeCell.value)
+      : '';
 
   // Check if content exceeds 160px max height; if not, force overflow-hidden so line 1 is never scrolled up
   useEffect(() => {
@@ -98,7 +122,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             aria-hidden="true"
             className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-xs font-sans pl-1.5 pr-14 py-1 leading-5 max-h-[160px] overflow-hidden select-none m-0 border-0 box-border"
           >
-            {cellText ? (cellText.endsWith('\n') ? `${cellText}\u200B` : cellText) : '(select a cell to inspect)'}
+            {cellText
+              ? cellText.endsWith('\n')
+                ? `${cellText}\u200B`
+                : cellText
+              : '(select a cell to inspect)'}
           </div>
 
           {/* Real editable textarea layered directly on top of the mirror */}
@@ -109,7 +137,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             disabled={!activeCell}
             onChange={(e) => {
               if (activeCell) {
-                onUpdateActiveCellValue?.(activeCell.rowId, activeCell.colId, e.target.value);
+                onUpdateActiveCellValue?.(
+                  activeCell.rowId,
+                  activeCell.colId,
+                  e.target.value,
+                );
               }
             }}
             onKeyDown={(e) => {
@@ -120,9 +152,15 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
               }
             }}
             placeholder={activeCell ? '(empty)' : '(select a cell to inspect)'}
-            title={activeCell ? 'Edit cell content (Enter to confirm, Shift+Enter for new line)' : 'Click any cell to edit'}
+            title={
+              activeCell
+                ? 'Edit cell content (Enter to confirm, Shift+Enter for new line)'
+                : 'Click any cell to edit'
+            }
             className={`col-start-1 row-start-1 w-full h-full bg-transparent text-xs text-[#e1e1e1] outline-none select-text placeholder-[#555555] font-sans pl-1.5 pr-14 py-1 resize-none leading-5 block z-10 m-0 border-0 box-border ${
-              isOverflowing ? 'overflow-y-auto thin-scrollbar' : 'overflow-hidden'
+              isOverflowing
+                ? 'overflow-y-auto thin-scrollbar'
+                : 'overflow-hidden'
             }`}
           />
 
@@ -146,7 +184,11 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             {activeCell?.provenance && (
               <button
                 type="button"
-                onClick={() => provenanceService.dispatchNavigateToProvenance(activeCell.provenance!)}
+                onClick={() =>
+                  provenanceService.dispatchNavigateToProvenance(
+                    activeCell.provenance!,
+                  )
+                }
                 title="Jump to verbatim evidence quote"
                 className="w-5 h-5 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
               >
@@ -160,7 +202,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
                 onClick={onTogglePin}
                 title={isPinned ? 'Unpin bottom pill' : 'Pin bottom pill'}
                 className={`w-5 h-5 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
-                  isPinned ? 'text-[#4ec9b0] bg-[#4ec9b0]/15' : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
+                  isPinned
+                    ? 'text-[#4ec9b0] bg-[#4ec9b0]/15'
+                    : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
                 }`}
               >
                 <Pin className="w-3 h-3" />
@@ -283,7 +327,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
               {onDeleteSelectedColumns && (
                 <button
                   type="button"
-                  onClick={() => onDeleteSelectedColumns(Array.from(selectedColIds))}
+                  onClick={() =>
+                    onDeleteSelectedColumns(Array.from(selectedColIds))
+                  }
                   title={`Delete ${colCount} selected column${colCount > 1 ? 's' : ''}`}
                   className="w-5 h-5 flex items-center justify-center rounded text-[#888888] hover:text-[#f48771] hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
                 >
@@ -299,7 +345,9 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
               onClick={onTogglePin}
               title={isPinned ? 'Unpin bottom pill' : 'Pin bottom pill'}
               className={`w-5 h-5 flex items-center justify-center rounded transition-colors cursor-pointer shrink-0 ${
-                isPinned ? 'text-[#4ec9b0] bg-[#4ec9b0]/15' : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
+                isPinned
+                  ? 'text-[#4ec9b0] bg-[#4ec9b0]/15'
+                  : 'text-[#888888] hover:text-white hover:bg-[#2a2d2e]'
               }`}
             >
               <Pin className="w-3 h-3" />

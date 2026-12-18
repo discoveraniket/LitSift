@@ -1,14 +1,24 @@
-import { useState, useEffect, useMemo, useCallback, forwardRef, useImperativeHandle } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  forwardRef,
+  useImperativeHandle,
+} from 'react';
 import { Plus, Sparkles, Loader2, AlertCircle, X } from 'lucide-react';
-import { 
+import {
   type GridColumn,
-  type GridRow, 
+  type GridRow,
   type ActiveGridState,
-  loadActiveGridState, 
-  saveActiveGridState, 
-  subscribeToGridState 
+  loadActiveGridState,
+  saveActiveGridState,
+  subscribeToGridState,
 } from '../../services/gridStateService';
-import { applyMetadataToRow, resolveDoiMetadata } from '../../services/doiMetadataService';
+import {
+  applyMetadataToRow,
+  resolveDoiMetadata,
+} from '../../services/doiMetadataService';
 import {
   cancelDirectPaperExtraction,
   clearQuickExtractError,
@@ -18,12 +28,12 @@ import {
   runDirectPaperExtraction,
   subscribeToQuickExtractState,
 } from '../../services/quickExtractService';
-import { 
-  splitRowOptionA, 
+import {
+  splitRowOptionA,
   mergeRows,
-  mergeColumns, 
-  deleteRowsById, 
-  type MergeColumnsOptions 
+  mergeColumns,
+  deleteRowsById,
+  type MergeColumnsOptions,
 } from '../../utils/gridOperations';
 import { DataGridTable } from '../grid/DataGridTable';
 
@@ -56,13 +66,16 @@ interface BottomPanelDataGridProps {
   onActionStateChange?: (state: BottomPanelGridActionState) => void;
 }
 
-export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomPanelDataGridProps>(({
-  paperContext,
-  workspaceDirHandle,
-  onActionStateChange,
-}, ref) => {
-  const [gridState, setGridState] = useState<ActiveGridState>(() => loadActiveGridState());
-  const [extractState, setExtractState] = useState(() => getQuickExtractState());
+export const BottomPanelDataGrid = forwardRef<
+  BottomPanelDataGridHandle,
+  BottomPanelDataGridProps
+>(({ paperContext, workspaceDirHandle, onActionStateChange }, ref) => {
+  const [gridState, setGridState] = useState<ActiveGridState>(() =>
+    loadActiveGridState(),
+  );
+  const [extractState, setExtractState] = useState(() =>
+    getQuickExtractState(),
+  );
   const { isExtracting, extractingLabel, extractError } = extractState;
 
   useEffect(() => {
@@ -92,10 +105,18 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
       if (r._provenance && typeof r._provenance === 'object') {
         for (const anchor of Object.values(r._provenance)) {
           if (!anchor) continue;
-          if (targetBase && anchor.fileBase && anchor.fileBase.trim().toLowerCase() === targetBase) {
+          if (
+            targetBase &&
+            anchor.fileBase &&
+            anchor.fileBase.trim().toLowerCase() === targetBase
+          ) {
             return true;
           }
-          if (targetDoi && anchor.doi && anchor.doi.trim().toLowerCase() === targetDoi) {
+          if (
+            targetDoi &&
+            anchor.doi &&
+            anchor.doi.trim().toLowerCase() === targetDoi
+          ) {
             return true;
           }
         }
@@ -103,17 +124,27 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
 
       // 2. Check DOI columns
       for (const col of columns) {
-        const val = String(r[col.id] ?? '').trim().toLowerCase();
+        const val = String(r[col.id] ?? '')
+          .trim()
+          .toLowerCase();
         if (!val) continue;
 
-        const isDoiCol = col.type === 'doi' || col.id.toLowerCase().includes('doi') || col.name.toLowerCase().includes('doi');
+        const isDoiCol =
+          col.type === 'doi' ||
+          col.id.toLowerCase().includes('doi') ||
+          col.name.toLowerCase().includes('doi');
         if (isDoiCol && targetDoi && val.includes(targetDoi)) {
           return true;
         }
 
-        const isTitleCol = col.name.toLowerCase().includes('title') || col.id.toLowerCase().includes('title');
+        const isTitleCol =
+          col.name.toLowerCase().includes('title') ||
+          col.id.toLowerCase().includes('title');
         if (isTitleCol) {
-          if (targetTitle && (val.includes(targetTitle) || targetTitle.includes(val))) {
+          if (
+            targetTitle &&
+            (val.includes(targetTitle) || targetTitle.includes(val))
+          ) {
             return true;
           }
           if (targetBase && val.includes(targetBase)) {
@@ -125,7 +156,9 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
       // Fallback: any column value exact match to targetDoi
       if (targetDoi) {
         for (const col of columns) {
-          const val = String(r[col.id] ?? '').trim().toLowerCase();
+          const val = String(r[col.id] ?? '')
+            .trim()
+            .toLowerCase();
           if (val === targetDoi) return true;
         }
       }
@@ -134,31 +167,38 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
     });
   }, [rows, columns, paperContext]);
 
-  const handleUpdateCell = useCallback(async (rowId: string, colId: string, value: string) => {
-    const updatedRows = gridState.rows.map((r) => (r.id === rowId ? { ...r, [colId]: value } : r));
-    const nextState = { ...gridState, rows: updatedRows };
-    saveActiveGridState(nextState, {
-      description: 'Edit cell',
-      affected: { rowIds: [rowId], columnIds: [colId] },
-    });
+  const handleUpdateCell = useCallback(
+    async (rowId: string, colId: string, value: string) => {
+      const updatedRows = gridState.rows.map((r) =>
+        r.id === rowId ? { ...r, [colId]: value } : r,
+      );
+      const nextState = { ...gridState, rows: updatedRows };
+      saveActiveGridState(nextState, {
+        description: 'Edit cell',
+        affected: { rowIds: [rowId], columnIds: [colId] },
+      });
 
-    // If DOI column updated, resolve metadata
-    const targetCol = columns.find((c) => c.id === colId);
-    const isDoiCol =
-      targetCol?.type === 'doi' ||
-      targetCol?.id.toLowerCase().includes('doi') ||
-      targetCol?.name.toLowerCase().includes('doi');
+      // If DOI column updated, resolve metadata
+      const targetCol = columns.find((c) => c.id === colId);
+      const isDoiCol =
+        targetCol?.type === 'doi' ||
+        targetCol?.id.toLowerCase().includes('doi') ||
+        targetCol?.name.toLowerCase().includes('doi');
 
-    if (isDoiCol && value.includes('/') && value.trim().length > 5) {
-      const meta = await resolveDoiMetadata(value, workspaceDirHandle);
-      if (meta) {
-        const backfilled = nextState.rows.map((r) =>
-          r.id === rowId ? applyMetadataToRow(r, columns, meta).updatedRow : r
-        );
-        saveActiveGridState({ ...nextState, rows: backfilled });
+      if (isDoiCol && value.includes('/') && value.trim().length > 5) {
+        const meta = await resolveDoiMetadata(value, workspaceDirHandle);
+        if (meta) {
+          const backfilled = nextState.rows.map((r) =>
+            r.id === rowId
+              ? applyMetadataToRow(r, columns, meta).updatedRow
+              : r,
+          );
+          saveActiveGridState({ ...nextState, rows: backfilled });
+        }
       }
-    }
-  }, [gridState, columns, workspaceDirHandle]);
+    },
+    [gridState, columns, workspaceDirHandle],
+  );
 
   const handleAddRowForPaper = useCallback(async () => {
     if (columns.length === 0) {
@@ -194,23 +234,36 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
     columns.forEach((c) => {
       const lowerName = c.name.toLowerCase();
       const lowerId = c.id.toLowerCase();
-      if ((c.type === 'doi' || lowerName.includes('doi') || lowerId.includes('doi')) && doiValue) {
+      if (
+        (c.type === 'doi' ||
+          lowerName.includes('doi') ||
+          lowerId.includes('doi')) &&
+        doiValue
+      ) {
         newRow[c.id] = doiValue;
       }
-      if ((lowerName.includes('title') || lowerId.includes('title')) && titleValue) {
+      if (
+        (lowerName.includes('title') || lowerId.includes('title')) &&
+        titleValue
+      ) {
         newRow[c.id] = titleValue;
       }
     });
 
     const nextRows = [...gridState.rows, newRow];
-    saveActiveGridState({ ...gridState, rows: nextRows }, { description: 'Add row' });
+    saveActiveGridState(
+      { ...gridState, rows: nextRows },
+      { description: 'Add row' },
+    );
 
     // Auto-fill DOI metadata if available
-    if (doiValue && doiValue.includes('/')) {
+    if (doiValue?.includes('/')) {
       const meta = await resolveDoiMetadata(doiValue, workspaceDirHandle);
       if (meta) {
         const enrichedRows = nextRows.map((r) =>
-          r.id === newRow.id ? applyMetadataToRow(r, columns, meta).updatedRow : r
+          r.id === newRow.id
+            ? applyMetadataToRow(r, columns, meta).updatedRow
+            : r,
         );
         saveActiveGridState({ ...gridState, rows: enrichedRows });
       }
@@ -229,148 +282,220 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
         ...gridState,
         columns: [...gridState.columns, newCol],
       },
-      { description: `Add column (${newCol.name})` }
+      { description: `Add column (${newCol.name})` },
     );
   }, [gridState]);
 
-  const handleDeleteColumn = useCallback((colId: string) => {
-    const targetCol = gridState.columns.find((c) => c.id === colId);
-    if (targetCol?.isEssential || targetCol?.type === 'doi' || targetCol?.id === 'doi') {
-      console.warn(`Prevented deletion of essential column: ${colId}`);
-      return;
-    }
-    const updatedCols = gridState.columns.filter((c) => c.id !== colId);
-    const updatedRows = gridState.rows.map((r) => {
-      const copy = { ...r };
-      delete copy[colId];
-      return copy;
-    });
-    saveActiveGridState(
-      { ...gridState, columns: updatedCols, rows: updatedRows },
-      { description: `Delete column` }
-    );
-  }, [gridState]);
-
-  const handleRenameColumn = useCallback((colId: string, newName: string) => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    const updatedCols = gridState.columns.map((c) =>
-      c.id === colId ? { ...c, name: trimmed } : c
-    );
-    saveActiveGridState({ ...gridState, columns: updatedCols }, { description: `Rename column to ${trimmed}` });
-  }, [gridState]);
-
-  const handleMoveColumnLeft = useCallback((colId: string) => {
-    const idx = gridState.columns.findIndex((c) => c.id === colId);
-    if (idx <= 0) return;
-    const copy = [...gridState.columns];
-    const temp = copy[idx - 1];
-    copy[idx - 1] = copy[idx];
-    copy[idx] = temp;
-    saveActiveGridState({ ...gridState, columns: copy }, { description: 'Move column left' });
-  }, [gridState]);
-
-  const handleMoveColumnRight = useCallback((colId: string) => {
-    const idx = gridState.columns.findIndex((c) => c.id === colId);
-    if (idx < 0 || idx >= gridState.columns.length - 1) return;
-    const copy = [...gridState.columns];
-    const temp = copy[idx + 1];
-    copy[idx + 1] = copy[idx];
-    copy[idx] = temp;
-    saveActiveGridState({ ...gridState, columns: copy }, { description: 'Move column right' });
-  }, [gridState]);
-
-  const handleReorderColumns = useCallback((fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex) return;
-    const newCols = [...gridState.columns];
-    const [moved] = newCols.splice(fromIndex, 1);
-    newCols.splice(toIndex, 0, moved);
-    saveActiveGridState({ ...gridState, columns: newCols }, { description: 'Reorder columns' });
-  }, [gridState]);
-
-  const handleDeleteRow = useCallback((rowId: string) => {
-    const updatedRows = gridState.rows.filter((r) => r.id !== rowId);
-    saveActiveGridState({ ...gridState, rows: updatedRows }, { description: 'Delete row' });
-  }, [gridState]);
-
-  const handleInsertRowAbove = useCallback((targetRowId: string) => {
-    const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
-    const newRow: GridRow = { id: `row_${Date.now()}` };
-    gridState.columns.forEach((c) => { newRow[c.id] = ''; });
-    const updated = [...gridState.rows];
-    if (idx === -1) updated.push(newRow);
-    else updated.splice(idx, 0, newRow);
-    saveActiveGridState({ ...gridState, rows: updated }, { description: 'Insert row above' });
-  }, [gridState]);
-
-  const handleInsertRowBelow = useCallback((targetRowId: string) => {
-    const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
-    const newRow: GridRow = { id: `row_${Date.now()}` };
-    gridState.columns.forEach((c) => { newRow[c.id] = ''; });
-    const updated = [...gridState.rows];
-    if (idx === -1) updated.push(newRow);
-    else updated.splice(idx + 1, 0, newRow);
-    saveActiveGridState({ ...gridState, rows: updated }, { description: 'Insert row below' });
-  }, [gridState]);
-
-  const handleSplitRow = useCallback((rowId: string) => {
-    const result = splitRowOptionA(gridState, rowId);
-    if (result) {
-      saveActiveGridState(result.nextState, {
-        description: 'Split row',
-        affected: { rowIds: [result.newRowId] },
+  const handleDeleteColumn = useCallback(
+    (colId: string) => {
+      const targetCol = gridState.columns.find((c) => c.id === colId);
+      if (
+        targetCol?.isEssential ||
+        targetCol?.type === 'doi' ||
+        targetCol?.id === 'doi'
+      ) {
+        console.warn(`Prevented deletion of essential column: ${colId}`);
+        return;
+      }
+      const updatedCols = gridState.columns.filter((c) => c.id !== colId);
+      const updatedRows = gridState.rows.map((r) => {
+        const copy = { ...r };
+        delete copy[colId];
+        return copy;
       });
-    }
-  }, [gridState]);
+      saveActiveGridState(
+        { ...gridState, columns: updatedCols, rows: updatedRows },
+        { description: 'Delete column' },
+      );
+    },
+    [gridState],
+  );
 
-  const handleMergeRows = useCallback((rowIds: string[]) => {
-    const result = mergeRows(gridState, rowIds);
-    if (result) {
-      saveActiveGridState(result.nextState, {
-        description: `Merge ${rowIds.length} rows`,
-        affected: { rowIds: [result.mergedRowId] },
+  const handleRenameColumn = useCallback(
+    (colId: string, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      const updatedCols = gridState.columns.map((c) =>
+        c.id === colId ? { ...c, name: trimmed } : c,
+      );
+      saveActiveGridState(
+        { ...gridState, columns: updatedCols },
+        { description: `Rename column to ${trimmed}` },
+      );
+    },
+    [gridState],
+  );
+
+  const handleMoveColumnLeft = useCallback(
+    (colId: string) => {
+      const idx = gridState.columns.findIndex((c) => c.id === colId);
+      if (idx <= 0) return;
+      const copy = [...gridState.columns];
+      const temp = copy[idx - 1];
+      copy[idx - 1] = copy[idx];
+      copy[idx] = temp;
+      saveActiveGridState(
+        { ...gridState, columns: copy },
+        { description: 'Move column left' },
+      );
+    },
+    [gridState],
+  );
+
+  const handleMoveColumnRight = useCallback(
+    (colId: string) => {
+      const idx = gridState.columns.findIndex((c) => c.id === colId);
+      if (idx < 0 || idx >= gridState.columns.length - 1) return;
+      const copy = [...gridState.columns];
+      const temp = copy[idx + 1];
+      copy[idx + 1] = copy[idx];
+      copy[idx] = temp;
+      saveActiveGridState(
+        { ...gridState, columns: copy },
+        { description: 'Move column right' },
+      );
+    },
+    [gridState],
+  );
+
+  const handleReorderColumns = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex) return;
+      const newCols = [...gridState.columns];
+      const [moved] = newCols.splice(fromIndex, 1);
+      newCols.splice(toIndex, 0, moved);
+      saveActiveGridState(
+        { ...gridState, columns: newCols },
+        { description: 'Reorder columns' },
+      );
+    },
+    [gridState],
+  );
+
+  const handleDeleteRow = useCallback(
+    (rowId: string) => {
+      const updatedRows = gridState.rows.filter((r) => r.id !== rowId);
+      saveActiveGridState(
+        { ...gridState, rows: updatedRows },
+        { description: 'Delete row' },
+      );
+    },
+    [gridState],
+  );
+
+  const handleInsertRowAbove = useCallback(
+    (targetRowId: string) => {
+      const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
+      const newRow: GridRow = { id: `row_${Date.now()}` };
+      gridState.columns.forEach((c) => {
+        newRow[c.id] = '';
       });
-    }
-  }, [gridState]);
+      const updated = [...gridState.rows];
+      if (idx === -1) updated.push(newRow);
+      else updated.splice(idx, 0, newRow);
+      saveActiveGridState(
+        { ...gridState, rows: updated },
+        { description: 'Insert row above' },
+      );
+    },
+    [gridState],
+  );
 
-  const handleMergeColumns = useCallback((options: MergeColumnsOptions) => {
-    const nextState = mergeColumns(gridState, options);
-    saveActiveGridState(nextState, {
-      description: `Merge columns (${options.newColumnName})`,
-    });
-  }, [gridState]);
+  const handleInsertRowBelow = useCallback(
+    (targetRowId: string) => {
+      const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
+      const newRow: GridRow = { id: `row_${Date.now()}` };
+      gridState.columns.forEach((c) => {
+        newRow[c.id] = '';
+      });
+      const updated = [...gridState.rows];
+      if (idx === -1) updated.push(newRow);
+      else updated.splice(idx + 1, 0, newRow);
+      saveActiveGridState(
+        { ...gridState, rows: updated },
+        { description: 'Insert row below' },
+      );
+    },
+    [gridState],
+  );
 
-  const handleDeleteMultipleRows = useCallback((rowIds: string[]) => {
-    const nextState = deleteRowsById(gridState, rowIds);
-    saveActiveGridState(nextState, {
-      description: `Delete ${rowIds.length} row(s)`,
-      affected: { rowIds },
-    });
-  }, [gridState]);
+  const handleSplitRow = useCallback(
+    (rowId: string) => {
+      const result = splitRowOptionA(gridState, rowId);
+      if (result) {
+        saveActiveGridState(result.nextState, {
+          description: 'Split row',
+          affected: { rowIds: [result.newRowId] },
+        });
+      }
+    },
+    [gridState],
+  );
 
-  const handleToggleColumnVisibility = useCallback((colId: string) => {
-    const prev = gridState.columnVisibility || {};
-    const isCurrentlyVisible = prev[colId] !== false;
-    saveActiveGridState({
-      ...gridState,
-      columnVisibility: { ...prev, [colId]: !isCurrentlyVisible },
-    });
-  }, [gridState]);
+  const handleMergeRows = useCallback(
+    (rowIds: string[]) => {
+      const result = mergeRows(gridState, rowIds);
+      if (result) {
+        saveActiveGridState(result.nextState, {
+          description: `Merge ${rowIds.length} rows`,
+          affected: { rowIds: [result.mergedRowId] },
+        });
+      }
+    },
+    [gridState],
+  );
+
+  const handleMergeColumns = useCallback(
+    (options: MergeColumnsOptions) => {
+      const nextState = mergeColumns(gridState, options);
+      saveActiveGridState(nextState, {
+        description: `Merge columns (${options.newColumnName})`,
+      });
+    },
+    [gridState],
+  );
+
+  const handleDeleteMultipleRows = useCallback(
+    (rowIds: string[]) => {
+      const nextState = deleteRowsById(gridState, rowIds);
+      saveActiveGridState(nextState, {
+        description: `Delete ${rowIds.length} row(s)`,
+        affected: { rowIds },
+      });
+    },
+    [gridState],
+  );
+
+  const handleToggleColumnVisibility = useCallback(
+    (colId: string) => {
+      const prev = gridState.columnVisibility || {};
+      const isCurrentlyVisible = prev[colId] !== false;
+      saveActiveGridState({
+        ...gridState,
+        columnVisibility: { ...prev, [colId]: !isCurrentlyVisible },
+      });
+    },
+    [gridState],
+  );
 
   const hasColumns = columns.length > 0;
   const hasRows = gridState.rows.length > 0;
   const isEmptyForPaper = hasColumns && filteredRows.length === 0;
-  const canExtract = Boolean(paperContext && workspaceDirHandle && hasColumns && !isExtracting);
-  const canBackfill = Boolean(workspaceDirHandle && hasColumns && hasRows && !isExtracting);
+  const canExtract = Boolean(
+    paperContext && workspaceDirHandle && hasColumns && !isExtracting,
+  );
+  const canBackfill = Boolean(
+    workspaceDirHandle && hasColumns && hasRows && !isExtracting,
+  );
   const disabledReason = isExtracting
     ? 'Extraction in progress...'
     : !workspaceDirHandle
-    ? 'Open a workspace folder first'
-    : !paperContext
-    ? 'Open a paper tab to extract data'
-    : !hasColumns
-    ? 'Open or initialize a grid with columns first'
-    : undefined;
+      ? 'Open a workspace folder first'
+      : !paperContext
+        ? 'Open a paper tab to extract data'
+        : !hasColumns
+          ? 'Open or initialize a grid with columns first'
+          : undefined;
 
   const handleExtractPaperData = useCallback(async () => {
     if (!canExtract) return;
@@ -395,7 +520,16 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
       disabledReason,
       isExtracting,
     });
-  }, [hasColumns, hasRows, isEmptyForPaper, canExtract, canBackfill, disabledReason, isExtracting, onActionStateChange]);
+  }, [
+    hasColumns,
+    hasRows,
+    isEmptyForPaper,
+    canExtract,
+    canBackfill,
+    disabledReason,
+    isExtracting,
+    onActionStateChange,
+  ]);
 
   useImperativeHandle(
     ref,
@@ -407,14 +541,22 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
       },
       addColumn: handleAddColumn,
     }),
-    [handleExtractPaperData, handleBackfillMetadata, handleAddRowForPaper, handleAddColumn]
+    [
+      handleExtractPaperData,
+      handleBackfillMetadata,
+      handleAddRowForPaper,
+      handleAddColumn,
+    ],
   );
 
   if (columns.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center p-6 bg-[#1f1f1f] select-none">
-        <p className="text-xs text-[#858585] mb-3">No active data grid in workspace.</p>
+        <p className="text-xs text-[#858585] mb-3">
+          No active data grid in workspace.
+        </p>
         <button
+          type="button"
           onClick={handleAddRowForPaper}
           className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-[#252526] hover:bg-[#2d2d2d] text-[#cccccc] hover:text-white border border-[#3e3e42] rounded transition-colors cursor-pointer"
         >
@@ -434,7 +576,7 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
         onToggleColumnVisibility={handleToggleColumnVisibility}
         onUpdateCell={handleUpdateCell}
         onAddRow={handleAddRowForPaper}
-        addRowLabel={paperContext ? "Add Row for this Paper" : "Add Row"}
+        addRowLabel={paperContext ? 'Add Row for this Paper' : 'Add Row'}
         onDeleteRow={handleDeleteRow}
         onDeleteColumn={handleDeleteColumn}
         onRenameColumn={handleRenameColumn}
@@ -467,16 +609,16 @@ export const BottomPanelDataGrid = forwardRef<BottomPanelDataGridHandle, BottomP
               isExtracting
                 ? `Stop extraction${extractingLabel ? ` (${extractingLabel})` : ''}`
                 : canExtract
-                ? 'Extract Paper Data'
-                : disabledReason
+                  ? 'Extract Paper Data'
+                  : disabledReason
             }
             aria-label={isExtracting ? 'Stop extraction' : 'Extract Paper Data'}
             className={`group pointer-events-auto flex items-center justify-center rounded-full bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_24px_rgb(0,0,0,0.55),0_0_14px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 p-2.5 transition-all ${
               isExtracting
                 ? 'text-[#58a6ff] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
                 : canExtract
-                ? 'text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] hover:border-[#4ec9b0]/60 cursor-pointer'
-                : 'text-[#666666] opacity-55 cursor-not-allowed'
+                  ? 'text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] hover:border-[#4ec9b0]/60 cursor-pointer'
+                  : 'text-[#666666] opacity-55 cursor-not-allowed'
             }`}
           >
             {isExtracting ? (

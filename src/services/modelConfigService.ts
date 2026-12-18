@@ -27,10 +27,12 @@ export const CUSTOM_API_KEY_STORAGE_KEY = 'litsift_custom_api_key';
 export const SAVED_MODEL_PRESETS_STORAGE_KEY = 'litsift_saved_model_presets_v3';
 export const ACTIVE_PRESET_ID_STORAGE_KEY = 'litsift_active_preset_id_v2';
 export const DELETED_MODELS_STORAGE_KEY = 'litsift_deleted_model_ids_v1';
-export const MODEL_LAST_USED_STORAGE_KEY = 'litsift_model_last_used_timestamps_v1';
+export const MODEL_LAST_USED_STORAGE_KEY =
+  'litsift_model_last_used_timestamps_v1';
 export const META_TOOLING_STORAGE_KEY = 'litsift_meta_tooling_enabled';
 export const THINKING_EFFORT_STORAGE_KEY = 'litsift_thinking_effort_v1';
-export const DEDICATED_EXTRACTION_CONFIG_KEY = 'litsift_dedicated_extraction_v2';
+export const DEDICATED_EXTRACTION_CONFIG_KEY =
+  'litsift_dedicated_extraction_v2';
 
 export const MODEL_CONFIG_CHANGE_EVENT = 'litsift_model_config_changed';
 export const SAVED_MODELS_CHANGE_EVENT = 'litsift_saved_models_changed';
@@ -47,18 +49,28 @@ export const PRESET_ENDPOINTS = {
 
 function emitWindowEvent(eventName: string, detail?: unknown): void {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(eventName, detail !== undefined ? { detail } : undefined));
+    window.dispatchEvent(
+      new CustomEvent(eventName, detail !== undefined ? { detail } : undefined),
+    );
   }
 }
 
 /* --- Dialect-Isolated Credentials --- */
 
 export function getEnvGeminiApiKey(): string {
-  return (import.meta.env.VITE_GEMINI_API_KEY as string) || (import.meta.env.GEMINI_API_KEY as string) || '';
+  return (
+    (import.meta.env.VITE_GEMINI_API_KEY as string) ||
+    (import.meta.env.GEMINI_API_KEY as string) ||
+    ''
+  );
 }
 
 export function getStoredGeminiApiKey(): string {
-  try { return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
 }
 
 export function setStoredGeminiApiKey(key: string): void {
@@ -68,14 +80,23 @@ export function setStoredGeminiApiKey(key: string): void {
   } catch {}
 }
 
-export const getGeminiApiKey = (): string => getStoredGeminiApiKey() || getEnvGeminiApiKey();
+export const getGeminiApiKey = (): string =>
+  getStoredGeminiApiKey() || getEnvGeminiApiKey();
 
 export function getEnvOpenRouterApiKey(): string {
-  return (import.meta.env.VITE_OPENROUTER_API_KEY as string) || (import.meta.env.OPENROUTER_API_KEY as string) || '';
+  return (
+    (import.meta.env.VITE_OPENROUTER_API_KEY as string) ||
+    (import.meta.env.OPENROUTER_API_KEY as string) ||
+    ''
+  );
 }
 
 export function getStoredOpenRouterApiKey(): string {
-  try { return localStorage.getItem(OPENROUTER_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(OPENROUTER_API_KEY_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
 }
 
 export function setOpenRouterApiKey(key: string): void {
@@ -85,14 +106,23 @@ export function setOpenRouterApiKey(key: string): void {
   } catch {}
 }
 
-export const getOpenRouterApiKey = (): string => getStoredOpenRouterApiKey() || getEnvOpenRouterApiKey();
+export const getOpenRouterApiKey = (): string =>
+  getStoredOpenRouterApiKey() || getEnvOpenRouterApiKey();
 
 export function getEnvNvidiaApiKey(): string {
-  return (import.meta.env.VITE_NVIDIA_API_KEY as string) || (import.meta.env.NVIDIA_API_KEY as string) || '';
+  return (
+    (import.meta.env.VITE_NVIDIA_API_KEY as string) ||
+    (import.meta.env.NVIDIA_API_KEY as string) ||
+    ''
+  );
 }
 
 export function getStoredNvidiaApiKey(): string {
-  try { return localStorage.getItem(NVIDIA_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(NVIDIA_API_KEY_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
 }
 
 export function setNvidiaApiKey(key: string): void {
@@ -102,7 +132,8 @@ export function setNvidiaApiKey(key: string): void {
   } catch {}
 }
 
-export const getNvidiaApiKey = (): string => getStoredNvidiaApiKey() || getEnvNvidiaApiKey();
+export const getNvidiaApiKey = (): string =>
+  getStoredNvidiaApiKey() || getEnvNvidiaApiKey();
 
 export function getEnvCustomApiKey(): string {
   return (
@@ -113,7 +144,11 @@ export function getEnvCustomApiKey(): string {
 }
 
 export function getStoredCustomApiKey(): string {
-  try { return localStorage.getItem(CUSTOM_API_KEY_STORAGE_KEY)?.trim() || ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(CUSTOM_API_KEY_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
 }
 
 export function setCustomApiKey(key: string): void {
@@ -123,9 +158,13 @@ export function setCustomApiKey(key: string): void {
   } catch {}
 }
 
-export const getCustomApiKey = (): string => getStoredCustomApiKey() || getEnvCustomApiKey();
+export const getCustomApiKey = (): string =>
+  getStoredCustomApiKey() || getEnvCustomApiKey();
 
-export function resolveApiKeyForDialect(dialect: ProviderDialect, presetApiKey?: string): string {
+export function resolveApiKeyForDialect(
+  dialect: ProviderDialect,
+  presetApiKey?: string,
+): string {
   if (presetApiKey?.trim()) {
     return presetApiKey.trim();
   }
@@ -167,7 +206,9 @@ export function setStoredMetaToolingEnabled(enabled: boolean): void {
 
 export function getStoredThinkingEffort(): ThinkingEffort {
   try {
-    const val = localStorage.getItem(THINKING_EFFORT_STORAGE_KEY) as ThinkingEffort;
+    const val = localStorage.getItem(
+      THINKING_EFFORT_STORAGE_KEY,
+    ) as ThinkingEffort;
     if (
       val === 'off' ||
       val === 'low' ||
@@ -228,9 +269,10 @@ export function getDedicatedExtractionModelConfig(): DedicatedExtractionConfig {
       const parsed = JSON.parse(raw) as Partial<DedicatedExtractionConfig>;
       return {
         enabled: Boolean(parsed.enabled),
-        presetId: typeof parsed.presetId === 'string' && parsed.presetId.trim()
-          ? parsed.presetId.trim()
-          : DEFAULT_MODEL_PRESET_ID,
+        presetId:
+          typeof parsed.presetId === 'string' && parsed.presetId.trim()
+            ? parsed.presetId.trim()
+            : DEFAULT_MODEL_PRESET_ID,
       };
     }
   } catch {}
@@ -240,7 +282,9 @@ export function getDedicatedExtractionModelConfig(): DedicatedExtractionConfig {
   };
 }
 
-export function setDedicatedExtractionModelConfig(config: Partial<DedicatedExtractionConfig>): void {
+export function setDedicatedExtractionModelConfig(
+  config: Partial<DedicatedExtractionConfig>,
+): void {
   const current = getDedicatedExtractionModelConfig();
   const next: DedicatedExtractionConfig = {
     enabled: config.enabled ?? current.enabled,
@@ -274,7 +318,10 @@ export function touchModelUsage(presetId: string): void {
   const timestamps = getModelLastUsedTimestamps();
   timestamps[presetId] = Date.now();
   try {
-    localStorage.setItem(MODEL_LAST_USED_STORAGE_KEY, JSON.stringify(timestamps));
+    localStorage.setItem(
+      MODEL_LAST_USED_STORAGE_KEY,
+      JSON.stringify(timestamps),
+    );
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
     emitWindowEvent(SAVED_MODELS_CHANGE_EVENT);
   } catch {}
@@ -308,11 +355,15 @@ export function saveModelPreset(preset: {
 }): SavedModelPreset {
   const trimmedEndpoint = preset.endpointUrl?.trim();
   if (preset.provider === 'openai-compatible' && !trimmedEndpoint) {
-    throw new Error(`Endpoint URL is required for ${preset.providerDialect} preset "${preset.name || preset.modelId}".`);
+    throw new Error(
+      `Endpoint URL is required for ${preset.providerDialect} preset "${preset.name || preset.modelId}".`,
+    );
   }
 
   const existing = getSavedModelPresets();
-  const id = preset.id || `preset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const id =
+    preset.id ||
+    `preset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const existingEntry = existing.find((p) => p.id === id);
 
   const newPreset: SavedModelPreset = {
@@ -322,11 +373,15 @@ export function saveModelPreset(preset: {
     provider: preset.provider,
     providerDialect: preset.providerDialect,
     tier: preset.tier,
-    endpointUrl: preset.provider === 'openai-compatible' ? trimmedEndpoint : undefined,
+    endpointUrl:
+      preset.provider === 'openai-compatible' ? trimmedEndpoint : undefined,
     apiKey: preset.apiKey?.trim() || undefined,
-    description: preset.description?.trim() || `${preset.providerDialect} model: ${preset.modelId}`,
+    description:
+      preset.description?.trim() ||
+      `${preset.providerDialect} model: ${preset.modelId}`,
     contextWindow: preset.contextWindow ?? existingEntry?.contextWindow,
-    reasoningCapability: preset.reasoningCapability ?? existingEntry?.reasoningCapability,
+    reasoningCapability:
+      preset.reasoningCapability ?? existingEntry?.reasoningCapability,
     createdAt: existingEntry?.createdAt ?? Date.now(),
     lastUsedAt: Date.now(),
   };
@@ -336,13 +391,21 @@ export function saveModelPreset(preset: {
   const deleted = getDeletedModelIds();
   if (deleted.has(newPreset.id)) {
     deleted.delete(newPreset.id);
-    try { localStorage.setItem(DELETED_MODELS_STORAGE_KEY, JSON.stringify(Array.from(deleted))); } catch {}
+    try {
+      localStorage.setItem(
+        DELETED_MODELS_STORAGE_KEY,
+        JSON.stringify(Array.from(deleted)),
+      );
+    } catch {}
   }
 
   touchModelUsage(newPreset.id);
 
   try {
-    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(
+      SAVED_MODEL_PRESETS_STORAGE_KEY,
+      JSON.stringify(updated),
+    );
     emitWindowEvent(SAVED_MODELS_CHANGE_EVENT, updated);
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
   } catch {}
@@ -358,13 +421,22 @@ export function deleteModel(presetId: string): void {
   deleted.add(presetId);
 
   try {
-    localStorage.setItem(SAVED_MODEL_PRESETS_STORAGE_KEY, JSON.stringify(updated));
-    localStorage.setItem(DELETED_MODELS_STORAGE_KEY, JSON.stringify(Array.from(deleted)));
+    localStorage.setItem(
+      SAVED_MODEL_PRESETS_STORAGE_KEY,
+      JSON.stringify(updated),
+    );
+    localStorage.setItem(
+      DELETED_MODELS_STORAGE_KEY,
+      JSON.stringify(Array.from(deleted)),
+    );
 
     // Keep dedicated extraction valid if its preset was deleted
     const dedicated = getDedicatedExtractionModelConfig();
     if (dedicated.presetId === presetId) {
-      setDedicatedExtractionModelConfig({ enabled: false, presetId: DEFAULT_MODEL_PRESET_ID });
+      setDedicatedExtractionModelConfig({
+        enabled: false,
+        presetId: DEFAULT_MODEL_PRESET_ID,
+      });
     }
 
     // Re-home active preset if the deleted one was active
@@ -419,18 +491,28 @@ export function getAllAvailableModels(): AIModelOption[] {
 
 /* --- Single Canonical Target Resolution --- */
 
-export function resolveModelTargetByPresetId(presetId: string): ResolvedModelTarget {
+export function resolveModelTargetByPresetId(
+  presetId: string,
+): ResolvedModelTarget {
   const option = getAllAvailableModels().find((m) => m.id === presetId);
   if (!option) {
-    throw new Error(`Model preset "${presetId}" was not found. Please select or configure a model in Settings.`);
+    throw new Error(
+      `Model preset "${presetId}" was not found. Please select or configure a model in Settings.`,
+    );
   }
 
-  const endpointUrl = option.provider === 'openai-compatible' ? option.endpointUrl?.trim() : undefined;
+  const endpointUrl =
+    option.provider === 'openai-compatible'
+      ? option.endpointUrl?.trim()
+      : undefined;
   if (option.provider === 'openai-compatible' && !endpointUrl) {
-    throw new Error(`Model "${option.name}" (${option.providerDialect}) has no endpointUrl configured.`);
+    throw new Error(
+      `Model "${option.name}" (${option.providerDialect}) has no endpointUrl configured.`,
+    );
   }
 
-  const apiKey = resolveApiKeyForDialect(option.providerDialect, option.apiKey) || undefined;
+  const apiKey =
+    resolveApiKeyForDialect(option.providerDialect, option.apiKey) || undefined;
 
   return {
     presetId: option.id,
@@ -439,7 +521,8 @@ export function resolveModelTargetByPresetId(presetId: string): ResolvedModelTar
     provider: option.provider,
     dialect: option.providerDialect,
     tier: option.tier,
-    contextWindow: option.contextWindow ?? (option.tier === 'frontier' ? 1_000_000 : 32_768),
+    contextWindow:
+      option.contextWindow ?? (option.tier === 'frontier' ? 1_000_000 : 32_768),
     endpointUrl,
     apiKey,
     reasoningCapability: option.reasoningCapability,

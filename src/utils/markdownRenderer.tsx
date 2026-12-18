@@ -30,10 +30,13 @@ const safeUrlTransform: UrlTransform = (url, key) => {
   return defaultUrlTransform(url);
 };
 
-function findChildCodeElement(preNode: Element | undefined): Element | undefined {
+function findChildCodeElement(
+  preNode: Element | undefined,
+): Element | undefined {
   if (!preNode) return undefined;
   return preNode.children.find(
-    (child): child is Element => child.type === 'element' && child.tagName === 'code'
+    (child): child is Element =>
+      child.type === 'element' && child.tagName === 'code',
   );
 }
 
@@ -50,11 +53,16 @@ function extractCodeLanguage(codeNode: Element): string {
 
 function createMarkdownComponents(
   resolveImageUrl: ((src: string) => string | undefined) | undefined,
-  existingSlugs: Set<string>
+  existingSlugs: Set<string>,
 ): Components {
-  const makeHeadingSlug = (node: Element | undefined, deduplicateWithToc: boolean): string => {
+  const makeHeadingSlug = (
+    node: Element | undefined,
+    deduplicateWithToc: boolean,
+  ): string => {
     const text = extractHastText(node).trim();
-    return deduplicateWithToc ? slugifyHeading(text, existingSlugs) : slugifyHeading(text);
+    return deduplicateWithToc
+      ? slugifyHeading(text, existingSlugs)
+      : slugifyHeading(text);
   };
 
   return {
@@ -145,7 +153,11 @@ function createMarkdownComponents(
       );
     },
     img({ src, alt }) {
-      const resolvedSrc = src ? (resolveImageUrl ? resolveImageUrl(src) : src) : undefined;
+      const resolvedSrc = src
+        ? resolveImageUrl
+          ? resolveImageUrl(src)
+          : src
+        : undefined;
       if (!resolvedSrc) {
         return (
           <span className="inline-block px-2 py-1 my-2 rounded bg-[#222222] border border-[#333333] text-xs text-[#858585]">
@@ -249,13 +261,21 @@ function createMarkdownComponents(
       );
     },
     small({ children }) {
-      return <small className="text-[0.85em] text-[#9ca3af] leading-relaxed">{children}</small>;
+      return (
+        <small className="text-[0.85em] text-[#9ca3af] leading-relaxed">
+          {children}
+        </small>
+      );
     },
     figure({ children }) {
       return <figure className="my-4">{children}</figure>;
     },
     figcaption({ children }) {
-      return <figcaption className="mt-1.5 text-center text-xs text-[#9ca3af] italic">{children}</figcaption>;
+      return (
+        <figcaption className="mt-1.5 text-center text-xs text-[#9ca3af] italic">
+          {children}
+        </figcaption>
+      );
     },
     input({ checked, disabled, type }) {
       if (type === 'checkbox') {
@@ -283,7 +303,9 @@ export const MarkdownAndLatexRenderer: React.FC<FormattedContentProps> = ({
 
   const existingSlugs = new Set<string>();
   const components = createMarkdownComponents(resolveImageUrl, existingSlugs);
-  const defaultSizeClass = /\btext-(?:xs|sm|base|lg|xl|2xl|\[)/.test(className) ? '' : 'text-[13px]';
+  const defaultSizeClass = /\btext-(?:xs|sm|base|lg|xl|2xl|\[)/.test(className)
+    ? ''
+    : 'text-[13px]';
 
   return (
     <div className={`space-y-2.5 ${defaultSizeClass} ${className}`.trim()}>

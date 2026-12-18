@@ -7,7 +7,7 @@ import {
   Loader2,
   AlertCircle,
   Check,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { agentLogger } from '../../agent/telemetry/logger';
@@ -19,12 +19,12 @@ import {
   parsePdfWithHelper,
   checkHelperStatus,
   launchHelper,
-  HelperOfflineError
+  HelperOfflineError,
 } from '../../services/pdfHelperClient';
 import {
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
-  findPaperInManifestByPdf
+  findPaperInManifestByPdf,
 } from '../../services/fileSystemService';
 
 export interface MarkdownAcquisitionModalProps {
@@ -46,7 +46,9 @@ type AcquisitionStage =
   | 'importing-online'
   | 'error';
 
-export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> = ({
+export const MarkdownAcquisitionModal: React.FC<
+  MarkdownAcquisitionModalProps
+> = ({
   isOpen,
   onClose,
   fileBase,
@@ -63,7 +65,11 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && stage !== 'converting-offline' && stage !== 'importing-online') {
+      if (
+        e.key === 'Escape' &&
+        stage !== 'converting-offline' &&
+        stage !== 'importing-online'
+      ) {
         onClose();
       }
     };
@@ -83,7 +89,10 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
     let isCancelled = false;
 
     const runAcquisition = async () => {
-      agentLogger.info('MarkdownAcquisition', `Initiated Markdown acquisition for "${fileBase}"`);
+      agentLogger.info(
+        'MarkdownAcquisition',
+        `Initiated Markdown acquisition for "${fileBase}"`,
+      );
       setStage('scanning');
       setStatusMessage('Inspecting PDF text layer and metadata for DOI...');
 
@@ -95,7 +104,8 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
           buffer = await file.arrayBuffer();
         } catch {
           try {
-            const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+            const papersDir =
+              await workspaceDirHandle.getDirectoryHandle('papers');
             const fh = await papersDir.getFileHandle(`${fileBase}.pdf`);
             const file = await fh.getFile();
             buffer = await file.arrayBuffer();
@@ -124,10 +134,16 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
           setDetectedDoi(doi);
           agentLogger.info('MarkdownAcquisition', `Found DOI in PDF: ${doi}`);
         } else {
-          agentLogger.info('MarkdownAcquisition', `No DOI detected in "${fileBase}"`);
+          agentLogger.info(
+            'MarkdownAcquisition',
+            `No DOI detected in "${fileBase}"`,
+          );
         }
       } catch (pdfErr) {
-        agentLogger.warn('MarkdownAcquisition', `Could not inspect PDF text: ${pdfErr}`);
+        agentLogger.warn(
+          'MarkdownAcquisition',
+          `Could not inspect PDF text: ${pdfErr}`,
+        );
       }
 
       // If DOI found, attempt online resolution via Europe PMC / OpenAlex
@@ -150,23 +166,42 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
             }
             const doc = parseJatsToDocument(resolved, xmlText);
             const markdown = generateHumanMarkdown(doc);
-            const hasAbstract = Boolean(doc.abstract.trim() || doc.abstractSections.length > 0);
+            const hasAbstract = Boolean(
+              doc.abstract.trim() || doc.abstractSections.length > 0,
+            );
             const isAbstractOnly = doc.bodySections.length === 0 && hasAbstract;
 
-            if (markdown && markdown.trim()) {
+            if (markdown?.trim()) {
               if (doc.bodySections.length === 0 && !hasAbstract) {
-                agentLogger.warn('OpenAccess', `Resolved DOI has neither full text nor abstract: ${doi}`);
+                agentLogger.warn(
+                  'OpenAccess',
+                  `Resolved DOI has neither full text nor abstract: ${doi}`,
+                );
               } else {
                 const onlineMarkdown = isAbstractOnly
                   ? markdown.replace(/^---\n/, '---\nisAbstractOnly: true\n')
                   : markdown;
                 setStage('importing-online');
-                setStatusMessage(isAbstractOnly ? 'Found an online abstract. Opening it in the reader...' : 'Found Open Access full text! Importing publisher Markdown...');
-                agentLogger.info('OpenAccess', `Retrieved ${isAbstractOnly ? 'abstract' : 'publisher Open Access Markdown'} for ${fileBase} (${onlineMarkdown.length} bytes)`);
+                setStatusMessage(
+                  isAbstractOnly
+                    ? 'Found an online abstract. Opening it in the reader...'
+                    : 'Found Open Access full text! Importing publisher Markdown...',
+                );
+                agentLogger.info(
+                  'OpenAccess',
+                  `Retrieved ${isAbstractOnly ? 'abstract' : 'publisher Open Access Markdown'} for ${fileBase} (${onlineMarkdown.length} bytes)`,
+                );
 
                 // Save to markdown/{fileBase}.md
                 if (workspaceDirHandle) {
-                  await saveMarkdownToWorkspace(workspaceDirHandle, fileBase, onlineMarkdown, false, doi, resolved.title);
+                  await saveMarkdownToWorkspace(
+                    workspaceDirHandle,
+                    fileBase,
+                    onlineMarkdown,
+                    false,
+                    doi,
+                    resolved.title,
+                  );
                 }
 
                 onMarkdownAcquired(onlineMarkdown, false);
@@ -174,13 +209,22 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                 return;
               }
             } else {
-              agentLogger.warn('OpenAccess', `No Open Access full-text found online for DOI: ${doi}`);
+              agentLogger.warn(
+                'OpenAccess',
+                `No Open Access full-text found online for DOI: ${doi}`,
+              );
             }
           } else {
-            agentLogger.warn('OpenAccess', `No Open Access record found online for DOI: ${doi}`);
+            agentLogger.warn(
+              'OpenAccess',
+              `No Open Access record found online for DOI: ${doi}`,
+            );
           }
         } catch (oaErr) {
-          agentLogger.warn('OpenAccess', `Online lookup failed for ${doi}: ${oaErr}`);
+          agentLogger.warn(
+            'OpenAccess',
+            `Online lookup failed for ${doi}: ${oaErr}`,
+          );
         }
       }
 
@@ -190,7 +234,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
         setStatusMessage(
           doi
             ? `Online full-text was not available for DOI ${doi}.`
-            : 'No DOI was detected in this document.'
+            : 'No DOI was detected in this document.',
         );
       }
     };
@@ -208,10 +252,12 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
     content: string,
     isOffline: boolean,
     doi?: string,
-    title?: string
+    title?: string,
   ) => {
     try {
-      const mdDir = await dirHandle.getDirectoryHandle('markdown', { create: true });
+      const mdDir = await dirHandle.getDirectoryHandle('markdown', {
+        create: true,
+      });
       const fh = await mdDir.getFileHandle(`${baseName}.md`, { create: true });
       const writable = await fh.createWritable();
       await writable.write(content);
@@ -221,7 +267,10 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
       const manifest = await readOrCreateWorkspaceManifest(dirHandle);
       if (!manifest.papers) manifest.papers = {};
 
-      const existingEntry = findPaperInManifestByPdf(manifest, `${baseName}.pdf`);
+      const existingEntry = findPaperInManifestByPdf(
+        manifest,
+        `${baseName}.pdf`,
+      );
       if (existingEntry) {
         existingEntry.mdPath = `markdown/${baseName}.md`;
         if (doi) existingEntry.doi = doi;
@@ -243,9 +292,15 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
       }
 
       await saveWorkspaceManifest(dirHandle, manifest);
-      agentLogger.info('Workspace', `Saved markdown/${baseName}.md to workspace`);
+      agentLogger.info(
+        'Workspace',
+        `Saved markdown/${baseName}.md to workspace`,
+      );
     } catch (err) {
-      agentLogger.warn('Workspace', `Could not save markdown file to disk: ${err}`);
+      agentLogger.warn(
+        'Workspace',
+        `Could not save markdown file to disk: ${err}`,
+      );
     }
   };
 
@@ -271,7 +326,8 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
         buffer = await file.arrayBuffer();
       } catch {
         try {
-          const papersDir = await workspaceDirHandle.getDirectoryHandle('papers');
+          const papersDir =
+            await workspaceDirHandle.getDirectoryHandle('papers');
           const fh = await papersDir.getFileHandle(`${fileBase}.pdf`);
           const file = await fh.getFile();
           buffer = await file.arrayBuffer();
@@ -293,12 +349,20 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
       return;
     }
 
-    setStatusMessage('Extracting clean Markdown and structured tables via PyMuPDF4LLM...');
-    agentLogger.info('MarkdownAcquisition', `User confirmed offline PDF-to-Markdown conversion for "${fileBase}"`);
+    setStatusMessage(
+      'Extracting clean Markdown and structured tables via PyMuPDF4LLM...',
+    );
+    agentLogger.info(
+      'MarkdownAcquisition',
+      `User confirmed offline PDF-to-Markdown conversion for "${fileBase}"`,
+    );
 
     try {
       const result = await parsePdfWithHelper(buffer);
-      agentLogger.info('MarkdownAcquisition', `Offline conversion completed: ${result.pageCount} pages parsed`);
+      agentLogger.info(
+        'MarkdownAcquisition',
+        `Offline conversion completed: ${result.pageCount} pages parsed`,
+      );
 
       if (workspaceDirHandle) {
         await saveMarkdownToWorkspace(
@@ -307,7 +371,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
           result.markdown,
           true,
           detectedDoi || undefined,
-          result.title || fileBase
+          result.title || fileBase,
         );
       }
 
@@ -319,14 +383,20 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
         return;
       }
       const msg = err instanceof Error ? err.message : String(err);
-      agentLogger.error('MarkdownAcquisition', `Offline conversion failed: ${msg}`);
+      agentLogger.error(
+        'MarkdownAcquisition',
+        `Offline conversion failed: ${msg}`,
+      );
       setErrorMessage(msg);
       setStage('error');
     }
   };
 
   const handleDeclineOffline = () => {
-    agentLogger.info('MarkdownAcquisition', `User declined offline conversion; retaining PDF only for "${fileBase}"`);
+    agentLogger.info(
+      'MarkdownAcquisition',
+      `User declined offline conversion; retaining PDF only for "${fileBase}"`,
+    );
     onClose();
   };
 
@@ -348,6 +418,7 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
           </div>
           {stage !== 'converting-offline' && stage !== 'importing-online' && (
             <button
+              type="button"
               onClick={onClose}
               className="text-[#858585] hover:text-white rounded p-0.5 transition-colors cursor-pointer"
             >
@@ -359,22 +430,33 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
         {/* Content Body */}
         <div className="p-5 space-y-4 text-xs">
           <div>
-            <span className="text-[10.5px] uppercase font-mono text-[#8b949e]">Target Paper</span>
-            <h3 className="text-sm font-semibold text-white truncate mt-0.5" title={fileBase}>
+            <span className="text-[10.5px] uppercase font-mono text-[#8b949e]">
+              Target Paper
+            </span>
+            <h3
+              className="text-sm font-semibold text-white truncate mt-0.5"
+              title={fileBase}
+            >
               {fileBase}
             </h3>
           </div>
 
           {/* Active Progress Stages */}
-          {(stage === 'scanning' || stage === 'querying-online' || stage === 'importing-online' || stage === 'converting-offline') && (
+          {(stage === 'scanning' ||
+            stage === 'querying-online' ||
+            stage === 'importing-online' ||
+            stage === 'converting-offline') && (
             <div className="p-4 rounded-md bg-[#1f1f1f] border border-[#333333] space-y-3">
               <div className="flex items-center space-x-2.5 text-[#58a6ff]">
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                 <span className="font-medium text-xs text-[#e6edf3]">
                   {stage === 'scanning' && 'Scanning PDF Metadata...'}
-                  {stage === 'querying-online' && 'Connecting to Open Access Repositories...'}
-                  {stage === 'importing-online' && 'Importing Publisher Markdown...'}
-                  {stage === 'converting-offline' && 'Extracting Local PDF Text & Headings...'}
+                  {stage === 'querying-online' &&
+                    'Connecting to Open Access Repositories...'}
+                  {stage === 'importing-online' &&
+                    'Importing Publisher Markdown...'}
+                  {stage === 'converting-offline' &&
+                    'Extracting Local PDF Text & Headings...'}
                 </span>
               </div>
               <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
@@ -416,7 +498,12 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                   </span>
                 </div>
                 <p className="text-[11px] text-[#8b949e] leading-relaxed">
-                  LitSift can parse the PDF text layer and headings client-side into a structured Markdown note. An <span className="font-medium text-[#e3b341]">"Offline Converted"</span> badge will be attached to indicate approximate layout.
+                  LitSift can parse the PDF text layer and headings client-side
+                  into a structured Markdown note. An{' '}
+                  <span className="font-medium text-[#e3b341]">
+                    "Offline Converted"
+                  </span>{' '}
+                  badge will be attached to indicate approximate layout.
                 </p>
               </div>
 
@@ -451,7 +538,9 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                       Local PyMuPDF Parser Helper is Offline
                     </span>
                     <p className="text-[11.5px] text-[#cccccc] leading-relaxed">
-                      LitSift requires the local Python helper to extract high-fidelity Markdown, two-column layouts, and tables from your PDF.
+                      LitSift requires the local Python helper to extract
+                      high-fidelity Markdown, two-column layouts, and tables
+                      from your PDF.
                     </p>
                   </div>
                 </div>
@@ -465,7 +554,9 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
                   </span>
                 </div>
                 <p className="text-[11px] text-[#8b949e] leading-relaxed">
-                  Click below to launch the local helper. The app will auto-detect the connection and continue conversion once started.
+                  Click below to launch the local helper. The app will
+                  auto-detect the connection and continue conversion once
+                  started.
                 </p>
               </div>
 
@@ -505,12 +596,14 @@ export const MarkdownAcquisitionModal: React.FC<MarkdownAcquisitionModalProps> =
               </div>
               <div className="flex justify-end space-x-2 pt-2">
                 <button
+                  type="button"
                   onClick={onClose}
                   className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors"
                 >
                   Close
                 </button>
                 <button
+                  type="button"
                   onClick={handleProceedOffline}
                   className="px-3 py-1.5 rounded text-xs font-medium bg-[#007acc] hover:bg-[#0062a3] text-white transition-colors"
                 >

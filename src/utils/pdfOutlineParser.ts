@@ -7,7 +7,7 @@ import { type TocItem, slugifyHeading } from './tocParser';
  */
 export async function extractOutlineFromPdf(
   doc: pdfjsLib.PDFDocumentProxy,
-  fallbackToPages = false
+  fallbackToPages = false,
 ): Promise<TocItem[]> {
   try {
     const outline = await doc.getOutline();
