@@ -124,9 +124,9 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
         <form onSubmit={handleSubmit} className="p-4 space-y-4 text-xs">
           {/* Selected Columns Order */}
           <div>
-            <label className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
               Columns to Merge (in sequence)
-            </label>
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#181818] border border-[#2b2b2b] rounded">
               {selectedCols.map((c, i) => (
                 <React.Fragment key={c.id}>
@@ -143,10 +143,14 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 
           {/* New Column Name */}
           <div>
-            <label className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <label
+              htmlFor="merge-column-name"
+              className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider"
+            >
               New Column Name
             </label>
             <input
+              id="merge-column-name"
               type="text"
               value={newColumnName}
               onChange={(e) => setNewColumnName(e.target.value)}
@@ -157,9 +161,9 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 
           {/* Delimiter Selection */}
           <div>
-            <label className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
               Delimiter / Separator
-            </label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {DELIMITER_PRESETS.map((preset) => (
                 <button
@@ -183,6 +187,7 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
             {selectedPreset === 'custom' && (
               <div className="mt-2">
                 <input
+                  id="merge-custom-delimiter"
                   type="text"
                   value={customDelimiter}
                   onChange={(e) => setCustomDelimiter(e.target.value)}
@@ -195,9 +200,9 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 
           {/* Live Preview */}
           <div>
-            <label className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
               Live Preview (First {previewRows.length} rows)
-            </label>
+            </div>
             <div className="bg-[#181818] border border-[#2b2b2b] rounded p-2 space-y-1 font-mono text-[11px]">
               {previewRows.map((r) => (
                 <div

@@ -23,7 +23,8 @@ export const TriageAccordionHeader: React.FC<TriageAccordionHeaderProps> = ({
   const [isDragOver, setIsDragOver] = useState(false);
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onToggle}
       onDragOver={(e) => {
         e.preventDefault();
@@ -56,6 +57,6 @@ export const TriageAccordionHeader: React.FC<TriageAccordionHeaderProps> = ({
       >
         {count}
       </span>
-    </div>
+    </button>
   );
 };

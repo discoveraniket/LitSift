@@ -558,7 +558,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           {showApiKey && (
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-mono">
-                <label className="text-[#888888]">API Key:</label>
+                <label htmlFor="provider-api-key" className="text-[#888888]">
+                  API Key:
+                </label>
                 {getEnvApiKey(providerKey) && (
                   <span className="text-emerald-400">
                     Detected in .env ({getEnvApiKeyName(providerKey)})
@@ -566,6 +568,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 )}
               </div>
               <input
+                id="provider-api-key"
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
@@ -576,10 +579,13 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           )}
 
           <div className="space-y-1">
-            <label className="block text-[10px] font-mono text-[#888888]">
+            <label
+              htmlFor="pipeline-tier"
+              className="block text-[10px] font-mono text-[#888888]"
+            >
               Pipeline Tier:
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div id="pipeline-tier" className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setModelTier('frontier')}
