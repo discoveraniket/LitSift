@@ -60,7 +60,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onSelect();
+          onSelect(event as unknown as React.MouseEvent);
         }
       }}
       onContextMenu={onContextMenu}
@@ -82,7 +82,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 event.stopPropagation();
-                onToggleExpandChevron();
+                onToggleExpandChevron(event as unknown as React.MouseEvent);
               }
             }}
             className="w-3.5 h-3.5 flex items-center justify-center text-[#858585] hover:text-white rounded transition-colors shrink-0"

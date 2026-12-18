@@ -324,7 +324,15 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             return (
               <div
                 key={file.path || file.name}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleLoadWorkspaceCsv(file)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleLoadWorkspaceCsv(file);
+                  }
+                }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

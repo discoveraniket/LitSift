@@ -556,8 +556,16 @@ export const PdfConversionSideBarPanel: React.FC<
             return (
               <div
                 key={item.fileBase}
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   if (targetFile && onOpenFile) onOpenFile(targetFile);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    if (targetFile && onOpenFile) onOpenFile(targetFile);
+                  }
                 }}
                 className="flex items-center justify-between px-2 py-1 rounded hover:bg-[#252526] cursor-pointer group"
                 title={item.fileBase}

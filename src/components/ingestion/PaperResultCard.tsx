@@ -81,12 +81,13 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
 
         {/* Paper Title & Compact Metadata Line */}
         <div className="flex-1 min-w-0 pr-2">
-          <div
+          <button
+            type="button"
             onClick={onToggleExpand}
-            className="font-semibold text-white/95 text-[13px] leading-snug cursor-pointer hover:text-[#58a6ff] transition-colors line-clamp-2"
+            className="font-semibold text-white/95 text-[13px] leading-snug cursor-pointer hover:text-[#58a6ff] transition-colors line-clamp-2 text-left"
           >
             {displayTitle}
-          </div>
+          </button>
 
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-[#8b949e]">
             {paper.year && (
