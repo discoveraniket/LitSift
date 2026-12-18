@@ -32,7 +32,11 @@ import {
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
-import { launchHelper, stopHelper, checkHelperStatus } from '../../services/pdfHelperClient';
+import {
+  launchHelper,
+  stopHelper,
+  checkHelperStatus,
+} from '../../services/pdfHelperClient';
 import type { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
 import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
@@ -40,7 +44,10 @@ import { SettingsPage } from '../settings/SettingsPage';
 import { DataGridWorkspace } from '../grid/DataGridWorkspace';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 import { PaperReaderContainer } from '../reader/PaperReaderContainer';
-import { WorkspaceDocumentEditor, type DocumentViewMode } from '../editor/WorkspaceDocumentEditor';
+import {
+  WorkspaceDocumentEditor,
+  type DocumentViewMode,
+} from '../editor/WorkspaceDocumentEditor';
 import {
   type ReaderViewFormat,
   type AvailableFormats,
@@ -50,7 +57,7 @@ import {
 } from '../../utils/paperReaderUtils';
 import {
   loadPreferredReaderFormat,
-  savePreferredReaderFormat
+  savePreferredReaderFormat,
 } from '../../utils/sessionManager';
 import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
 import {
@@ -70,7 +77,12 @@ import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngest
 import { setStatusBarMessage } from './StatusBar';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
-import { loadActiveGridState, saveActiveGridState, subscribeToGridState, type GridColumn } from '../../services/gridStateService';
+import {
+  loadActiveGridState,
+  saveActiveGridState,
+  subscribeToGridState,
+  type GridColumn,
+} from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { agentLogger } from '../../agent/telemetry/logger';
@@ -115,42 +127,60 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const isSearchActive = activeTabId === 'search-import';
   const isSettingsActive = activeTabId === 'settings';
   const isDataGridActive = activeTabId === 'data-grid';
-  const [paperFormatMap, setPaperFormatMap] = useState<Record<string, ReaderViewFormat>>({});
-  const [paperInfoMap, setPaperInfoMap] = useState<Record<string, { availableFormats: AvailableFormats; metadata: PaperMetadata }>>({});
-  const [docViewModeMap, setDocViewModeMap] = useState<Record<string, DocumentViewMode>>({});
-  const currentDocViewMode: DocumentViewMode = (activeTab && docViewModeMap[activeTab.id]) || 'edit';
+  const [paperFormatMap, setPaperFormatMap] = useState<
+    Record<string, ReaderViewFormat>
+  >({});
+  const [paperInfoMap, setPaperInfoMap] = useState<
+    Record<
+      string,
+      { availableFormats: AvailableFormats; metadata: PaperMetadata }
+    >
+  >({});
+  const [docViewModeMap, setDocViewModeMap] = useState<
+    Record<string, DocumentViewMode>
+  >({});
+  const currentDocViewMode: DocumentViewMode =
+    (activeTab && docViewModeMap[activeTab.id]) || 'edit';
 
   const isPaperDoc = Boolean(
     activeTab &&
-    (activeTab.title.toLowerCase().endsWith('.pdf') ||
-     activeTab.path?.startsWith('markdown/') ||
-     activeTab.path?.startsWith('papers/') ||
-     Boolean(paperInfoMap[activeTab.id]?.availableFormats.hasPdf))
+      (activeTab.title.toLowerCase().endsWith('.pdf') ||
+        activeTab.path?.startsWith('markdown/') ||
+        activeTab.path?.startsWith('papers/') ||
+        Boolean(paperInfoMap[activeTab.id]?.availableFormats.hasPdf)),
   );
 
   const isDocumentEditorTab = Boolean(
     activeTab &&
-    !isPaperDoc &&
-    !isWelcomeActive &&
-    !isSearchActive &&
-    !isSettingsActive &&
-    !isDataGridActive
+      !isPaperDoc &&
+      !isWelcomeActive &&
+      !isSearchActive &&
+      !isSettingsActive &&
+      !isDataGridActive,
   );
 
   const [gridTitle, setGridTitle] = useState(() => loadActiveGridState().title);
-  const [gridColumns, setGridColumns] = useState<GridColumn[]>(() => loadActiveGridState().columns);
-  const [gridColumnVisibility, setGridColumnVisibility] = useState<Record<string, boolean>>(
-    () => loadActiveGridState().columnVisibility || {}
+  const [gridColumns, setGridColumns] = useState<GridColumn[]>(
+    () => loadActiveGridState().columns,
   );
+  const [gridColumnVisibility, setGridColumnVisibility] = useState<
+    Record<string, boolean>
+  >(() => loadActiveGridState().columnVisibility || {});
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [isSchemaKeyModalOpen, setIsSchemaKeyModalOpen] = useState(false);
-  const [activePaperManifest, setActivePaperManifest] = useState<ManifestPaperEntry | null>(null);
+  const [activePaperManifest, setActivePaperManifest] =
+    useState<ManifestPaperEntry | null>(null);
   const [isRefetchingPmc, setIsRefetchingPmc] = useState(false);
   const [pmcErrorMap, setPmcErrorMap] = useState<Record<string, string>>({});
 
-  const activeFileBase = activeTab ? getPaperFileBase(activeTab.path || activeTab.title) : '';
-  const activeTabDoi = activeTab && paperInfoMap[activeTab.id]?.metadata?.doi
-    ? normalizeDoi(paperInfoMap[activeTab.id].metadata.doi!).toLowerCase()
+  const activeFileBase = activeTab
+    ? getPaperFileBase(activeTab.path || activeTab.title)
+    : '';
+  const activeTabDoiValue = activeTab
+    ? paperInfoMap[activeTab.id]?.metadata?.doi
+    : undefined;
+  const activeTabDoi = activeTabDoiValue
+    ? normalizeDoi(activeTabDoiValue).toLowerCase()
     : '';
 
   const loadActivePaperManifestEntry = useCallback(async () => {
@@ -168,12 +198,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       entry =
         papers.find(
           (p) =>
-            normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) === targetKey ||
-            (p.mdPath && normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
-            (p.pmid && p.pmid.trim() === activeFileBase.trim())
+            normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) ===
+              targetKey ||
+            (p.mdPath &&
+              normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
+            (p.pmid && p.pmid.trim() === activeFileBase.trim()),
         ) ||
         (activeTabDoi
-          ? papers.find((p) => p.doi && normalizeDoi(p.doi).toLowerCase() === activeTabDoi)
+          ? papers.find(
+              (p) =>
+                p.doi && normalizeDoi(p.doi).toLowerCase() === activeTabDoi,
+            )
           : undefined);
     } catch {
       // Fallback to Dexie cache below if litsift.json cannot be read yet
@@ -204,19 +239,35 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         void loadActivePaperManifestEntry();
       }
     };
-    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleManifestChanged);
-    return () => window.removeEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleManifestChanged);
+    window.addEventListener(
+      WORKSPACE_FILE_CHANGED_EVENT,
+      handleManifestChanged,
+    );
+    return () =>
+      window.removeEventListener(
+        WORKSPACE_FILE_CHANGED_EVENT,
+        handleManifestChanged,
+      );
   }, [loadActivePaperManifestEntry]);
 
   const handleRefetchPmcStatus = useCallback(async () => {
-    if (!workspaceDirHandle || !activeTab || !activeFileBase || isRefetchingPmc) return;
+    if (!workspaceDirHandle || !activeTab || !activeFileBase || isRefetchingPmc)
+      return;
     setIsRefetchingPmc(true);
     const activeInfo = paperInfoMap[activeTab.id];
-    agentLogger.info('PMC Check', `Checking Europe PMC status for "${activeFileBase}"...`);
-    setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, { kind: 'loading', duration: 0 });
+    agentLogger.info(
+      'PMC Check',
+      `Checking Europe PMC status for "${activeFileBase}"...`,
+    );
+    setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, {
+      kind: 'loading',
+      duration: 0,
+    });
     try {
       // Request write permission on user gesture so restored read-only handles can persist litsift.json
-      await verifyHandlePermission(workspaceDirHandle, true, true).catch(() => false);
+      await verifyHandlePermission(workspaceDirHandle, true, true).catch(
+        () => false,
+      );
       const frontMatterText = await loadPaperFrontMatterSnippet({
         handle: workspaceDirHandle,
         paperBase: activeFileBase,
@@ -249,12 +300,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           updatedAt: Date.now(),
         }));
       }
-      if (result.error) {
-        setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: result.error! }));
-        agentLogger.error('PMC Check', `Europe PMC check failed for "${activeFileBase}": ${result.error}`, {
-          doi: result.metadata?.doi,
-        });
-        setStatusBarMessage(`Europe PMC check failed: ${result.error}`, {
+      const error = result.error;
+      if (error) {
+        setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: error }));
+        agentLogger.error(
+          'PMC Check',
+          `Europe PMC check failed for "${activeFileBase}": ${error}`,
+          {
+            doi: result.metadata?.doi,
+          },
+        );
+        setStatusBarMessage(`Europe PMC check failed: ${error}`, {
           kind: 'error',
           duration: 5000,
           actionTarget: 'output',
@@ -273,10 +329,10 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         result.isOpenAccess === true
           ? 'Europe PMC: Open Access'
           : result.status === 'resolved' || result.status === 'partial'
-          ? 'Europe PMC: Closed Access'
-          : result.status === 'not_found'
-          ? 'Europe PMC: Not Found'
-          : 'Europe PMC: No DOI/PMID found';
+            ? 'Europe PMC: Closed Access'
+            : result.status === 'not_found'
+              ? 'Europe PMC: Not Found'
+              : 'Europe PMC: No DOI/PMID found';
       agentLogger.info('PMC Check', `${label} (${activeFileBase})`, {
         status: result.status,
         isOpenAccess: result.isOpenAccess,
@@ -285,14 +341,20 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         pmcid: result.metadata?.pmcid,
       });
       setStatusBarMessage(label, {
-        kind: result.status === 'not_found' || result.status === 'no_identifier' ? 'info' : 'success',
+        kind:
+          result.status === 'not_found' || result.status === 'no_identifier'
+            ? 'info'
+            : 'success',
         duration: 4500,
         actionTarget: 'output',
       });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: errMsg }));
-      agentLogger.error('PMC Check', `Europe PMC check failed for "${activeFileBase}": ${errMsg}`);
+      agentLogger.error(
+        'PMC Check',
+        `Europe PMC check failed for "${activeFileBase}": ${errMsg}`,
+      );
       setStatusBarMessage('Europe PMC check failed', {
         kind: 'error',
         duration: 4500,
@@ -301,7 +363,15 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     } finally {
       setIsRefetchingPmc(false);
     }
-  }, [workspaceDirHandle, activeTab, activeFileBase, isRefetchingPmc, paperInfoMap, activePaperManifest, loadActivePaperManifestEntry]);
+  }, [
+    workspaceDirHandle,
+    activeTab,
+    activeFileBase,
+    isRefetchingPmc,
+    paperInfoMap,
+    activePaperManifest,
+    loadActivePaperManifestEntry,
+  ]);
 
   useEffect(() => {
     const initialState = loadActiveGridState();
@@ -323,26 +393,37 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
   useEffect(() => {
     if (isMoreMenuOpen) {
-      checkHelperStatus(600).then(setIsHelperRunning).catch(() => setIsHelperRunning(false));
+      checkHelperStatus(600)
+        .then(setIsHelperRunning)
+        .catch(() => setIsHelperRunning(false));
     }
   }, [isMoreMenuOpen]);
 
-  const handlePdfFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePdfFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     if (!e.target.files || e.target.files.length === 0 || !activeTab) return;
     const file = e.target.files[0];
-    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    if (
+      !file.name.toLowerCase().endsWith('.pdf') &&
+      file.type !== 'application/pdf'
+    ) {
       agentLogger.warn('PDF', 'Selected file is not a valid PDF.');
       return;
     }
 
     const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
     if (workspaceDirHandle) {
-      const res = await saveLocalPdfToWorkspace(workspaceDirHandle, fileBase, file);
+      const res = await saveLocalPdfToWorkspace(
+        workspaceDirHandle,
+        fileBase,
+        file,
+      );
       if (res.success) {
         window.dispatchEvent(
           new CustomEvent('litsift-pdf-attached', {
             detail: { fileBase, blob: file },
-          })
+          }),
         );
         handleSetFormat('pdf');
         onRefreshFolder?.();
@@ -353,7 +434,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  const handleConfirmDeletePaper = async (options: { removeFromGrid: boolean }) => {
+  const handleConfirmDeletePaper = async (options: {
+    removeFromGrid: boolean;
+  }) => {
     if (!workspaceDirHandle || !activeTab) return;
     const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
     const targetPath = activeTab.path || activeTab.title;
@@ -361,7 +444,10 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     // 1. Cascade delete files from disk and manifest
     const res = await deletePaperWithCascade(workspaceDirHandle, targetPath);
     if (!res.success) {
-      throw new Error(res.error || `Failed to delete files for "${activeTab.title}" from disk.`);
+      throw new Error(
+        res.error ||
+          `Failed to delete files for "${activeTab.title}" from disk.`,
+      );
     }
 
     // 2. Optionally prune matching rows from Data Grid
@@ -370,15 +456,34 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         const currentGrid = loadActiveGridState();
         if (currentGrid.rows.length > 0) {
           const paperInfo = paperInfoMap[fileBase];
-          const targetDoi = (paperInfo?.metadata?.doi || '').toLowerCase().trim();
-          const targetTitle = (paperInfo?.metadata?.title || activeTab.title || fileBase).toLowerCase().trim();
+          const targetDoi = (paperInfo?.metadata?.doi || '')
+            .toLowerCase()
+            .trim();
+          const targetTitle = (
+            paperInfo?.metadata?.title ||
+            activeTab.title ||
+            fileBase
+          )
+            .toLowerCase()
+            .trim();
 
           const remainingRows = currentGrid.rows.filter((r) => {
-            const rowDoi = String(r.doi || r.DOI || r['Article DOI'] || '').toLowerCase().trim();
+            const rowDoi = String(r.doi || r.DOI || r['Article DOI'] || '')
+              .toLowerCase()
+              .trim();
             if (targetDoi && rowDoi === targetDoi) return false;
 
-            const rowTitle = String(r.title || r.Title || r['Paper Title'] || '').toLowerCase().trim();
-            if (rowTitle && (rowTitle === targetTitle || rowTitle.includes(fileBase.toLowerCase()))) return false;
+            const rowTitle = String(
+              r.title || r.Title || r['Paper Title'] || '',
+            )
+              .toLowerCase()
+              .trim();
+            if (
+              rowTitle &&
+              (rowTitle === targetTitle ||
+                rowTitle.includes(fileBase.toLowerCase()))
+            )
+              return false;
 
             return true;
           });
@@ -389,7 +494,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               {
                 description: `Delete paper rows (${activeTab.title})`,
                 source: 'user',
-              }
+              },
             );
           }
         }
@@ -403,7 +508,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       onCloseTabsForPaper(fileBase);
     } else {
       const matchingTabs = openTabs.filter(
-        (t) => getPaperFileBase(t.path || t.title) === fileBase
+        (t) => getPaperFileBase(t.path || t.title) === fileBase,
       );
       for (const t of matchingTabs) {
         onCloseTab(t.id, { stopPropagation: () => {} } as React.MouseEvent);
@@ -418,17 +523,23 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     window.dispatchEvent(
       new CustomEvent('litsift-paper-deleted', {
         detail: { fileBase },
-      })
+      }),
     );
 
-    agentLogger.info('Workspace', `Deleted paper "${fileBase}" from workspace folder.`);
+    agentLogger.info(
+      'Workspace',
+      `Deleted paper "${fileBase}" from workspace folder.`,
+    );
   };
 
   // Close dropdown menu on click outside
   useEffect(() => {
     if (!isMoreMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
         setIsMoreMenuOpen(false);
       }
     };
@@ -439,7 +550,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   // Synchronize paper format changes triggered externally (e.g. Explorer file clicks)
   useEffect(() => {
     const handleSetFormatEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{ tabId?: string; fileBase?: string; format: ReaderViewFormat }>;
+      const customEvent = e as CustomEvent<{
+        tabId?: string;
+        fileBase?: string;
+        format: ReaderViewFormat;
+      }>;
       if (!customEvent.detail) return;
       const { tabId, fileBase, format } = customEvent.detail;
       setPaperFormatMap((prev) => {
@@ -462,14 +577,19 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     };
 
     window.addEventListener('litsift-set-paper-format', handleSetFormatEvent);
-    return () => window.removeEventListener('litsift-set-paper-format', handleSetFormatEvent);
+    return () =>
+      window.removeEventListener(
+        'litsift-set-paper-format',
+        handleSetFormatEvent,
+      );
   }, [openTabs]);
 
-  const currentFormat: ReaderViewFormat = activeTab ? (
-    paperFormatMap[activeTab.id] || (
-      activeTab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading')
-    )
-  ) : 'reading';
+  const currentFormat: ReaderViewFormat = activeTab
+    ? paperFormatMap[activeTab.id] ||
+      (activeTab.title.toLowerCase().endsWith('.pdf')
+        ? 'pdf'
+        : loadPreferredReaderFormat() || 'reading')
+    : 'reading';
 
   const currentInfo = activeTab ? paperInfoMap[activeTab.id] : undefined;
   const availableFormats = currentInfo?.availableFormats;
@@ -487,7 +607,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     } else {
       onActivePaperChange?.(null);
     }
-  }, [isPaperDoc, activeTab, metadata?.doi, metadata?.title, onActivePaperChange]);
+  }, [
+    isPaperDoc,
+    activeTab,
+    metadata?.doi,
+    metadata?.title,
+    onActivePaperChange,
+  ]);
 
   const handleSetFormat = (fmt: ReaderViewFormat) => {
     if (!activeTab) return;
@@ -503,7 +629,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           fileBase,
           format: fmt,
         },
-      })
+      }),
     );
     setIsMoreMenuOpen(false);
   };
@@ -514,12 +640,16 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       const isPaper =
         activeTab.title.toLowerCase().endsWith('.md') ||
         activeTab.title.toLowerCase().endsWith('.pdf') ||
-        (activeTab.path && (activeTab.path.toLowerCase().endsWith('.md') || activeTab.path.toLowerCase().endsWith('.pdf')));
+        (activeTab.path &&
+          (activeTab.path.toLowerCase().endsWith('.md') ||
+            activeTab.path.toLowerCase().endsWith('.pdf')));
       if (isPaper) {
         const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
         const fmt =
           paperFormatMap[activeTab.id] ||
-          (activeTab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading'));
+          (activeTab.title.toLowerCase().endsWith('.pdf')
+            ? 'pdf'
+            : loadPreferredReaderFormat() || 'reading');
         window.dispatchEvent(
           new CustomEvent('litsift-set-paper-format', {
             detail: {
@@ -527,37 +657,54 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               fileBase,
               format: fmt,
             },
-          })
+          }),
         );
       }
     }
   }, [activeTab?.id]);
 
-  const handlePaperInfoLoaded = useCallback((tabId: string, info: { availableFormats: AvailableFormats; metadata: PaperMetadata }) => {
-    setPaperInfoMap((prev) => {
-      const current = prev[tabId];
-      if (
-        current &&
-        current.availableFormats.hasPdf === info.availableFormats.hasPdf &&
-        current.availableFormats.hasMarkdown === info.availableFormats.hasMarkdown &&
-        current.metadata === info.metadata
-      ) return prev;
-      return ({
-      ...prev,
-      [tabId]: info,
+  const handlePaperInfoLoaded = useCallback(
+    (
+      tabId: string,
+      info: { availableFormats: AvailableFormats; metadata: PaperMetadata },
+    ) => {
+      setPaperInfoMap((prev) => {
+        const current = prev[tabId];
+        if (
+          current &&
+          current.availableFormats.hasPdf === info.availableFormats.hasPdf &&
+          current.availableFormats.hasMarkdown ===
+            info.availableFormats.hasMarkdown &&
+          current.metadata === info.metadata
+        )
+          return prev;
+        return {
+          ...prev,
+          [tabId]: info,
+        };
       });
-    });
-  }, []);
+    },
+    [],
+  );
 
-  const handleActivePaperInfoLoaded = useCallback((info: { availableFormats: AvailableFormats; metadata: PaperMetadata; title: string }) => {
-    if (activeTab) handlePaperInfoLoaded(activeTab.id, info);
-  }, [activeTab?.id, handlePaperInfoLoaded]);
+  const handleActivePaperInfoLoaded = useCallback(
+    (info: {
+      availableFormats: AvailableFormats;
+      metadata: PaperMetadata;
+      title: string;
+    }) => {
+      if (activeTab) handlePaperInfoLoaded(activeTab.id, info);
+    },
+    [activeTab?.id, handlePaperInfoLoaded],
+  );
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
       {/* Editor Tab Bar */}
       <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
-        <div className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${openTabs[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}>
+        <div
+          className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${openTabs[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}
+        >
           {openTabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
             const isWelcome = tab.id === 'welcome';
@@ -565,61 +712,80 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             const isSettings = tab.id === 'settings';
             const isFirst = index === 0;
 
-                const isTabPaper = Boolean(
-                  tab.title.toLowerCase().endsWith('.md') ||
-                  tab.title.toLowerCase().endsWith('.pdf') ||
-                  (tab.path && (tab.path.toLowerCase().endsWith('.md') || tab.path.toLowerCase().endsWith('.pdf')))
-                );
+            const isTabPaper = Boolean(
+              tab.title.toLowerCase().endsWith('.md') ||
+                tab.title.toLowerCase().endsWith('.pdf') ||
+                (tab.path &&
+                  (tab.path.toLowerCase().endsWith('.md') ||
+                    tab.path.toLowerCase().endsWith('.pdf'))),
+            );
 
-                const tabFormat: ReaderViewFormat = isTabPaper
-                  ? (paperFormatMap[tab.id] || (tab.title.toLowerCase().endsWith('.pdf') ? 'pdf' : (loadPreferredReaderFormat() || 'reading')))
-                  : 'reading';
+            const tabFormat: ReaderViewFormat = isTabPaper
+              ? paperFormatMap[tab.id] ||
+                (tab.title.toLowerCase().endsWith('.pdf')
+                  ? 'pdf'
+                  : loadPreferredReaderFormat() || 'reading')
+              : 'reading';
 
-                const tabFileBase = isTabPaper ? getPaperFileBase(tab.path || tab.title) : '';
-                const isTabGrid = tab.id === 'data-grid';
-                const tabDisplayTitle = isTabPaper
-                  ? (tabFormat === 'pdf' ? `${tabFileBase}.pdf` : `${tabFileBase}.md`)
-                  : isTabGrid
-                  ? (gridTitle || 'Untitled Grid.csv')
-                  : tab.title;
+            const tabFileBase = isTabPaper
+              ? getPaperFileBase(tab.path || tab.title)
+              : '';
+            const isTabGrid = tab.id === 'data-grid';
+            const tabDisplayTitle = isTabPaper
+              ? tabFormat === 'pdf'
+                ? `${tabFileBase}.pdf`
+                : `${tabFileBase}.md`
+              : isTabGrid
+                ? gridTitle || 'Untitled Grid.csv'
+                : tab.title;
 
-                return (
-                  <div
-                    key={tab.id}
-                    onClick={() => onSelectTab(tab.id)}
-                    style={{
-                      marginRight: isActive ? 8 : 2,
-                      marginLeft: isActive ? (isFirst ? 0 : 8) : (isFirst ? 4 : 2),
-                    }}
-                    className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
-                      isActive
-                        ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-none' : 'rounded-tl-[10px]'}`
-                        : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    {isWelcome ? (
-                      <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
-                    ) : isSearch ? (
-                      <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
-                    ) : isSettings ? (
-                      <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
-                    ) : isTabGrid ? (
-                      <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
-                    ) : isTabPaper ? (
-                      tabFormat === 'pdf' ? (
-                        <FileText className="w-3.5 h-3.5 mr-2 text-[#f87171] flex-shrink-0" />
-                      ) : (
-                        <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
-                      )
-                    ) : tab.title.endsWith('.md') ? (
-                      <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
-                    ) : (
-                      <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
-                    )}
+            return (
+              <div
+                key={tab.id}
+                onClick={() => onSelectTab(tab.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelectTab(tab.id);
+                  }
+                }}
+                role="tab"
+                tabIndex={0}
+                style={{
+                  marginRight: isActive ? 8 : 2,
+                  marginLeft: isActive ? (isFirst ? 0 : 8) : isFirst ? 4 : 2,
+                }}
+                className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
+                  isActive
+                    ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-none' : 'rounded-tl-[10px]'}`
+                    : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
+                }`}
+              >
+                {isWelcome ? (
+                  <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />
+                ) : isSearch ? (
+                  <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
+                ) : isSettings ? (
+                  <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
+                ) : isTabGrid ? (
+                  <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
+                ) : isTabPaper ? (
+                  tabFormat === 'pdf' ? (
+                    <FileText className="w-3.5 h-3.5 mr-2 text-[#f87171] flex-shrink-0" />
+                  ) : (
+                    <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                  )
+                ) : tab.title.endsWith('.md') ? (
+                  <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                ) : (
+                  <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
+                )}
 
-                    <span className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''}`}>
-                      {tabDisplayTitle}
-                    </span>
+                <span
+                  className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''}`}
+                >
+                  {tabDisplayTitle}
+                </span>
 
                 {tab.isDirty && (
                   <span
@@ -640,6 +806,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 {/* Bottom-right concave fillet curve */}
                 {isActive && (
                   <svg
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       right: -8,
@@ -659,6 +826,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 {/* Bottom-left concave fillet curve */}
                 {isActive && !isFirst && (
                   <svg
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       left: -8,
@@ -680,67 +848,86 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         </div>
 
         {/* Tab actions on right */}
-        <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative" ref={moreMenuRef}>
-          {isPaperDoc && activeTab && workspaceDirHandle && (() => {
-            const checkStatus = activePaperManifest?.onlineCheckStatus;
-            const isOa = activePaperManifest?.isOpenAccess;
-            const lastCheckError = pmcErrorMap[activeFileBase];
-            const checkedAt = activePaperManifest?.onlineCheckedAt
-              ? new Date(activePaperManifest.onlineCheckedAt).toLocaleString()
-              : null;
+        <div
+          className="flex items-center space-x-1.5 px-2 text-[#858585] relative"
+          ref={moreMenuRef}
+        >
+          {isPaperDoc &&
+            activeTab &&
+            workspaceDirHandle &&
+            (() => {
+              const checkStatus = activePaperManifest?.onlineCheckStatus;
+              const isOa = activePaperManifest?.isOpenAccess;
+              const lastCheckError = pmcErrorMap[activeFileBase];
+              const checkedAt = activePaperManifest?.onlineCheckedAt
+                ? new Date(activePaperManifest.onlineCheckedAt).toLocaleString()
+                : null;
 
-            let badgeLabel = 'PMC: Unchecked';
-            let dotColor = 'bg-[#666666]';
+              let badgeLabel = 'PMC: Unchecked';
+              let dotColor = 'bg-[#666666]';
 
-            if (lastCheckError) {
-              badgeLabel = 'PMC: Failed';
-              dotColor = 'bg-rose-400';
-            } else if (isOa === true) {
-              badgeLabel = 'PMC: OA';
-              dotColor = 'bg-emerald-400';
-            } else if (checkStatus === 'resolved' || checkStatus === 'partial') {
-              badgeLabel = 'PMC: Closed';
-              dotColor = 'bg-amber-400/80';
-            } else if (checkStatus === 'not_found') {
-              badgeLabel = 'PMC: Not Found';
-            } else if (checkStatus === 'no_identifier') {
-              badgeLabel = 'PMC: No ID';
-            }
+              if (lastCheckError) {
+                badgeLabel = 'PMC: Failed';
+                dotColor = 'bg-rose-400';
+              } else if (isOa === true) {
+                badgeLabel = 'PMC: OA';
+                dotColor = 'bg-emerald-400';
+              } else if (
+                checkStatus === 'resolved' ||
+                checkStatus === 'partial'
+              ) {
+                badgeLabel = 'PMC: Closed';
+                dotColor = 'bg-amber-400/80';
+              } else if (checkStatus === 'not_found') {
+                badgeLabel = 'PMC: Not Found';
+              } else if (checkStatus === 'no_identifier') {
+                badgeLabel = 'PMC: No ID';
+              }
 
-            const tooltip = isRefetchingPmc
-              ? 'Checking Europe PMC...'
-              : lastCheckError
-              ? `Europe PMC check failed: ${lastCheckError} — Click to retry`
-              : `${badgeLabel}${checkedAt ? ` · Checked ${checkedAt}` : ''} — Click to refetch from Europe PMC`;
+              const tooltip = isRefetchingPmc
+                ? 'Checking Europe PMC...'
+                : lastCheckError
+                  ? `Europe PMC check failed: ${lastCheckError} — Click to retry`
+                  : `${badgeLabel}${checkedAt ? ` · Checked ${checkedAt}` : ''} — Click to refetch from Europe PMC`;
 
-            return (
-              <button
-                type="button"
-                onClick={() => void handleRefetchPmcStatus()}
-                disabled={isRefetchingPmc}
-                title={tooltip}
-                className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
-              >
-                {isRefetchingPmc ? (
-                  <RefreshCw className="w-3 h-3 animate-spin" />
-                ) : (
-                  <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                )}
-                <span>{isRefetchingPmc ? 'Checking...' : badgeLabel}</span>
-              </button>
-            );
-          })()}
+              return (
+                <button
+                  type="button"
+                  onClick={() => void handleRefetchPmcStatus()}
+                  disabled={isRefetchingPmc}
+                  title={tooltip}
+                  className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
+                >
+                  {isRefetchingPmc ? (
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                  )}
+                  <span>{isRefetchingPmc ? 'Checking...' : badgeLabel}</span>
+                </button>
+              );
+            })()}
 
           {isPaperDoc && activeTab && (
             <button
               type="button"
               onClick={() => {
-                if (currentFormat !== 'pdf' && availableFormats?.hasPdf === false) {
+                if (
+                  currentFormat !== 'pdf' &&
+                  availableFormats?.hasPdf === false
+                ) {
                   // User clicked +PDF: open minimal acquisition modal directly over reading canvas
-                  window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
-                } else if (currentFormat === 'pdf' && availableFormats?.hasMarkdown === false) {
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-open-pdf-modal'),
+                  );
+                } else if (
+                  currentFormat === 'pdf' &&
+                  availableFormats?.hasMarkdown === false
+                ) {
                   // User clicked +MD: open Markdown acquisition modal
-                  window.dispatchEvent(new CustomEvent('litsift-open-md-modal'));
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-open-md-modal'),
+                  );
                 } else {
                   handleSetFormat(currentFormat === 'pdf' ? 'reading' : 'pdf');
                 }
@@ -751,8 +938,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     ? 'Acquire or convert Markdown view'
                     : 'Switch to Markdown reading view'
                   : availableFormats?.hasPdf === false
-                  ? 'Attach or auto-download PDF'
-                  : 'Switch to PDF view'
+                    ? 'Attach or auto-download PDF'
+                    : 'Switch to PDF view'
               }
               className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
             >
@@ -761,8 +948,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   ? '+MD'
                   : 'MD'
                 : availableFormats?.hasPdf === false
-                ? '+PDF'
-                : 'PDF'}
+                  ? '+PDF'
+                  : 'PDF'}
             </button>
           )}
 
@@ -773,10 +960,15 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               onClick={() => {
                 setDocViewModeMap((prev) => ({
                   ...prev,
-                  [activeTab.id]: currentDocViewMode === 'preview' ? 'edit' : 'preview',
+                  [activeTab.id]:
+                    currentDocViewMode === 'preview' ? 'edit' : 'preview',
                 }));
               }}
-              title={currentDocViewMode === 'preview' ? 'Switch to Live Edit' : 'Switch to Rendered Preview'}
+              title={
+                currentDocViewMode === 'preview'
+                  ? 'Switch to Live Edit'
+                  : 'Switch to Rendered Preview'
+              }
               className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[#cccccc]"
             >
               {currentDocViewMode === 'preview' ? (
@@ -794,9 +986,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           )}
 
           {/* Undo / Redo controls when viewing Data Grid */}
-          {isDataGridActive && (
-            <GridHistoryControls className="mr-1" />
-          )}
+          {isDataGridActive && <GridHistoryControls className="mr-1" />}
 
           {/* Columns & Visibility Popover when viewing Data Grid (P4 & P3) */}
           {isDataGridActive && gridColumns.length > 0 && (
@@ -821,21 +1011,21 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     window.dispatchEvent(
                       new CustomEvent('litsift-grid-column-action', {
                         detail: { type: 'toggle_visibility', colId },
-                      })
+                      }),
                     );
                   }}
                   onShowAllColumns={() => {
                     window.dispatchEvent(
                       new CustomEvent('litsift-grid-column-action', {
                         detail: { type: 'show_all' },
-                      })
+                      }),
                     );
                   }}
                   onAddBibliographicColumn={(fieldKey) => {
                     window.dispatchEvent(
                       new CustomEvent('litsift-grid-column-action', {
                         detail: { type: 'add_metadata_column', fieldKey },
-                      })
+                      }),
                     );
                   }}
                   onClose={() => setIsColumnsMenuOpen(false)}
@@ -848,7 +1038,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             title="More Actions & Formats"
             className={`p-1 rounded transition-colors cursor-pointer ${
-              isMoreMenuOpen ? 'text-white bg-[#383838]' : 'hover:text-white hover:bg-[#333333]'
+              isMoreMenuOpen
+                ? 'text-white bg-[#383838]'
+                : 'hover:text-white hover:bg-[#333333]'
             }`}
           >
             <MoreHorizontal className="w-3.5 h-3.5" />
@@ -867,7 +1059,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'save_workspace' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'save_workspace' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -878,7 +1074,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'backfill_metadata' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'backfill_metadata' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -900,7 +1100,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'reset_dimensions' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'reset_dimensions' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -918,7 +1122,14 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       key={tmpl.id}
                       onClick={() => {
                         setIsMoreMenuOpen(false);
-                        window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'apply_template', templateId: tmpl.id } }));
+                        window.dispatchEvent(
+                          new CustomEvent('litsift-grid-action', {
+                            detail: {
+                              action: 'apply_template',
+                              templateId: tmpl.id,
+                            },
+                          }),
+                        );
                       }}
                       className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                     >
@@ -934,7 +1145,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'import_csv' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'import_csv' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -944,7 +1159,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'import_schema' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'import_schema' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -960,7 +1179,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_csv' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'export_csv' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -970,7 +1193,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_bibtex' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'export_bibtex' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -980,7 +1207,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_ris' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'export_ris' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -990,7 +1221,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'export_schema' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'export_schema' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                   >
@@ -1003,7 +1238,11 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-grid-action', { detail: { action: 'clear_table' } }));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: { action: 'clear_table' },
+                        }),
+                      );
                     }}
                     className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] text-[#f48771] hover:text-[#ff7b72] transition-colors cursor-pointer"
                   >
@@ -1025,7 +1264,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       setIsMoreMenuOpen(false);
                       setDocViewModeMap((prev) => ({
                         ...prev,
-                        [activeTab.id]: currentDocViewMode === 'split' ? 'edit' : 'split',
+                        [activeTab.id]:
+                          currentDocViewMode === 'split' ? 'edit' : 'split',
                       }));
                     }}
                     className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer"
@@ -1034,7 +1274,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       <Split className="w-3.5 h-3.5 text-[#858585]" />
                       <span>Split View (Side-by-Side)</span>
                     </div>
-                    {currentDocViewMode === 'split' && <Check className="w-3.5 h-3.5 text-[#38bdf8]" />}
+                    {currentDocViewMode === 'split' && (
+                      <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    )}
                   </button>
                   <div className="border-b border-[#3c3c3c] my-1" />
                 </>
@@ -1048,45 +1290,67 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => handleSetFormat('llm')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'llm' ? 'text-[#58a6ff] font-medium' : ''
+                      currentFormat === 'llm'
+                        ? 'text-[#58a6ff] font-medium'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center space-x-2">
                       <Cpu className="w-3.5 h-3.5 text-[#58a6ff]" />
                       <span>LLM Context (.llm.txt)</span>
                     </div>
-                    {currentFormat === 'llm' && <Check className="w-3.5 h-3.5" />}
+                    {currentFormat === 'llm' && (
+                      <Check className="w-3.5 h-3.5" />
+                    )}
                   </button>
 
                   <button
                     onClick={() => handleSetFormat('json')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'json' ? 'text-[#58a6ff] font-medium' : ''
+                      currentFormat === 'json'
+                        ? 'text-[#58a6ff] font-medium'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center space-x-2">
                       <Database className="w-3.5 h-3.5 text-[#3fb950]" />
                       <span>BioC JSON (.json)</span>
                     </div>
-                    {currentFormat === 'json' && <Check className="w-3.5 h-3.5" />}
+                    {currentFormat === 'json' && (
+                      <Check className="w-3.5 h-3.5" />
+                    )}
                   </button>
 
                   <button
                     onClick={() => handleSetFormat('source')}
                     className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'source' ? 'text-[#58a6ff] font-medium' : ''
+                      currentFormat === 'source'
+                        ? 'text-[#58a6ff] font-medium'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center space-x-2">
                       <Code className="w-3.5 h-3.5 text-[#d29922]" />
                       <span>Raw Markdown (.md)</span>
                     </div>
-                    {currentFormat === 'source' && <Check className="w-3.5 h-3.5" />}
+                    {currentFormat === 'source' && (
+                      <Check className="w-3.5 h-3.5" />
+                    )}
                   </button>
 
                   {(() => {
-                    const publisherUrl = metadata?.publisherUrl || (metadata?.doi ? `https://doi.org/${metadata.doi}` : metadata?.oaUrl);
-                    if (!publisherUrl && !metadata?.doi && !metadata?.pmcid && !metadata?.pmid) return null;
+                    const publisherUrl =
+                      metadata?.publisherUrl ||
+                      (metadata?.doi
+                        ? `https://doi.org/${metadata.doi}`
+                        : metadata?.oaUrl);
+                    if (
+                      !publisherUrl &&
+                      !metadata?.doi &&
+                      !metadata?.pmcid &&
+                      !metadata?.pmid
+                    )
+                      return null;
 
                     return (
                       <>
@@ -1106,7 +1370,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                           >
                             <div className="flex items-center space-x-2 truncate mr-2">
                               <Globe className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
-                              <span className="truncate font-medium">Publisher Webpage</span>
+                              <span className="truncate font-medium">
+                                Publisher Webpage
+                              </span>
                             </div>
                             <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
                           </a>
@@ -1122,8 +1388,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                             title={`Open DOI: ${metadata.doi}`}
                           >
                             <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">DOI</span>
-                              <span className="truncate font-mono text-[11px]">{metadata.doi}</span>
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                                DOI
+                              </span>
+                              <span className="truncate font-mono text-[11px]">
+                                {metadata.doi}
+                              </span>
                             </div>
                             <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
                           </a>
@@ -1139,8 +1409,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                             title={`View on PubMed: ${metadata.pmid}`}
                           >
                             <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">PMID</span>
-                              <span className="truncate font-mono text-[11px]">{metadata.pmid}</span>
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                                PMID
+                              </span>
+                              <span className="truncate font-mono text-[11px]">
+                                {metadata.pmid}
+                              </span>
                             </div>
                             <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
                           </a>
@@ -1156,8 +1430,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                             title={`View on Europe PMC: ${metadata.pmcid}`}
                           >
                             <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">PMC</span>
-                              <span className="truncate font-mono text-[11px]">{metadata.pmcid}</span>
+                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                                PMC
+                              </span>
+                              <span className="truncate font-mono text-[11px]">
+                                {metadata.pmcid}
+                              </span>
                             </div>
                             <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
                           </a>
@@ -1176,7 +1454,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       <button
                         onClick={() => {
                           setIsMoreMenuOpen(false);
-                          window.dispatchEvent(new CustomEvent('litsift-toggle-native-pdf'));
+                          window.dispatchEvent(
+                            new CustomEvent('litsift-toggle-native-pdf'),
+                          );
                         }}
                         className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                         title="Toggle between Canvas view and Native browser PDF viewer"
@@ -1188,7 +1468,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                       <button
                         onClick={() => {
                           setIsMoreMenuOpen(false);
-                          window.dispatchEvent(new CustomEvent('litsift-open-pdf-window'));
+                          window.dispatchEvent(
+                            new CustomEvent('litsift-open-pdf-window'),
+                          );
                         }}
                         className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#58a6ff]"
                         title="Open PDF in external browser tab"
@@ -1202,7 +1484,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-open-pdf-modal'),
+                      );
                     }}
                     className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
                     title="Attach or download PDF"
@@ -1284,29 +1568,47 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       </div>
 
       {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
-      {!isWelcomeActive && !isSearchActive && !isSettingsActive && !isDataGridActive && activeTab && !isPaperDoc && (
-        <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
-          <span
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent('litsift-workbench-navigate', { detail: { target: 'papers_sidebar' } })
-              );
-              if (workspaceDirHandle?.name) {
-                revealInSystemExplorer({
-                  folderName: workspaceDirHandle.name,
-                  relativePath: activeTab.path || activeTab.title,
-                });
-              }
-            }}
-            className="hover:text-white hover:underline cursor-pointer transition-colors"
-            title="Reveal workspace folder in Explorer"
-          >
-            workspace
-          </span>
-          <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
-          <span className="text-[#cccccc] font-medium">{activeTab.title}</span>
-        </div>
-      )}
+      {!isWelcomeActive &&
+        !isSearchActive &&
+        !isSettingsActive &&
+        !isDataGridActive &&
+        activeTab &&
+        !isPaperDoc && (
+          <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
+            <span
+              onClick={() => {
+                window.dispatchEvent(
+                  new CustomEvent('litsift-workbench-navigate', {
+                    detail: { target: 'papers_sidebar' },
+                  }),
+                );
+                if (workspaceDirHandle?.name) {
+                  revealInSystemExplorer({
+                    folderName: workspaceDirHandle.name,
+                    relativePath: activeTab.path || activeTab.title,
+                  });
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }}
+              // biome-ignore lint/a11y/useSemanticElements: breadcrumb text is a compact inline navigation control
+              role="button"
+              tabIndex={0}
+              className="hover:text-white hover:underline cursor-pointer transition-colors"
+              title="Reveal workspace folder in Explorer"
+            >
+              workspace
+            </span>
+            <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
+            <span className="text-[#cccccc] font-medium">
+              {activeTab.title}
+            </span>
+          </div>
+        )}
 
       {/* Editor Content Area */}
       <div className="flex-1 overflow-y-auto bg-[#1f1f1f] relative">
