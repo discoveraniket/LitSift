@@ -104,9 +104,10 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
   const isFirstCol = colIndex === 0;
   const isLastCol = colIndex === columns.length - 1;
 
-  const targetRowsCount = selectedRowIds.size > 0 && rowId && selectedRowIds.has(rowId)
-    ? selectedRowIds.size
-    : 1;
+  const targetRowsCount =
+    selectedRowIds.size > 0 && rowId && selectedRowIds.has(rowId)
+      ? selectedRowIds.size
+      : 1;
 
   return (
     <>
@@ -117,6 +118,11 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
           e.preventDefault();
           onClose();
         }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+        role="button"
+        tabIndex={0}
       />
 
       <div
@@ -124,12 +130,14 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
         style={{ top: safeY, left: safeX }}
         className="fixed z-50 w-52 bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {/* CASE A: ROW CONTEXT */}
         {type === 'row' && rowId && (
           <>
             {onInsertRowAbove && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onInsertRowAbove(rowId);
@@ -143,6 +151,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onInsertRowBelow && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onInsertRowBelow(rowId);
@@ -158,6 +167,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onSplitRow && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onSplitRow(rowId);
@@ -171,6 +181,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {selectedRowIds.size >= 2 && onMergeRows && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onMergeRows(Array.from(selectedRowIds));
@@ -184,6 +195,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onCopyRowValues && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onCopyRowValues(rowId);
@@ -201,9 +213,14 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
             <div className="h-[1px] bg-[#3c3c3c] my-1" />
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
-                if (selectedRowIds.size > 1 && selectedRowIds.has(rowId) && onDeleteSelectedRows) {
+                if (
+                  selectedRowIds.size > 1 &&
+                  selectedRowIds.has(rowId) &&
+                  onDeleteSelectedRows
+                ) {
                   onDeleteSelectedRows();
                 } else if (onDeleteRow) {
                   onDeleteRow(rowId);
@@ -213,7 +230,10 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
             >
               <div className="flex items-center">
                 <Trash2 className="w-3.5 h-3.5 mr-2" />
-                <span>Delete {targetRowsCount > 1 ? `${targetRowsCount} Rows` : 'Row'}</span>
+                <span>
+                  Delete{' '}
+                  {targetRowsCount > 1 ? `${targetRowsCount} Rows` : 'Row'}
+                </span>
               </div>
               <span className="text-[10px] opacity-70">Del</span>
             </button>
@@ -225,6 +245,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
           <>
             {onTogglePinColumn && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onTogglePinColumn(targetCol.id);
@@ -247,6 +268,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onStartRenameColumn && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onStartRenameColumn(targetCol);
@@ -266,6 +288,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
             {onSortColumn && (
               <>
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onSortColumn(targetCol.id, false);
@@ -276,6 +299,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
                   <span>Sort Ascending</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onSortColumn(targetCol.id, true);
@@ -292,6 +316,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
                 <button
+                  type="button"
                   disabled={isFirstCol}
                   onClick={() => {
                     onClose();
@@ -307,6 +332,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
                   <span>Move Left</span>
                 </button>
                 <button
+                  type="button"
                   disabled={isLastCol}
                   onClick={() => {
                     onClose();
@@ -328,6 +354,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onOpenMergeColumnsModal();
@@ -344,6 +371,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onToggleColumnVisibility(targetCol.id);
@@ -359,7 +387,9 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
             {onDeleteColumn && (
               <>
                 <div className="h-[1px] bg-[#3c3c3c] my-1" />
-                {targetCol.isEssential || targetCol.type === 'doi' || targetCol.id === 'doi' ? (
+                {targetCol.isEssential ||
+                targetCol.type === 'doi' ||
+                targetCol.id === 'doi' ? (
                   <div
                     title="Essential column cannot be deleted. Clear table to remove."
                     className="w-full flex items-center justify-between px-3 py-1.5 text-left text-[#666666] opacity-50 cursor-not-allowed select-none"
@@ -372,6 +402,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => {
                       onClose();
                       onDeleteColumn(targetCol.id);
@@ -392,6 +423,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
           <>
             {onCopyCell && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onCopyCell(cellValue ?? '');
@@ -408,6 +440,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onPasteCell && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onPasteCell(rowId, colId);
@@ -426,6 +459,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onInsertRowBelow && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onInsertRowBelow(rowId);
@@ -439,6 +473,7 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
 
             {onDeleteRow && (
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onDeleteRow(rowId);

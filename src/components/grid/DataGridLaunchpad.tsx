@@ -8,7 +8,7 @@ import {
   Upload,
   BookOpen,
   Cpu,
-  BookmarkCheck
+  BookmarkCheck,
 } from 'lucide-react';
 import type { GridColumn } from '../../services/gridStateService';
 
@@ -23,7 +23,8 @@ export const SCIENTIFIC_TEMPLATES: ScientificTemplate[] = [
   {
     id: 'pico_review',
     name: 'Systematic Review (PICO)',
-    description: 'Population, Intervention, Comparison, Outcome, and Bias scoring',
+    description:
+      'Population, Intervention, Comparison, Outcome, and Bias scoring',
     columns: [
       { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
       { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
@@ -38,7 +39,8 @@ export const SCIENTIFIC_TEMPLATES: ScientificTemplate[] = [
   {
     id: 'benchmark_eval',
     name: 'Benchmark & Model Evaluation',
-    description: 'Task domain, datasets, baseline vs proposed method, and accuracy/F1 metrics',
+    description:
+      'Task domain, datasets, baseline vs proposed method, and accuracy/F1 metrics',
     columns: [
       { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
       { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
@@ -53,12 +55,23 @@ export const SCIENTIFIC_TEMPLATES: ScientificTemplate[] = [
   {
     id: 'corpus_meta',
     name: 'Corpus Metadata Matrix',
-    description: 'DOI, Clean Title, Corresponding Author, Affiliation, Journal, and Year',
+    description:
+      'DOI, Clean Title, Corresponding Author, Affiliation, Journal, and Year',
     columns: [
       { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
       { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
-      { id: 'author', name: 'Corresponding Author', type: 'text', isMetadata: true },
-      { id: 'institution', name: 'Author Institution', type: 'text', isMetadata: true },
+      {
+        id: 'author',
+        name: 'Corresponding Author',
+        type: 'text',
+        isMetadata: true,
+      },
+      {
+        id: 'institution',
+        name: 'Author Institution',
+        type: 'text',
+        isMetadata: true,
+      },
       { id: 'journal', name: 'Journal', type: 'text', isMetadata: true },
       { id: 'year', name: 'Publication Year', type: 'text', isMetadata: true },
       { id: 'notes', name: 'Screening Notes', type: 'text' },
@@ -148,12 +161,14 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
           Data Grid Workspace
         </h2>
         <p className="text-xs text-[#858585] mb-5 max-w-md">
-          Synthesize structured experimental records, parameters, and literature measurements.
+          Synthesize structured experimental records, parameters, and literature
+          measurements.
         </p>
 
         {/* 4 Action Cards Grid */}
         <div className="grid grid-cols-2 gap-2.5 w-full mb-4 text-left">
           <button
+            type="button"
             onClick={() => csvInputRef.current?.click()}
             className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
           >
@@ -171,6 +186,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => schemaInputRef.current?.click()}
             className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
           >
@@ -188,6 +204,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onStartBlank}
             className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
           >
@@ -205,6 +222,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onPickCorpusFields}
             className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
           >
@@ -231,14 +249,21 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
             <div className="grid grid-cols-3 gap-2 w-full">
               {SCIENTIFIC_TEMPLATES.map((tmpl) => (
                 <button
+                  type="button"
                   key={tmpl.id}
                   onClick={() => onSelectTemplate(tmpl)}
                   className="flex flex-col items-start p-2.5 rounded-md bg-[#1e1e1e] hover:bg-[#262626] border border-[#2b2b2b] hover:border-[#383838] transition-all cursor-pointer text-left group"
                 >
                   <div className="flex items-center space-x-1.5 mb-1 text-[#38bdf8]">
-                    {tmpl.id === 'pico_review' && <BookOpen className="w-3.5 h-3.5" />}
-                    {tmpl.id === 'benchmark_eval' && <Cpu className="w-3.5 h-3.5 text-[#e5c07b]" />}
-                    {tmpl.id === 'corpus_meta' && <BookmarkCheck className="w-3.5 h-3.5 text-[#4ec9b0]" />}
+                    {tmpl.id === 'pico_review' && (
+                      <BookOpen className="w-3.5 h-3.5" />
+                    )}
+                    {tmpl.id === 'benchmark_eval' && (
+                      <Cpu className="w-3.5 h-3.5 text-[#e5c07b]" />
+                    )}
+                    {tmpl.id === 'corpus_meta' && (
+                      <BookmarkCheck className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                    )}
                     <span className="text-xs font-medium text-white group-hover:text-[#38bdf8] truncate">
                       {tmpl.name}
                     </span>
