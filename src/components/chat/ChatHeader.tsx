@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Plus, History, MoreHorizontal, X, Pencil, Check } from 'lucide-react';
 
 interface ChatHeaderProps {
@@ -51,7 +52,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   // Click outside to close history dropdown
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+      if (
+        historyRef.current &&
+        !historyRef.current.contains(e.target as Node)
+      ) {
         onCloseHistory?.();
       }
     };
@@ -109,6 +113,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               className="bg-[#252525] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-[170px]"
             />
             <button
+              type="button"
               onClick={handleCommitRename}
               className="p-1 hover:text-white text-[#34d399] rounded hover:bg-[#2a2d2e] cursor-pointer"
               title="Save Title"
@@ -173,7 +178,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onClick={() => setIsMenuOpen((prev) => !prev)}
             title="More Actions"
             className={`p-1 rounded transition-colors cursor-pointer ${
-              isMenuOpen ? 'text-white bg-[#2a2d2e]' : 'hover:text-white hover:bg-[#2a2d2e]'
+              isMenuOpen
+                ? 'text-white bg-[#2a2d2e]'
+                : 'hover:text-white hover:bg-[#2a2d2e]'
             }`}
           >
             <MoreHorizontal className="w-3.5 h-3.5" />
@@ -224,15 +231,33 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleMaximize}
-            title={isMaximized ? 'Restore Panel Size' : 'Maximize Panel (Collapse Editor)'}
+            title={
+              isMaximized
+                ? 'Restore Panel Size'
+                : 'Maximize Panel (Collapse Editor)'
+            }
             className="p-1 hover:text-white hover:bg-[#2a2d2e] rounded transition-colors cursor-pointer"
           >
             {isMaximized ? (
-              <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <svg
+                aria-hidden="true"
+                className="w-3.5 h-3.5"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              >
                 <path d="M5 2v3H2M11 2v3h3M5 14v-3H2M11 14v-3h3" />
               </svg>
             ) : (
-              <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <svg
+                aria-hidden="true"
+                className="w-3.5 h-3.5"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              >
                 <path d="M2 5V2h3M14 5V2h-3M2 11v3h3M14 11v3h-3" />
               </svg>
             )}

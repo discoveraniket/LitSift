@@ -1,12 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Plus, ArrowUp, Square, Brain } from 'lucide-react';
 import { ModelSelectorPopover } from './ModelSelectorPopover';
 import { ThinkingEffortPopover } from './ThinkingEffortPopover';
 import { ContextAttachmentChipBar } from './ContextAttachmentChipBar';
 import { AddContextPopover } from './AddContextPopover';
-import { ThinkingEffort } from '../../types/chat';
+import type { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
-import type { ContextAttachmentMode, ManualContextItem, StagedContextItem } from '../../types/context';
+import type {
+  ContextAttachmentMode,
+  ManualContextItem,
+  StagedContextItem,
+} from '../../types/context';
 import { getActiveModelTarget } from '../../services/modelConfigService';
 import { getDefaultReasoningCapability } from '../../services/providerCapabilities';
 
@@ -23,7 +28,10 @@ interface ChatPromptInputProps {
   stagedItems?: StagedContextItem[];
   availableContextItems?: ManualContextItem[];
   hasContextOverrides?: boolean;
-  onToggleContextMode?: (itemId: string, nextMode: ContextAttachmentMode) => void;
+  onToggleContextMode?: (
+    itemId: string,
+    nextMode: ContextAttachmentMode,
+  ) => void;
   onExcludeContextItem?: (itemId: string) => void;
   onAddManualContextItem?: (item: ManualContextItem) => void;
   onReenableContextItem?: (itemId: string) => void;
@@ -58,13 +66,20 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false);
   const [isThinkingPopoverOpen, setIsThinkingPopoverOpen] = useState(false);
   const [isAddContextOpen, setIsAddContextOpen] = useState(false);
-  const [reasoningCapability, setReasoningCapability] = useState<ReasoningCapability>({ mode: 'level' });
+  const [reasoningCapability, setReasoningCapability] =
+    useState<ReasoningCapability>({ mode: 'level' });
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: selected model changes trigger a capability refresh from persisted settings
   useEffect(() => {
     try {
       const target = getActiveModelTarget();
-      setReasoningCapability(target.dialect === 'lmstudio' ? getDefaultReasoningCapability('lmstudio') : (target.reasoningCapability ?? getDefaultReasoningCapability(target.dialect)));
+      setReasoningCapability(
+        target.dialect === 'lmstudio'
+          ? getDefaultReasoningCapability('lmstudio')
+          : (target.reasoningCapability ??
+              getDefaultReasoningCapability(target.dialect)),
+      );
     } catch {
       setReasoningCapability({ mode: 'none' });
     }
@@ -85,7 +100,6 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
           return 'Low';
         case 'high':
           return 'High';
-        case 'med':
         default:
           return 'Med';
       }
@@ -103,8 +117,6 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
           return 'high';
         case 'xhigh':
           return 'xhigh';
-        case 'med':
-        case 'medium':
         default:
           return 'medium';
       }
@@ -116,12 +128,12 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
         return '1k';
       case 'high':
         return '8k';
-      case 'med':
       default:
         return '2k';
     }
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: textarea sizing intentionally reruns only when the text value changes
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -131,7 +143,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
     const maxHeight = 200; // Cap growth at 200px (~8-9 lines)
     const newHeight = Math.min(Math.max(textarea.scrollHeight, 36), maxHeight);
     textarea.style.height = `${newHeight}px`;
-    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    textarea.style.overflowY =
+      textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [value]);
 
   useEffect(() => {
@@ -165,15 +178,17 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
       <div className="bg-[#252525] border border-[#383838] focus-within:border-[#58a6ff] rounded-lg transition-colors relative">
         <div className="p-2.5 space-y-2">
           {/* Interactive Context Chips Bar */}
-          {onToggleContextMode && onExcludeContextItem && onResetContextOverrides && (
-            <ContextAttachmentChipBar
-              items={stagedItems}
-              hasOverrides={hasContextOverrides}
-              onToggleMode={onToggleContextMode}
-              onExcludeItem={onExcludeContextItem}
-              onResetOverrides={onResetContextOverrides}
-            />
-          )}
+          {onToggleContextMode &&
+            onExcludeContextItem &&
+            onResetContextOverrides && (
+              <ContextAttachmentChipBar
+                items={stagedItems}
+                hasOverrides={hasContextOverrides}
+                onToggleMode={onToggleContextMode}
+                onExcludeItem={onExcludeContextItem}
+                onResetOverrides={onResetContextOverrides}
+              />
+            )}
 
           {/* Text input area */}
           <textarea
@@ -192,15 +207,17 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
             <div className="flex items-center space-x-2">
               {/* 1. Add Context Button */}
               <div className="relative">
-                {isAddContextOpen && onAddManualContextItem && onReenableContextItem && (
-                  <AddContextPopover
-                    stagedItems={stagedItems}
-                    availableItems={availableContextItems}
-                    onReenableExcluded={onReenableContextItem}
-                    onAddManualItem={onAddManualContextItem}
-                    onClose={() => setIsAddContextOpen(false)}
-                  />
-                )}
+                {isAddContextOpen &&
+                  onAddManualContextItem &&
+                  onReenableContextItem && (
+                    <AddContextPopover
+                      stagedItems={stagedItems}
+                      availableItems={availableContextItems}
+                      onReenableExcluded={onReenableContextItem}
+                      onAddManualItem={onAddManualContextItem}
+                      onClose={() => setIsAddContextOpen(false)}
+                    />
+                  )}
                 <button
                   type="button"
                   onClick={() => setIsAddContextOpen((prev) => !prev)}
@@ -228,7 +245,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   />
                 )}
 
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsModelPopoverOpen((prev) => !prev)}
                   title="Select Model"
@@ -244,19 +261,20 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
 
               {/* 3. Thinking Effort Selector */}
               <div className="relative">
-                {isThinkingPopoverOpen && reasoningCapability.mode !== 'none' && (
-                  <ThinkingEffortPopover
-                    value={thinkingEffort}
-                    capability={reasoningCapability}
-                    onChange={(effort) => {
-                      onChangeThinkingEffort?.(effort);
-                      setIsThinkingPopoverOpen(false);
-                    }}
-                    onClose={() => setIsThinkingPopoverOpen(false)}
-                  />
-                )}
+                {isThinkingPopoverOpen &&
+                  reasoningCapability.mode !== 'none' && (
+                    <ThinkingEffortPopover
+                      value={thinkingEffort}
+                      capability={reasoningCapability}
+                      onChange={(effort) => {
+                        onChangeThinkingEffort?.(effort);
+                        setIsThinkingPopoverOpen(false);
+                      }}
+                      onClose={() => setIsThinkingPopoverOpen(false)}
+                    />
+                  )}
 
-                <button 
+                <button
                   type="button"
                   disabled={reasoningCapability.mode === 'none'}
                   onClick={() => setIsThinkingPopoverOpen((prev) => !prev)}
@@ -273,7 +291,9 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                         : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b] cursor-pointer'
                   }`}
                 >
-                  <Brain className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[#666666]' : 'text-[#58a6ff]'}`} />
+                  <Brain
+                    className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[#666666]' : 'text-[#58a6ff]'}`}
+                  />
                   <span>{getEffortLabel(thinkingEffort)}</span>
                 </button>
               </div>

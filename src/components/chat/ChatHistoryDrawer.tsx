@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChatSession } from '../../types/chat';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ChatSession } from '../../types/chat';
 import { Check, MessageSquare, Trash2, X, Pencil } from 'lucide-react';
 
 interface ChatHistoryDrawerProps {
@@ -66,6 +67,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
           Chat History
         </span>
         <button
+          type="button"
           onClick={onClose}
           className="text-[#888888] hover:text-white transition-colors cursor-pointer p-0.5"
           title="Close"
@@ -88,6 +90,16 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                   onClose();
                 }
               }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isEditing) {
+                  e.preventDefault();
+                  onSelectSession(session.id);
+                  onClose();
+                }
+              }}
+              // biome-ignore lint/a11y/useSemanticElements: this row contains nested rename/delete controls
+              role="button"
+              tabIndex={isEditing ? -1 : 0}
               className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors text-xs group ${
                 isActive
                   ? 'bg-[#2b2b2b] text-white'
@@ -106,18 +118,22 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                       if (e.key === 'Enter') handleSaveRename(session.id);
                       if (e.key === 'Escape') setEditingId(null);
                     }}
+                    // biome-ignore lint/a11y/noAutofocus: rename begins from an explicit user action
                     autoFocus
                     onClick={(e) => e.stopPropagation()}
                     className="bg-[#181818] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-full"
                   />
                 ) : (
-                  <span className="truncate font-medium text-[11px]">{session.title}</span>
+                  <span className="truncate font-medium text-[11px]">
+                    {session.title}
+                  </span>
                 )}
               </div>
 
               <div className="flex items-center space-x-1 flex-shrink-0">
                 {!isEditing && onRenameSession && (
                   <button
+                    type="button"
                     onClick={(e) => handleStartRename(e, session)}
                     title="Rename thread"
                     className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-[#888888] transition-opacity cursor-pointer"
@@ -128,6 +144,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                 {isActive && <Check className="w-3.5 h-3.5 text-sky-400" />}
                 {onDeleteSession && (
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteSession(session.id);
