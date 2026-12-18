@@ -328,30 +328,30 @@ async function callLlmForJson(
       metrics: result.metrics,
     };
   }
-    const result = await sendOpenAiCompatibleWithTools({
-      target,
-      messages: [
-        {
-          role: 'system' as const,
-          content:
-            'You are a structured data extraction engine. Output only valid JSON.',
-        },
-        {
-          role: 'user' as const,
-          content: prompt,
-        },
-      ],
-      tools: [], // No tools — pure generation
-      systemInstruction: undefined,
-      signal: options.signal,
-      responseFormat: { type: 'json_object' },
-      onChunk: handleChunk,
-    });
-    return {
-      content: result.content,
-      finishReason: result.finishReason,
-      metrics: result.metrics,
-    };
+  const result = await sendOpenAiCompatibleWithTools({
+    target,
+    messages: [
+      {
+        role: 'system' as const,
+        content:
+          'You are a structured data extraction engine. Output only valid JSON.',
+      },
+      {
+        role: 'user' as const,
+        content: prompt,
+      },
+    ],
+    tools: [], // No tools — pure generation
+    systemInstruction: undefined,
+    signal: options.signal,
+    responseFormat: { type: 'json_object' },
+    onChunk: handleChunk,
+  });
+  return {
+    content: result.content,
+    finishReason: result.finishReason,
+    metrics: result.metrics,
+  };
 }
 
 // ---------------------------------------------------------------------------

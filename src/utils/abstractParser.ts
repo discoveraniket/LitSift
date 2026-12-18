@@ -65,7 +65,9 @@ export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
     // Avoid duplicate if colon regex already matched at this location
     const matchIndex = m.index;
     if (
-      !matches.some((existing) => Math.abs(existing.matchStart - matchIndex) < 4)
+      !matches.some(
+        (existing) => Math.abs(existing.matchStart - matchIndex) < 4,
+      )
     ) {
       matches.push({
         title: m[1],

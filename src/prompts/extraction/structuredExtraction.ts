@@ -38,20 +38,17 @@ export function buildStructuredExtractionPrompt({
   );
   const metaColsStr = unresolvedMetadataColumns?.join(' | ') || '';
 
-  const errorBlock =
-    priorSyntaxError?.trim()
-      ? `\nYour previous output could not be parsed as complete valid JSON (${priorSyntaxError.trim()}). Output ONLY complete, syntactically valid JSON with no truncation, markdown fences, or commentary.\n`
-      : '';
+  const errorBlock = priorSyntaxError?.trim()
+    ? `\nYour previous output could not be parsed as complete valid JSON (${priorSyntaxError.trim()}). Output ONLY complete, syntactically valid JSON with no truncation, markdown fences, or commentary.\n`
+    : '';
 
-  const guidanceBlock =
-    guidance?.trim()
-      ? `\n<orchestrator_guidance>\n${guidance.trim()}\n</orchestrator_guidance>\n`
-      : '';
+  const guidanceBlock = guidance?.trim()
+    ? `\n<orchestrator_guidance>\n${guidance.trim()}\n</orchestrator_guidance>\n`
+    : '';
 
-  const frontMatterSection =
-    frontMatterHint?.trim()
-      ? `<front_matter_excerpt>\n${frontMatterHint.trim()}\n</front_matter_excerpt>\n\n`
-      : '';
+  const frontMatterSection = frontMatterHint?.trim()
+    ? `<front_matter_excerpt>\n${frontMatterHint.trim()}\n</front_matter_excerpt>\n\n`
+    : '';
 
   const docContext =
     documentSource.kind === 'pdf_base64'

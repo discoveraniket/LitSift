@@ -167,8 +167,7 @@ export const WorkspaceDocumentEditor: React.FC<
       const start = target.selectionStart;
       const end = target.selectionEnd;
 
-      const newContent =
-        `${content.substring(0, start)}  ${content.substring(end)}`;
+      const newContent = `${content.substring(0, start)}  ${content.substring(end)}`;
       setContent(newContent);
 
       setTimeout(() => {

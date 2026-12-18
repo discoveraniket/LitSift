@@ -112,10 +112,7 @@ export function parseRateLimitDelay(
     effectiveSeconds = Math.max(retryAfterSeconds, minCooldownSec);
   } else {
     // Fallback exponential backoff: floor at minCooldownSec
-    effectiveSeconds = Math.max(
-      minCooldownSec,
-      10 * 2 ** fallbackAttempt,
-    );
+    effectiveSeconds = Math.max(minCooldownSec, 10 * 2 ** fallbackAttempt);
   }
 
   return {

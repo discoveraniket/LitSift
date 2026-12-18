@@ -470,7 +470,8 @@ export const paperReadSectionTool: AgentTool = {
               capture = true;
               sectionLines.push(line);
               continue;
-            }if (capture) {
+            }
+            if (capture) {
               const hLevel = match[1].length;
               if (hLevel <= matchedHeading.level) {
                 // Reached next section of equal or higher rank

@@ -282,12 +282,11 @@ export async function resolvePaperDocumentSource(
         },
       };
     }
-      // Local model (NIM, Ollama, OpenRouter) without multimodal PDF support
-      return {
-        success: false,
-        error:
-          `Paper "${paperTitle}" only exists as a raw PDF in the workspace. The active provider (${provider}) requires text. Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
-      };
+    // Local model (NIM, Ollama, OpenRouter) without multimodal PDF support
+    return {
+      success: false,
+      error: `Paper "${paperTitle}" only exists as a raw PDF in the workspace. The active provider (${provider}) requires text. Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
+    };
   }
 
   return {

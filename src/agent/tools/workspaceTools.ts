@@ -772,10 +772,7 @@ export const workspaceAppendFileTool: AgentTool = {
       );
 
       let existingText = '';
-      if (
-        existingFile?.handle &&
-        existingFile.handle.kind === 'file'
-      ) {
+      if (existingFile?.handle && existingFile.handle.kind === 'file') {
         try {
           existingText = await readTextFileHandle(
             existingFile.handle as FileSystemFileHandle,

@@ -84,10 +84,7 @@ export async function restoreTabsFromSession(
         f.path === savedTab.id,
     );
 
-    if (
-      matchingFile?.handle &&
-      matchingFile.handle.kind === 'file'
-    ) {
+    if (matchingFile?.handle && matchingFile.handle.kind === 'file') {
       const fileHandle = matchingFile.handle as FileSystemFileHandle;
       let content = '';
       if (!matchingFile.name.toLowerCase().endsWith('.pdf')) {

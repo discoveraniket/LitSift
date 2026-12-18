@@ -139,8 +139,8 @@ export function useEditorTabs({
           setActiveTabId('search-import');
           return [{ id: 'search-import', title: 'Search & Import' }];
         }
-          setActiveTabId('welcome');
-          return [{ id: 'welcome', title: 'Welcome' }];
+        setActiveTabId('welcome');
+        return [{ id: 'welcome', title: 'Welcome' }];
       }
       setActiveTabId((currentActive) => {
         return currentActive === id
@@ -171,8 +171,8 @@ export function useEditorTabs({
           setActiveTabId('search-import');
           return [{ id: 'search-import', title: 'Search & Import' }];
         }
-          setActiveTabId('welcome');
-          return [{ id: 'welcome', title: 'Welcome' }];
+        setActiveTabId('welcome');
+        return [{ id: 'welcome', title: 'Welcome' }];
       }
 
       setActiveTabId((currentActive) => {
@@ -494,10 +494,7 @@ export function useEditorTabs({
           return fBase === cleanBase;
         });
 
-        if (
-          matchedFile?.handle &&
-          matchedFile.handle.kind === 'file'
-        ) {
+        if (matchedFile?.handle && matchedFile.handle.kind === 'file') {
           const tabId = matchedFile.path || matchedFile.name;
           const targetBase = getPaperFileBase(tabId);
           const newTab: EditorTab = {

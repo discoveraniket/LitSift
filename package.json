@@ -7,9 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "biome lint tests vitest.config.ts",
-    "format": "biome format --write tests vitest.config.ts biome.json",
-    "format:check": "biome format tests vitest.config.ts biome.json",
+    "lint": "biome lint src tests vitest.config.ts",
+    "format": "biome format --write src tests vitest.config.ts biome.json",
+    "format:check": "biome format src tests vitest.config.ts biome.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
