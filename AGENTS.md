@@ -34,3 +34,6 @@ Use Node.js 20 or newer. Copy `.env.example` to `.env.local` only when testing m
 - Keep structural refactors separate from behavior changes.
 - Do not change workspace persistence formats or model payloads without an explicit migration plan.
 - Run formatting, linting, tests, and the production build after code changes.
+- Use `npm test -- tests/<file>.test.ts` or `npm test -- -t "test name"` to target one test.
+- Keep provider, filesystem, and browser integration tests mocked or manual; unit tests must not require credentials or network access.
+- See `docs/DEPLOYMENT.md` for Render and environment-variable guidance.

@@ -54,6 +54,7 @@ npm run build
 ```
 
 See [AGENTS.md](AGENTS.md) for the architecture map, agent guardrails, and copy-pasteable contributor commands.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render configuration, provider variables, and browser requirements.
 
 ## Architecture
 
