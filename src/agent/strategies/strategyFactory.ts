@@ -3,7 +3,11 @@
  * Resolves the appropriate pipeline strategy based on the active model configuration.
  */
 
-import { AgentPipelineStrategy, ModelTier, ResolvedModelTarget } from '../../types/agent';
+import type {
+  AgentPipelineStrategy,
+  ModelTier,
+  ResolvedModelTarget,
+} from '../../types/agent';
 import { frontierDenseStrategy } from './FrontierDenseStrategy';
 import { localIterativeStrategy } from './LocalIterativeStrategy';
 
@@ -14,7 +18,6 @@ export function getStrategyByTier(tier: ModelTier): AgentPipelineStrategy {
   switch (tier) {
     case 'local':
       return localIterativeStrategy;
-    case 'frontier':
     default:
       return frontierDenseStrategy;
   }
@@ -23,6 +26,8 @@ export function getStrategyByTier(tier: ModelTier): AgentPipelineStrategy {
 /**
  * Resolves the appropriate pipeline strategy for a resolved model target.
  */
-export function getStrategyForTarget(target: ResolvedModelTarget): AgentPipelineStrategy {
+export function getStrategyForTarget(
+  target: ResolvedModelTarget,
+): AgentPipelineStrategy {
   return getStrategyByTier(target.tier);
 }

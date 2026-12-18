@@ -5,10 +5,10 @@
  */
 
 import {
-  ResolvedModelTarget,
   TOOL_METRICS_SIDEBAND_KEY,
-  ToolDefinition,
-  ToolExecutionResult,
+  type ResolvedModelTarget,
+  type ToolDefinition,
+  type ToolExecutionResult,
 } from '../../types/agent';
 import type { PerformanceMetrics } from '../../types/chat';
 
@@ -23,6 +23,8 @@ export interface ToolExecutionContext {
   modelTarget?: ResolvedModelTarget;
   onRefreshWorkspace?: () => Promise<void> | void;
   onThinking?: (delta: string, meta?: { label?: string }) => void;
+  // Tool contexts are extended by individual tools with tool-specific values.
+  // biome-ignore lint/suspicious/noExplicitAny: dynamic tool context extensions are intentional
   [key: string]: any;
 }
 
@@ -30,7 +32,7 @@ export interface AgentTool {
   definition: ToolDefinition;
   execute: (
     args: Record<string, unknown>,
-    context?: ToolExecutionContext
+    context?: ToolExecutionContext,
   ) => Promise<Record<string, unknown>> | Record<string, unknown>;
 }
 
@@ -77,7 +79,13 @@ import { WORKSPACE_TOOLS } from './workspaceTools';
 import { PAPER_TOOLS } from './paperTools';
 import { GRID_TOOLS } from './gridTools';
 import { UI_TOOLS } from './uiTools';
-import { META_TOOLS, TOOL_SUITES, ToolSuiteId, filterToolsBySuites, LOAD_TOOL_SUITE_TOOL } from './metaTools';
+import {
+  META_TOOLS,
+  TOOL_SUITES,
+  filterToolsBySuites,
+  LOAD_TOOL_SUITE_TOOL,
+} from './metaTools';
+import type { ToolSuiteId } from './metaTools';
 
 export { TOOL_SUITES, filterToolsBySuites, LOAD_TOOL_SUITE_TOOL };
 export type { ToolSuiteId };
@@ -115,7 +123,7 @@ export async function executeToolCall(
   callId: string,
   name: string,
   args: Record<string, unknown>,
-  context?: ToolExecutionContext
+  context?: ToolExecutionContext,
 ): Promise<ToolExecutionResult> {
   const tool = toolRegistry.get(name);
 

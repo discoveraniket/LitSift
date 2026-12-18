@@ -32,3 +32,21 @@ The optional Python helper under `scripts/helper/` supports local PDF workflows.
 ## Browser requirements
 
 Workspace folder operations use the File System Access API. Use a modern Chromium-based browser such as Chrome, Edge, or Brave for the complete local-workspace experience. Hosted model calls and local model calls may also be affected by provider CORS and network policy.
+
+## Post-deploy checklist
+
+Run these checks after a Render deployment:
+
+- [ ] Open the live URL and confirm the LitSift shell renders without blocking console errors.
+- [ ] Open paper search/ingestion without configuring an API key.
+- [ ] Open the reader and extraction grid using a sample paper or local fixture.
+- [ ] Open Settings and confirm missing provider credentials produce a clear message.
+- [ ] Verify workspace permissions are requested only after a workspace action.
+- [ ] Test one configured provider in a non-production account, if applicable.
+- [ ] Confirm no credential, local path, PDF, or workspace data was added to the commit.
+
+The no-key checks should work on the hosted app without external model access. Provider-backed checks require the selected provider and its credentials. These checks remain manual because CI intentionally does not depend on Render availability, browser automation, or paid APIs.
+
+## Dependency audit note
+
+Run `npm audit --omit=dev` before deployment. Development-tool findings from Vite/Vitest do not ship as application dependencies, but should be reviewed before upgrading tooling. Avoid `npm audit fix --force` without a separate compatibility review.
