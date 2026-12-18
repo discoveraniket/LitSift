@@ -93,7 +93,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     };
 
     restoreLastWorkspace();
-  }, []);
+  }, [onWorkspaceLoaded]);
 
   // Folder Actions: Native File System Access API
   const handleOpenFolderClick = async () => {
@@ -152,14 +152,15 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   const refreshInFlightRef = useRef<Promise<void> | null>(null);
 
   const handleRefreshFolder = async () => {
-    if (!workspaceFolder?.handle) return;
+    const folderHandle = workspaceFolder?.handle;
+    if (!folderHandle) return;
     if (refreshInFlightRef.current) {
       return refreshInFlightRef.current;
     }
 
     const run = (async () => {
       try {
-        const scannedItems = await scanWorkspaceFiles(workspaceFolder.handle!);
+        const scannedItems = await scanWorkspaceFiles(folderHandle);
         const files: WorkspaceFile[] = scannedItems.map((item) => ({
           name: item.name,
           isDir: item.kind === 'directory',
@@ -170,7 +171,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         }));
 
         setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
-        await syncWorkspacePdfRegistry(workspaceFolder.handle!, files);
+        await syncWorkspacePdfRegistry(folderHandle, files);
       } catch (err) {
         console.warn('Failed to refresh folder:', err);
       } finally {
