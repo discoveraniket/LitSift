@@ -42,6 +42,7 @@ export const CodeTextView: React.FC<CodeTextViewProps> = ({
         </div>
 
         <button
+          type="button"
           onClick={handleCopy}
           className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#2d2d2d] hover:bg-[#383838] text-white hover:text-[#58a6ff] transition-colors cursor-pointer text-xs"
           title="Copy content to clipboard"
@@ -65,7 +66,10 @@ export const CodeTextView: React.FC<CodeTextViewProps> = ({
         <pre className="table w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
-              <tr key={idx} className="hover:bg-[#202020] transition-colors">
+              <tr
+                key={`${line}-${lines.slice(0, idx).join('\n').length}`}
+                className="hover:bg-[#202020] transition-colors"
+              >
                 <td className="w-12 select-none text-right pr-4 text-[#555] text-[11px] font-mono align-top py-0.5">
                   {idx + 1}
                 </td>

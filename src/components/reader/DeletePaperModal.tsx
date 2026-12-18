@@ -1,6 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
-import { AlertTriangle, Trash2, X, Loader2, FileText, FileCode, Database } from 'lucide-react';
+import {
+  AlertTriangle,
+  Trash2,
+  X,
+  Loader2,
+  FileText,
+  FileCode,
+  Database,
+} from 'lucide-react';
 
 interface DeletePaperModalProps {
   isOpen: boolean;
@@ -41,6 +49,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
       <div
         className="bg-[#181818] border border-[#2b2b2b] rounded-xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#2b2b2b] bg-[#1c1c1c]">
@@ -48,9 +57,12 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
             <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400">
               <AlertTriangle className="w-5 h-5 text-rose-500" />
             </div>
-            <h3 className="text-sm font-semibold text-white">Delete Paper from Workspace</h3>
+            <h3 className="text-sm font-semibold text-white">
+              Delete Paper from Workspace
+            </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
             disabled={isDeleting}
             className="p-1 text-[#858585] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
@@ -62,12 +74,16 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
         {/* Content */}
         <div className="p-5 space-y-4 text-xs text-[#cccccc]">
           <p className="text-[#a0a0a0] leading-relaxed">
-            Are you sure you want to completely remove this paper? This will delete the paper and its companion files from your workspace folder:
+            Are you sure you want to completely remove this paper? This will
+            delete the paper and its companion files from your workspace folder:
           </p>
 
           {/* Paper Details Card */}
           <div className="p-3 bg-[#202020] border border-[#2d2d2d] rounded-lg space-y-2">
-            <div className="font-medium text-white truncate text-sm" title={paperTitle}>
+            <div
+              className="font-medium text-white truncate text-sm"
+              title={paperTitle}
+            >
               {paperTitle}
             </div>
 
@@ -78,11 +94,15 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
               </div>
               <div className="flex items-center space-x-2">
                 <FileCode className="w-3.5 h-3.5 text-blue-400/80 flex-shrink-0" />
-                <span className="truncate font-mono">markdown/{paperFileBase}.md</span>
+                <span className="truncate font-mono">
+                  markdown/{paperFileBase}.md
+                </span>
               </div>
               <div className="flex items-center space-x-2">
                 <Database className="w-3.5 h-3.5 text-emerald-400/80 flex-shrink-0" />
-                <span className="truncate font-mono">.litsift/data/ & .litsift/llm/</span>
+                <span className="truncate font-mono">
+                  .litsift/data/ & .litsift/llm/
+                </span>
               </div>
             </div>
           </div>
