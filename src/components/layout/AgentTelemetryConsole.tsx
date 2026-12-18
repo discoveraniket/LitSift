@@ -26,7 +26,8 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
   }, []);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    const hasLogs = logs.length >= 0;
+    if (hasLogs && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [logs]);

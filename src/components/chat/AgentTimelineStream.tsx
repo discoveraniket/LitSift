@@ -36,7 +36,8 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
   };
 
   useEffect(() => {
-    if (!showScrollBottom) {
+    const shouldScroll = !showScrollBottom && (turns.length >= 0 || isLoading);
+    if (shouldScroll) {
       scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [turns, isLoading, showScrollBottom]);

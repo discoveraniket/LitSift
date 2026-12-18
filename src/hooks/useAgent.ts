@@ -134,7 +134,7 @@ export function useAgent(options: UseAgentOptions = {}) {
         abortControllerRef.current = null;
       }
     },
-    [options.context, options.systemInstruction],
+    [],
   );
 
   return {

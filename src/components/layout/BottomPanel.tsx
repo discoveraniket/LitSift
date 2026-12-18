@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Maximize2,
@@ -56,10 +56,13 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   );
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalTab;
 
-  const setActiveTab = (tab: 'output' | 'grid') => {
-    setInternalTab(tab);
-    onTabChange?.(tab);
-  };
+  const setActiveTab = useCallback(
+    (tab: 'output' | 'grid') => {
+      setInternalTab(tab);
+      onTabChange?.(tab);
+    },
+    [onTabChange],
+  );
 
   // Synchronize external prop changes
   useEffect(() => {
@@ -104,7 +107,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     window.addEventListener('litsift-bottom-panel-tab', handleSetTab);
     return () =>
       window.removeEventListener('litsift-bottom-panel-tab', handleSetTab);
-  }, []);
+  }, [setActiveTab]);
 
   useEffect(() => {
     const unsubscribe = agentLogger.subscribe((logs) => {
