@@ -11,7 +11,10 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { checkHelperStatus, launchHelper } from '../../services/pdfHelperClient';
+import {
+  checkHelperStatus,
+  launchHelper,
+} from '../../services/pdfHelperClient';
 import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
 import {
   ACTIVE_MODEL_CHANGE_EVENT,
@@ -39,7 +42,7 @@ interface StatusBarMessageState {
 
 export function setStatusBarMessage(
   message: string,
-  durationOrOptions: number | StatusBarMessageOptions = 3000
+  durationOrOptions: number | StatusBarMessageOptions = 3000,
 ) {
   const opts: StatusBarMessageOptions =
     typeof durationOrOptions === 'number'
@@ -54,7 +57,7 @@ export function setStatusBarMessage(
         duration: opts.duration ?? 3000,
         actionTarget: opts.actionTarget,
       },
-    })
+    }),
   );
 }
 
@@ -69,8 +72,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 }) => {
   const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
   const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
-  const [activeModel, setActiveModel] = useState<string>(() => getActiveModelTarget().name);
-  const [statusState, setStatusState] = useState<StatusBarMessageState | null>(null);
+  const [activeModel, setActiveModel] = useState<string>(
+    () => getActiveModelTarget().name,
+  );
+  const [statusState, setStatusState] = useState<StatusBarMessageState | null>(
+    null,
+  );
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Listen for global status bar feedback messages
@@ -145,7 +152,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         return;
       }
       try {
-        const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+        const manifest =
+          await readOrCreateWorkspaceManifest(workspaceDirHandle);
         if (isMounted) {
           setExtractionTarget(manifest.activeExtractionTarget || null);
         }
@@ -185,12 +193,27 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {/* Workspace Folder Name */}
         <div
           className="flex items-center space-x-1.5 text-[#cccccc] hover:text-white transition-colors cursor-pointer"
-          title={folderName ? `Workspace Folder: ${folderName}` : 'No Workspace Folder Open'}
+          title={
+            folderName
+              ? `Workspace Folder: ${folderName}`
+              : 'No Workspace Folder Open'
+          }
           onClick={() => {
             window.dispatchEvent(
-              new CustomEvent('litsift-workbench-navigate', { detail: { target: 'papers_sidebar' } })
+              new CustomEvent('litsift-workbench-navigate', {
+                detail: { target: 'papers_sidebar' },
+              }),
             );
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
+          // biome-ignore lint/a11y/useSemanticElements: compact status telemetry control is intentionally styled as a div
+          role="button"
+          tabIndex={0}
         >
           <Folder className="w-3 h-3 text-[#38bdf8]" />
           <span className="font-medium truncate max-w-[200px]">
@@ -205,9 +228,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             title={`Active Extraction Target: ${extractionTarget}`}
             onClick={() => {
               window.dispatchEvent(
-                new CustomEvent('litsift-workbench-navigate', { detail: { target: 'bottom_data_grid' } })
+                new CustomEvent('litsift-workbench-navigate', {
+                  detail: { target: 'bottom_data_grid' },
+                }),
               );
             }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.currentTarget.click();
+              }
+            }}
+            // biome-ignore lint/a11y/useSemanticElements: compact status telemetry control is intentionally styled as a div
+            role="button"
+            tabIndex={0}
           >
             <Target className="w-3 h-3" />
             <span className="font-mono text-[10.5px] truncate max-w-[180px]">
@@ -230,22 +264,30 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             window.dispatchEvent(
               new CustomEvent('litsift-workbench-navigate', {
                 detail: { target: targetMap[statusState.actionTarget] },
-              })
+              }),
             );
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
+          role={statusState.actionTarget ? 'button' : undefined}
+          tabIndex={statusState.actionTarget ? 0 : undefined}
           title={
             statusState.actionTarget === 'chat'
               ? 'Click to open Agent panel'
               : statusState.actionTarget
-              ? `Click to open ${statusState.actionTarget}`
-              : undefined
+                ? `Click to open ${statusState.actionTarget}`
+                : undefined
           }
           className={`flex items-center space-x-1.5 truncate max-w-[460px] px-1.5 py-0.5 rounded transition-colors ${
-            statusState.actionTarget ? 'cursor-pointer hover:bg-[#222222] hover:text-white' : ''
+            statusState.actionTarget
+              ? 'cursor-pointer hover:bg-[#222222] hover:text-white'
+              : ''
           } ${
-            statusState.kind === 'error'
-              ? 'text-rose-300'
-              : 'text-[#cccccc]'
+            statusState.kind === 'error' ? 'text-rose-300' : 'text-[#cccccc]'
           }`}
         >
           {statusState.kind === 'loading' ? (
@@ -268,6 +310,15 @@ export const StatusBar: React.FC<StatusBarProps> = ({
               launchHelper();
             }
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
+          // biome-ignore lint/a11y/useSemanticElements: compact helper status control is intentionally styled as a div
+          role="button"
+          tabIndex={0}
           className={`flex items-center space-x-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
             isHelperOnline
               ? 'text-emerald-400 hover:bg-[#222222]'
@@ -294,6 +345,15 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           onClick={() => {
             window.dispatchEvent(new CustomEvent('litsift_open_settings'));
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
+          // biome-ignore lint/a11y/useSemanticElements: compact model status control is intentionally styled as a div
+          role="button"
+          tabIndex={0}
           className="flex items-center space-x-1 text-[#858585] hover:text-[#cccccc] transition-colors cursor-pointer font-mono text-[10.5px]"
           title={`Active Model: ${activeModel} (Click to configure)`}
         >

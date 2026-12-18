@@ -6,7 +6,7 @@ import {
   Table2,
   ArrowLeftRight,
   User,
-  Settings
+  Settings,
 } from 'lucide-react';
 import type { ActivityBarItem } from '../../types/layout';
 
@@ -21,11 +21,31 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   onSelectItem,
   onOpenSettings,
 }) => {
-  const topNavItems: Array<{ id: ActivityBarItem; label: string; icon: React.ReactNode }> = [
-    { id: 'explorer', label: 'Explorer (Ctrl+Shift+E)', icon: <Files className="w-5 h-5" /> },
-    { id: 'paper-search', label: 'Paper Search (Open Access)', icon: <FileSearch className="w-5 h-5" /> },
-    { id: 'data-grid', label: 'Data Grid (Experimental Matrix)', icon: <Table2 className="w-5 h-5" /> },
-    { id: 'pdf-sync', label: 'PDF Sync (Markdown & JSON)', icon: <ArrowLeftRight className="w-5 h-5" /> },
+  const topNavItems: Array<{
+    id: ActivityBarItem;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'explorer',
+      label: 'Explorer (Ctrl+Shift+E)',
+      icon: <Files className="w-5 h-5" />,
+    },
+    {
+      id: 'paper-search',
+      label: 'Paper Search (Open Access)',
+      icon: <FileSearch className="w-5 h-5" />,
+    },
+    {
+      id: 'data-grid',
+      label: 'Data Grid (Experimental Matrix)',
+      icon: <Table2 className="w-5 h-5" />,
+    },
+    {
+      id: 'pdf-sync',
+      label: 'PDF Sync (Markdown & JSON)',
+      icon: <ArrowLeftRight className="w-5 h-5" />,
+    },
   ];
 
   return (
@@ -34,6 +54,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       <div className="flex flex-col items-center space-y-1 w-full">
         {/* Application Menu Button (Hamburger) */}
         <button
+          type="button"
           title="Application Menu"
           className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-white hover:bg-[#383838]/60 transition-colors cursor-pointer"
         >
@@ -44,6 +65,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           const isActive = activeItem === item.id;
           return (
             <button
+              type="button"
               key={item.id}
               onClick={() => onSelectItem(item.id)}
               title={item.label}
@@ -62,12 +84,14 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       {/* Bottom action icons */}
       <div className="flex flex-col items-center space-y-1 w-full pb-1">
         <button
+          type="button"
           title="Accounts"
           className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50 transition-colors"
         >
           <User className="w-5 h-5" />
         </button>
         <button
+          type="button"
           onClick={onOpenSettings}
           title="Settings (Workbench Preferences)"
           className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50 transition-colors cursor-pointer"

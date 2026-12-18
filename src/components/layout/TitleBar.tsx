@@ -5,7 +5,7 @@ import {
   PanelLeft,
   PanelBottom,
   PanelRight,
-  Search
+  Search,
 } from 'lucide-react';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
 
@@ -40,6 +40,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {/* Navigation History: ← and → buttons */}
         <div className="flex items-center space-x-1 text-[#858585]">
           <button
+            type="button"
             title="Go Back (Alt+LeftArrow)"
             disabled
             className="p-1 text-[#555555] cursor-not-allowed rounded"
@@ -47,6 +48,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             title="Go Forward (Alt+RightArrow)"
             disabled
             className="p-1 text-[#555555] cursor-not-allowed rounded"
@@ -67,28 +69,37 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       {/* Right: Layout Toggles (Free-standing icons) */}
       <div className="flex items-center space-x-0.5 text-[#858585]">
         <button
+          type="button"
           onClick={onTogglePrimarySidebar}
           title="Toggle Primary Side Bar (Ctrl+B)"
           className={`p-1 rounded transition-colors ${
-            isPrimarySidebarOpen ? 'text-white bg-[#333333]' : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
+            isPrimarySidebarOpen
+              ? 'text-white bg-[#333333]'
+              : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
           }`}
         >
           <PanelLeft className="w-3.5 h-3.5" />
         </button>
         <button
+          type="button"
           onClick={onToggleBottomPanel}
           title="Toggle Bottom Panel (Ctrl+J)"
           className={`p-1 rounded transition-colors ${
-            isBottomPanelOpen ? 'text-white bg-[#333333]' : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
+            isBottomPanelOpen
+              ? 'text-white bg-[#333333]'
+              : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
           }`}
         >
           <PanelBottom className="w-3.5 h-3.5" />
         </button>
         <button
+          type="button"
           onClick={onToggleSecondarySidebar}
           title="Toggle Secondary Side Bar (Ctrl+Alt+B)"
           className={`p-1 rounded transition-colors ${
-            isSecondarySidebarOpen ? 'text-white bg-[#333333]' : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
+            isSecondarySidebarOpen
+              ? 'text-white bg-[#333333]'
+              : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
           }`}
         >
           <PanelRight className="w-3.5 h-3.5" />

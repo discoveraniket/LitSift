@@ -31,15 +31,21 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
   const activeTab = tabs.openTabs.find((t) => t.id === tabs.activeTabId);
   const isPdfActive = Boolean(
     activeTab?.title?.toLowerCase().endsWith('.pdf') ||
-    activeTab?.path?.toLowerCase().endsWith('.pdf')
+      activeTab?.path?.toLowerCase().endsWith('.pdf'),
   );
 
   return (
-    <div className={`flex-1 flex overflow-hidden p-1 ${layout.isBottomPanelOpen ? 'pb-0' : ''} relative bg-[#1f1f1f] min-h-0`}>
+    <div
+      className={`flex-1 flex overflow-hidden p-1 ${layout.isBottomPanelOpen ? 'pb-0' : ''} relative bg-[#1f1f1f] min-h-0`}
+    >
       {/* TILE 1: UNIFIED LEFT TILE (ACTIVITY BAR + PRIMARY SIDE BAR) */}
       {layout.isActivityBarVisible && (
         <div
-          style={{ width: layout.isPrimarySidebarOpen ? `${48 + layout.primaryWidth}px` : '48px' }}
+          style={{
+            width: layout.isPrimarySidebarOpen
+              ? `${48 + layout.primaryWidth}px`
+              : '48px',
+          }}
           className="h-full flex-shrink-0 rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-row relative transition-[width] duration-150 ease-out"
         >
           <ActivityBar
@@ -110,12 +116,16 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
               onCloseTabsForPaper={tabs.closeTabsForPaper}
               onTabDirtyChange={(tabId, isDirty) => {
                 tabs.setOpenTabs((prev) =>
-                  prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t))
+                  prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t)),
                 );
               }}
               onTabContentSave={(tabId, newContent) => {
                 tabs.setOpenTabs((prev) =>
-                  prev.map((t) => (t.id === tabId ? { ...t, content: newContent, isDirty: false } : t))
+                  prev.map((t) =>
+                    t.id === tabId
+                      ? { ...t, content: newContent, isDirty: false }
+                      : t,
+                  ),
                 );
               }}
             />
@@ -141,9 +151,17 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             document.body.classList.add('cursor-col-resize');
           }}
           onDoubleClick={() => {
-            const leftTileWidth = layout.isActivityBarVisible ? (layout.isPrimarySidebarOpen ? 48 + layout.primaryWidth : 48) : 0;
-            const halfWidth = Math.round((window.innerWidth - leftTileWidth) * 0.5);
-            layout.setSecondaryWidth((prev) => (prev > 380 ? 320 : Math.max(480, halfWidth)));
+            const leftTileWidth = layout.isActivityBarVisible
+              ? layout.isPrimarySidebarOpen
+                ? 48 + layout.primaryWidth
+                : 48
+              : 0;
+            const halfWidth = Math.round(
+              (window.innerWidth - leftTileWidth) * 0.5,
+            );
+            layout.setSecondaryWidth((prev) =>
+              prev > 380 ? 320 : Math.max(480, halfWidth),
+            );
           }}
           className="w-[4px] h-full cursor-col-resize hover:bg-[#0078d4] active:bg-[#0078d4] transition-colors z-20 flex-shrink-0 flex items-center justify-center group"
           title="Resize Secondary Side Bar (Double-click to toggle 50% width)"
@@ -159,7 +177,11 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
       {/* TILE 3: RIGHT TILE (AUXILIARY BAR / CHAT) */}
       {layout.isSecondarySidebarOpen && (
         <div
-          style={layout.isSecondaryMaximized ? undefined : { width: `${layout.secondaryWidth}px` }}
+          style={
+            layout.isSecondaryMaximized
+              ? undefined
+              : { width: `${layout.secondaryWidth}px` }
+          }
           className={`h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative transition-all duration-150 ease-out ${
             layout.isSecondaryMaximized ? 'flex-1 min-w-0' : 'flex-shrink-0'
           }`}
@@ -167,7 +189,9 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
           <SecondarySideBar
             width={layout.secondaryWidth}
             isMaximized={layout.isSecondaryMaximized}
-            onToggleMaximize={() => layout.setIsSecondaryMaximized(!layout.isSecondaryMaximized)}
+            onToggleMaximize={() =>
+              layout.setIsSecondaryMaximized(!layout.isSecondaryMaximized)
+            }
             onClose={() => layout.setIsSecondarySidebarOpen(false)}
             workspaceDirHandle={workspace.workspaceFolder?.handle}
             workspaceId={workspace.workspaceFolder?.id}
