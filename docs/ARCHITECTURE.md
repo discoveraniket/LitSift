@@ -311,6 +311,7 @@ npm run dev
 npm run format
 npm run format:check
 npm run lint
+npm run typecheck
 npm test
 npm run build
 npm run preview

@@ -66,7 +66,9 @@ function resolveLocalPath(params: RevealRequest): string | null {
 function openInSystemExplorer(targetPath: string, isFile: boolean) {
   if (process.platform === 'win32') {
     const safePath = targetPath.replace(/\//g, '\\');
-    const cmd = isFile ? `explorer.exe /select,"${safePath}"` : `explorer.exe "${safePath}"`;
+    const cmd = isFile
+      ? `explorer.exe /select,"${safePath}"`
+      : `explorer.exe "${safePath}"`;
     exec(cmd);
   } else if (process.platform === 'darwin') {
     exec(isFile ? `open -R "${targetPath}"` : `open "${targetPath}"`);
@@ -77,9 +79,16 @@ function openInSystemExplorer(targetPath: string, isFile: boolean) {
 }
 
 export function revealFolderPlugin(): Plugin {
-  const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+  const handler = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => {
     const url = new URL(req.url || '', 'http://localhost');
-    if (url.pathname !== '/api/reveal-folder' && url.pathname !== '/api/reveal-in-explorer') {
+    if (
+      url.pathname !== '/api/reveal-folder' &&
+      url.pathname !== '/api/reveal-in-explorer'
+    ) {
       return next();
     }
 
@@ -112,7 +121,9 @@ export function revealFolderPlugin(): Plugin {
         res.end(JSON.stringify({ success: true, path: foundPath }));
       } else {
         res.statusCode = 404;
-        res.end(JSON.stringify({ success: false, error: 'Path not found on disk' }));
+        res.end(
+          JSON.stringify({ success: false, error: 'Path not found on disk' }),
+        );
       }
     });
   };

@@ -30,6 +30,7 @@
 ### Build checks
 
 - TypeScript project build.
+- TypeScript checks for Vite configuration and maintenance scripts.
 - Vite production bundle.
 - Biome formatting.
 - Biome linting.
@@ -42,6 +43,7 @@ npm test -- tests/filenameSanitizer.test.ts
 npm test -- -t "test name"
 npm run format:check
 npm run lint
+npm run typecheck
 npm run build
 ```
 
@@ -65,6 +67,7 @@ npm run build
 - Install with `npm ci`.
 - Run format check.
 - Run lint.
+- Run the Vite config and scripts TypeScript check.
 - Run tests.
 - Run production build.
 
