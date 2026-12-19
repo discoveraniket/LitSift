@@ -11,13 +11,10 @@ import {
   type AvailableFormats,
   type PaperMetadata,
 } from '../../utils/paperReaderUtils';
-import { MarkdownReaderView } from './MarkdownReaderView';
-import { PdfReaderView } from './PdfReaderView';
 import { PdfAcquisitionModal } from './PdfAcquisitionModal';
 import { MarkdownAcquisitionModal } from './MarkdownAcquisitionModal';
 import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
-import { CodeTextView } from './CodeTextView';
-import { Loader2, FileText, RefreshCw } from 'lucide-react';
+import { PaperReaderCanvas } from './PaperReaderCanvas';
 import {
   loadPreferredReaderFormat,
   savePreferredReaderFormat,
@@ -793,120 +790,27 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">
-      {/* Representation Canvas - directly mounted below Tab Bar */}
-      <div className="flex-1 overflow-hidden relative">
-        {activeFormat === 'reading' &&
-          (rawMarkdown || parsedMd.bodyMarkdown || parsedMd.metadata.title ? (
-            <MarkdownReaderView
-              parsed={parsedMd}
-              onRefetch={handleRefetch}
-              resolveImageUrl={(src) => assetUrlMap[src]}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">
-              <FileText className="w-8 h-8 text-[#555555]" />
-              <div className="text-sm font-medium text-[#cccccc]">
-                No Markdown Text Available
-              </div>
-              <p className="text-xs text-[#7d8590] max-w-sm text-center">
-                This PDF does not have an accompanying Markdown file in the
-                workspace.
-              </p>
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMdAcquisitionModalOpen(true)}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#1f6feb] hover:bg-[#388bfd] text-white transition-colors cursor-pointer"
-                >
-                  Acquire or Convert Markdown
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveFormat('pdf')}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
-                >
-                  Back to PDF View
-                </button>
-              </div>
-            </div>
-          ))}
-        {activeFormat === 'pdf' &&
-          (loadingPdf ? (
-            <LoadingIndicator message="Checking PDF..." />
-          ) : pdfBlob ? (
-            <PdfReaderView
-              pdfBlob={pdfBlob}
-              fileName={`${fileBase}.pdf`}
-              fileBase={fileBase}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-xs text-[#8b949e] space-y-3 select-none">
-              <FileText className="w-8 h-8 text-[#555555]" />
-              <div className="text-sm font-medium text-[#cccccc]">
-                No PDF Attached
-              </div>
-              <p className="text-xs text-[#7d8590] max-w-sm text-center">
-                This paper does not have an attached PDF yet. You can
-                auto-download open access copies or attach your local file.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAcquisitionModalOpen(true);
-                  if (!isDownloadingPdf) handleAutoDownload();
-                }}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#58a6ff] border border-[#363b42] transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Attach or Download PDF</span>
-              </button>
-            </div>
-          ))}
-        {activeFormat === 'llm' &&
-          (loadingText ? (
-            <LoadingIndicator message="Preparing LLM context..." />
-          ) : llmError ? (
-            <div className="flex flex-col items-center justify-center h-full space-y-3 px-6 text-center">
-              <p role="alert" className="text-xs text-[#ff7b72] max-w-lg">
-                Could not prepare LLM context: {llmError}
-              </p>
-              <button
-                type="button"
-                onClick={() => void loadLlmContext()}
-                className="px-3 py-1.5 rounded text-xs bg-[#21262d] border border-[#363b42] text-[#cccccc] hover:bg-[#30363d] cursor-pointer"
-              >
-                Retry
-              </button>
-            </div>
-          ) : (
-            <div className="flex h-full min-h-0 flex-col">
-              <div className="min-h-0 flex-1">
-                <CodeTextView
-                  content={llmContent || ''}
-                  language="xml"
-                  label={`${fileBase}.llm.txt`}
-                />
-              </div>
-            </div>
-          ))}
-        {activeFormat === 'json' &&
-          (loadingText ? (
-            <LoadingIndicator message="Loading BioC JSON..." />
-          ) : (
-            <CodeTextView
-              content={jsonContent || ''}
-              language="json"
-              label={`${fileBase}.json`}
-            />
-          ))}
-        {activeFormat === 'source' && (
-          <CodeTextView
-            content={rawMarkdown}
-            language="markdown"
-            label={`${fileBase}.md`}
-          />
-        )}
-      </div>
+      <PaperReaderCanvas
+        activeFormat={activeFormat}
+        parsedMarkdown={parsedMd}
+        rawMarkdown={rawMarkdown}
+        fileBase={fileBase}
+        assetUrlMap={assetUrlMap}
+        onRefetch={handleRefetch}
+        onAcquireMarkdown={() => setIsMdAcquisitionModalOpen(true)}
+        onBackToPdf={() => setActiveFormat('pdf')}
+        loadingPdf={loadingPdf}
+        pdfBlob={pdfBlob}
+        onAcquirePdf={() => {
+          setIsAcquisitionModalOpen(true);
+          if (!isDownloadingPdf) void handleAutoDownload();
+        }}
+        loadingText={loadingText}
+        llmError={llmError}
+        onRetryLlmContext={() => void loadLlmContext()}
+        llmContent={llmContent}
+        jsonContent={jsonContent}
+      />
 
       {/* Minimal PDF Acquisition Modal */}
       <PdfAcquisitionModal
@@ -933,12 +837,5 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     </div>
   );
 };
-
-const LoadingIndicator: React.FC<{ message: string }> = ({ message }) => (
-  <div className="flex items-center justify-center h-full text-xs text-[#8b949e] space-x-2">
-    <Loader2 className="w-4 h-4 animate-spin text-[#58a6ff]" />
-    <span>{message}</span>
-  </div>
-);
 
 export default PaperReaderContainer;
