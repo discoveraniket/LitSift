@@ -53,12 +53,8 @@ export const DataGridSideBarContextMenu: React.FC<
   const { x, y, targetFile } = position;
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+    menuRef.current?.querySelector('button')?.focus();
+  }, []);
 
   const menuHeight = 360;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 220));
@@ -70,12 +66,12 @@ export const DataGridSideBarContextMenu: React.FC<
 
   return createPortal(
     <>
-      <div
-        className="fixed inset-0 z-[9998] cursor-default bg-black/10"
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close table context menu"
+        className="fixed inset-0 z-[9998] cursor-default border-0 bg-black/10 p-0"
         onClick={onClose}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
-        }}
         onContextMenu={(e) => {
           e.preventDefault();
           onClose();
@@ -87,7 +83,9 @@ export const DataGridSideBarContextMenu: React.FC<
         style={{ top: safeY, left: safeX }}
         className="fixed z-[9999] w-52 max-h-[min(380px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
       >
         {targetFile ? (
           <>

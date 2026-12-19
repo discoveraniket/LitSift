@@ -87,23 +87,24 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
     >
       <div
         ref={pillRef}
-        onClick={!expanded ? expand : undefined}
         className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[#1e1e20]/95 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[#cccccc] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
-        aria-expanded={expanded}
-        aria-label={expanded ? 'Evidence quote' : 'Expand evidence quote'}
-        onKeyDown={(event) => {
-          if (!expanded && (event.key === 'Enter' || event.key === ' ')) {
-            event.preventDefault();
-            expand();
-          }
-        }}
       >
         {/* Verbatim quote text */}
-        <blockquote
-          className={`min-w-0 overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200 ${expanded ? 'w-[min(76vw,42rem)] max-h-[45vh] whitespace-pre-wrap' : 'max-w-[min(70vw,30rem)] h-5 truncate whitespace-nowrap'}`}
-        >
-          &ldquo;{quoteText}&rdquo;
-        </blockquote>
+        {expanded ? (
+          <blockquote className="min-w-0 overflow-y-auto leading-relaxed select-text evidence-scrollbar font-sans pl-1 pr-1 text-zinc-200 w-[min(76vw,42rem)] max-h-[45vh] whitespace-pre-wrap">
+            &ldquo;{quoteText}&rdquo;
+          </blockquote>
+        ) : (
+          <button
+            type="button"
+            onClick={expand}
+            aria-expanded={false}
+            aria-label="Expand evidence quote"
+            className="min-w-0 max-w-[min(70vw,30rem)] h-5 truncate whitespace-nowrap bg-transparent text-left text-zinc-200"
+          >
+            &ldquo;{quoteText}&rdquo;
+          </button>
+        )}
 
         <button
           type="button"

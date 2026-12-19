@@ -158,17 +158,13 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                             <button
                               type="button"
                               key={tocItem.id}
+                              aria-current={
+                                activeSectionId === tocItem.id
+                                  ? 'location'
+                                  : undefined
+                              }
                               onClick={() => onTocItemClick(tocItem)}
-                              onKeyDown={(event) => {
-                                if (
-                                  event.key === 'Enter' ||
-                                  event.key === ' '
-                                ) {
-                                  event.preventDefault();
-                                  onTocItemClick(tocItem);
-                                }
-                              }}
-                              className={`py-0.5 px-1.5 rounded cursor-pointer truncate text-[10.5px] transition-colors ${
+                              className={`block w-full text-left bg-transparent py-0.5 px-1.5 rounded cursor-pointer truncate text-[10.5px] transition-colors ${
                                 activeSectionId === tocItem.id
                                   ? 'text-[#58a6ff] bg-[#007acc]/20 font-medium'
                                   : 'text-[#858585] hover:text-white hover:bg-[#252526]'

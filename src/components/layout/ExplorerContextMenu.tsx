@@ -80,12 +80,8 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
   const { x, y, targetItem, parentDirPath } = position;
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+    menuRef.current?.querySelector('button')?.focus();
+  }, []);
 
   const menuHeight = 380;
   const safeX = Math.max(10, Math.min(x, window.innerWidth - 230));
@@ -100,12 +96,12 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
 
   return createPortal(
     <>
-      <div
-        className="fixed inset-0 z-[9998] cursor-default bg-black/10"
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close file context menu"
+        className="fixed inset-0 z-[9998] cursor-default border-0 bg-black/10 p-0"
         onClick={onClose}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
-        }}
         onContextMenu={(e) => {
           e.preventDefault();
           onClose();
@@ -117,7 +113,9 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         style={{ top: safeY, left: safeX }}
         className="fixed z-[9999] w-56 max-h-[min(420px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
       >
         {/* Open In Data Grid / Open as Text for tabular files */}
         {targetItem && isTabular && (

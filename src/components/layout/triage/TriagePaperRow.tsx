@@ -54,13 +54,6 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
     <div
       draggable
       onDragStart={onDragStart}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onSelect(event as unknown as React.MouseEvent);
-        }
-      }}
       onContextMenu={onContextMenu}
       className={`flex items-center justify-between px-2 py-1 text-xs rounded cursor-pointer group transition-colors select-none ${
         isSelected
@@ -70,36 +63,26 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
             : 'text-[#cccccc] hover:bg-[#2a2d2e]'
       } ${status === 'done' ? 'opacity-80' : ''}`}
     >
-      <div className="flex items-center space-x-1.5 flex-1 min-w-0 mr-1">
+      <div className="flex items-center flex-1 min-w-0 mr-1">
         {isPaper && (
-          <span
+          <button
+            type="button"
             onClick={onToggleExpandChevron}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                event.stopPropagation();
-                onToggleExpandChevron(event as unknown as React.MouseEvent);
-              }
-            }}
-            className="w-3.5 h-3.5 flex items-center justify-center text-[#858585] hover:text-white rounded transition-colors shrink-0"
+            className="w-3.5 h-3.5 mr-1.5 flex items-center justify-center text-[#858585] hover:text-white rounded transition-colors shrink-0"
             title={isExpanded ? 'Collapse sections' : 'Expand sections'}
+            aria-label={isExpanded ? 'Collapse sections' : 'Expand sections'}
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3 text-[#58a6ff]" />
             ) : (
               <ChevronRight className="w-3 h-3 opacity-60 group-hover:opacity-100" />
             )}
-          </span>
+          </button>
         )}
 
-        {renderItemIcon(item)}
-
         {isEditing ? (
-          <div
-            className="flex items-center space-x-1 flex-1 min-w-0"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
+          <div className="flex items-center space-x-1 flex-1 min-w-0">
+            {renderItemIcon(item)}
             <input
               type="text"
               value={renameDraft}
@@ -120,26 +103,30 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
             </button>
           </div>
         ) : (
-          <span
-            className={`truncate font-normal ${
-              status === 'done'
-                ? 'text-[#a0a0a0]'
-                : 'text-[#cccccc] group-hover:text-white'
-            }`}
+          <button
+            type="button"
+            onClick={onSelect}
+            className="flex items-center space-x-1.5 flex-1 min-w-0 text-left bg-transparent"
+            aria-label={`Select ${item.title}`}
             title={item.title}
           >
-            {item.title}
-          </span>
+            {renderItemIcon(item)}
+            <span
+              className={`truncate font-normal ${
+                status === 'done'
+                  ? 'text-[#a0a0a0]'
+                  : 'text-[#cccccc] group-hover:text-white'
+              }`}
+            >
+              {item.title}
+            </span>
+          </button>
         )}
       </div>
 
       {/* Row quick hover action icons */}
       {!isEditing && isPaper && (
-        <div
-          className="hidden group-hover:flex items-center space-x-1 shrink-0"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
+        <div className="hidden group-hover:flex group-focus-within:flex items-center space-x-1 shrink-0">
           {status !== 'done' && (
             <button
               type="button"

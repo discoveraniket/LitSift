@@ -131,17 +131,21 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-150"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
-      }}
-    >
-      <div
-        className="bg-[#252526] border border-[#3c3c3c] rounded-xl shadow-2xl w-full max-w-md overflow-hidden relative flex flex-col text-xs text-[#cccccc]"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close PDF attachment dialog"
+        className="absolute inset-0 border-0 bg-black/60 p-0 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-label={
+          isDownloading ? 'Downloading PDF' : 'Attach or download PDF'
+        }
+        className="relative z-10 m-0 bg-[#252526] border border-[#3c3c3c] rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col text-xs text-[#cccccc]"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#333333] bg-[#2a2a2b]">
@@ -223,13 +227,6 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
                 className={`border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all ${
                   isDragOver
                     ? 'border-[#58a6ff] bg-[#1f2937]/50'
@@ -243,24 +240,31 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                   className="hidden"
                   onChange={handleFileInputChange}
                 />
-                <div className="w-8 h-8 rounded-full bg-[#2a2a2b] flex items-center justify-center text-[#58a6ff] mb-2">
-                  {isSavingLocal ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <FileUp className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="text-xs font-medium text-[#e6edf3] mb-0.5">
-                  {isSavingLocal
-                    ? 'Attaching PDF...'
-                    : 'Drop local PDF here or click to browse'}
-                </div>
-                <div className="text-[11px] text-[#7d8590]">
-                  Saves to{' '}
-                  <span className="font-mono text-[#8b949e]">
-                    papers/{fileBase}.pdf
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSavingLocal}
+                  className="flex w-full flex-col items-center bg-transparent text-center disabled:cursor-wait"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#2a2a2b] flex items-center justify-center text-[#58a6ff] mb-2">
+                    {isSavingLocal ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FileUp className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div className="text-xs font-medium text-[#e6edf3] mb-0.5">
+                    {isSavingLocal
+                      ? 'Attaching PDF...'
+                      : 'Drop local PDF here or click to browse'}
+                  </div>
+                  <div className="text-[11px] text-[#7d8590]">
+                    Saves to{' '}
+                    <span className="font-mono text-[#8b949e]">
+                      papers/{fileBase}.pdf
+                    </span>
+                  </div>
+                </button>
               </div>
             </>
           )}
@@ -289,7 +293,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
             {isDownloading ? 'Dismiss' : 'Cancel'}
           </button>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 };

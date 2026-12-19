@@ -4,7 +4,7 @@ LitSift is an AI-assisted literature research workbench for discovering papers, 
 
 [Live demo](https://litsift.onrender.com/)
 
-<!-- TODO: Add 1-2 screenshots or a 60s demo GIF here -->
+![LitSift workbench showing a research evidence grid](public/litsift-workbench.png)
 
 ## What it does
 

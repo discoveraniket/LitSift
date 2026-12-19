@@ -462,15 +462,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const isAllSelected =
             meta.selectedRowIds?.size === rowCount && rowCount > 0;
           return (
-            <div
+            <button
+              type="button"
               onClick={meta.handleToggleSelectAllRows}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  meta.handleToggleSelectAllRows?.();
-                }
-              }}
               title={isAllSelected ? 'Deselect all rows' : 'Select all rows'}
+              aria-label={
+                isAllSelected ? 'Deselect all rows' : 'Select all rows'
+              }
               className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[#777777] hover:text-[#cccccc] transition-colors"
             >
               {isAllSelected ? (
@@ -478,7 +476,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               ) : (
                 <span className="font-mono text-[11px]">#</span>
               )}
-            </div>
+            </button>
           );
         },
         size: 44,
@@ -487,7 +485,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const meta = (info.table.options.meta as DataGridTableMeta) || {};
           const isRowSelected = meta.selectedRowIds?.has(info.row.original.id);
           return (
-            <div
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 meta.handleToggleSelectRow?.(
@@ -495,16 +494,6 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   e.shiftKey,
                   e.ctrlKey || e.metaKey,
                 );
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  meta.handleToggleSelectRow?.(
-                    info.row.original.id,
-                    event.shiftKey,
-                    event.ctrlKey || event.metaKey,
-                  );
-                }
               }}
               title={
                 isRowSelected
@@ -522,7 +511,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               ) : (
                 <span>{info.row.index + 1}</span>
               )}
-            </div>
+            </button>
           );
         },
       },
@@ -541,90 +530,71 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           const isRenaming = meta.renamingColId === col.id;
 
           return (
-            <div
-              onClick={(e) => {
-                if (isRenaming) return;
-                meta.handleToggleSelectCol?.(
-                  col.id,
-                  e.shiftKey,
-                  e.ctrlKey || e.metaKey,
-                );
-              }}
-              onKeyDown={(event) => {
-                if (isRenaming) return;
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  meta.handleToggleSelectCol?.(
-                    col.id,
-                    event.shiftKey,
-                    event.ctrlKey || event.metaKey,
-                  );
-                }
-              }}
-              title={
-                isColSelected
-                  ? `${col.name} (Selected. Click to deselect)`
-                  : `${col.name} (Click to select column, right-click for options)`
-              }
-              className={`flex items-center w-full h-[26px] px-1.5 group/header cursor-pointer transition-colors ${
-                isColSelected
-                  ? 'text-[#4ec9b0]'
-                  : 'hover:bg-[#252526] text-[#999999] hover:text-[#dddddd]'
-              }`}
-            >
-              <div className="flex items-center space-x-1 overflow-hidden w-full min-w-0">
-                {isRenaming ? (
-                  <input
-                    type="text"
-                    value={meta.renameDraft}
-                    onChange={(e) => meta.setRenameDraft?.(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') meta.handleSaveRename?.(col.id);
-                      if (e.key === 'Escape') meta.setRenamingColId?.(null);
-                    }}
-                    onBlur={() => meta.handleSaveRename?.(col.id)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
-                  />
-                ) : (
-                  <span
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      meta.handleStartRename?.(col);
-                    }}
-                    className="font-medium text-[11px] leading-none text-left overflow-hidden whitespace-nowrap select-none"
-                    title={`${col.name} (Double-click to rename, right-click for options)`}
-                  >
-                    {col.name}
+            <div className="w-full">
+              {isRenaming ? (
+                <input
+                  type="text"
+                  value={meta.renameDraft}
+                  onChange={(e) => meta.setRenameDraft?.(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') meta.handleSaveRename?.(col.id);
+                    if (e.key === 'Escape') meta.setRenamingColId?.(null);
+                  }}
+                  onBlur={() => meta.handleSaveRename?.(col.id)}
+                  className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    meta.handleToggleSelectCol?.(
+                      col.id,
+                      e.shiftKey,
+                      e.ctrlKey || e.metaKey,
+                    )
+                  }
+                  onDoubleClick={() => meta.handleStartRename?.(col)}
+                  title={
+                    isColSelected
+                      ? `${col.name} (Selected. Click to deselect)`
+                      : `${col.name} (Click to select column, double-click to rename, right-click for options)`
+                  }
+                  className={`flex items-center w-full h-[26px] px-1.5 group/header text-left cursor-pointer transition-colors ${
+                    isColSelected
+                      ? 'text-[#4ec9b0]'
+                      : 'hover:bg-[#252526] text-[#999999] hover:text-[#dddddd]'
+                  }`}
+                >
+                  <span className="flex items-center space-x-1 overflow-hidden w-full min-w-0">
+                    <span className="font-medium text-[11px] leading-none overflow-hidden whitespace-nowrap select-none">
+                      {col.name}
+                    </span>
+                    {isPinned && (
+                      <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
+                    )}
+                    {meta.diffState?.insertedColIds?.has(col.id) && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0"
+                        title="Added by agent"
+                      />
+                    )}
+                    {isSorted === 'asc' && (
+                      <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+                    )}
+                    {isSorted === 'desc' && (
+                      <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+                    )}
+                    {filterVal && (
+                      <span
+                        title={`Filtered by: "${filterVal}"`}
+                        className="flex-shrink-0 flex items-center"
+                      >
+                        <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                      </span>
+                    )}
                   </span>
-                )}
-
-                {isPinned && (
-                  <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
-                )}
-
-                {meta.diffState?.insertedColIds?.has(col.id) && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#4ec9b0] ml-1 shrink-0"
-                    title="Added by agent"
-                  />
-                )}
-
-                {isSorted === 'asc' && (
-                  <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
-                )}
-                {isSorted === 'desc' && (
-                  <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
-                )}
-                {filterVal && (
-                  <span
-                    title={`Filtered by: "${filterVal}"`}
-                    className="flex-shrink-0 flex items-center"
-                  >
-                    <Filter className="w-3 h-3 text-[#4ec9b0]" />
-                  </span>
-                )}
-              </div>
+                </button>
+              )}
             </div>
           );
         },
@@ -732,7 +702,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       <div className="flex-1 overflow-auto">
         <table
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setActiveMenuColId(null);
+              setRenamingColId(null);
+              setFocusedColId(null);
+            }
+          }}
           className="w-max min-w-full border-collapse text-left border-spacing-0 table-fixed"
         >
           <thead className="sticky top-0 z-20 bg-[#1f1f1f] border-b border-[#2b2b2b] shadow-sm">

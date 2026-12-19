@@ -12,12 +12,12 @@
   - [x] `forEach` style findings
   - [x] Minor regex and assignment rules
 - [x] Declare Node.js >=20 support with `package.json` `engines` and `.nvmrc`; CI already runs Node 20.
-- [ ] Run a final secrets and hardcoded-path scan.
-- [ ] Remove the untracked temporary `repo-polish-brief.md`.
-- [x] Run final verification:
+- [x] Scan tracked files for secrets and hardcoded developer paths; no suspicious matches found.
+- [x] Remove the untracked temporary `repo-polish-brief.md`.
+- [x] Run final verification after the current accessibility and README changes:
   - [x] `npm run format:check`
   - [x] `npm run lint`
-  - [x] `npm test`
+  - [x] `npm test` (22 tests passed)
   - [x] `npm run build`
   - [x] `git diff --check`
 
@@ -28,14 +28,14 @@
 - [x] Grid tool dynamic `any` cleanup completed.
 - [x] Explicit `any` cleanup completed across the targeted agent, grid, reader, filesystem, provider, and parser boundaries.
 - [x] Remaining non-null assertions removed with explicit guards and narrowed values.
-- [ ] Accessibility cleanup: remaining grid, reader, sidebar, and context-menu findings.
-- [ ] Low-risk style cleanup: `forEach`, array-index keys, regex, and assignment rules.
+- [x] Accessibility cleanup: grid, reader, sidebar, and context-menu findings.
+- [x] Low-risk style cleanup: `forEach`, array-index keys, regex, and assignment rules.
 
 ### Portfolio presentation
 
-- [ ] Capture 1–2 screenshots of the working product.
+- [x] Capture a screenshot of the working product using synthetic data.
 - [ ] Optionally create a 30–60 second screen recording or GIF.
-- [ ] Add screenshots/GIF to `README.md`.
+- [x] Add the screenshot to `README.md`.
 - [x] Configure GitHub About metadata.
 - [x] Decide whether to pin the repository.
 
@@ -53,9 +53,10 @@
 
 ### Handoff notes
 
-- Start with `AGENTS.md` for repository commands and guardrails, then use this checklist for current progress. Read `repo-polish-brief.md` for the original repo-polish objective and remaining portfolio/security work.
+- Start with `AGENTS.md` for repository commands and guardrails, then use this checklist for current progress.
 - Latest committed implementation is `5e719cc`. The user confirmed the update loop is fixed.
-- Current working tree has an uncommitted change to this checklist. Untracked files `docs/temp.txt`, `litsift.json`, and `repo-polish-brief.md` are user data; inspect and preserve them.
+- A synthetic workspace-folder check was attempted, but the browser automation could not expose the native directory picker. The migration, workspace switching, recovery, and copied-workspace checks remain unverified; do not describe portability as fully verified.
+- Preserve unrelated user files such as `docs/temp.txt` and `litsift.json`, along with the ignored local `.env.local`.
 
 ## GitHub About fields
 
@@ -89,4 +90,4 @@ Recommended GitHub settings:
 - Keep Releases unchecked.
 - Keep Packages unchecked.
 - Keep Deployments unchecked unless you actively want Render deployment details shown.
-- Consider pinning the repository once screenshots and final lint cleanup are complete.
+- Consider pinning the repository; the screenshot and final lint cleanup are now in place.

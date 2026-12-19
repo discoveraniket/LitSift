@@ -291,19 +291,15 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           className="bg-transparent text-xs text-white placeholder-[#6e7681] outline-none flex-1 min-w-0"
         />
         {filterQuery && (
-          <div
+          <button
+            type="button"
             onClick={() => handleFilterChange('')}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                handleFilterChange('');
-              }
-            }}
-            className="text-[#858585] hover:text-white cursor-pointer"
+            className="text-[#858585] hover:text-white"
             title="Clear filter"
+            aria-label="Clear filter"
           >
             <X className="w-3 h-3" />
-          </div>
+          </button>
         )}
       </div>
 
@@ -314,18 +310,13 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             <p className="text-[11px] text-[#666666] italic leading-relaxed">
               No .csv or .tsv tables found in this workspace.
             </p>
-            <div
+            <button
+              type="button"
               onClick={handleCreateNewMatrix}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  handleCreateNewMatrix();
-                }
-              }}
               className="px-2.5 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
               + Create Matrix
-            </div>
+            </button>
           </div>
         ) : (
           workspaceCsvFiles.map((file) => {
@@ -334,13 +325,6 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             return (
               <div
                 key={file.path || file.name}
-                onClick={() => handleLoadWorkspaceCsv(file)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    handleLoadWorkspaceCsv(file);
-                  }
-                }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -350,17 +334,22 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                     targetFile: file,
                   });
                 }}
-                className={`flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition-colors group ${
+                className={`flex items-center justify-between rounded transition-colors group ${
                   isCurrent
                     ? 'bg-[#007acc]/20 text-[#38bdf8] font-medium'
                     : 'hover:bg-[#252526] text-[#cccccc]'
                 }`}
                 title={`Click to open "${file.name}" (Right-click for options)`}
               >
-                <div className="flex items-center space-x-2 truncate min-w-0">
+                <button
+                  type="button"
+                  aria-current={isCurrent ? 'true' : undefined}
+                  onClick={() => handleLoadWorkspaceCsv(file)}
+                  className="flex items-center space-x-2 truncate min-w-0 flex-1 px-2 py-1.5 text-left"
+                >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-[#98c379] flex-shrink-0" />
                   <span className="truncate text-xs">{file.name}</span>
-                </div>
+                </button>
 
                 <div className="flex items-center space-x-1 flex-shrink-0">
                   {/* Icon-only target indicator / selector */}

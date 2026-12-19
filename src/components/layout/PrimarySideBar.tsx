@@ -834,11 +834,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       {/* Side Bar Header (Borderless) */}
       <div className="h-[35px] px-3 flex items-center justify-between text-[11px] font-semibold text-[#cccccc] relative">
         {activeView === 'explorer' && workspaceFolder && isEditingName ? (
-          <div
-            className="flex items-center space-x-1 flex-1 py-0.5 mr-2"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
+          <div className="flex items-center space-x-1 flex-1 py-0.5 mr-2">
             <input
               type="text"
               value={nameDraft}
@@ -1016,15 +1012,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             {!workspaceFolder ? (
               <div className="space-y-0.5 p-2 overflow-y-auto flex-1">
                 {/* Accordion: No Folder Opened */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setIsNoFolderOpen(!isNoFolderOpen)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      setIsNoFolderOpen(!isNoFolderOpen);
-                    }
-                  }}
-                  className="flex items-center px-3 py-1 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
+                  aria-expanded={isNoFolderOpen}
+                  className="flex w-full items-center border-0 bg-transparent px-3 py-1 text-left text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
                 >
                   {isNoFolderOpen ? (
                     <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
@@ -1032,7 +1024,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
                   )}
                   <span>No Folder Opened</span>
-                </div>
+                </button>
 
                 {isNoFolderOpen && (
                   <div className="px-4 py-2 space-y-3">
@@ -1060,11 +1052,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               >
                 {/* Inline Creation Input */}
                 {creatingItem && (
-                  <div
-                    className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100"
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
-                  >
+                  <div className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100">
                     {creatingItem.type === 'file' ? (
                       <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                     ) : (
