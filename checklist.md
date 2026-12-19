@@ -11,7 +11,7 @@
   - [x] Array-index keys
   - [x] `forEach` style findings
   - [x] Minor regex and assignment rules
-- [ ] Add Node.js version enforcement with `engines`, `.nvmrc`, or `.node-version`.
+- [x] Declare Node.js >=20 support with `package.json` `engines` and `.nvmrc`; CI already runs Node 20.
 - [ ] Run a final secrets and hardcoded-path scan.
 - [ ] Remove the untracked temporary `repo-polish-brief.md`.
 - [x] Run final verification:
