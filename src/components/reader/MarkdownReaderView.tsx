@@ -218,7 +218,9 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         },
       );
 
-      headingElements.forEach((el) => observer?.observe(el));
+      for (const el of headingElements) {
+        observer?.observe(el);
+      }
     }, 100);
 
     return () => {
@@ -520,7 +522,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 const isCopied = copiedAuthor === author;
 
                 return (
-                  <React.Fragment key={idx}>
+                  <React.Fragment key={author}>
                     {idx > 0 && (
                       <span className="mx-1.5 text-[#444444] select-none">
                         •

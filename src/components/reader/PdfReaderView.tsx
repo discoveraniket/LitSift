@@ -241,11 +241,11 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           let updated = false;
           const next = new Set(prev);
 
-          entries.forEach((entry) => {
+          for (const entry of entries) {
             const pageNum = Number(
               entry.target.getAttribute('data-page-number'),
             );
-            if (!pageNum) return;
+            if (!pageNum) continue;
 
             if (entry.isIntersecting) {
               if (!next.has(pageNum)) {
@@ -262,7 +262,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 updated = true;
               }
             }
-          });
+          }
 
           return updated ? next : prev;
         });
@@ -275,7 +275,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     );
 
     const pageElements = container.querySelectorAll('[data-page-number]');
-    pageElements.forEach((el) => observer.observe(el));
+    for (const el of pageElements) {
+      observer.observe(el);
+    }
 
     return () => {
       observer.disconnect();
@@ -302,7 +304,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     let activePage = 1;
     let minDistance = Number.POSITIVE_INFINITY;
 
-    pageElements.forEach((el) => {
+    for (const el of pageElements) {
       const rect = el.getBoundingClientRect();
       const pageNum = Number(el.getAttribute('data-page-number'));
       if (pageNum) {
@@ -316,13 +318,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           activePage = pageNum;
         }
       }
-    });
+    }
 
     if (nearbyPages.length > 0) {
       setVisiblePages((prev) => {
         let changed = false;
         const next = new Set(prev);
-        nearbyPages.forEach((p) => {
+        for (const p of nearbyPages) {
           if (!next.has(p)) {
             next.add(p);
             changed = true;
@@ -335,7 +337,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             next.add(p + 1);
             changed = true;
           }
-        });
+        }
         return changed ? next : prev;
       });
     }

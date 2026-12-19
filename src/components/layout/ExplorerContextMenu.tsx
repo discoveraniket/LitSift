@@ -103,6 +103,9 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
       <div
         className="fixed inset-0 z-[9998] cursor-default bg-black/10"
         onClick={onClose}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           onClose();
@@ -114,6 +117,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
         style={{ top: safeY, left: safeX }}
         className="fixed z-[9999] w-56 max-h-[min(420px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {/* Open In Data Grid / Open as Text for tabular files */}
         {targetItem && isTabular && (

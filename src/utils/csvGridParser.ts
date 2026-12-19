@@ -138,9 +138,9 @@ export function parseTabularText(
   const gridRows: GridRow[] = rows.map((cells, rowIdx) => {
     const rowId = `${prefix}_${rowIdx + 1}`;
     const rowObj: GridRow = { id: rowId };
-    columns.forEach((col, colIdx) => {
+    for (const [colIdx, col] of columns.entries()) {
       rowObj[col.id] = cells[colIdx] ?? '';
-    });
+    }
     return rowObj;
   });
 

@@ -464,6 +464,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           return (
             <div
               onClick={meta.handleToggleSelectAllRows}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  meta.handleToggleSelectAllRows?.();
+                }
+              }}
               title={isAllSelected ? 'Deselect all rows' : 'Select all rows'}
               className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[#777777] hover:text-[#cccccc] transition-colors"
             >
@@ -490,6 +496,16 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   e.ctrlKey || e.metaKey,
                 );
               }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  meta.handleToggleSelectRow?.(
+                    info.row.original.id,
+                    event.shiftKey,
+                    event.ctrlKey || event.metaKey,
+                  );
+                }
+              }}
               title={
                 isRowSelected
                   ? 'Row selected (Click to deselect)'
@@ -512,7 +528,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
       },
     ];
 
-    columns.forEach((col) => {
+    for (const col of columns) {
       cols.push({
         id: col.id,
         accessorKey: col.id,
@@ -533,6 +549,17 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   e.shiftKey,
                   e.ctrlKey || e.metaKey,
                 );
+              }}
+              onKeyDown={(event) => {
+                if (isRenaming) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  meta.handleToggleSelectCol?.(
+                    col.id,
+                    event.shiftKey,
+                    event.ctrlKey || event.metaKey,
+                  );
+                }
               }}
               title={
                 isColSelected
@@ -630,7 +657,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           );
         },
       });
-    });
+    }
 
     return cols;
   }, [columns]);
@@ -693,11 +720,19 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           setActiveCell(null);
         }
       }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          setActiveMenuColId(null);
+          setRenamingColId(null);
+          setFocusedColId(null);
+        }
+      }}
       className="h-full w-full flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans"
     >
       <div className="flex-1 overflow-auto">
         <table
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
           className="w-max min-w-full border-collapse text-left border-spacing-0 table-fixed"
         >
           <thead className="sticky top-0 z-20 bg-[#1f1f1f] border-b border-[#2b2b2b] shadow-sm">
@@ -804,6 +839,29 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                           onMouseDown={(e) =>
                             handleColResizeStart(header.id, e)
                           }
+                          role="separator"
+                          tabIndex={0}
+                          aria-label="Resize column"
+                          onKeyDown={(event) => {
+                            if (
+                              event.key === 'ArrowLeft' ||
+                              event.key === 'ArrowRight'
+                            ) {
+                              event.preventDefault();
+                              const delta =
+                                event.key === 'ArrowLeft' ? -10 : 10;
+                              setColumnWidths((prev) => ({
+                                ...prev,
+                                [header.id]: Math.max(
+                                  60,
+                                  Math.min(
+                                    800,
+                                    (prev[header.id] || 150) + delta,
+                                  ),
+                                ),
+                              }));
+                            }
+                          }}
                           onClick={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
@@ -938,6 +996,28 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                             onMouseDown={(e) =>
                               handleRowResizeStart(row.original.id, e)
                             }
+                            role="separator"
+                            tabIndex={0}
+                            aria-label="Resize row"
+                            onKeyDown={(event) => {
+                              if (
+                                event.key === 'ArrowUp' ||
+                                event.key === 'ArrowDown'
+                              ) {
+                                event.preventDefault();
+                                const delta = event.key === 'ArrowUp' ? -5 : 5;
+                                setRowHeights((prev) => ({
+                                  ...prev,
+                                  [row.original.id]: Math.max(
+                                    24,
+                                    Math.min(
+                                      400,
+                                      (prev[row.original.id] || 30) + delta,
+                                    ),
+                                  ),
+                                }));
+                              }
+                            }}
                             onClick={(e) => {
                               e.stopPropagation();
                               e.preventDefault();
@@ -1047,6 +1127,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 zIndex: 9999,
               }}
               onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
               className="w-48 bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100"
             >
               {/* Filter Input */}

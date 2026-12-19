@@ -10,7 +10,13 @@ import { cleanPaperText } from './abstractParser';
  * Characters prohibited across Windows NTFS, macOS HFS+/APFS, and Linux ext4:
  * < > : " / \ | ? * and ASCII control characters (0-31)
  */
-const FORBIDDEN_CHARS_REGEX = /[<>:"/\\|?*\x00-\x1F]/g;
+const FORBIDDEN_CHARS_REGEX = /[<>:"/\\|?*]/g;
+
+function removeControlCharacters(value: string): string {
+  return Array.from(value)
+    .filter((character) => character.charCodeAt(0) >= 32)
+    .join('');
+}
 
 /**
  * Sanitizes an academic article title into a legal, readable filename base.
@@ -40,6 +46,7 @@ export function sanitizePaperFilename(
 
   // 4. Remove all remaining OS-forbidden characters
   cleaned = cleaned.replace(FORBIDDEN_CHARS_REGEX, '');
+  cleaned = removeControlCharacters(cleaned);
 
   // 5. Collapse consecutive spaces and dashes
   cleaned = cleaned.replace(/\s+/g, ' ');
@@ -70,9 +77,7 @@ export function sanitizePaperFilename(
  * Sanitizes a fallback ID (e.g. "PMC10772984" or "10.1016/j.cell.2023.01.001")
  */
 function sanitizeIdentifier(id: string): string {
-  const safe = id
-    .replace(/[/\\]/g, '_')
-    .replace(FORBIDDEN_CHARS_REGEX, '')
-    .trim();
-  return safe || `paper_${Date.now()}`;
+  const safe = id.replace(/[/\\]/g, '_').replace(FORBIDDEN_CHARS_REGEX, '');
+  const cleaned = removeControlCharacters(safe).trim();
+  return cleaned || `paper_${Date.now()}`;
 }

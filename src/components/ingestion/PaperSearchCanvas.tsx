@@ -313,9 +313,9 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       </span>
                     </div>
                     <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[#181818] divide-y divide-[#252525]">
-                      {batchResult.failed.map((f, idx) => (
+                      {batchResult.failed.map((f) => (
                         <div
-                          key={idx}
+                          key={`${f.identifier}-${f.error || 'failed'}`}
                           className="p-2.5 flex items-center justify-between text-xs"
                         >
                           <span className="font-mono text-white/90">

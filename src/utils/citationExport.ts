@@ -136,9 +136,9 @@ export function exportToBibTeX(columns: GridColumn[], rows: GridRow[]): string {
   const entries: string[] = [];
   const usedKeys = new Set<string>();
 
-  rows.forEach((row, idx) => {
+  for (const [idx, row] of rows.entries()) {
     const fields = extractBibliographicFields(columns, row);
-    if (!fields.title && !fields.doi) return;
+    if (!fields.title && !fields.doi) continue;
 
     let citeKey = generateCitationKey(fields, idx);
     let disambiguator = 1;
@@ -158,7 +158,7 @@ export function exportToBibTeX(columns: GridColumn[], rows: GridRow[]): string {
     lines.push('}');
 
     entries.push(lines.join('\n'));
-  });
+  }
 
   return entries.join('\n\n');
 }
@@ -171,19 +171,19 @@ export function exportToRis(columns: GridColumn[], rows: GridRow[]): string {
 
   const entries: string[] = [];
 
-  rows.forEach((row) => {
+  for (const row of rows) {
     const fields = extractBibliographicFields(columns, row);
-    if (!fields.title && !fields.doi) return;
+    if (!fields.title && !fields.doi) continue;
 
     const lines: string[] = ['TY  - JOUR'];
     if (fields.title) lines.push(`TI  - ${fields.title}`);
     if (fields.author) {
       // Split multiple authors if separated by semicolons or 'and'
       const authors = fields.author.split(/;| and /i);
-      authors.forEach((a) => {
+      for (const a of authors) {
         const clean = a.trim();
         if (clean) lines.push(`AU  - ${clean}`);
-      });
+      }
     }
     if (fields.journal) lines.push(`JO  - ${fields.journal}`);
     if (fields.year) lines.push(`PY  - ${fields.year}`);
@@ -192,7 +192,7 @@ export function exportToRis(columns: GridColumn[], rows: GridRow[]): string {
     lines.push('ER  - ');
 
     entries.push(lines.join('\n'));
-  });
+  }
 
   return entries.join('\n\n');
 }

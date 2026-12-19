@@ -9,6 +9,7 @@ import {
   readOrCreateWorkspaceManifest,
   readTextFileHandle,
   type ManifestPaperEntry,
+  type WorkspaceManifest,
 } from '../../services/fileSystemService';
 import {
   parsePaperMarkdown,
@@ -36,7 +37,7 @@ async function resolvePaper(
   fileBase?: string;
   error?: string;
 }> {
-  let manifest;
+  let manifest: WorkspaceManifest;
   try {
     manifest = await readOrCreateWorkspaceManifest(handle);
   } catch (err: unknown) {

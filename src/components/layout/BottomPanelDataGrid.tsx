@@ -224,14 +224,14 @@ export const BottomPanelDataGrid = forwardRef<
     }
 
     const newRow: GridRow = { id: `row_${Date.now()}` };
-    columns.forEach((c) => {
+    for (const c of columns) {
       newRow[c.id] = '';
-    });
+    }
 
     const doiValue = paperContext?.doi || '';
     const titleValue = paperContext?.title || '';
 
-    columns.forEach((c) => {
+    for (const c of columns) {
       const lowerName = c.name.toLowerCase();
       const lowerId = c.id.toLowerCase();
       if (
@@ -248,7 +248,7 @@ export const BottomPanelDataGrid = forwardRef<
       ) {
         newRow[c.id] = titleValue;
       }
-    });
+    }
 
     const nextRows = [...gridState.rows, newRow];
     saveActiveGridState(
@@ -387,9 +387,9 @@ export const BottomPanelDataGrid = forwardRef<
     (targetRowId: string) => {
       const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
       const newRow: GridRow = { id: `row_${Date.now()}` };
-      gridState.columns.forEach((c) => {
+      for (const c of gridState.columns) {
         newRow[c.id] = '';
-      });
+      }
       const updated = [...gridState.rows];
       if (idx === -1) updated.push(newRow);
       else updated.splice(idx, 0, newRow);
@@ -405,9 +405,9 @@ export const BottomPanelDataGrid = forwardRef<
     (targetRowId: string) => {
       const idx = gridState.rows.findIndex((r) => r.id === targetRowId);
       const newRow: GridRow = { id: `row_${Date.now()}` };
-      gridState.columns.forEach((c) => {
+      for (const c of gridState.columns) {
         newRow[c.id] = '';
-      });
+      }
       const updated = [...gridState.rows];
       if (idx === -1) updated.push(newRow);
       else updated.splice(idx + 1, 0, newRow);

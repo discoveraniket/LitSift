@@ -14,9 +14,9 @@ export const FollowUpChipsGroup: React.FC<FollowUpChipsGroupProps> = ({
 
   return (
     <div className="flex flex-wrap gap-1.5 pt-2 my-2 select-none">
-      {chips.map((chip, idx) => (
+      {chips.map((chip) => (
         <button
-          key={idx}
+          key={chip}
           type="button"
           onClick={() => onSelectChip?.(chip)}
           className="group px-2.5 py-1 rounded-md bg-[#202020] hover:bg-[#292929] border border-[#303030] hover:border-[#444444] text-[#cccccc] hover:text-white text-[11px] font-normal transition-all cursor-pointer inline-flex items-center space-x-1 shadow-sm"

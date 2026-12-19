@@ -155,7 +155,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
   const handleExportMarkdown = () => {
     const lines: string[] = [`# ${chatHook.sessionTitle}\n`];
-    messages.forEach((m) => {
+    for (const m of messages) {
       if (m.role === 'user' || m.kind === 'user') {
         lines.push(
           `### Researcher (${new Date(m.timestamp).toLocaleTimeString()})\n${m.prompt || m.content}\n`,
@@ -163,7 +163,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       } else {
         lines.push(`### LitSift Agent\n${m.content}\n`);
       }
-    });
+    }
     const blob = new Blob([lines.join('\n')], {
       type: 'text/markdown;charset=utf-8;',
     });

@@ -155,10 +155,9 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                       {isExpanded && currentToc.length > 0 && (
                         <div className="pl-6 pr-2 py-1 space-y-0.5 border-l border-[#2e2e2e] ml-3 my-0.5">
                           {currentToc.map((tocItem) => (
-                            <div
+                            <button
+                              type="button"
                               key={tocItem.id}
-                              role="button"
-                              tabIndex={0}
                               onClick={() => onTocItemClick(tocItem)}
                               onKeyDown={(event) => {
                                 if (
@@ -182,7 +181,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                                 </span>
                               )}
                               {tocItem.title}
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}

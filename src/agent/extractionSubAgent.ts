@@ -142,7 +142,7 @@ export function validateExtractedRows(
     return { valid, rejected };
   }
 
-  raw.forEach((item: unknown, idx: number) => {
+  for (const [idx, item] of raw.entries()) {
     const rowNumber = idx + 1;
     const rowLabel = `Row ${rowNumber}`;
 
@@ -156,7 +156,7 @@ export function validateExtractedRows(
           `${rowLabel}: Not an object.`,
         ),
       );
-      return;
+      continue;
     }
 
     const row = item as Record<string, unknown>;
@@ -171,7 +171,7 @@ export function validateExtractedRows(
           `${rowLabel}: Missing or invalid "data" object.`,
         ),
       );
-      return;
+      continue;
     }
 
     const data = row.data as Record<string, unknown>;
@@ -209,7 +209,7 @@ export function validateExtractedRows(
           `${rowLabel}: Row-key column(s) [${missingKeys.join(', ')}] are empty or not reported.`,
         ),
       );
-      return;
+      continue;
     }
 
     if (contract.interactionLevelColumns.length > 0) {
@@ -226,7 +226,7 @@ export function validateExtractedRows(
             `${rowLabel}: No interaction-level measurement data present across [${contract.interactionLevelColumns.join(', ')}].`,
           ),
         );
-        return;
+        continue;
       }
     }
 
@@ -241,7 +241,7 @@ export function validateExtractedRows(
           `${rowLabel}: Missing column key(s) [${missingCols.join(', ')}] in "data".`,
         ),
       );
-      return;
+      continue;
     }
 
     const rawItem = item as Record<string, unknown>;
@@ -257,7 +257,7 @@ export function validateExtractedRows(
       _evidence: evidence,
       _doi: rawDoi,
     });
-  });
+  }
 
   return { valid, rejected };
 }

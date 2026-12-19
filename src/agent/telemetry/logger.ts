@@ -99,7 +99,9 @@ class AgentTelemetryLogger {
 
   private notify() {
     const copy = [...this.logs];
-    this.listeners.forEach((fn) => fn(copy));
+    for (const fn of this.listeners) {
+      fn(copy);
+    }
   }
 
   public exportAsText(): string {

@@ -291,14 +291,19 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           className="bg-transparent text-xs text-white placeholder-[#6e7681] outline-none flex-1 min-w-0"
         />
         {filterQuery && (
-          <button
-            type="button"
+          <div
             onClick={() => handleFilterChange('')}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                handleFilterChange('');
+              }
+            }}
             className="text-[#858585] hover:text-white cursor-pointer"
             title="Clear filter"
           >
             <X className="w-3 h-3" />
-          </button>
+          </div>
         )}
       </div>
 
@@ -309,13 +314,18 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             <p className="text-[11px] text-[#666666] italic leading-relaxed">
               No .csv or .tsv tables found in this workspace.
             </p>
-            <button
-              type="button"
+            <div
               onClick={handleCreateNewMatrix}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleCreateNewMatrix();
+                }
+              }}
               className="px-2.5 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
               + Create Matrix
-            </button>
+            </div>
           </div>
         ) : (
           workspaceCsvFiles.map((file) => {
@@ -324,8 +334,6 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             return (
               <div
                 key={file.path || file.name}
-                role="button"
-                tabIndex={0}
                 onClick={() => handleLoadWorkspaceCsv(file)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {

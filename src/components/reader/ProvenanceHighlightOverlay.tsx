@@ -39,7 +39,7 @@ export const ProvenanceHighlightOverlay: React.FC<
     >
       {underlineRects.map((box, idx) => (
         <div
-          key={`ul-${highlightId}-${idx}`}
+          key={`ul-${highlightId}-${box.left}-${box.top}-${box.width}-${box.height}`}
           ref={idx === 0 ? firstElementRef : undefined}
           className="litsift-provenance-quote-underline"
           style={{
@@ -53,7 +53,7 @@ export const ProvenanceHighlightOverlay: React.FC<
       {showKeywordFlash &&
         keywordRects.map((box, idx) => (
           <div
-            key={`kw-${highlightId}-${idx}`}
+            key={`kw-${highlightId}-${box.left}-${box.top}-${box.width}-${box.height}`}
             ref={
               underlineRects.length === 0 && idx === 0
                 ? firstElementRef

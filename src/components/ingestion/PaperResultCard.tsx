@@ -160,8 +160,11 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
             {/* Structured or Clean Abstract Body */}
             {sections.length > 0 ? (
               <div className="space-y-2.5">
-                {sections.map((sec, idx) => (
-                  <div key={idx} className="space-y-0.5">
+                {sections.map((sec) => (
+                  <div
+                    key={`${sec.title || 'section'}-${sec.body.slice(0, 32)}`}
+                    className="space-y-0.5"
+                  >
                     {sec.title && (
                       <span className="inline-block px-1.5 py-0.5 rounded bg-[#21262d] text-[#58a6ff] text-[10px] font-semibold uppercase tracking-wider mr-2 border border-[#30363d]">
                         {sec.title}

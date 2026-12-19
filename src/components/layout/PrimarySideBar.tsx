@@ -837,6 +837,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           <div
             className="flex items-center space-x-1 flex-1 py-0.5 mr-2"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
           >
             <input
               type="text"
@@ -1017,6 +1018,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 {/* Accordion: No Folder Opened */}
                 <div
                   onClick={() => setIsNoFolderOpen(!isNoFolderOpen)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setIsNoFolderOpen(!isNoFolderOpen);
+                    }
+                  }}
                   className="flex items-center px-3 py-1 text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
                 >
                   {isNoFolderOpen ? (
@@ -1056,6 +1063,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   <div
                     className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100"
                     onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
                   >
                     {creatingItem.type === 'file' ? (
                       <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />

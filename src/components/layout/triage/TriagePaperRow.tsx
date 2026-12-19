@@ -52,8 +52,6 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
       draggable
       onDragStart={onDragStart}
       onClick={onSelect}
@@ -75,8 +73,6 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       <div className="flex items-center space-x-1.5 flex-1 min-w-0 mr-1">
         {isPaper && (
           <span
-            role="button"
-            tabIndex={0}
             onClick={onToggleExpandChevron}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {

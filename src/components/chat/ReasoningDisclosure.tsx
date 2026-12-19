@@ -134,9 +134,9 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
       {/* Expandable Thinking Drawer */}
       {isOpen && (
         <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78] select-text space-y-2.5">
-          {segments.map((seg, sIdx) => (
+          {segments.map((seg) => (
             <div
-              key={sIdx}
+              key={`${seg.source}-${seg.label || 'segment'}-${seg.text.slice(0, 32)}`}
               className={
                 seg.source === 'subagent'
                   ? 'text-[#a899cf] text-[11.5px] space-y-1.5 [&_*]:!text-[#a899cf] [&_p]:leading-relaxed [&_strong]:!text-[#d4c8f0] [&_code]:!text-[#d4c8f0] [&_em]:!text-[#c4b5e8] [&_span]:!text-[#a899cf] [&_li]:!text-[#a899cf] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'

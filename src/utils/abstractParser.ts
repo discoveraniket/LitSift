@@ -54,14 +54,17 @@ export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
   }> = [];
   let m: RegExpExecArray | null;
 
-  while ((m = colonRegex.exec(text)) !== null) {
+  m = colonRegex.exec(text);
+  while (m !== null) {
     matches.push({
       title: m[1],
       matchStart: m.index,
       matchEnd: colonRegex.lastIndex,
     });
+    m = colonRegex.exec(text);
   }
-  while ((m = capsRegex.exec(text)) !== null) {
+  m = capsRegex.exec(text);
+  while (m !== null) {
     // Avoid duplicate if colon regex already matched at this location
     const matchIndex = m.index;
     if (
@@ -75,6 +78,7 @@ export function parseAbstractSections(rawAbstract?: string): AbstractSection[] {
         matchEnd: capsRegex.lastIndex,
       });
     }
+    m = capsRegex.exec(text);
   }
 
   // If no structured section headings detected, split by double newlines or return single body

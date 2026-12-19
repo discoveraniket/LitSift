@@ -215,9 +215,11 @@ export const WorkspaceDocumentEditor: React.FC<
               className="w-12 py-3 bg-[#1e1e1e] text-[#6e7681] font-mono text-xs select-none text-right pr-3 overflow-hidden border-r border-[#2d2d2d]/40 flex-shrink-0"
               style={{ lineHeight: '1.6rem' }}
             >
-              {Array.from({ length: lineCount }).map((_, i) => (
-                <div key={i}>{i + 1}</div>
-              ))}
+              {Array.from({ length: lineCount }, (_, i) => i + 1).map(
+                (lineNumber) => (
+                  <div key={`line-${lineNumber}`}>{lineNumber}</div>
+                ),
+              )}
             </div>
 
             {/* Code / Text Area */}

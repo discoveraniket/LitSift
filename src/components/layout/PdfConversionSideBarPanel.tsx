@@ -556,8 +556,6 @@ export const PdfConversionSideBarPanel: React.FC<
             return (
               <div
                 key={item.fileBase}
-                role="button"
-                tabIndex={0}
                 onClick={() => {
                   if (targetFile && onOpenFile) onOpenFile(targetFile);
                 }}
