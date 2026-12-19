@@ -88,7 +88,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       if (state.columnVisibility) setColumnVisibility(state.columnVisibility);
     });
     return unsubscribe;
-  }, [workspaceDirHandle]);
+  }, []);
 
   // Auto-persist active grid state via gridStateService
   useEffect(() => {
