@@ -168,8 +168,8 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
 
   // Delete a workspace CSV file
   const handleDeleteCsv = useCallback(
-    async (e: React.MouseEvent, file: WorkspaceFile) => {
-      e.stopPropagation();
+    async (e: React.MouseEvent | undefined, file: WorkspaceFile) => {
+      e?.stopPropagation();
       if (!workspaceFolder?.handle) return;
       const confirmed = window.confirm(
         `Permanently delete "${file.name}" from workspace?`,
@@ -400,7 +400,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           onDuplicateTable={handleDuplicateTable}
           onCopyPath={handleCopyPath}
           onDeleteTable={(file) => {
-            handleDeleteCsv({ stopPropagation: () => {} } as any, file);
+            handleDeleteCsv(undefined, file);
           }}
           onCreateNewTable={handleCreateNewMatrix}
         />

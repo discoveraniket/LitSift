@@ -66,6 +66,37 @@ interface DataGridTableProps {
   onToggleColumnVisibility?: (colId: string) => void;
 }
 
+interface DataGridTableMeta {
+  selectedRowIds?: Set<string>;
+  selectedColIds?: Set<string>;
+  pinnedColIds?: Set<string>;
+  renamingColId?: string | null;
+  renameDraft?: string;
+  paperSuggestions?: DataGridTableProps['paperSuggestions'];
+  diffState?: {
+    updatedCells?: Map<string, { oldValue?: string; newValue: string }>;
+    insertedColIds?: Set<string>;
+  };
+  setFocusedColId?: (id: string | null) => void;
+  setRenamingColId?: (id: string | null) => void;
+  setRenameDraft?: (value: string) => void;
+  handleToggleSelectAllRows?: () => void;
+  handleToggleSelectRow?: (
+    rowId: string,
+    isShift: boolean,
+    isCtrl: boolean,
+  ) => void;
+  handleToggleSelectCol?: (
+    colId: string,
+    isShift: boolean,
+    isCtrl: boolean,
+  ) => void;
+  handleSelectCell?: (cellInfo: ActiveCellInfo) => void;
+  handleStartRename?: (column: GridColumn) => void;
+  handleSaveRename?: (colId: string) => void;
+  onUpdateCell: DataGridTableProps['onUpdateCell'];
+}
+
 export const DataGridTable: React.FC<DataGridTableProps> = ({
   columns,
   rows,
@@ -426,7 +457,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         id: '__row_index__',
         enableGlobalFilter: false,
         header: (info) => {
-          const meta = (info.table.options.meta as any) || {};
+          const meta = (info.table.options.meta as DataGridTableMeta) || {};
           const rowCount = info.table.getRowCount();
           const isAllSelected =
             meta.selectedRowIds?.size === rowCount && rowCount > 0;
@@ -447,7 +478,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         size: 44,
         enableSorting: false,
         cell: (info) => {
-          const meta = (info.table.options.meta as any) || {};
+          const meta = (info.table.options.meta as DataGridTableMeta) || {};
           const isRowSelected = meta.selectedRowIds?.has(info.row.original.id);
           return (
             <div
@@ -486,7 +517,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         id: col.id,
         accessorKey: col.id,
         header: ({ column, table }) => {
-          const meta = (table.options.meta as any) || {};
+          const meta = (table.options.meta as DataGridTableMeta) || {};
           const isSorted = column.getIsSorted();
           const filterVal = (column.getFilterValue() as string) ?? '';
           const isColSelected = meta.selectedColIds?.has(col.id);
@@ -571,14 +602,14 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           );
         },
         cell: (info) => {
-          const meta = (info.table.options.meta as any) || {};
+          const meta = (info.table.options.meta as DataGridTableMeta) || {};
           const val = (info.getValue() as string) ?? '';
           const isDoi =
             col.type === 'doi' ||
             col.id.toLowerCase().includes('doi') ||
             col.name.toLowerCase().includes('doi');
           const rowOriginal = info.row.original;
-          const cellProvenance = (rowOriginal._provenance as any)?.[col.id];
+          const cellProvenance = rowOriginal._provenance?.[col.id];
 
           return (
             <GridCell
