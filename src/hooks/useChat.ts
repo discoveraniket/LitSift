@@ -93,6 +93,9 @@ export function useChat() {
     };
   }, []);
 
+  // configVersion intentionally invalidates this memo when provider settings change
+  // without changing the selected preset ID.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: configVersion is an intentional external-config invalidation key.
   const selectedModelTarget: ResolvedModelTarget = useMemo(() => {
     const available = getAllAvailableModels();
     if (available.some((m) => m.id === selectedPresetId)) {

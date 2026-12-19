@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ActivityBarItem } from '../types/layout';
 import {
   loadWorkbenchLayout,
@@ -59,7 +59,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const isDraggingPanel = useRef(false);
 
   // Toggle Primary Sidebar (Full -> Slim -> Hidden -> Full)
-  const handleTogglePrimarySidebar = () => {
+  const handleTogglePrimarySidebar = useCallback(() => {
     if (isPrimarySidebarOpen) {
       setIsPrimarySidebarOpen(false);
     } else if (isActivityBarVisible) {
@@ -68,37 +68,40 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
       setIsActivityBarVisible(true);
       setIsPrimarySidebarOpen(true);
     }
-  };
+  }, [isActivityBarVisible, isPrimarySidebarOpen]);
 
-  const handleSelectActivityItem = (item: ActivityBarItem) => {
-    if (item === 'paper-search') {
-      onOpenTab?.('search-import', 'Search & Import');
-      setActiveActivityItem('paper-search');
-      setIsPrimarySidebarOpen(true);
-      setIsActivityBarVisible(true);
-      return;
-    }
+  const handleSelectActivityItem = useCallback(
+    (item: ActivityBarItem) => {
+      if (item === 'paper-search') {
+        onOpenTab?.('search-import', 'Search & Import');
+        setActiveActivityItem('paper-search');
+        setIsPrimarySidebarOpen(true);
+        setIsActivityBarVisible(true);
+        return;
+      }
 
-    if (item === 'data-grid') {
-      onOpenTab?.('data-grid', 'Data Grid');
-      if (activeActivityItem === 'data-grid' && isPrimarySidebarOpen) {
+      if (item === 'data-grid') {
+        onOpenTab?.('data-grid', 'Data Grid');
+        if (activeActivityItem === 'data-grid' && isPrimarySidebarOpen) {
+          setIsPrimarySidebarOpen(false);
+        } else {
+          setActiveActivityItem('data-grid');
+          setIsPrimarySidebarOpen(true);
+          setIsActivityBarVisible(true);
+        }
+        return;
+      }
+
+      if (activeActivityItem === item && isPrimarySidebarOpen) {
         setIsPrimarySidebarOpen(false);
       } else {
-        setActiveActivityItem('data-grid');
+        setActiveActivityItem(item);
         setIsPrimarySidebarOpen(true);
         setIsActivityBarVisible(true);
       }
-      return;
-    }
-
-    if (activeActivityItem === item && isPrimarySidebarOpen) {
-      setIsPrimarySidebarOpen(false);
-    } else {
-      setActiveActivityItem(item);
-      setIsPrimarySidebarOpen(true);
-      setIsActivityBarVisible(true);
-    }
-  };
+    },
+    [activeActivityItem, isPrimarySidebarOpen, onOpenTab],
+  );
 
   // Debounced auto-save of workbench layout
   useEffect(() => {
@@ -213,7 +216,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPrimarySidebarOpen, isActivityBarVisible]);
+  }, [handleTogglePrimarySidebar]);
 
   // Global Event Listener for Workbench Navigation (via Agent ui_navigate or internal shortcuts)
   useEffect(() => {
@@ -272,7 +275,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
         handleWorkbenchNavigate,
       );
     };
-  }, [activeActivityItem, isPrimarySidebarOpen]);
+  }, [handleSelectActivityItem, handleTogglePrimarySidebar]);
 
   return {
     isActivityBarVisible,
