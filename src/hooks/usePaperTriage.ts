@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { UnifiedPaperItem } from '../utils/paperReaderUtils';
+import type { WorkspaceFile } from '../types/layout';
 import {
   type PaperTriageStatus,
   initWorkspaceTriage,
@@ -13,7 +14,7 @@ export interface UsePaperTriageProps {
   workspaceId?: string;
   dirHandle?: FileSystemDirectoryHandle;
   items: UnifiedPaperItem[];
-  onOpenFile?: (file: any) => void;
+  onOpenFile?: (file: WorkspaceFile) => void;
 }
 
 export function usePaperTriage({
@@ -44,7 +45,10 @@ export function usePaperTriage({
     });
 
     const handleTriageUpdated = (e: Event) => {
-      const custom = e as CustomEvent<{ workspaceId: string; changes: any[] }>;
+      const custom = e as CustomEvent<{
+        workspaceId: string;
+        changes: Array<{ fileBase: string; newStatus: PaperTriageStatus }>;
+      }>;
       if (custom.detail?.workspaceId === workspaceId) {
         setTriageMap((prev) => {
           const next = { ...prev };

@@ -59,8 +59,8 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
   const firstHighlightElRef = useRef<HTMLDivElement | null>(null);
-  const renderTaskRef = useRef<any>(null);
-  const textLayerInstanceRef = useRef<any>(null);
+  const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
+  const textLayerInstanceRef = useRef<pdfjsLib.TextLayer | null>(null);
   const activeFlashIdRef = useRef<number | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -120,7 +120,7 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
           canvasContext: ctx,
           viewport,
           transform,
-        } as any);
+        } as Parameters<typeof page.render>[0]);
 
         renderTaskRef.current = task;
         await task.promise;
@@ -164,8 +164,9 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
           setRendered(true);
           setLoading(false);
         }
-      } catch (err: any) {
-        if (err?.name !== 'RenderingCancelledException') {
+      } catch (err: unknown) {
+        const error = err as { name?: string };
+        if (error.name !== 'RenderingCancelledException') {
           console.error(`Error rendering PDF page ${pageNumber}:`, err);
         }
         if (!isCancelled) {

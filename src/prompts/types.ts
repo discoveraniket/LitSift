@@ -31,5 +31,5 @@ export type PromptRegistryEntry<TParams extends PromptParams = PromptParams> =
 
 /** Type-safe registry map */
 export interface PromptRegistry {
-  [key: string]: PromptRegistryEntry<any>;
+  [key: string]: PromptRegistryEntry<never>;
 }
