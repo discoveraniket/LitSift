@@ -177,19 +177,26 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         isMaximized ? 'flex-1 min-h-0' : 'flex-shrink-0'
       }`}
     >
-      {/* Box container with rounded corners and border */}
-      <div className="w-full h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative shadow-sm">
+      <div className="w-full h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative min-w-0">
         {/* Unified Compact Header Bar */}
-        <div className="h-[32px] px-2.5 flex items-center justify-between text-xs bg-[#181818]">
-          {/* Left: Tab Switcher (VS Code Pill Style) */}
-          <div className="flex items-center space-x-1 py-1">
+        <div className="h-[35px] flex items-center justify-between text-xs bg-[#2b2b2b]">
+          {/* Left: Panel tabs */}
+          <div
+            className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${
+              activeTab === 'output' ? 'pl-0 pr-1' : 'px-1'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setActiveTab('output')}
-              className={`px-2.5 py-1 text-xs font-normal rounded transition-colors cursor-pointer ${
+              style={{
+                marginRight: activeTab === 'output' ? 8 : 2,
+                marginLeft: activeTab === 'output' ? 0 : 4,
+              }}
+              className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
                 activeTab === 'output'
-                  ? 'bg-[#2d2d2d] text-[#e0e0e0]'
-                  : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#222222]'
+                  ? 'h-[28px] my-auto bg-[#181818] text-white z-10 rounded-[10px]'
+                  : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
               }`}
             >
               Output
@@ -197,10 +204,14 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('grid')}
-              className={`px-2.5 py-1 text-xs font-normal rounded transition-colors cursor-pointer ${
+              style={{
+                marginRight: activeTab === 'grid' ? 8 : 2,
+                marginLeft: activeTab === 'grid' ? 8 : 2,
+              }}
+              className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
                 activeTab === 'grid'
-                  ? 'bg-[#2d2d2d] text-[#e0e0e0]'
-                  : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#222222]'
+                  ? 'h-[28px] my-auto bg-[#1f1f1f] text-white z-10 rounded-[10px]'
+                  : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
               }`}
             >
               Data Grid
@@ -208,7 +219,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           </div>
 
           {/* Right: Contextual Controls & Window Actions */}
-          <div className="flex items-center space-x-1 relative">
+          <div className="flex items-center space-x-1 relative pr-2.5">
             {/* Quick Action Tools for Output tab */}
             {activeTab === 'output' && (
               <div className="hidden sm:flex items-center space-x-1.5 mr-0.5">

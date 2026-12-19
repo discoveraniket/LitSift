@@ -187,7 +187,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   }, []);
 
   return (
-    <footer className="h-[22px] bg-[#181818] border-t border-[#2b2b2b] text-[#858585] flex items-center justify-between px-3 text-[11px] select-none flex-shrink-0 z-30 font-sans">
+    <footer className="h-[22px] bg-transparent text-[#858585] flex items-center justify-between px-3 text-[11px] select-none flex-shrink-0 z-30 font-sans">
       {/* Left: LitSift Workspace & Target Telemetry */}
       <div className="flex items-center space-x-3 h-full">
         {/* Workspace Folder Name */}
