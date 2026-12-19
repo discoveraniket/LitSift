@@ -88,6 +88,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
       : '';
 
   // Check if content exceeds 160px max height; if not, force overflow-hidden so line 1 is never scrolled up
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cellText invalidates the textarea measurement.
   useEffect(() => {
     if (textareaRef.current) {
       const overflowing = textareaRef.current.scrollHeight > 164;
@@ -112,6 +113,7 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
     <div
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
       className="absolute bottom-5 left-1/2 -translate-x-1/2 z-40 bg-[#181818] border border-[#2b2b2b] shadow-[0_8px_28px_rgba(0,0,0,0.7)] rounded-lg px-2 py-1.5 flex items-center text-xs text-[#cccccc] animate-in fade-in duration-150 select-none group max-w-[90vw]"
     >
       {/* CASE A: Active Cell Inspector / Pinned Idle state (Single Cell Focused & No Batch Selection) */}
@@ -184,11 +186,12 @@ export const GridSelectionToolbar: React.FC<GridSelectionToolbarProps> = ({
             {activeCell?.provenance && (
               <button
                 type="button"
-                onClick={() =>
-                  provenanceService.dispatchNavigateToProvenance(
-                    activeCell.provenance!,
-                  )
-                }
+                onClick={() => {
+                  const provenance = activeCell?.provenance;
+                  if (provenance) {
+                    provenanceService.dispatchNavigateToProvenance(provenance);
+                  }
+                }}
                 title="Jump to verbatim evidence quote"
                 className="w-5 h-5 flex items-center justify-center rounded text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer shrink-0"
               >

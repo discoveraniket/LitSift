@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   saveModelPreset,
   deleteModel,
@@ -236,63 +236,67 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
     );
   }, []);
 
-  const currentProvider = PROVIDER_OPTIONS.find((p) => p.key === providerKey)!;
+  const currentProvider =
+    PROVIDER_OPTIONS.find((p) => p.key === providerKey) || PROVIDER_OPTIONS[0];
   const showEndpoint = currentProvider.needsEndpoint;
   const supportsModelDiscovery =
     providerKey === 'lmstudio' || providerKey === 'ollama';
 
-  const fetchAvailableModels = async (baseUrl: string) => {
-    const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
-    if (!cleanUrl) return;
-    setIsFetchingModels(true);
-    setModelFetchError(null);
-    try {
-      if (providerKey === 'lmstudio') {
-        const lmModels = await fetchLmStudioModelsWithCapabilities(cleanUrl);
-        if (lmModels && lmModels.length > 0) {
-          const metaMap: Record<string, DiscoveredLmStudioModel> = {};
-          const ids = lmModels.map((m) => {
-            metaMap[m.id] = m;
-            return m.id;
-          });
-          setDiscoveredMeta(metaMap);
-          setDiscoveredModels(ids);
-          if (!modelId.trim() && !editingModel) {
-            setModelId(ids[0]);
+  const fetchAvailableModels = useCallback(
+    async (baseUrl: string) => {
+      const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
+      if (!cleanUrl) return;
+      setIsFetchingModels(true);
+      setModelFetchError(null);
+      try {
+        if (providerKey === 'lmstudio') {
+          const lmModels = await fetchLmStudioModelsWithCapabilities(cleanUrl);
+          if (lmModels && lmModels.length > 0) {
+            const metaMap: Record<string, DiscoveredLmStudioModel> = {};
+            const ids = lmModels.map((m) => {
+              metaMap[m.id] = m;
+              return m.id;
+            });
+            setDiscoveredMeta(metaMap);
+            setDiscoveredModels(ids);
+            if (!modelId.trim() && !editingModel) {
+              setModelId(ids[0]);
+            }
+            return;
           }
-          return;
         }
-      }
 
-      const res = await fetch(`${cleanUrl}/models`, { method: 'GET' });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const res = await fetch(`${cleanUrl}/models`, { method: 'GET' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        const ids: string[] = Array.isArray(json?.data)
+          ? json.data
+              .map((m: { id?: unknown }) =>
+                typeof m?.id === 'string' ? m.id : '',
+              )
+              .filter(Boolean)
+          : [];
+        setDiscoveredMeta({});
+        setDiscoveredModels(ids);
+        if (ids.length === 0) {
+          setModelFetchError('No models loaded in server.');
+        } else if (!modelId.trim() && !editingModel) {
+          setModelId(ids[0]);
+        }
+      } catch {
+        setDiscoveredMeta({});
+        setDiscoveredModels([]);
+        setModelFetchError(
+          `Could not reach ${cleanUrl}/models — enter model ID manually or start server.`,
+        );
+      } finally {
+        setIsFetchingModels(false);
       }
-      const json = await res.json();
-      const ids: string[] = Array.isArray(json?.data)
-        ? json.data
-            .map((m: { id?: unknown }) =>
-              typeof m?.id === 'string' ? m.id : '',
-            )
-            .filter(Boolean)
-        : [];
-      setDiscoveredMeta({});
-      setDiscoveredModels(ids);
-      if (ids.length === 0) {
-        setModelFetchError('No models loaded in server.');
-      } else if (!modelId.trim() && !editingModel) {
-        setModelId(ids[0]);
-      }
-    } catch {
-      setDiscoveredMeta({});
-      setDiscoveredModels([]);
-      setModelFetchError(
-        `Could not reach ${cleanUrl}/models — enter model ID manually or start server.`,
-      );
-    } finally {
-      setIsFetchingModels(false);
-    }
-  };
+    },
+    [editingModel, modelId, providerKey],
+  );
 
   useEffect(() => {
     if (!supportsModelDiscovery || !endpointUrl.trim()) {
@@ -301,16 +305,19 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
       return;
     }
     fetchAvailableModels(endpointUrl);
-  }, [providerKey, endpointUrl]);
+  }, [endpointUrl, fetchAvailableModels, supportsModelDiscovery]);
   const showApiKey = currentProvider.needsApiKey;
 
-  const loadStoredApiKeyForProvider = (key: ProviderKey): string => {
-    if (key === 'gemini') return getStoredGeminiApiKey();
-    if (key === 'openrouter') return getStoredOpenRouterApiKey();
-    if (key === 'nvidia') return getStoredNvidiaApiKey();
-    if (key === 'custom') return getStoredCustomApiKey();
-    return '';
-  };
+  const loadStoredApiKeyForProvider = useCallback(
+    (key: ProviderKey): string => {
+      if (key === 'gemini') return getStoredGeminiApiKey();
+      if (key === 'openrouter') return getStoredOpenRouterApiKey();
+      if (key === 'nvidia') return getStoredNvidiaApiKey();
+      if (key === 'custom') return getStoredCustomApiKey();
+      return '';
+    },
+    [],
+  );
 
   const handleProviderChange = (nextKey: ProviderKey) => {
     setProviderKey(nextKey);
@@ -325,8 +332,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
   // Load initial API key for default provider on mount
   useEffect(() => {
     setApiKey(loadStoredApiKeyForProvider(providerKey));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadStoredApiKeyForProvider, providerKey]);
 
   const handleSaveModel = (e: React.FormEvent) => {
     e.preventDefault();
