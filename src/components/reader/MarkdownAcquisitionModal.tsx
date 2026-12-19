@@ -244,7 +244,14 @@ export const MarkdownAcquisitionModal: React.FC<
     return () => {
       isCancelled = true;
     };
-  }, [isOpen, fileBase, pdfArrayBuffer, workspaceDirHandle]);
+  }, [
+    isOpen,
+    fileBase,
+    pdfArrayBuffer,
+    workspaceDirHandle,
+    onClose,
+    onMarkdownAcquired,
+  ]);
 
   const saveMarkdownToWorkspace = async (
     dirHandle: FileSystemDirectoryHandle,

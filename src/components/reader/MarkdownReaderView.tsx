@@ -225,7 +225,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
       clearTimeout(timer);
       observer?.disconnect();
     };
-  }, [bodyMarkdown]);
+  }, []);
 
   // Listen to navigation requests from Table of Contents
   useEffect(() => {
@@ -377,7 +377,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
 
   useEffect(() => {
     recomputeHighlightBoxes();
-  }, [recomputeHighlightBoxes, bodyMarkdown, prefs.columnWidth]);
+  }, [recomputeHighlightBoxes]);
 
   // Re-align overlay rects on container resize without re-triggering flash animation
   useEffect(() => {

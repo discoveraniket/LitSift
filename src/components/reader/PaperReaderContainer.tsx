@@ -85,11 +85,14 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
 
   const activeFormat = propActiveFormat ?? internalFormat;
 
-  const setActiveFormat = (fmt: ReaderViewFormat) => {
-    setInternalFormat(fmt);
-    onFormatChange?.(fmt);
-    if (!isPdf) savePreferredReaderFormat(fmt);
-  };
+  const setActiveFormat = useCallback(
+    (fmt: ReaderViewFormat) => {
+      setInternalFormat(fmt);
+      onFormatChange?.(fmt);
+      if (!isPdf) savePreferredReaderFormat(fmt);
+    },
+    [isPdf, onFormatChange],
+  );
   const [availableFormats, setAvailableFormats] = useState<{
     hasMarkdown: boolean;
     hasPdf: boolean;
@@ -375,7 +378,13 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     } finally {
       setIsDownloadingPdf(false);
     }
-  }, [workspaceDirHandle, fileBase, parsedMd.metadata, onRefreshWorkspace]);
+  }, [
+    workspaceDirHandle,
+    fileBase,
+    parsedMd.metadata,
+    onRefreshWorkspace,
+    setActiveFormat,
+  ]);
 
   // Handle local PDF attachment
   const handlePdfAttached = useCallback(
@@ -387,7 +396,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       setActiveFormat('pdf');
       onRefreshWorkspace?.();
     },
-    [onRefreshWorkspace],
+    [onRefreshWorkspace, setActiveFormat],
   );
 
   // Handle acquired markdown (from online Open Access retrieval or offline PDF extraction)
@@ -408,7 +417,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       );
       onRefreshWorkspace?.();
     },
-    [fileBase, onRefreshWorkspace],
+    [fileBase, onRefreshWorkspace, setActiveFormat],
   );
 
   const handleTryPdfExtraction = useCallback(async () => {
@@ -579,7 +588,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [workspaceDirHandle, fileBase, isPdf, activeFormat]);
+  }, [workspaceDirHandle, fileBase, isPdf, activeFormat, setActiveFormat]);
 
   useEffect(() => {
     if (activeFormat === 'llm') void loadLlmContext();
@@ -695,7 +704,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     isMdAcquisitionModalOpen,
     jsonContent,
     pdfBlob,
-    handleAutoDownload,
+    filePath,
   ]);
 
   // Load and synchronize canonical paper metadata from workspace manifest (litsift.json)

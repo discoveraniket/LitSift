@@ -160,7 +160,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         pdfDocRef.current = null;
       }
     };
-  }, [pdfBlob, pdfArrayBuffer, onOutlineLoaded]);
+  }, [pdfBlob, pdfArrayBuffer, onOutlineLoaded, fileName]);
 
   // Fit to Width calculation
   const applyFitWidth = useCallback(() => {
@@ -280,7 +280,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     return () => {
       observer.disconnect();
     };
-  }, [numPages, scale, loading]);
+  }, [numPages, loading]);
 
   // Track scroll position to update current page indicator and dynamically render nearby pages
   const handleScroll = useCallback(() => {
