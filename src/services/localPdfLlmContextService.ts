@@ -5,7 +5,6 @@ import {
   type ManifestPaperEntry,
 } from './fileSystemService';
 import { parsePaperMarkdown } from '../utils/paperReaderUtils';
-import { parsePdfWithHelper } from './pdfHelperClient';
 import { generateLocalPdfLlmContext } from './pdfLlmContextFormatter';
 
 async function readRelativeFile(
@@ -203,7 +202,7 @@ export async function ensureLocalPdfLlmContext(
     }
   }
 
-  // Prefer pre-extracted MinerU structured_content.json when available (no helper required)
+  // Prefer pre-extracted MinerU structured_content.json when available.
   const mineruJsonPath =
     paper.mineruJsonPath || `.litsift/data/${paper.id}.mineru.json`;
   const mineruRaw = await readRelativeText(workspaceDirHandle, mineruJsonPath);
@@ -231,16 +230,10 @@ export async function ensureLocalPdfLlmContext(
     }
   }
 
-  if (!pagesForContext) {
-    if (!pdfFile) {
-      throw new Error(
-        `Local PDF for "${paper.title || fileBase}" was not found in the workspace.`,
-      );
-    }
-    const pdfBuffer = await pdfFile.arrayBuffer();
-    const parseResult = await parsePdfWithHelper(pdfBuffer);
-    pagesForContext = parseResult.pages;
-  }
+  if (!pagesForContext)
+    throw new Error(
+      'No structured PDF text is available. Import MinerU structured content or use an existing LLM context file.',
+    );
 
   const context = generateLocalPdfLlmContext(
     pagesForContext,

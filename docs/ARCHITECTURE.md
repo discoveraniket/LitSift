@@ -22,17 +22,17 @@ flowchart LR
     BrowserDB[(IndexedDB / Dexie)]
     Providers[Model providers]
     Metadata[DOI / PMID / open-access services]
-    Helper[Optional local PDF helper]
 
     User --> Browser
     Browser <--> Workspace
     Browser <--> BrowserDB
     Browser --> Providers
     Browser --> Metadata
-    Browser --> Helper
 ```
 
 LitSift is primarily a client-side application. The static application is built with Vite and can be deployed to a static hosting environment such as Render. The browser communicates directly with the selected model provider and external metadata services; this repository does not contain an application server that proxies all requests.
+
+PDF viewing and last-resort text-layer extraction use PDF.js in the browser. Text extracted for a local model is passed in memory and is not saved as a Markdown companion file.
 
 ## Runtime entrypoint and composition
 

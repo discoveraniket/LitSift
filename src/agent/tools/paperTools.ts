@@ -691,16 +691,10 @@ export const paperReadFullContextTool: AgentTool = {
     // Reuse or lazily generate the canonical LLM context.
     try {
       fullText = await ensureLocalPdfLlmContext(handle, base, paper);
-    } catch (contextError) {
+    } catch {
       // Fallback to markdown file
       try {
         const { text } = await loadPaperMarkdownText(handle, paper, base);
-        if (parsePaperMarkdown(text).metadata.isOfflineConverted) {
-          return {
-            success: false,
-            error: `Could not prepare local PDF LLM context: ${contextError instanceof Error ? contextError.message : String(contextError)}. Check that the PDF and companion Markdown are available, then retry.`,
-          };
-        }
         fullText = text;
         sourceFormat = 'markdown';
       } catch (err: unknown) {

@@ -1896,6 +1896,7 @@ export const extractStructuredRowsTool: AgentTool = {
       }
 
       const provider = extractionTarget.provider;
+      const isLocalModel = extractionTarget.tier === 'local';
       const abortSignal = context?.signal as AbortSignal | undefined;
       const guidance =
         typeof args.guidance === 'string' && args.guidance.trim()
@@ -1934,6 +1935,7 @@ export const extractStructuredRowsTool: AgentTool = {
             paperBase: target.fileBase,
             resolvedPaper: target.resolvedEntry,
             provider,
+            isLocalModel,
           });
 
           if (!resolvedDoc.success || !resolvedDoc.source) {

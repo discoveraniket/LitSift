@@ -5,16 +5,10 @@ import {
   Target,
   Cpu,
   Sparkles,
-  CheckCircle2,
-  CircleDot,
   Check,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import {
-  checkHelperStatus,
-  launchHelper,
-} from '../../services/pdfHelperClient';
 import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
 import {
   ACTIVE_MODEL_CHANGE_EVENT,
@@ -70,7 +64,6 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   folderName,
   workspaceDirHandle,
 }) => {
-  const [isHelperOnline, setIsHelperOnline] = useState<boolean | null>(null);
   const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
   const [activeModel, setActiveModel] = useState<string>(
     () => getActiveModelTarget().name,
@@ -117,29 +110,6 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       if (statusTimerRef.current) {
         clearTimeout(statusTimerRef.current);
       }
-    };
-  }, []);
-
-  // Probe PyMuPDF4LLM local companion helper
-  useEffect(() => {
-    let isMounted = true;
-    const probeHelper = async () => {
-      try {
-        const online = await checkHelperStatus(500);
-        if (isMounted) setIsHelperOnline(online);
-      } catch {
-        if (isMounted) setIsHelperOnline(false);
-      }
-    };
-
-    probeHelper();
-    const interval = setInterval(probeHelper, 12000);
-    window.addEventListener('focus', probeHelper);
-
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-      window.removeEventListener('focus', probeHelper);
     };
   }, []);
 
@@ -301,45 +271,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </div>
       )}
 
-      {/* Right: Companion Helper & Active AI Model */}
+      {/* Right: Active AI Model */}
       <div className="flex items-center space-x-3 h-full">
-        {/* Local PDF Companion Helper Status */}
-        <div
-          onClick={() => {
-            if (!isHelperOnline) {
-              launchHelper();
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              event.currentTarget.click();
-            }
-          }}
-          // biome-ignore lint/a11y/useSemanticElements: compact helper status control is intentionally styled as a div
-          role="button"
-          tabIndex={0}
-          className={`flex items-center space-x-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
-            isHelperOnline
-              ? 'text-emerald-400 hover:bg-[#222222]'
-              : 'text-[#888888] hover:text-amber-400 hover:bg-[#222222]'
-          }`}
-          title={
-            isHelperOnline
-              ? 'PyMuPDF4LLM Companion Helper: Connected (127.0.0.1:8765)'
-              : 'PyMuPDF4LLM Helper: Standby (Click to 1-Click Launch)'
-          }
-        >
-          {isHelperOnline ? (
-            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          ) : (
-            <CircleDot className="w-3 h-3 text-amber-500/70" />
-          )}
-          <span className="text-[10.5px]">
-            {isHelperOnline ? 'Helper Online' : 'Helper Standby'}
-          </span>
-        </div>
-
         {/* Active AI Model */}
         <div
           onClick={() => {

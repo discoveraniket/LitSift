@@ -6,9 +6,6 @@ coverage/
 .DS_Store
 .env
 .env.local
-scripts/helper/.venv/
-scripts/helper/__pycache__/
-scripts/helper/*.log
 tmp/
 markdown/
 *.local

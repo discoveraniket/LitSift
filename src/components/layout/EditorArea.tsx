@@ -19,8 +19,6 @@ import {
   Globe,
   Paperclip,
   Trash2,
-  Sparkles,
-  Square,
   Table,
   Upload,
   Download,
@@ -32,11 +30,6 @@ import {
 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
-import {
-  launchHelper,
-  stopHelper,
-  checkHelperStatus,
-} from '../../services/pdfHelperClient';
 import type { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
 import { PaperSearchCanvas } from '../ingestion/PaperSearchCanvas';
@@ -397,17 +390,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   }, []);
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const [isHelperRunning, setIsHelperRunning] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isMoreMenuOpen) {
-      checkHelperStatus(600)
-        .then(setIsHelperRunning)
-        .catch(() => setIsHelperRunning(false));
-    }
-  }, [isMoreMenuOpen]);
 
   const handlePdfFileSelected = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -1530,37 +1514,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                     <Paperclip className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
                     <span>Attach or Download PDF...</span>
                   </button>
-
-                  {isHelperRunning ? (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setIsMoreMenuOpen(false);
-                        await stopHelper();
-                        setIsHelperRunning(false);
-                      }}
-                      className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#ff7b72]"
-                      title="Stop local PyMuPDF4LLM extraction helper"
-                    >
-                      <Square className="w-3.5 h-3.5 text-[#ff7b72] flex-shrink-0" />
-                      <span>Stop Parser Helper</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMoreMenuOpen(false);
-                        launchHelper();
-                      }}
-                      className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                      title="Launch local PyMuPDF4LLM extraction helper (litsift://start-helper)"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#3fb950] flex-shrink-0" />
-                      <span>Launch Parser Helper (1-Click)</span>
-                    </button>
-                  )}
-
-                  <div className="h-[1px] bg-[#333333] my-1.5" />
                 </>
               )}
 

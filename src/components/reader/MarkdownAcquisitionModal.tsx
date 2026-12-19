@@ -1,26 +1,12 @@
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import {
-  X,
-  FileText,
-  Cpu,
-  Loader2,
-  AlertCircle,
-  Check,
-  Sparkles,
-} from 'lucide-react';
+import { X, FileText, Loader2, AlertCircle, Check } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { agentLogger } from '../../agent/telemetry/logger';
 import { resolveSingleIdentifier } from '../../services/openAccessService';
 import { parseJatsToDocument } from '../../services/jatsParser';
 import { generateHumanMarkdown } from '../../services/paperFormatService';
 import { extractDoiFromPdf } from '../../utils/pdfMarkdownExtractor';
-import {
-  parsePdfWithHelper,
-  checkHelperStatus,
-  launchHelper,
-  HelperOfflineError,
-} from '../../services/pdfHelperClient';
 import {
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
@@ -33,18 +19,15 @@ export interface MarkdownAcquisitionModalProps {
   fileBase: string;
   pdfArrayBuffer?: ArrayBuffer | null;
   workspaceDirHandle?: FileSystemDirectoryHandle;
-  onMarkdownAcquired: (markdownContent: string, isOffline: boolean) => void;
+  onMarkdownAcquired: (markdownContent: string) => void;
 }
 
 type AcquisitionStage =
   | 'idle'
   | 'scanning'
   | 'querying-online'
-  | 'confirm-offline'
-  | 'helper-offline'
-  | 'converting-offline'
   | 'importing-online'
-  | 'error';
+  | 'unavailable';
 
 export const MarkdownAcquisitionModal: React.FC<
   MarkdownAcquisitionModalProps
@@ -59,17 +42,12 @@ export const MarkdownAcquisitionModal: React.FC<
   const [stage, setStage] = useState<AcquisitionStage>('idle');
   const [detectedDoi, setDetectedDoi] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Close on Escape key
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        stage !== 'converting-offline' &&
-        stage !== 'importing-online'
-      ) {
+      if (e.key === 'Escape' && stage !== 'importing-online') {
         onClose();
       }
     };
@@ -82,7 +60,6 @@ export const MarkdownAcquisitionModal: React.FC<
     if (!isOpen) {
       setStage('idle');
       setDetectedDoi(null);
-      setErrorMessage(null);
       return;
     }
 
@@ -114,8 +91,8 @@ export const MarkdownAcquisitionModal: React.FC<
       }
 
       if (!buffer) {
-        setStage('confirm-offline');
-        setStatusMessage('PDF data not preloaded in memory.');
+        setStage('unavailable');
+        setStatusMessage('PDF data is unavailable for DOI lookup.');
         return;
       }
 
@@ -198,13 +175,12 @@ export const MarkdownAcquisitionModal: React.FC<
                     workspaceDirHandle,
                     fileBase,
                     onlineMarkdown,
-                    false,
                     doi,
                     resolved.title,
                   );
                 }
 
-                onMarkdownAcquired(onlineMarkdown, false);
+                onMarkdownAcquired(onlineMarkdown);
                 onClose();
                 return;
               }
@@ -228,12 +204,12 @@ export const MarkdownAcquisitionModal: React.FC<
         }
       }
 
-      // Online lookup not possible or did not yield full text -> Prompt user for offline conversion
+      // Online lookup did not yield full text; keep the PDF unchanged.
       if (!isCancelled) {
-        setStage('confirm-offline');
+        setStage('unavailable');
         setStatusMessage(
           doi
-            ? `Online full-text was not available for DOI ${doi}.`
+            ? `Online full text was not available for DOI ${doi}.`
             : 'No DOI was detected in this document.',
         );
       }
@@ -257,7 +233,6 @@ export const MarkdownAcquisitionModal: React.FC<
     dirHandle: FileSystemDirectoryHandle,
     baseName: string,
     content: string,
-    isOffline: boolean,
     doi?: string,
     title?: string,
   ) => {
@@ -282,7 +257,6 @@ export const MarkdownAcquisitionModal: React.FC<
         existingEntry.mdPath = `markdown/${baseName}.md`;
         if (doi) existingEntry.doi = doi;
         if (title) existingEntry.title = title;
-        if (isOffline) existingEntry.isOfflineConverted = true;
         existingEntry.updatedAt = Date.now();
       } else {
         const id = `paper-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
@@ -292,7 +266,7 @@ export const MarkdownAcquisitionModal: React.FC<
           pdfPath: `${baseName}.pdf`,
           mdPath: `markdown/${baseName}.md`,
           doi,
-          isOfflineConverted: isOffline,
+          isOfflineConverted: false,
           addedAt: Date.now(),
           updatedAt: Date.now(),
         };
@@ -309,102 +283,6 @@ export const MarkdownAcquisitionModal: React.FC<
         `Could not save markdown file to disk: ${err}`,
       );
     }
-  };
-
-  // Auto-detect when helper comes online while on helper-offline stage
-  useEffect(() => {
-    if (stage !== 'helper-offline') return;
-    const interval = setInterval(async () => {
-      const ready = await checkHelperStatus(800);
-      if (ready) {
-        clearInterval(interval);
-        void handleProceedOffline();
-      }
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [stage]);
-
-  const handleProceedOffline = async () => {
-    let buffer = pdfArrayBuffer;
-    if (!buffer && workspaceDirHandle) {
-      try {
-        const fh = await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`);
-        const file = await fh.getFile();
-        buffer = await file.arrayBuffer();
-      } catch {
-        try {
-          const papersDir =
-            await workspaceDirHandle.getDirectoryHandle('papers');
-          const fh = await papersDir.getFileHandle(`${fileBase}.pdf`);
-          const file = await fh.getFile();
-          buffer = await file.arrayBuffer();
-        } catch {}
-      }
-    }
-
-    if (!buffer) {
-      setErrorMessage('PDF buffer is unavailable for conversion.');
-      setStage('error');
-      return;
-    }
-
-    setStage('converting-offline');
-    setStatusMessage('Checking local PyMuPDF4LLM helper connection...');
-    const isHelperReady = await checkHelperStatus(1000);
-    if (!isHelperReady) {
-      setStage('helper-offline');
-      return;
-    }
-
-    setStatusMessage(
-      'Extracting clean Markdown and structured tables via PyMuPDF4LLM...',
-    );
-    agentLogger.info(
-      'MarkdownAcquisition',
-      `User confirmed offline PDF-to-Markdown conversion for "${fileBase}"`,
-    );
-
-    try {
-      const result = await parsePdfWithHelper(buffer);
-      agentLogger.info(
-        'MarkdownAcquisition',
-        `Offline conversion completed: ${result.pageCount} pages parsed`,
-      );
-
-      if (workspaceDirHandle) {
-        await saveMarkdownToWorkspace(
-          workspaceDirHandle,
-          fileBase,
-          result.markdown,
-          true,
-          detectedDoi || undefined,
-          result.title || fileBase,
-        );
-      }
-
-      onMarkdownAcquired(result.markdown, true);
-      onClose();
-    } catch (err) {
-      if (err instanceof HelperOfflineError) {
-        setStage('helper-offline');
-        return;
-      }
-      const msg = err instanceof Error ? err.message : String(err);
-      agentLogger.error(
-        'MarkdownAcquisition',
-        `Offline conversion failed: ${msg}`,
-      );
-      setErrorMessage(msg);
-      setStage('error');
-    }
-  };
-
-  const handleDeclineOffline = () => {
-    agentLogger.info(
-      'MarkdownAcquisition',
-      `User declined offline conversion; retaining PDF only for "${fileBase}"`,
-    );
-    onClose();
   };
 
   if (!isOpen) return null;
@@ -425,7 +303,7 @@ export const MarkdownAcquisitionModal: React.FC<
               Markdown Acquisition
             </span>
           </div>
-          {stage !== 'converting-offline' && stage !== 'importing-online' && (
+          {stage !== 'importing-online' && (
             <button
               type="button"
               onClick={onClose}
@@ -453,8 +331,7 @@ export const MarkdownAcquisitionModal: React.FC<
           {/* Active Progress Stages */}
           {(stage === 'scanning' ||
             stage === 'querying-online' ||
-            stage === 'importing-online' ||
-            stage === 'converting-offline') && (
+            stage === 'importing-online') && (
             <div className="p-4 rounded-md bg-[#1f1f1f] border border-[#333333] space-y-3">
               <div className="flex items-center space-x-2.5 text-[#58a6ff]">
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -464,8 +341,6 @@ export const MarkdownAcquisitionModal: React.FC<
                     'Connecting to Open Access Repositories...'}
                   {stage === 'importing-online' &&
                     'Importing Publisher Markdown...'}
-                  {stage === 'converting-offline' &&
-                    'Extracting Local PDF Text & Headings...'}
                 </span>
               </div>
               <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
@@ -480,143 +355,28 @@ export const MarkdownAcquisitionModal: React.FC<
             </div>
           )}
 
-          {/* User Confirmation Gate for Offline Conversion */}
-          {stage === 'confirm-offline' && (
+          {stage === 'unavailable' && (
             <div className="space-y-4">
               <div className="p-3.5 rounded-md bg-[#1f1f1f] border border-[#383838] space-y-2">
                 <div className="flex items-start space-x-2 text-[#d29922]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <span className="font-semibold text-xs text-[#f0883e]">
-                      Online Full-Text Not Available
+                      Open Access Full Text Not Available
                     </span>
                     <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
-                      {detectedDoi
-                        ? `The article with DOI ${detectedDoi} is not freely available in Open Access repositories.`
-                        : 'No standard digital identifier was detected in the document text.'}
+                      {statusMessage}
                     </p>
                   </div>
                 </div>
               </div>
-
-              <div className="p-3 rounded-md bg-[#161b22] border border-[#30363d] space-y-2">
-                <div className="flex items-center space-x-2 text-[#58a6ff]">
-                  <Cpu className="w-4 h-4 shrink-0" />
-                  <span className="font-medium text-xs text-[#e6edf3]">
-                    Generate via Offline PDF Extraction?
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#8b949e] leading-relaxed">
-                  LitSift can parse the PDF text layer and headings client-side
-                  into a structured Markdown note. An{' '}
-                  <span className="font-medium text-[#e3b341]">
-                    "Offline Converted"
-                  </span>{' '}
-                  badge will be attached to indicate approximate layout.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end space-x-2.5 pt-2 border-t border-[#333333]">
-                <button
-                  type="button"
-                  onClick={handleDeclineOffline}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors cursor-pointer"
-                >
-                  Keep PDF Only
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProceedOffline}
-                  className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#238636] hover:bg-[#2ea043] text-white transition-colors cursor-pointer flex items-center space-x-1.5 shadow-sm"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Convert from PDF</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Helper Offline State with 1-Click Launch */}
-          {stage === 'helper-offline' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-md bg-[#2c2417] border border-[#d29922]/40 space-y-2">
-                <div className="flex items-start space-x-2 text-[#d29922]">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <span className="font-semibold text-xs text-[#f0883e]">
-                      Local PyMuPDF Parser Helper is Offline
-                    </span>
-                    <p className="text-[11.5px] text-[#cccccc] leading-relaxed">
-                      LitSift requires the local Python helper to extract
-                      high-fidelity Markdown, two-column layouts, and tables
-                      from your PDF.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-md bg-[#161b22] border border-[#30363d] space-y-2">
-                <div className="flex items-center space-x-2 text-[#58a6ff]">
-                  <Cpu className="w-4 h-4 shrink-0" />
-                  <span className="font-medium text-xs text-[#e6edf3]">
-                    Launch via 1-Click
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#8b949e] leading-relaxed">
-                  Click below to launch the local helper. The app will
-                  auto-detect the connection and continue conversion once
-                  started.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[#333333]">
-                <button
-                  type="button"
-                  onClick={handleDeclineOffline}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <div className="flex items-center space-x-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      launchHelper();
-                    }}
-                    className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#238636] hover:bg-[#2ea043] text-white transition-colors cursor-pointer flex items-center space-x-1.5 shadow-sm"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>🚀 Launch Parser (1-Click)</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Error State */}
-          {stage === 'error' && (
-            <div className="space-y-3">
-              <div className="p-3 rounded-md bg-[#381a1a] border border-[#f85149]/30 text-[#f85149] space-y-1">
-                <div className="font-semibold text-xs flex items-center space-x-1.5">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>Conversion Error</span>
-                </div>
-                <p className="text-[11px] text-[#ff7b72]">{errorMessage}</p>
-              </div>
-              <div className="flex justify-end space-x-2 pt-2">
+              <div className="flex items-center justify-end pt-2 border-t border-[#333333]">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors"
+                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors cursor-pointer"
                 >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProceedOffline}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#007acc] hover:bg-[#0062a3] text-white transition-colors"
-                >
-                  Retry Conversion
+                  Keep PDF Only
                 </button>
               </div>
             </div>

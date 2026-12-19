@@ -4,7 +4,11 @@ import {
 } from '../utils/paperReaderUtils';
 import { normalizeScientificTextForLlm } from '../utils/latexNormalization';
 import type { ManifestPaperEntry } from './fileSystemService';
-import type { PyMuPdfPage } from './pdfHelperClient';
+
+interface PdfContextPage {
+  pageNumber: number;
+  markdown: string;
+}
 
 export interface PdfLlmContextParagraph {
   text: string;
@@ -72,9 +76,9 @@ function classifySection(title: string): string {
   return 'other';
 }
 
-/** Convert PyMuPDF4LLM page chunks into semantic sections. */
-export function sectionsFromPyMuPdfPages(
-  pages: PyMuPdfPage[],
+/** Convert page text into semantic sections. */
+export function sectionsFromPdfPages(
+  pages: PdfContextPage[],
   documentTitle?: string,
 ): PdfLlmContextSection[] {
   const sections: PdfLlmContextSection[] = [];
@@ -191,18 +195,15 @@ export function generatePdfLlmContextFromSections(
   return lines.join('\n');
 }
 
-/** Main entry point for generating canonical LLM context from PyMuPDF page chunks. */
+/** Main entry point for generating canonical LLM context from page text. */
 export function generateLocalPdfLlmContext(
-  pages: PyMuPdfPage[],
+  pages: PdfContextPage[],
   markdown: string,
   paper: ManifestPaperEntry,
   fingerprint: string,
   extractedTitle?: string,
 ): string {
-  const sections = sectionsFromPyMuPdfPages(
-    pages,
-    extractedTitle || paper.title,
-  );
+  const sections = sectionsFromPdfPages(pages, extractedTitle || paper.title);
   return generatePdfLlmContextFromSections(
     sections,
     markdown,

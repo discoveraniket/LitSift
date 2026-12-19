@@ -15,12 +15,6 @@ import { MarkdownReaderView } from './MarkdownReaderView';
 import { PdfReaderView } from './PdfReaderView';
 import { PdfAcquisitionModal } from './PdfAcquisitionModal';
 import { MarkdownAcquisitionModal } from './MarkdownAcquisitionModal';
-import {
-  parsePdfWithHelper,
-  launchHelper,
-  checkHelperStatus,
-} from '../../services/pdfHelperClient';
-import { mergeAbstractWithExtractedMarkdown } from '../../utils/abstractMarkdownMerge';
 import { ensureLocalPdfLlmContext } from '../../services/localPdfLlmContextService';
 import { CodeTextView } from './CodeTextView';
 import { Loader2, FileText, RefreshCw } from 'lucide-react';
@@ -35,7 +29,6 @@ import {
 } from '../../services/openAccessService';
 import {
   readOrCreateWorkspaceManifest,
-  saveWorkspaceManifest,
   findPaperInManifestByPdf,
   readWorkspaceRelativeFile,
   WORKSPACE_FILE_CHANGED_EVENT,
@@ -124,11 +117,6 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [pdfArrayBuffer, setPdfArrayBuffer] = useState<ArrayBuffer | null>(
     null,
   );
-  const [isExtractingPdfText, setIsExtractingPdfText] = useState(false);
-  const [pdfExtractionError, setPdfExtractionError] = useState<string | null>(
-    null,
-  );
-  const [isLaunchingHelper, setIsLaunchingHelper] = useState<boolean>(false);
   const [assetUrlMap, setAssetUrlMap] = useState<Record<string, string>>({});
 
   const loadLlmContext = useCallback(async () => {
@@ -153,26 +141,6 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       setLoadingText(false);
     }
   }, [workspaceDirHandle, fileBase]);
-
-  const handleLaunchHelperForLlm = useCallback(() => {
-    setIsLaunchingHelper(true);
-    launchHelper();
-    let attempts = 0;
-    const maxAttempts = 8;
-    const interval = setInterval(async () => {
-      attempts++;
-      const ready = await checkHelperStatus(800);
-      if (ready) {
-        clearInterval(interval);
-        setIsLaunchingHelper(false);
-        void loadLlmContext();
-      } else if (attempts >= maxAttempts) {
-        clearInterval(interval);
-        setIsLaunchingHelper(false);
-        void loadLlmContext();
-      }
-    }, 1500);
-  }, [loadLlmContext]);
 
   // Maintain preloaded ArrayBuffer when pdfBlob is available
   useEffect(() => {
@@ -399,9 +367,9 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     [onRefreshWorkspace, setActiveFormat],
   );
 
-  // Handle acquired markdown (from online Open Access retrieval or offline PDF extraction)
+  // Handle Markdown acquired from an online Open Access source.
   const handleMarkdownAcquired = useCallback(
-    (content: string, _isOffline: boolean) => {
+    (content: string) => {
       setRawMarkdown(content);
       const parsed = parsePaperMarkdown(content);
       setParsedMd(parsed);
@@ -419,113 +387,6 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     },
     [fileBase, onRefreshWorkspace, setActiveFormat],
   );
-
-  const handleTryPdfExtraction = useCallback(async () => {
-    if (isExtractingPdfText) return;
-    setIsExtractingPdfText(true);
-    setPdfExtractionError(null);
-
-    try {
-      let buffer = pdfArrayBuffer;
-      if (!buffer && pdfBlob) buffer = await pdfBlob.arrayBuffer();
-      if (!buffer && fileHandle) {
-        const file = await fileHandle.getFile();
-        if (file.name.toLowerCase().endsWith('.pdf'))
-          buffer = await file.arrayBuffer();
-      }
-      if (!buffer && workspaceDirHandle) {
-        try {
-          const file = await (
-            await workspaceDirHandle.getFileHandle(`${fileBase}.pdf`)
-          ).getFile();
-          buffer = await file.arrayBuffer();
-        } catch {
-          try {
-            const papersDir =
-              await workspaceDirHandle.getDirectoryHandle('papers');
-            const file = await (
-              await papersDir.getFileHandle(`${fileBase}.pdf`)
-            ).getFile();
-            buffer = await file.arrayBuffer();
-          } catch {
-            // Report the missing local PDF below.
-          }
-        }
-      }
-      if (!buffer)
-        throw new Error(
-          'The local PDF is unavailable. Open or attach the PDF and retry.',
-        );
-
-      const parseResult = await parsePdfWithHelper(buffer);
-      const mergedMarkdown = mergeAbstractWithExtractedMarkdown(
-        rawMarkdown,
-        parseResult.markdown,
-      );
-
-      if (workspaceDirHandle) {
-        const markdownDir = await workspaceDirHandle.getDirectoryHandle(
-          'markdown',
-          { create: true },
-        );
-        const markdownHandle = await markdownDir.getFileHandle(
-          `${fileBase}.md`,
-          { create: true },
-        );
-        const writable = await markdownHandle.createWritable();
-        await writable.write(mergedMarkdown);
-        await writable.close();
-
-        const manifest =
-          await readOrCreateWorkspaceManifest(workspaceDirHandle);
-        if (!manifest.papers) manifest.papers = {};
-        const entry = findPaperInManifestByPdf(manifest, `${fileBase}.pdf`);
-        if (entry) {
-          entry.mdPath = `markdown/${fileBase}.md`;
-          entry.isOfflineConverted = true;
-          entry.doi = entry.doi || parsedMd.metadata.doi;
-          entry.updatedAt = Date.now();
-        } else {
-          const now = Date.now();
-          const id = `paper-${now}-${Math.random().toString(36).substring(2, 6)}`;
-          manifest.papers[id] = {
-            id,
-            title: parsedMd.metadata.title || fileBase,
-            pdfPath: `${fileBase}.pdf`,
-            mdPath: `markdown/${fileBase}.md`,
-            doi: parsedMd.metadata.doi,
-            isOfflineConverted: true,
-            addedAt: now,
-            updatedAt: now,
-          };
-        }
-        await saveWorkspaceManifest(workspaceDirHandle, manifest);
-      }
-
-      setRawMarkdown(mergedMarkdown);
-      setParsedMd(parsePaperMarkdown(mergedMarkdown));
-      setLlmContent(null);
-      setLlmError(null);
-      onRefreshWorkspace?.();
-    } catch (error) {
-      setPdfExtractionError(
-        error instanceof Error ? error.message : String(error),
-      );
-    } finally {
-      setIsExtractingPdfText(false);
-    }
-  }, [
-    isExtractingPdfText,
-    pdfArrayBuffer,
-    pdfBlob,
-    fileHandle,
-    workspaceDirHandle,
-    fileBase,
-    parsedMd.metadata.title,
-    parsedMd.metadata.doi,
-    rawMarkdown,
-    onRefreshWorkspace,
-  ]);
 
   // Listen to window event if PDF attached from external menu or tab bar, or MD modal requested
   useEffect(() => {
@@ -939,9 +800,6 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
             <MarkdownReaderView
               parsed={parsedMd}
               onRefetch={handleRefetch}
-              onTryPdfExtraction={handleTryPdfExtraction}
-              isExtractingPdfText={isExtractingPdfText}
-              pdfExtractionError={pdfExtractionError}
               resolveImageUrl={(src) => assetUrlMap[src]}
             />
           ) : (
@@ -1012,31 +870,13 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
               <p role="alert" className="text-xs text-[#ff7b72] max-w-lg">
                 Could not prepare LLM context: {llmError}
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void loadLlmContext()}
-                  className="px-3 py-1.5 rounded text-xs bg-[#21262d] border border-[#363b42] text-[#cccccc] hover:bg-[#30363d] cursor-pointer"
-                >
-                  Retry
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLaunchHelperForLlm}
-                  disabled={isLaunchingHelper || loadingText}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded text-xs bg-[#238636] border border-[#2ea043] text-white hover:bg-[#2ea043] cursor-pointer disabled:opacity-60"
-                  title="Launch local PyMuPDF4LLM helper via 1-click"
-                >
-                  {isLaunchingHelper && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>
-                    {isLaunchingHelper
-                      ? 'Launching helper...'
-                      : '🚀 Launch Parser (1-Click)'}
-                  </span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => void loadLlmContext()}
+                className="px-3 py-1.5 rounded text-xs bg-[#21262d] border border-[#363b42] text-[#cccccc] hover:bg-[#30363d] cursor-pointer"
+              >
+                Retry
+              </button>
             </div>
           ) : (
             <div className="flex h-full min-h-0 flex-col">

@@ -685,6 +685,7 @@ export async function runBackfillPaperMetadata(params: {
           paperBase: info.fileBase,
           resolvedPaper: info.entry,
           provider,
+          isLocalModel: extractionTarget.tier === 'local',
         });
 
         if (docRes.success && docRes.source && !controller.signal.aborted) {

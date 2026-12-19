@@ -216,6 +216,7 @@ export async function assembleTurnContext(options: {
         paperBase: item.fileBase,
         resolvedPaper,
         provider: target.provider,
+        isLocalModel: target.tier === 'local',
       });
 
       if (!docRes.success || !docRes.source) {

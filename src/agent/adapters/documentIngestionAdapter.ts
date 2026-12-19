@@ -5,12 +5,15 @@
  * - Direct raw PDF base64 ingestion for multimodal frontier models (Google Gemini)
  *   without creating companion markdown files or polluting the workspace.
  * - Semantic text / markdown / LLM context ingestion for text-based models (NIM, Ollama, OpenRouter).
- * - Clear, actionable feedback when local text-only models encounter raw PDFs without pre-extracted text.
+ * - PDF.js text extraction as the final, memory-only fallback for local models without companion text.
  */
 
 import type { ManifestPaperEntry } from '../../services/fileSystemService';
 import { normalizePaperKey } from '../../utils/paperReaderUtils';
 import { normalizeScientificTextForLlm } from '../../utils/latexNormalization';
+import { agentLogger } from '../telemetry/logger';
+import { setStatusBarMessage } from '../../components/layout/StatusBar';
+import { extractPdfText } from '../../utils/pdfTextExtractor';
 
 export type ExtractionDocumentSource =
   | {
@@ -31,6 +34,7 @@ export interface ResolveDocumentSourceOptions {
   paperBase: string;
   resolvedPaper?: ManifestPaperEntry | null;
   provider: 'gemini' | 'openai-compatible' | string;
+  isLocalModel: boolean;
 }
 
 export interface ResolveDocumentSourceResult {
@@ -209,7 +213,7 @@ export async function loadPaperFrontMatterSnippet(options: {
 export async function resolvePaperDocumentSource(
   options: ResolveDocumentSourceOptions,
 ): Promise<ResolveDocumentSourceResult> {
-  const { handle, paperBase, resolvedPaper, provider } = options;
+  const { handle, paperBase, resolvedPaper, provider, isLocalModel } = options;
   const paperTitle = resolvedPaper?.title || paperBase;
 
   // 1. Check for pre-existing semantic text contexts (.llm.txt or companion markdown)
@@ -221,6 +225,8 @@ export async function resolvePaperDocumentSource(
     `markdown/${paperBase}.md`,
     `papers/${paperBase}.md`,
     `${paperBase}.md`,
+    `papers/${paperBase}.txt`,
+    `${paperBase}.txt`,
   ].filter((p): p is string => Boolean(p));
 
   for (const path of [...new Set(textCandidates)]) {
@@ -267,8 +273,8 @@ export async function resolvePaperDocumentSource(
         };
       }
 
-      const buffer = await pdfFile.arrayBuffer();
-      const base64 = arrayBufferToBase64(buffer);
+      const pdfBuffer = await pdfFile.arrayBuffer();
+      const base64 = arrayBufferToBase64(pdfBuffer);
 
       // Invariant: Do NOT generate or write markdown files to disk.
       return {
@@ -282,11 +288,72 @@ export async function resolvePaperDocumentSource(
         },
       };
     }
-    // Local model (NIM, Ollama, OpenRouter) without multimodal PDF support
-    return {
-      success: false,
-      error: `Paper "${paperTitle}" only exists as a raw PDF in the workspace. The active provider (${provider}) requires text. Switch to Google Gemini for direct PDF-only extraction, or launch the local PDF helper to extract text into markdown first.`,
-    };
+    if (!isLocalModel) {
+      return {
+        success: false,
+        error: `Paper "${paperTitle}" only exists as a raw PDF, but the active provider (${provider}) requires text. Add a companion Markdown/text file or switch to Google Gemini for direct PDF input.`,
+      };
+    }
+
+    const pdfBuffer = await pdfFile.arrayBuffer();
+    const extractionMessage = `PDF.js is extracting text from "${pdfFile.name}" as the final local-model fallback.`;
+    agentLogger.info('PDF', extractionMessage);
+    setStatusBarMessage(extractionMessage, {
+      kind: 'loading',
+      duration: 0,
+      actionTarget: 'output',
+    });
+
+    try {
+      const text = await extractPdfText(pdfBuffer, (pageNumber, pageCount) => {
+        if (
+          pageNumber !== 1 &&
+          pageNumber % 10 !== 0 &&
+          pageNumber !== pageCount
+        )
+          return;
+        const progressMessage = `PDF.js text extraction for "${pdfFile.name}": page ${pageNumber}/${pageCount}.`;
+        agentLogger.info('PDF', progressMessage);
+        setStatusBarMessage(progressMessage, {
+          kind: 'loading',
+          duration: 0,
+          actionTarget: 'output',
+        });
+      });
+
+      agentLogger.info(
+        'PDF',
+        `PDF.js extracted ${text.length} characters from "${pdfFile.name}".`,
+      );
+      setStatusBarMessage(`PDF text ready for "${paperTitle}".`, {
+        kind: 'success',
+        duration: 5000,
+        actionTarget: 'output',
+      });
+      return {
+        success: true,
+        source: {
+          kind: 'text',
+          text: normalizeScientificTextForLlm(text),
+          sourceDescription: `${pdfFile.name} (PDF.js text extraction)`,
+        },
+      };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      agentLogger.error(
+        'PDF',
+        `PDF.js could not extract text from "${pdfFile.name}": ${detail}`,
+      );
+      setStatusBarMessage('PDF text extraction failed · Check Output', {
+        kind: 'error',
+        duration: 0,
+        actionTarget: 'output',
+      });
+      return {
+        success: false,
+        error: `Could not extract usable text from "${pdfFile.name}": ${detail} Use Google Gemini for direct PDF input or add a companion Markdown/text file.`,
+      };
+    }
   }
 
   return {

@@ -25,9 +25,9 @@ These values are consumed at build time by Vite. Any key included in a browser b
 
 Users may also configure providers inside LitSift’s settings UI. Local providers such as Ollama and LM Studio require the user’s local server and endpoint to be available in their browser environment.
 
-## Local PDF helper
+## PDF and text workflows
 
-The optional Python helper under `scripts/helper/` supports local PDF workflows. It is not required for the hosted static application. For local use, follow the helper scripts and ensure the browser can reach `http://127.0.0.1:8765`.
+PDF viewing, DOI inspection, and last-resort text extraction run in the browser with PDF.js; no local Python helper is required. When a text-only local model is selected and a paper has no usable Markdown or text companion, LitSift extracts selectable text from all PDF pages in memory for that request. This fallback does not create a workspace file. Scanned PDFs without a text layer need OCR-generated text or a PDF-capable provider such as Gemini. Markdown acquisition continues to use DOI lookup and Open Access sources; LitSift does not convert PDFs to Markdown offline.
 
 ## Browser requirements
 
