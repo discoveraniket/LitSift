@@ -49,6 +49,25 @@
   background: #555555;
 }
 
+.tab-strip-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(121, 121, 121, 0.24) transparent;
+}
+.tab-strip-scrollbar::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.tab-strip-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tab-strip-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.24);
+  border-radius: 9999px;
+}
+.tab-strip-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(121, 121, 121, 0.42);
+}
+
 /* Base styles */
 body {
   margin: 0;

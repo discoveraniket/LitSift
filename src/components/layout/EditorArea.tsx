@@ -717,7 +717,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       {/* Editor Tab Bar */}
       <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
         <div
-          className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${openTabs[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}
+          className={`tab-strip-scrollbar flex items-center h-full overflow-x-auto overflow-y-hidden ${openTabs[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}
         >
           {openTabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
