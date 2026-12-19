@@ -352,7 +352,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         setLastSelectedColIdx(colIdx);
       }
     },
-    [columns, lastSelectedColIdx],
+    [columns, isPillPinned, lastSelectedColIdx],
   );
 
   const handleToggleSelectAllRows = useCallback(() => {
@@ -374,11 +374,11 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
     setSelectedRowIds(new Set());
   }, [selectedRowIds, onDeleteMultipleRows, onDeleteRow]);
 
-  const handleStartRename = (col: GridColumn) => {
+  const handleStartRename = useCallback((col: GridColumn) => {
     setRenamingColId(col.id);
     setRenameDraft(col.name);
     setActiveMenuColId(null);
-  };
+  }, []);
 
   const handleStartRenameById = useCallback(
     (colId: string) => {
@@ -387,7 +387,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
         handleStartRename(targetCol);
       }
     },
-    [columns],
+    [columns, handleStartRename],
   );
 
   const handleDeleteSelectedColumns = useCallback(

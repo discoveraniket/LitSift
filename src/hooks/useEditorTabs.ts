@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type {
   EditorTab,
   WorkspaceFolder,
@@ -121,13 +121,13 @@ export function useEditorTabs({
   };
 
   // Open Settings Tab Handler
-  const handleOpenSettings = () => {
+  const handleOpenSettings = useCallback(() => {
     if (!openTabs.find((t) => t.id === 'settings')) {
       setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
     }
     setActiveTabId('settings');
     layout.setIsSecondaryMaximized(false);
-  };
+  }, [layout.setIsSecondaryMaximized, openTabs]);
 
   // Close Tab Handler
   const handleCloseTab = (id: string, e?: React.MouseEvent) => {
@@ -408,7 +408,8 @@ export function useEditorTabs({
 
   // Debounced auto-save workspace session
   useEffect(() => {
-    if (!workspaceFolder?.id || !isRestoredRef.current) return;
+    const workspaceId = workspaceFolder?.id;
+    if (!workspaceId || !isRestoredRef.current) return;
 
     const timer = setTimeout(() => {
       const tabsToSave = openTabs
@@ -416,7 +417,7 @@ export function useEditorTabs({
         .map((t) => ({ id: t.id, title: t.title, path: t.path }));
 
       saveWorkspaceSession({
-        workspaceId: workspaceFolder.id!,
+        workspaceId,
         openTabs: tabsToSave,
         activeTabId,
         activeActivityItem: layout.activeActivityItem,
@@ -460,7 +461,7 @@ export function useEditorTabs({
         handleOpenSettingsEvent,
       );
     };
-  }, []);
+  }, [handleOpenSettings]);
 
   // Global Event Listener for Provenance Navigation Tab Activation
   useEffect(() => {
