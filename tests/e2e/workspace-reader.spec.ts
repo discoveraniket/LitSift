@@ -60,7 +60,18 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
   await page
     .getByRole('button', { name: 'Select Browser Smoke Paper' })
     .click();
-  await expect(
-    page.getByRole('heading', { name: 'Browser Smoke Paper' }),
-  ).toBeVisible();
+
+  const paperHeading = page.getByRole('heading', {
+    name: 'Browser Smoke Paper',
+  });
+  const paperTab = page.getByRole('tab', {
+    name: 'Browser Smoke Paper.md',
+  });
+  await expect(paperHeading).toBeVisible();
+  await expect(paperTab).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Search & Import' }).press('Enter');
+  await expect(paperHeading).toBeHidden();
+  await paperTab.press('Enter');
+  await expect(paperHeading).toBeVisible();
 });
