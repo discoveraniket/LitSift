@@ -112,7 +112,8 @@ If an operation reads or writes files, calls a provider, changes persistence, or
 
 Important service boundaries are:
 
-- `fileSystemService.ts` — workspace handles, scans, manifests, file operations, and workspace events.
+- `workspaceAccessService.ts` — File System Access API support, directory selection, permission checks, ignored-name filtering, and recursive scans.
+- `fileSystemService.ts` — workspace manifests, paper registration/cascade operations, relative-path file operations, and workspace change events. It re-exports workspace access helpers for existing callers.
 - `workspaceStateService.ts` — portable workspace snapshots, legacy browser-state migration, and recovery.
 - `db.ts` — Dexie database and browser-persisted workspace, triage, and online metadata records.
 - `modelConfigService.ts` — presets, credentials, active model, reasoning, and extraction configuration.
@@ -143,7 +144,7 @@ These layers are not interchangeable: portable workspace state travels with the 
 
 ### Local workspace
 
-The File System Access API provides a `FileSystemDirectoryHandle`. `fileSystemService.ts` scans directories and performs explicit file operations after checking browser support and permissions.
+The File System Access API provides a `FileSystemDirectoryHandle`. `workspaceAccessService.ts` owns browser support checks, directory selection, handle permissions, and workspace scanning. `fileSystemService.ts` owns manifest and file operations, including paper cascades and change notifications; it re-exports the access helpers to preserve existing import paths.
 
 The workspace manifest stores relationships for papers, metadata, extraction targets, and workspace-specific information. Paper file operations can use cascade helpers to keep related references synchronized.
 

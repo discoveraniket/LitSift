@@ -88,7 +88,7 @@ The current registry defines four on-demand suites in `src/agent/tools/metaTools
 |---|---|---|
 | `workspace` | `workspaceTools.ts` | `workspace_get_manifest`, `workspace_list_files`, `workspace_rename_paper` |
 | `paper` | `paperTools.ts` | `paper_get_metadata`, `paper_read_section`, `paper_search_text` |
-| `grid` | `gridTools.ts` | `grid_get_schema`, `grid_insert_rows`, `extract_structured_rows` |
+| `grid` | `gridTools.ts`, `structuredExtractionTool.ts` | `grid_get_schema`, `grid_insert_rows`, `extract_structured_rows` |
 | `ui` | `uiTools.ts` | `ui_navigate` |
 
 `metaTools.ts` also defines `load_tool_suite`, which exposes suite tools to strategies that load them on demand. The suite IDs and tool-name lists in `metaTools.ts` are the source of truth. Search and Open Access workflows are not a separate `literature_*` suite in the current registry; inspect the registered tools and service boundaries before adding or documenting one.
@@ -104,10 +104,13 @@ src/agent/tools/
 ├── registry.ts           # Contracts, registration, and execution dispatcher
 ├── workspaceTools.ts     # Workspace file and manifest tools
 ├── paperTools.ts         # Paper reading, search, metadata, and triage tools
-├── gridTools.ts          # Grid and structured extraction tools
+├── gridTools.ts          # Grid operation tools and GRID_TOOLS registration
+├── structuredExtractionTool.ts # extract_structured_rows and rejection diagnostics
 ├── uiTools.ts            # Workbench navigation tools
 └── metaTools.ts          # Tool-suite definitions and load_tool_suite
 ```
+
+`gridTools.ts` includes `extractStructuredRowsTool` in `GRID_TOOLS` and re-exports it for existing direct callers. Keep its suite membership and tool name in sync with `metaTools.ts`.
 
 ### Standard Tool Definition Pattern
 
