@@ -7,7 +7,7 @@
 - [ ] Resolve remaining source lint findings:
   - [ ] Keyboard accessibility
   - [x] React hook dependencies
-  - [ ] `any` types and assertions
+  - [ ] `any` types and assertions (12 `any`, 14 non-null assertions remain)
   - [ ] Array-index keys
   - [ ] `forEach` style findings
   - [ ] Minor regex and assignment rules
@@ -24,7 +24,9 @@
 ### Current code-quality status
 
 - [x] Hook dependency cleanup completed.
-- [ ] Type-safety cleanup: explicit `any`, non-null assertions, and weak boundary types.
+- [x] Initial type-safety cleanup completed for PDF page rendering, PDF reader boundaries, grid state, prompt registry, and triage events.
+- [x] Grid tool dynamic `any` cleanup completed.
+- [ ] Remaining type-safety cleanup: 12 explicit `any` usages and 14 non-null assertions.
 - [ ] Accessibility cleanup: remaining grid, reader, sidebar, and context-menu findings.
 - [ ] Low-risk style cleanup: `forEach`, array-index keys, regex, and assignment rules.
 
