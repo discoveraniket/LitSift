@@ -11,10 +11,19 @@ export interface GridColumn {
   isEssential?: boolean;
 }
 
+export type GridCellValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | unknown[]
+  | Record<string, unknown>;
+
 export interface GridRow {
   id: string;
   _provenance?: Record<string, ProvenanceAnchor>;
-  [columnId: string]: any;
+  [columnId: string]: GridCellValue;
 }
 
 export interface ActiveGridState {

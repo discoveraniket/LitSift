@@ -55,7 +55,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const isUserScrollingRef = useRef<boolean>(false);
-  const scrollTimeoutRef = useRef<any>(null);
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightNonceRef = useRef<number>(0);
   const lastFineScrolledHighlightIdRef = useRef<number | null>(null);
 
@@ -133,7 +133,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         }
 
         setLoading(false);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isCancelled) return;
         console.warn(
           'PDF.js document load failed, switching to native viewer:',
@@ -440,7 +440,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               const page = await pdfDocRef.current.getPage(p);
               const content = await page.getTextContent();
               const pageStr = content.items
-                .map((item: any) => item.str || '')
+                .map((item) => ('str' in item ? item.str : ''))
                 .join(' ');
               pageTexts.push({ page: p, raw: pageStr });
               const normPage = normalizeText(pageStr).toLowerCase();
@@ -575,6 +575,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [blobUrl]);
 
+  const pdfDocument = pdfDocRef.current;
+
   return (
     <div className="relative flex flex-col h-full w-full bg-[#1f1f1f] text-[#cccccc] font-sans overflow-hidden select-text">
       {/* Main Continuous PDF Scroll Area - starting right at the top */}
@@ -605,14 +607,14 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             title={fileName}
             className="w-full h-full rounded border border-[#2d2d2d]"
           />
-        ) : pdfDocRef.current && numPages > 0 ? (
+        ) : pdfDocument && numPages > 0 ? (
           <div className="flex flex-col items-center w-full pb-16">
             {Array.from({ length: numPages }, (_, i) => i + 1).map(
               (pageNum) => (
                 <PdfPageItem
                   key={pageNum}
                   pageNumber={pageNum}
-                  pdfDoc={pdfDocRef.current!}
+                  pdfDoc={pdfDocument}
                   scale={scale}
                   isVisible={visiblePages.has(pageNum)}
                   defaultDimensions={defaultDimensions}
