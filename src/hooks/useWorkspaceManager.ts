@@ -61,47 +61,63 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     workspaceId: string;
     error: string;
   } | null>(null);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
 
   const finishRecovery = async (choice: 'restore' | 'reinitialize') => {
     if (!recoveryRequest) return;
+    setIsRecovering(true);
+    setRecoveryError(null);
     const { handle, workspaceId } = recoveryRequest;
-    const state =
-      choice === 'restore'
-        ? await restoreWorkspaceStateBackup(handle)
-        : await reinitializeWorkspaceState(handle, workspaceId);
-    applyPortableWorkspaceState(state, workspaceId);
-    setActivePortableWorkspace(handle, workspaceId);
-    setPortableGridWorkspace(handle, workspaceId);
-    const manifest = await readOrCreateWorkspaceManifest(handle);
-    const scanned = await scanWorkspaceFiles(handle);
-    const files: WorkspaceFile[] = scanned.map((item) => ({
-      name: item.name,
-      isDir: item.kind === 'directory',
-      path: item.relativePath,
-      size: item.size,
-      extension: item.extension,
-      handle: item.handle,
-    }));
-    const folder: WorkspaceFolder = {
-      id: manifest.id,
-      name: manifest.name,
-      path: handle.name,
-      handle,
-      files,
-    };
-    setWorkspaceFolder(folder);
-    await db.workspaces.put({
-      id: manifest.id,
-      name: manifest.name,
-      folderName: handle.name,
-      createdAt: manifest.createdAt,
-      updatedAt: Date.now(),
-      handle,
-    });
-    localStorage.setItem('litsift_active_workspace_id', manifest.id);
-    await syncWorkspacePdfRegistry(handle, files);
-    await onWorkspaceLoaded?.(manifest.id, files, true);
-    setRecoveryRequest(null);
+    try {
+      const hasPermission = await verifyHandlePermission(handle, true, true);
+      if (!hasPermission) {
+        throw new Error(
+          'LitSift needs read/write access to this folder. Cancel this dialog and select the workspace folder again to renew access.',
+        );
+      }
+      const state =
+        choice === 'restore'
+          ? await restoreWorkspaceStateBackup(handle)
+          : await reinitializeWorkspaceState(handle, workspaceId);
+      applyPortableWorkspaceState(state, workspaceId);
+      setActivePortableWorkspace(handle, workspaceId);
+      setPortableGridWorkspace(handle, workspaceId);
+      const manifest = await readOrCreateWorkspaceManifest(handle);
+      const scanned = await scanWorkspaceFiles(handle);
+      const files: WorkspaceFile[] = scanned.map((item) => ({
+        name: item.name,
+        isDir: item.kind === 'directory',
+        path: item.relativePath,
+        size: item.size,
+        extension: item.extension,
+        handle: item.handle,
+      }));
+      const folder: WorkspaceFolder = {
+        id: manifest.id,
+        name: manifest.name,
+        path: handle.name,
+        handle,
+        files,
+      };
+      setWorkspaceFolder(folder);
+      await db.workspaces.put({
+        id: manifest.id,
+        name: manifest.name,
+        folderName: handle.name,
+        createdAt: manifest.createdAt,
+        updatedAt: Date.now(),
+        handle,
+      });
+      localStorage.setItem('litsift_active_workspace_id', manifest.id);
+      await syncWorkspacePdfRegistry(handle, files);
+      await onWorkspaceLoaded?.(manifest.id, files, true);
+      setRecoveryRequest(null);
+    } catch (error) {
+      setRecoveryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsRecovering(false);
+    }
   };
 
   // Auto-restore previous workspace from Dexie on mount if permission exists
@@ -357,6 +373,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     folderModalState,
     setFolderModalState,
     recoveryRequest,
+    recoveryError,
+    isRecovering,
     finishRecovery,
     dismissRecovery: () => setRecoveryRequest(null),
     handleOpenFolderClick,

@@ -35,7 +35,10 @@ async function readJsonFile(
     const leaf = path.split('/').pop();
     if (!leaf) throw new Error(`Invalid workspace state path: ${path}`);
     const file = await dir.getFileHandle(leaf);
-    return JSON.parse(await (await file.getFile()).text());
+    // Request a fresh File snapshot only after locating the handle. Retaining a
+    // prior File object across writes can trigger a stale-reference read error.
+    const snapshot = await file.getFile();
+    return JSON.parse(await snapshot.text());
   } catch (error) {
     if (error instanceof DOMException && error.name === 'NotFoundError')
       return null;

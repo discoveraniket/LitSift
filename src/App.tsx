@@ -159,6 +159,14 @@ export const App: React.FC = () => {
               restore, or reinitialize LitSift data from this browser.
               Reinitializing replaces the current managed state.
             </p>
+            {workspace.recoveryError && (
+              <p
+                role="alert"
+                className="mx-4 mb-3 rounded border border-[#8b3a3a] bg-[#3a2020] p-3 text-xs leading-5 text-[#ffb4a9]"
+              >
+                Recovery failed: {workspace.recoveryError}
+              </p>
+            )}
             <div className="flex justify-end gap-2 border-t border-[#3c3c3c] p-3">
               <button
                 type="button"
@@ -169,18 +177,20 @@ export const App: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={workspace.isRecovering}
                 onClick={() => void workspace.finishRecovery('restore')}
                 className="flex items-center gap-1 rounded bg-[#3c3c3c] px-3 py-2 text-xs text-white hover:bg-[#4a4a4a]"
               >
                 <RotateCcw className="h-3 w-3" />
-                Restore backup
+                {workspace.isRecovering ? 'Working…' : 'Restore backup'}
               </button>
               <button
                 type="button"
+                disabled={workspace.isRecovering}
                 onClick={() => void workspace.finishRecovery('reinitialize')}
                 className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444]"
               >
-                Reinitialize
+                {workspace.isRecovering ? 'Working…' : 'Reinitialize'}
               </button>
             </div>
           </section>
