@@ -76,7 +76,12 @@ export interface SendGeminiWithToolsOptions {
   thinkingEffort?: ThinkingEffort;
   maxOutputTokens?: number;
   responseMimeType?: 'application/json' | 'text/plain';
-  activeCanvas?: any;
+  activeCanvas?: {
+    title?: string;
+    filePath?: string;
+    rows?: number;
+    columns?: string[];
+  };
   onChunk?: (chunk: string, parsed: ParsedStreamChunk) => void;
 }
 

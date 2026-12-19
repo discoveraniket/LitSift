@@ -7,6 +7,17 @@ import { getPaperFileBase } from '../utils/paperReaderUtils';
 import type { WorkspaceFile } from '../types/layout';
 import { agentLogger } from '../agent/telemetry/logger';
 
+type WritableFileHandle = FileSystemFileHandle & {
+  createWritable: () => Promise<FileSystemWritableFileStream>;
+};
+
+type RemovableDirectoryHandle = FileSystemDirectoryHandle & {
+  removeEntry: (
+    name: string,
+    options?: { recursive?: boolean },
+  ) => Promise<void>;
+};
+
 export interface ScannedFileItem {
   name: string;
   relativePath: string;
@@ -771,7 +782,9 @@ export async function removeFileByRelativePath(
     for (const part of parts) {
       currentDir = await currentDir.getDirectoryHandle(part);
     }
-    await (currentDir as any).removeEntry(fileName, { recursive: true });
+    await (currentDir as RemovableDirectoryHandle).removeEntry(fileName, {
+      recursive: true,
+    });
     return true;
   } catch {
     return false;
@@ -816,8 +829,10 @@ export async function writeBinaryWorkspaceFile(
     currentDir = await currentDir.getDirectoryHandle(part, { create: true });
   }
   const fh = await currentDir.getFileHandle(name, { create: true });
-  const writable = await (fh as any).createWritable();
-  await writable.write(data);
+  const writable = await (fh as WritableFileHandle).createWritable();
+  await writable.write(
+    data instanceof Uint8Array ? new Blob([data.buffer as ArrayBuffer]) : data,
+  );
   await writable.close();
 }
 
@@ -1150,7 +1165,7 @@ export async function writeWorkspaceFileContent(
   fileHandle: FileSystemFileHandle,
   content: string,
 ): Promise<void> {
-  const writable = await (fileHandle as any).createWritable();
+  const writable = await (fileHandle as WritableFileHandle).createWritable();
   await writable.write(content);
   await writable.close();
 }
@@ -1186,7 +1201,8 @@ export async function deleteWorkspaceFileOrFolder(
   }
 
   const parts = cleanPath.split('/').filter(Boolean);
-  const targetName = parts.pop()!;
+  const targetName = parts.pop();
+  if (!targetName) throw new Error('Invalid deletion path.');
   const parentDirPath = parts.join('/');
 
   const parentDir = await resolveDirectoryPath(
@@ -1194,7 +1210,7 @@ export async function deleteWorkspaceFileOrFolder(
     parentDirPath,
     false,
   );
-  await (parentDir as any).removeEntry(targetName, {
+  await (parentDir as RemovableDirectoryHandle).removeEntry(targetName, {
     recursive: options?.recursive ?? true,
   });
 
@@ -1227,7 +1243,8 @@ export async function renameWorkspaceFileOrFolder(
   }
 
   const parts = cleanOldPath.split('/').filter(Boolean);
-  const oldName = parts.pop()!;
+  const oldName = parts.pop();
+  if (!oldName) throw new Error('Invalid source path.');
   const parentDirPath = parts.join('/');
 
   const parentDir = await resolveDirectoryPath(
