@@ -1,60 +1,374 @@
-# Architecture
+# LitSift Architecture
 
-> Living outline for LitSift’s system design. Expand each section as the architecture evolves.
+LitSift is a browser-based React/TypeScript workbench for literature research. It combines local document management, paper discovery, PDF/Markdown reading, AI-assisted extraction, provenance review, and an agent tool system in one client application.
 
-## Purpose
+This document describes the architecture that exists in the repository today. It is intended for contributors, reviewers, and coding agents who need to understand where behavior belongs before making a change.
 
-- Describe the major runtime boundaries.
-- Explain how UI, agent, services, persistence, and providers interact.
+## Architectural goals
 
-## System overview
+1. Keep research documents under the user’s local workspace control.
+2. Support hosted and local model providers through one application workflow.
+3. Make agent actions visible and inspectable.
+4. Keep extracted values editable and traceable to source evidence.
+5. Separate deterministic document logic from model-dependent behavior.
 
-- Browser application entrypoint: `src/main.tsx`.
-- Root composition: `src/App.tsx`.
-- UI layer: `src/components/`.
-- State and workflow hooks: `src/hooks/`.
-- Agent runtime: `src/agent/`.
-- Domain and integration services: `src/services/`.
-- Deterministic utilities: `src/utils/`.
-- Shared contracts: `src/types/`.
+## System context
 
-## Core data flows
+```mermaid
+flowchart LR
+    User[Researcher]
+    Browser[LitSift browser application]
+    Workspace[Local workspace folder]
+    BrowserDB[(IndexedDB / Dexie)]
+    Providers[Model providers]
+    Metadata[DOI / PMID / open-access services]
+    Helper[Optional local PDF helper]
 
-- Paper discovery and ingestion.
-- Workspace scanning and persistence.
-- Agent request, tool execution, and response streaming.
-- Structured extraction into the data grid.
-- Provenance navigation from result to source.
+    User --> Browser
+    Browser <--> Workspace
+    Browser <--> BrowserDB
+    Browser --> Providers
+    Browser --> Metadata
+    Browser --> Helper
+```
 
-## Runtime boundaries
+LitSift is primarily a client-side application. The static application is built with Vite and can be deployed to a static hosting environment such as Render. The browser communicates directly with the selected model provider and external metadata services; this repository does not contain an application server that proxies all requests.
 
-- Browser-only APIs.
-- Local workspace and IndexedDB persistence.
-- External model providers.
-- Deterministic document processing.
+## Runtime entrypoint and composition
 
-## State ownership
+The runtime starts in `src/main.tsx`:
 
-- Workbench layout.
-- Workspace and editor tabs.
-- Chat and agent sessions.
-- Grid state and history.
-- Triage state.
-- Model configuration.
+1. Global typography is applied before the first paint.
+2. React mounts the application under `React.StrictMode`.
+3. `src/App.tsx` composes the top-level workbench hooks and layout components.
 
-## Design decisions
+`App` coordinates three main workflow hooks:
 
-- Local-first workspace handling.
-- Provider abstraction.
-- Registry-based agent tools.
-- Human-reviewable extraction.
+- `useWorkbenchLayout()` — layout visibility, dimensions, active sidebar item, and panel state.
+- `useWorkspaceManager()` — local folder selection, scanning, manifest operations, and workspace lifecycle.
+- `useEditorTabs()` — open tabs, active documents, reader formats, and paper context.
 
-## Diagrams
+The resulting state is passed into `WorkbenchTiles`, which composes the activity bar, primary sidebar, editor area, secondary sidebar, and evidence viewer. The bottom panel, status bar, and folder modal are composed directly by `App`.
 
-<!-- TODO: Add a system context diagram and one primary workflow diagram. -->
+```mermaid
+flowchart TD
+    Main[src/main.tsx] --> App[src/App.tsx]
+    App --> Layout[useWorkbenchLayout]
+    App --> Workspace[useWorkspaceManager]
+    App --> Tabs[useEditorTabs]
+    App --> Tiles[WorkbenchTiles]
+    App --> Bottom[BottomPanel]
+    App --> Status[StatusBar]
+    App --> Modal[FolderModal]
+    Layout --> Tiles
+    Workspace --> Tiles
+    Tabs --> Tiles
+```
 
-## Known constraints
+## Repository structure
 
-- Browser File System Access support.
-- Provider and model availability.
-- Large document and bundle sizes.
+| Path | Responsibility | Change guidance |
+| --- | --- | --- |
+| `src/main.tsx` | Browser bootstrap and global initialization | Keep startup side effects minimal. |
+| `src/App.tsx` | Top-level composition and cross-workflow coordination | Keep domain logic in hooks/services. |
+| `src/components/` | React UI surfaces | Keep rendering and interaction concerns here. |
+| `src/components/layout/` | Workbench shell, sidebars, editor area, bottom panel, status bar | Coordinate layout without provider implementations. |
+| `src/components/reader/` | PDF, Markdown, evidence, and provenance views | Keep source display separate from storage/extraction. |
+| `src/components/grid/` | Structured extraction grid and controls | Preserve cell, schema, selection, and history contracts. |
+| `src/components/chat/` | Chat, context, timeline, tools, reasoning, and metrics | Present agent state; do not duplicate the agent loop. |
+| `src/hooks/` | Stateful UI workflows and orchestration | Own React state/effects; delegate durable operations. |
+| `src/agent/` | Agent loop, strategies, tools, registry, extraction, telemetry | Add tools through the registry. |
+| `src/services/` | Integrations, persistence, document operations, and providers | Isolate side effects here. |
+| `src/utils/` | Deterministic parsing, normalization, formatting, export, projections | Prefer pure functions and unit tests. |
+| `src/types/` | Shared domain contracts | Update contracts deliberately. |
+| `tests/` | Credential-free deterministic tests | Avoid network and real user workspaces. |
+| `public/` | Static public assets | Keep runtime-independent assets here. |
+| `scripts/` | Development and helper scripts | Document platform-specific behavior. |
+| `docs/` | Product, architecture, deployment, and contributor documentation | Update docs when boundaries change. |
+
+## Layer responsibilities
+
+### UI components
+
+Components render the workbench and translate user actions into callbacks. They own local presentation state such as menus, transient inputs, selection visuals, and modal visibility. Larger workflow state is received through props or focused hooks.
+
+Major UI areas include the layout shell, ingestion, readers, grid, chat, and settings.
+
+### Workflow hooks
+
+Hooks coordinate React state with domain services:
+
+- `useWorkspaceManager` bridges UI actions to the File System Access API, manifests, Dexie, and workspace callbacks.
+- `useEditorTabs` manages tab identity, reader format, active paper context, sessions, and provenance navigation.
+- `useWorkbenchLayout` manages panels, resizing, active navigation, persistence, and shortcuts.
+- `useChat` manages sessions, active model selection, messages, and chat events.
+- `useAgent` starts and cancels agent turns and maps loop events into UI updates.
+- `useGridHistory` coordinates reversible grid changes.
+- `usePaperTriage` coordinates paper status and triage history.
+
+If an operation reads or writes files, calls a provider, changes persistence, or is shared by multiple surfaces, it belongs in a service rather than only in a component hook.
+
+### Domain and integration services
+
+Important service boundaries are:
+
+- `fileSystemService.ts` — workspace handles, scans, manifests, file operations, and workspace events.
+- `db.ts` — Dexie database and browser-persisted workspace, triage, and online metadata records.
+- `modelConfigService.ts` — presets, credentials, active model, reasoning, and extraction configuration.
+- `geminiService.ts` — Gemini transport and content/tool requests.
+- `openAiCompatibleService.ts` — OpenAI-compatible transport and message/tool conversion.
+- `providerCapabilities.ts` — provider/model capability differences.
+- `doiMetadataService.ts` — DOI/PMID resolution, caching, and metadata application.
+- `openAccessService.ts` — paper search, identifier resolution, and downloads.
+- `paperTriageService.ts` — triage state, batch actions, and undo/redo.
+- `gridStateService.ts` and `gridHistoryManager.ts` — active grid persistence and reversible changes.
+- `provenanceService.ts` — quotes, anchors, normalization, preview, and navigation events.
+- `services/context/` — ambient context, staged attachments, snapshots, and token budgets.
+- `quickExtractService.ts` — direct extraction state, cancellation, session updates, and agent handoff.
+
+### Deterministic utilities
+
+Utilities handle transformations that should not require a model or network: CSV/TSV parsing, Markdown and abstract parsing, filename sanitization, citation export, PDF outline handling, quote matching, rate limiting, performance calculations, and tab transformations.
+
+## Workspace and persistence
+
+LitSift uses two complementary persistence mechanisms:
+
+1. The selected local directory stores source documents, generated files, manifests, and tables.
+2. Browser storage keeps application metadata and session continuity.
+
+### Local workspace
+
+The File System Access API provides a `FileSystemDirectoryHandle`. `fileSystemService.ts` scans directories and performs explicit file operations after checking browser support and permissions.
+
+The workspace manifest stores relationships for papers, metadata, extraction targets, and workspace-specific information. Paper file operations can use cascade helpers to keep related references synchronized.
+
+### Dexie database
+
+`src/services/db.ts` defines the `litsiftDatabase` IndexedDB database. Current tables are:
+
+- `workspaces` — workspace identity, folder name, timestamps, and persisted directory handle.
+- `paperTriage` — workspace-scoped paper status and update time.
+- `paperOnlineMetadata` — workspace-scoped DOI/PMID/PMCID and cached bibliographic metadata.
+
+Schema changes use Dexie version upgrades. New persistent fields require an explicit migration decision.
+
+### Browser local storage
+
+Local storage contains lightweight settings and session values such as the active workspace, model keys and presets, thinking effort, chat sessions, and layout/session preferences. Sensitive values must never be logged or committed.
+
+## Agent architecture
+
+The agent runtime is separate from the React rendering tree. The UI starts a turn through `useAgent`; `runAgentLoop()` coordinates inference, tools, context, limits, and events.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Chat UI
+    participant H as useAgent
+    participant L as Agent Loop
+    participant S as Strategy
+    participant P as Provider
+    participant R as Tool Registry
+    participant T as Tool
+
+    U->>C: Submit request
+    C->>H: Start turn
+    H->>L: Prompt, target, context
+    L->>S: Select strategy and tools
+    L->>P: Send model request
+    P-->>L: Text, thinking, or tool call
+    L->>R: Resolve tool
+    R->>T: Execute with context
+    T-->>R: Structured result
+    R-->>L: Normalized result
+    L-->>C: Stream timeline event
+    L->>P: Continue if needed
+    L-->>C: Completion or error
+```
+
+### Agent loop
+
+`src/agent/loop/agentLoop.ts` resolves the strategy, calculates a safe context budget, compacts history, builds the current turn, selects tools, dispatches to provider transports, executes tools, prunes loop messages, enforces iteration limits, emits progress events, and returns a classified result.
+
+The loop supports `completed`, `max_iterations`, `blocked`, and `aborted` finish reasons.
+
+### Strategy layer
+
+`FrontierDenseStrategy` targets larger-context frontier models and exposes domain tools broadly. `LocalIterativeStrategy` targets local or smaller-context models and can expose a smaller core tool set or load suites dynamically. Both implement `AgentPipelineStrategy`, keeping tier-specific decisions out of the main loop.
+
+### Tool registry
+
+`src/agent/tools/registry.ts` registers workspace, paper, grid, UI, and meta tools. Each tool has a model-facing definition and execution function. `executeToolCall()` resolves the tool, executes it with context, normalizes success/error results, extracts optional sideband metrics, and converts thrown exceptions into structured failures.
+
+When adding a tool:
+
+1. Define its parameter schema.
+2. Implement execution in the correct domain module.
+3. Use the narrowest appropriate context.
+4. Register it in the correct suite.
+5. Decide which strategies expose it.
+6. Add deterministic tests for validation/transformation logic.
+7. Update the tool documentation if the contract changes.
+
+## Context architecture
+
+Context is assembled in layers:
+
+- Ambient pointers describe the current workspace, paper, tabs, and grid without embedding all source content.
+- Staged attachments represent papers, files, or grids intentionally included in a turn.
+- Manual context items represent user-selected references.
+- Built turn context contains text blocks, PDF parts, context pills, attachment records, and estimated tokens.
+
+Context services handle deduplication, source selection, token estimation, safe budgets, history compaction, and loop pruning. The agent loop receives `BuiltTurnContext` rather than reaching into UI state directly.
+
+## Document and extraction architecture
+
+```mermaid
+flowchart LR
+    Input[PDF / Markdown / DOI / PMID] --> Ingest[Ingestion services]
+    Ingest --> Normalize[Parsing and metadata normalization]
+    Normalize --> Reader[PDF or Markdown reader]
+    Normalize --> Context[Context assembler]
+    Context --> Model[Selected model provider]
+    Model --> Validate[Schema and extraction validation]
+    Validate --> Grid[Editable data grid]
+    Validate --> Evidence[Provenance anchors and quotes]
+    Evidence --> Reader
+```
+
+Deterministic services handle file reading, parsing, metadata normalization, CSV/TSV handling, quote matching, and export. Models handle interpretation, synthesis, and semantic extraction. Results remain reviewable in the grid rather than being treated as immutable truth.
+
+## Provenance architecture
+
+Provenance represents the relationship between an extracted value and a source location. The service normalizes text, stores quote/anchor information, and dispatches navigation or preview events.
+
+Typical flow:
+
+1. Extraction produces a value and evidence metadata.
+2. The grid displays the value and evidence affordance.
+3. The user requests preview or navigation.
+4. `provenanceService` dispatches a browser event.
+5. `App` or a reader surface receives the event.
+6. The reader opens or highlights the source location.
+
+This avoids coupling grid components directly to PDF or Markdown implementation details.
+
+## UI state ownership
+
+| State | Primary owner | Persistence/event boundary |
+| --- | --- | --- |
+| Panel visibility and dimensions | `useWorkbenchLayout` | Session/layout persistence and callbacks |
+| Workspace folder and files | `useWorkspaceManager` + `fileSystemService` | File System Access API, Dexie, manifest |
+| Open and active tabs | `useEditorTabs` | Session utilities and browser events |
+| Chat sessions | `useChat` | Local storage and chat update events |
+| Agent execution state | `useAgent` + agent loop | Abort controller and streamed events |
+| Grid state | Grid hooks/components + `gridStateService` | Local persistence and grid events |
+| Grid history | `gridHistoryManager` | In-memory reversible transactions |
+| Triage state | `usePaperTriage` + `paperTriageService` | Dexie and manifest |
+| Model settings | Settings + `modelConfigService` | Local storage and configuration events |
+| Evidence preview | `App` + `provenanceService` | Transient browser events |
+
+The application uses explicit props and focused browser events instead of one global state container. Event names and payloads therefore act as cross-component APIs and must remain stable.
+
+## Provider architecture
+
+The application resolves a `ResolvedModelTarget` before agent execution. It contains provider type, dialect, model ID, tier, endpoint, reasoning capability, and execution settings.
+
+- `geminiService.ts` handles Gemini-specific content and function-call formats.
+- `openAiCompatibleService.ts` handles OpenAI-compatible messages and tool calls.
+- `modelConfigService.ts` resolves presets, credentials, endpoints, and active settings.
+- `providerCapabilities.ts` describes capability differences.
+
+The agent loop consumes provider-neutral types and dispatches only at the transport boundary. New providers should follow this pattern instead of adding provider conditionals across UI components and tools.
+
+## Error, cancellation, and reliability boundaries
+
+Failures can occur in browser permissions, local files, metadata services, model providers, tool execution, parsing, or validation. The architecture uses explicit permission checks, structured tool results, `try/catch` boundaries, `AbortController`, in-flight refresh deduplication, provider error normalization, undo/redo, and visible error/performance events.
+
+Errors should become user-actionable messages at the nearest appropriate boundary. Low-level services should preserve technical context; UI components should provide clear next steps without swallowing the original failure.
+
+## Build, test, and deployment architecture
+
+The project is a Vite application with TypeScript compilation and a static production bundle:
+
+```bash
+npm run dev
+npm run format
+npm run format:check
+npm run lint
+npm test
+npm run build
+npm run preview
+```
+
+GitHub Actions runs install, format check, lint, tests, and build. Deployment details are maintained in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+The automated test boundary focuses on deterministic logic. Provider calls, browser filesystem permissions, PDF rendering, and other browser integrations require manual or future integration testing.
+
+## Extension guidelines
+
+### Add a UI feature
+
+1. Identify the owning workflow hook or create a focused one.
+2. Keep external operations in a service.
+3. Pass commands and state through explicit props.
+4. Add keyboard and label behavior for interactive controls.
+5. Add deterministic tests for non-visual logic.
+6. Update the relevant documentation.
+
+### Add a provider
+
+1. Define the provider/dialect capability model.
+2. Implement the transport adapter.
+3. Normalize messages, tool calls, streaming, and errors.
+4. Add model configuration and endpoint handling.
+5. Test conversion and failure behavior without live credentials.
+6. Verify chat and extraction paths.
+
+### Add an agent tool
+
+1. Define a strict tool schema.
+2. Implement it in the appropriate domain module.
+3. Register it in the tool registry.
+4. Limit exposure through the correct strategy or suite.
+5. Return structured success/error results.
+6. Add tests and update tool documentation.
+
+### Change persistence
+
+1. Decide whether data belongs in the workspace, manifest, Dexie, or local storage.
+2. Define the contract and compatibility behavior.
+3. Add an explicit migration where required.
+4. Test empty, old, malformed, and current records.
+5. Update `DATA_MODEL.md` and the changelog.
+
+## Non-obvious constraints
+
+- File System Access is browser- and permission-dependent.
+- A local workspace is distinct from browser metadata persistence.
+- Provider capabilities differ for PDF input, tools, reasoning, and context size.
+- Tool definitions consume model context and should not be exposed indiscriminately.
+- Model output is not verified until the user reviews evidence.
+- PDF, Markdown, and grid behavior share paper identity and provenance contracts.
+- Browser event names and payloads are cross-component APIs.
+- External provider and filesystem tests should not be mandatory for basic CI.
+
+## Related documentation
+
+- [Getting Started](GETTING_STARTED.md)
+- [Agent System](AGENT_SYSTEM.md)
+- [Data Model](DATA_MODEL.md)
+- [API and Providers](API_AND_PROVIDERS.md)
+- [Testing](TESTING.md)
+- [Deployment](DEPLOYMENT.md)
+- [Tool Development Guide](TOOL_DEVELOPMENT_GUIDE.md)
+- [AGENTS.md](../AGENTS.md)
+
+## Maintenance checklist
+
+- [ ] Update this document when a top-level boundary changes.
+- [ ] Keep diagrams aligned with the current runtime.
+- [ ] Record persistence migrations.
+- [ ] Record new provider or tool boundaries.
+- [ ] Link new architecture documents from this page.
