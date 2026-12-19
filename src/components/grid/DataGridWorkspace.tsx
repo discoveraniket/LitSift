@@ -177,7 +177,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
         'litsift-grid-column-action',
         handleColumnAction,
       );
-  }, [columns, rows, workspaceDirHandle]);
+  }, []);
 
   // Listen to global filter changes from the left sidebar
   useEffect(() => {
@@ -239,7 +239,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     window.addEventListener('litsift-grid-action', handleActionEvent);
     return () =>
       window.removeEventListener('litsift-grid-action', handleActionEvent);
-  }, [columns, rows, gridTitle, workspaceDirHandle]);
+  }, []);
 
   useEffect(() => {
     if (workspaceDirHandle) {
@@ -456,9 +456,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
   const handleAddRow = () => {
     const newRow: GridRow = { id: `row_${Date.now()}` };
-    columns.forEach((c) => {
+    for (const c of columns) {
       newRow[c.id] = '';
-    });
+    }
     setRows((prev) => [...prev, newRow]);
   };
 
@@ -466,9 +466,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     const idx = rows.findIndex((r) => r.id === targetRowId);
     if (idx === -1) return handleAddRow();
     const newRow: GridRow = { id: `row_${Date.now()}` };
-    columns.forEach((c) => {
+    for (const c of columns) {
       newRow[c.id] = '';
-    });
+    }
     const updated = [...rows];
     updated.splice(idx, 0, newRow);
     setRows(updated);
@@ -478,9 +478,9 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     const idx = rows.findIndex((r) => r.id === targetRowId);
     if (idx === -1) return handleAddRow();
     const newRow: GridRow = { id: `row_${Date.now()}` };
-    columns.forEach((c) => {
+    for (const c of columns) {
       newRow[c.id] = '';
-    });
+    }
     const updated = [...rows];
     updated.splice(idx + 1, 0, newRow);
     setRows(updated);
