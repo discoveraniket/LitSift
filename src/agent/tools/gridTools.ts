@@ -5,6 +5,14 @@
  */
 
 import type { AgentTool } from './registry';
+
+type DirectoryHandleWithEntries = FileSystemDirectoryHandle & {
+  entries: () => AsyncIterableIterator<[string, FileSystemHandle]>;
+  getFileHandle: (
+    name: string,
+    options?: { create?: boolean },
+  ) => Promise<FileSystemFileHandle>;
+};
 import {
   TOOL_METRICS_SIDEBAND_KEY,
   type ExtractionOutcomeStatus,
@@ -106,7 +114,9 @@ export const gridGetSchemaTool: AgentTool = {
       if (handle && args?.targetFilePath) {
         try {
           const targetPath = String(args.targetFilePath);
-          const fileHandle = await (handle as any).getFileHandle(targetPath);
+          const fileHandle = await (
+            handle as DirectoryHandleWithEntries
+          ).getFileHandle(targetPath);
           const file = await fileHandle.getFile();
           const text = await file.text();
           const parsed = parseTabularText(text, targetPath);
@@ -500,10 +510,12 @@ export const gridInsertRowsTool: AgentTool = {
       // Collect all keys from input rows and auto-create missing custom columns
       for (const item of inputRows) {
         if (!item || typeof item !== 'object') continue;
+        const itemRecord = item as Record<string, unknown>;
+        const nestedData = itemRecord.data;
         const candidateKeys =
-          (item as any).data && typeof (item as any).data === 'object'
-            ? Object.keys((item as any).data)
-            : Object.keys(item);
+          nestedData && typeof nestedData === 'object'
+            ? Object.keys(nestedData)
+            : Object.keys(itemRecord);
 
         for (const rawKey of candidateKeys) {
           const keyTrimmed = rawKey.trim();
@@ -600,10 +612,16 @@ export const gridInsertRowsTool: AgentTool = {
 
         // Attach provenance only to cells with their own evidence quote.
         if (provObj) {
+          const quoteValue = provObj.quote;
           const anchorQuote =
-            typeof provObj.quote === 'string'
-              ? provObj.quote.trim()
-              : (provObj.quote as any)?.exact || '';
+            typeof quoteValue === 'string'
+              ? quoteValue.trim()
+              : quoteValue &&
+                  typeof quoteValue === 'object' &&
+                  'exact' in quoteValue &&
+                  typeof quoteValue.exact === 'string'
+                ? quoteValue.exact
+                : '';
 
           const anchor: ProvenanceAnchor = {
             doi: doi || undefined,
@@ -1591,7 +1609,9 @@ export const extractStructuredRowsTool: AgentTool = {
       if (handle) {
         try {
           manifest = await readOrCreateWorkspaceManifest(handle);
-          for await (const [name, entry] of (handle as any).entries()) {
+          for await (const [name, entry] of (
+            handle as DirectoryHandleWithEntries
+          ).entries()) {
             if (
               entry.kind === 'file' &&
               (name.toLowerCase().endsWith('.csv') ||
@@ -1646,10 +1666,9 @@ export const extractStructuredRowsTool: AgentTool = {
       // If designated target exists on disk, load its schema so we extract into the correct columns
       if (handle && designatedTarget) {
         try {
-          const fileHandle = await (handle as any).getFileHandle(
-            designatedTarget,
-            { create: false },
-          );
+          const fileHandle = await (
+            handle as DirectoryHandleWithEntries
+          ).getFileHandle(designatedTarget, { create: false });
           const file = await fileHandle.getFile();
           const text = await file.text();
           const parsed = parseTabularText(text, designatedTarget);
@@ -2130,9 +2149,9 @@ export const extractStructuredRowsTool: AgentTool = {
           if (targetFilename) {
             const cleanName =
               targetFilename.split(/[/\\]/).pop() || targetFilename;
-            const fileHandle = await (handle as any).getFileHandle(cleanName, {
-              create: true,
-            });
+            const fileHandle = await (
+              handle as DirectoryHandleWithEntries
+            ).getFileHandle(cleanName, { create: true });
             const isTsv = cleanName.toLowerCase().endsWith('.tsv');
             const delimitedText = exportGridToDelimitedText(
               finalState.columns,
