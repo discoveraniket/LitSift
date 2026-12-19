@@ -83,6 +83,5 @@
 
 ## TODO
 
-- Add sequence diagram.
 - Document tool authorization boundaries.
 - Document retry policy and provider rate-limit behavior.

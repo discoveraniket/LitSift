@@ -83,7 +83,7 @@ flowchart TD
 | `src/types/` | Shared domain contracts | Update contracts deliberately. |
 | `tests/` | Credential-free deterministic tests | Avoid network and real user workspaces. |
 | `public/` | Static public assets | Keep runtime-independent assets here. |
-| `scripts/` | Development and helper scripts | Document platform-specific behavior. |
+| `scripts/` | Development and maintenance scripts | Document platform-specific behavior. |
 | `docs/` | Product, architecture, deployment, and contributor documentation | Update docs when boundaries change. |
 
 ## Layer responsibilities

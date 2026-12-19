@@ -27,7 +27,7 @@ LitSift is designed for researchers and teams who want AI assistance without giv
 
 ```bash
 git clone <repository-url>
-cd LitSift_v2
+cd LitSift
 npm ci
 npm run dev
 ```

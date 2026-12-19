@@ -7,7 +7,7 @@ litsift operates on a **Dual-Pipeline Architecture** supporting both Cloud Front
 To minimize cognitive overhead and avoid premature abstraction, all tools are built following the **Atomic-First Pattern**:
 1. **Develop for Local First**: If a tool is designed to be simple, predictable, and robust enough for an 8B local open-weight model, it will run reliably on frontier models as well.
 2. **Thin Wrappers Over Shared Services**: Tools must never implement raw file I/O or API fetching directly. They are lightweight wrappers over existing core services (`fileSystemService`, `openAccessService`, `paperFormatService`, `gridStateService`).
-3. **Compound/Bulk Tools Deferred**: Higher-order frontier shortcuts (e.g., bulk cross-paper extractors) are only introduced if rate limits or turn latency require them, exposed selectively via `filterTools()`.
+3. **Compound/Bulk Tools Deferred**: Higher-order frontier shortcuts (e.g., bulk cross-paper extractors) are only introduced if rate limits or turn latency require them. Strategies can control tool exposure using suite filtering via `filterToolsBySuites()`.
 
 ---
 
@@ -42,7 +42,7 @@ When a tool fails, **never return a generic error and never crash the agent loop
 ### 2.3 The "Context Budget" Principle (Zero Token Bloat)
 A tool result that dumps 50KB of raw text into the prompt will destroy a local model's context window and waste API quotas on frontier models.
 - **Field Projection**: Strip out internal IDs, raw HTML, styling flags, or unused metadata before returning results. Return only what the agent needs.
-- **Enforce Default Limits**: Listing and search tools (`workspace_list_files`, `literature_search`) must always have a default limit (e.g., `limit: 10`, `max: 20`) and report `hasMore: true` if truncated.
+- **Enforce Default Limits**: Listing and search tools (`workspace_list_files`, `paper_search_text`) must have a documented default limit. When results may be truncated, report that clearly or provide pagination.
 - **Section Truncation & Slicing**: When returning tables or long text, summarize or truncate beyond reasonable thresholds (~2,000 words) and provide an offset or section targeting parameter.
 
 ### 2.4 The "Defensive Boundary" Principle (Runtime Sanitization)
@@ -80,88 +80,64 @@ Before registering any new tool, verify it against this checklist:
 
 ---
 
-## 4. The 5 Tool Categories
+## 4. Current Tool Suites
 
-Tools are organized into 5 orthogonal domains matching the researcher's workflow:
+The current registry defines four on-demand suites in `src/agent/tools/metaTools.ts`:
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        litsift Agent Engine                           │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-    ┌────────────────┬──────────────┴─────┬───────────────┬──────────────┐
-    ▼                ▼                    ▼               ▼              ▼
-1. Workspace     2. Paper Reader      3. Data Grid    4. Search & OA   5. Workbench
-   Perception       & Inspection         Extraction      Acquisition      UI Controls
-```
+| Suite | Implementation module | Examples |
+|---|---|---|
+| `workspace` | `workspaceTools.ts` | `workspace_get_manifest`, `workspace_list_files`, `workspace_rename_paper` |
+| `paper` | `paperTools.ts` | `paper_get_metadata`, `paper_read_section`, `paper_search_text` |
+| `grid` | `gridTools.ts` | `grid_get_schema`, `grid_insert_rows`, `extract_structured_rows` |
+| `ui` | `uiTools.ts` | `ui_navigate` |
 
-### 1. Workspace Perception & Management (`workspace_*`)
-*Gives the agent eyes to inspect the active folder workspace and library state.*
-- `workspace_get_manifest`: Read `litsift.json` to get registered paper IDs, titles, DOIs, and paths.
-- `workspace_list_files`: List papers (`.pdf`, `.md`), data grids (`.csv`), schemas, or custom notes.
-- `workspace_read_file`: Read arbitrary markdown notes or text files in the project.
-- `workspace_rename_paper`: Cascade rename paper PDF and companion files while preserving `.litsift/` ID integrity.
-
-### 2. Paper Reading & Inspection (`paper_*`)
-*Enables token-efficient reading tailored for local context boundaries.*
-- `paper_get_metadata`: Read bibliographic metadata (title, authors, journal, year, DOI) and structured abstract.
-- `paper_list_sections`: Return paper section headings / TOC (allows local model to target specific sections).
-- `paper_read_section`: Fetch content of a specific section (e.g. *Methods*, *Results*, *Table 1*).
-- `paper_read_full_context`: Fetch token-optimized semantic XML (`.litsift/llm/{id}.llm.txt`) for single-shot synthesis.
-
-### 3. Data Grid & Tabular Extraction (`grid_*`)
-*Drives structured literature matrix extraction directly into the workspace Data Grid.*
-- `grid_get_schema`: Return active columns, definitions, and row counts.
-- `grid_get_rows`: Retrieve observation rows (optional filter by DOI or title).
-- `grid_add_columns`: Add new observation columns to the grid.
-- `grid_insert_rows`: Add extracted rows linking paper DOI, title, and target data fields.
-- `grid_update_cell`: Update or correct a specific cell value.
-
-### 4. Literature Search & Open Access Acquisition (`literature_*`)
-*Discovers and ingests new papers from Europe PMC / Open Access databases.*
-- `literature_search`: Query Europe PMC by keywords, date range, and OA availability.
-- `literature_resolve_doi`: Fetch metadata and abstracts for DOIs/PMIDs.
-- `literature_import_paper`: Ingest paper via the tri-format pipeline (`.pdf`, `.md`, `.json`, `.llm.txt`).
-
-### 5. Workbench & UI Orchestration (`workbench_*`)
-*Drives the UI alongside the researcher.*
-- `workbench_open_paper`: Focus/open paper tab in Markdown or PDF mode.
-- `workbench_open_grid`: Switch active editor view to Data Grid workspace.
-- `workbench_scroll_to_section`: Smooth-scroll active reader to a specific heading.
+`metaTools.ts` also defines `load_tool_suite`, which exposes suite tools to strategies that load them on demand. The suite IDs and tool-name lists in `metaTools.ts` are the source of truth. Search and Open Access workflows are not a separate `literature_*` suite in the current registry; inspect the registered tools and service boundaries before adding or documenting one.
 
 ---
 
 ## 5. Implementation Structure
 
-All tools reside in `src/agent/tools/` organized by domain:
+Tool definitions are organized by domain in `src/agent/tools/`:
 
 ```
 src/agent/tools/
-├── registry.ts           # Global registry & tool execution dispatcher
-├── workspaceTools.ts     # Category 1 (workspace_*)
-├── paperTools.ts         # Category 2 (paper_*)
-├── gridTools.ts          # Category 3 (grid_*)
-├── searchTools.ts        # Category 4 (literature_*)
-└── workbenchTools.ts     # Category 5 (workbench_*)
+├── registry.ts           # Contracts, registration, and execution dispatcher
+├── workspaceTools.ts     # Workspace file and manifest tools
+├── paperTools.ts         # Paper reading, search, metadata, and triage tools
+├── gridTools.ts          # Grid and structured extraction tools
+├── uiTools.ts            # Workbench navigation tools
+└── metaTools.ts          # Tool-suite definitions and load_tool_suite
 ```
 
 ### Standard Tool Definition Pattern
 
+This abbreviated example uses the current manifest service API and demonstrates bounded output. The registered `workspace_get_manifest` tool also supports triage filtering and includes additional metadata; refer to `workspaceTools.ts` for its full contract.
+
 ```typescript
-import { AgentTool } from './registry';
-import { fileSystemService } from '../../services/fileSystemService';
+import type { AgentTool } from './registry';
+import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
 
 export const workspaceGetManifestTool: AgentTool = {
   definition: {
     name: 'workspace_get_manifest',
-    description: 'Retrieves the list of all registered papers, their IDs, DOIs, and file paths from litsift.json. Do NOT use this tool to read paper text; use paper_read_section instead.',
+    description:
+      'Retrieves registered papers from litsift.json. Do NOT use this tool to read paper text; use paper_read_section instead.',
     parameters: {
       type: 'object',
-      properties: {},
+      properties: {
+        limit: {
+          type: 'number',
+          description: 'Maximum papers to return (default 50).',
+        },
+        offset: {
+          type: 'number',
+          description: 'Number of papers to skip (default 0).',
+        },
+      },
       required: [],
     },
   },
-  execute: async (_args, context) => {
+  execute: async (args, context) => {
     const handle = context?.workspaceDirHandle;
     if (!handle) {
       return {
@@ -171,17 +147,29 @@ export const workspaceGetManifestTool: AgentTool = {
     }
 
     try {
-      const manifest = await fileSystemService.readManifest(handle);
+      const manifest = await readOrCreateWorkspaceManifest(handle);
+      const allPapers = Object.values(manifest.papers || {});
+      const limit =
+        typeof args.limit === 'number'
+          ? Math.max(1, Math.min(args.limit, 100))
+          : 50;
+      const offset =
+        typeof args.offset === 'number' ? Math.max(0, args.offset) : 0;
+      const papers = allPapers.slice(offset, offset + limit);
+
       return {
         success: true,
-        projectName: manifest.projectName,
-        paperCount: manifest.papers.length,
-        papers: manifest.papers.map((p) => ({
-          id: p.id,
-          title: p.title,
-          doi: p.doi,
-          pdfPath: p.pdfPath,
-          mdPath: p.mdPath,
+        projectName: manifest.name || handle.name,
+        totalPapers: allPapers.length,
+        offset,
+        limit,
+        hasMore: offset + limit < allPapers.length,
+        papers: papers.map((paper) => ({
+          id: paper.id,
+          title: paper.title || paper.pdfPath,
+          doi: paper.doi,
+          pdfPath: paper.pdfPath,
+          mdPath: paper.mdPath,
         })),
       };
     } catch (err: unknown) {
@@ -196,13 +184,11 @@ export const workspaceGetManifestTool: AgentTool = {
 
 ---
 
-## 6. Phased Rollout Roadmap
+## 6. Adding or Changing a Tool
 
-1. **Phase 1: Workspace & Reading Tools (`workspace_*`, `paper_*`)**
-   - Immediate goal: Allow the agent to perceive workspace files and read papers section-by-section.
-2. **Phase 2: Tabular Extraction Tools (`grid_*`)**
-   - Immediate goal: Allow the agent to extract structured data from papers into the contextual bottom grid or main Data Grid.
-3. **Phase 3: Literature Search & Acquisition (`literature_*`)**
-   - Immediate goal: Search Europe PMC and import papers into the workspace via chat.
-4. **Phase 4: Workbench UI Orchestration (`workbench_*`)**
-   - Immediate goal: Agent can navigate the UI, switch tabs, and control viewing formats.
+1. Choose the domain module that matches the tool’s responsibility.
+2. Define the tool and add it to that module’s exported tool array.
+3. If strategies load the tool on demand, update its suite in `metaTools.ts`; add it to `LOCAL_CORE_TOOL_NAMES` only when it must always be available to local models.
+4. Keep file access and provider operations in their existing services.
+5. Add deterministic tests for input validation and transformation behavior.
+6. Update tool contracts and contributor guidance when names, schemas, or suite assignments change.
