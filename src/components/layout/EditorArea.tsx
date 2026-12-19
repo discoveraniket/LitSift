@@ -370,7 +370,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     isRefetchingPmc,
     paperInfoMap,
     activePaperManifest,
-    loadActivePaperManifestEntry,
   ]);
 
   useEffect(() => {
@@ -661,7 +660,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         );
       }
     }
-  }, [activeTab?.id]);
+  }, [activeTab, paperFormatMap]);
 
   const handlePaperInfoLoaded = useCallback(
     (
@@ -695,7 +694,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     }) => {
       if (activeTab) handlePaperInfoLoaded(activeTab.id, info);
     },
-    [activeTab?.id, handlePaperInfoLoaded],
+    [activeTab, handlePaperInfoLoaded],
   );
 
   return (
