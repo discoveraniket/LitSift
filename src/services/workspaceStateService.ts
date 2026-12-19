@@ -1,6 +1,6 @@
 import type { ActiveGridState } from './gridStateService';
 import { STORAGE_KEY } from './gridStateService';
-import { createWorkspaceFile } from './fileSystemService';
+import { createWorkspaceFile, resolveDirectoryPath } from './fileSystemService';
 import { parseTabularText } from '../utils/csvGridParser';
 
 export interface PortableWorkspaceState {
@@ -280,7 +280,7 @@ async function createBackup(
   root: FileSystemDirectoryHandle,
   value: unknown,
 ): Promise<void> {
-  const dir = await root.getDirectoryHandle(BACKUP_DIR, { create: true });
+  const dir = await resolveDirectoryPath(root, BACKUP_DIR, true);
   const names: string[] = [];
   const iterableDir = dir as FileSystemDirectoryHandle & {
     entries: () => AsyncIterable<
@@ -354,7 +354,7 @@ export function setActivePortableWorkspace(
 export async function restoreWorkspaceStateBackup(
   root: FileSystemDirectoryHandle,
 ): Promise<PortableWorkspaceState> {
-  const dir = await root.getDirectoryHandle(BACKUP_DIR);
+  const dir = await resolveDirectoryPath(root, BACKUP_DIR);
   const backups: Array<{ name: string; state: PortableWorkspaceState }> = [];
   const iterableDir = dir as FileSystemDirectoryHandle & {
     entries: () => AsyncIterable<

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TitleBar } from './components/layout/TitleBar';
 import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
@@ -35,10 +35,19 @@ export const App: React.FC = () => {
     onOpenTab: (tabId, title) => tabsRef.current?.handleOpenTab(tabId, title),
   });
 
-  const workspace = useWorkspaceManager({
-    onWorkspaceLoaded: async (id, files, isFresh) => {
+  const handleWorkspaceLoaded = useCallback(
+    async (
+      id: string,
+      files: import('./types/layout').WorkspaceFile[],
+      isFresh: boolean,
+    ) => {
       await tabsRef.current?.applyWorkspaceSession(id, files, isFresh);
     },
+    [],
+  );
+
+  const workspace = useWorkspaceManager({
+    onWorkspaceLoaded: handleWorkspaceLoaded,
     onWorkspaceClosed: () => {
       tabsRef.current?.setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
       tabsRef.current?.setActiveTabId('welcome');

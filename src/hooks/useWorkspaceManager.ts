@@ -84,21 +84,12 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
       setActivePortableWorkspace(handle, workspaceId);
       setPortableGridWorkspace(handle, workspaceId);
       const manifest = await readOrCreateWorkspaceManifest(handle);
-      const scanned = await scanWorkspaceFiles(handle);
-      const files: WorkspaceFile[] = scanned.map((item) => ({
-        name: item.name,
-        isDir: item.kind === 'directory',
-        path: item.relativePath,
-        size: item.size,
-        extension: item.extension,
-        handle: item.handle,
-      }));
       const folder: WorkspaceFolder = {
         id: manifest.id,
         name: manifest.name,
         path: handle.name,
         handle,
-        files,
+        files: [],
       };
       setWorkspaceFolder(folder);
       await db.workspaces.put({
@@ -110,9 +101,34 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         handle,
       });
       localStorage.setItem('litsift_active_workspace_id', manifest.id);
-      await syncWorkspacePdfRegistry(handle, files);
-      await onWorkspaceLoaded?.(manifest.id, files, true);
       setRecoveryRequest(null);
+      setRecoveryError(null);
+
+      // Folder scanning can be slow for large paper collections. The managed
+      // state is restored, so dismiss the blocking recovery dialog first.
+      void (async () => {
+        try {
+          const scanned = await scanWorkspaceFiles(handle);
+          const files: WorkspaceFile[] = scanned.map((item) => ({
+            name: item.name,
+            isDir: item.kind === 'directory',
+            path: item.relativePath,
+            size: item.size,
+            extension: item.extension,
+            handle: item.handle,
+          }));
+          setWorkspaceFolder((current) =>
+            current?.id === manifest.id ? { ...current, files } : current,
+          );
+          await syncWorkspacePdfRegistry(handle, files);
+          await onWorkspaceLoaded?.(manifest.id, files, true);
+        } catch (error) {
+          console.warn(
+            'Workspace recovered, but its file list could not refresh:',
+            error,
+          );
+        }
+      })();
     } catch (error) {
       setRecoveryError(error instanceof Error ? error.message : String(error));
     } finally {

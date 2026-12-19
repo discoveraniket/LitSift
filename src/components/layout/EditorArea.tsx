@@ -185,7 +185,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
   const loadActivePaperManifestEntry = useCallback(async () => {
     if (!workspaceDirHandle || !isPaperDoc || !activeFileBase) {
-      setActivePaperManifest(null);
+      setActivePaperManifest((previous) =>
+        previous === null ? previous : null,
+      );
       return;
     }
     let manifestId: string | undefined;
@@ -222,9 +224,18 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         fileBase: activeFileBase,
         doi: activeTabDoi,
       });
-      setActivePaperManifest(hydrated);
+      setActivePaperManifest((previous) =>
+        JSON.stringify(previous) === JSON.stringify(hydrated)
+          ? previous
+          : hydrated,
+      );
     } catch {
-      setActivePaperManifest(entry || null);
+      const fallback = entry || null;
+      setActivePaperManifest((previous) =>
+        JSON.stringify(previous) === JSON.stringify(fallback)
+          ? previous
+          : fallback,
+      );
     }
   }, [workspaceDirHandle, isPaperDoc, activeFileBase, activeTabDoi]);
 
@@ -557,20 +568,24 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       if (!customEvent.detail) return;
       const { tabId, fileBase, format } = customEvent.detail;
       setPaperFormatMap((prev) => {
-        const next = { ...prev };
+        let next = prev;
         if (tabId) {
-          next[tabId] = format;
+          if (prev[tabId] !== format) {
+            next = { ...next, [tabId]: format };
+          }
         }
         if (fileBase) {
           for (const tab of openTabs) {
             if (getPaperFileBase(tab.path || tab.title) === fileBase) {
-              next[tab.id] = format;
+              if (next[tab.id] !== format) {
+                next = { ...next, [tab.id]: format };
+              }
             }
           }
         }
         return next;
       });
-      if (format !== 'pdf') {
+      if (format !== 'pdf' && loadPreferredReaderFormat() !== format) {
         savePreferredReaderFormat(format);
       }
     };
