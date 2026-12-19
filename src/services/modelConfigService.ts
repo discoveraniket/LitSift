@@ -18,6 +18,7 @@ import type {
   ReasoningCapability,
   ResolvedModelTarget,
 } from '../types/agent';
+import { savePortableSection } from './workspaceStateService';
 
 export const GEMINI_API_KEY_STORAGE_KEY = 'litsift_gemini_api_key';
 export const OPENROUTER_API_KEY_STORAGE_KEY = 'litsift_openrouter_api_key';
@@ -52,6 +53,28 @@ function emitWindowEvent(eventName: string, detail?: unknown): void {
     window.dispatchEvent(
       new CustomEvent(eventName, detail !== undefined ? { detail } : undefined),
     );
+  }
+}
+
+function persistPortableModelSettings(): void {
+  try {
+    const presets = getSavedModelPresets().map(
+      ({ apiKey: _secret, ...preset }) => preset,
+    );
+    const settings = {
+      savedModelPresets: presets,
+      activePresetId: getActivePresetId(),
+      metaToolingEnabled: String(getStoredMetaToolingEnabled()),
+      thinkingEffort: getStoredThinkingEffort(),
+      dedicatedExtraction: getDedicatedExtractionModelConfig(),
+      deletedModelIds: Array.from(getDeletedModelIds()),
+      modelLastUsed: getModelLastUsedTimestamps(),
+    };
+    void savePortableSection('settings', settings).catch((error: unknown) =>
+      console.warn('Failed to persist portable model settings:', error),
+    );
+  } catch (error) {
+    console.warn('Could not prepare portable model settings:', error);
   }
 }
 
@@ -198,6 +221,7 @@ export function getStoredMetaToolingEnabled(): boolean {
 export function setStoredMetaToolingEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(META_TOOLING_STORAGE_KEY, String(enabled));
+    persistPortableModelSettings();
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
   } catch {}
 }
@@ -230,6 +254,7 @@ export function getStoredThinkingEffort(): ThinkingEffort {
 export function setStoredThinkingEffort(effort: ThinkingEffort): void {
   try {
     localStorage.setItem(THINKING_EFFORT_STORAGE_KEY, effort);
+    persistPortableModelSettings();
     emitWindowEvent(THINKING_EFFORT_CHANGE_EVENT, effort);
   } catch {}
 }
@@ -250,6 +275,7 @@ export function setActivePresetId(presetId: string): void {
   try {
     localStorage.setItem(ACTIVE_PRESET_ID_STORAGE_KEY, trimmed);
     touchModelUsage(trimmed);
+    persistPortableModelSettings();
     emitWindowEvent(ACTIVE_MODEL_CHANGE_EVENT, trimmed);
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
   } catch {}
@@ -292,6 +318,7 @@ export function setDedicatedExtractionModelConfig(
   };
   try {
     localStorage.setItem(DEDICATED_EXTRACTION_CONFIG_KEY, JSON.stringify(next));
+    persistPortableModelSettings();
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
   } catch {}
 }
@@ -406,6 +433,7 @@ export function saveModelPreset(preset: {
       SAVED_MODEL_PRESETS_STORAGE_KEY,
       JSON.stringify(updated),
     );
+    persistPortableModelSettings();
     emitWindowEvent(SAVED_MODELS_CHANGE_EVENT, updated);
     emitWindowEvent(MODEL_CONFIG_CHANGE_EVENT);
   } catch {}
@@ -429,6 +457,7 @@ export function deleteModel(presetId: string): void {
       DELETED_MODELS_STORAGE_KEY,
       JSON.stringify(Array.from(deleted)),
     );
+    persistPortableModelSettings();
 
     // Keep dedicated extraction valid if its preset was deleted
     const dedicated = getDedicatedExtractionModelConfig();

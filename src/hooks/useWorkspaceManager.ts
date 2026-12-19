@@ -11,6 +11,15 @@ import {
   syncWorkspacePdfRegistry,
 } from '../services/fileSystemService';
 import { db } from '../services/db';
+import {
+  applyPortableWorkspaceState,
+  initializeWorkspaceState,
+  restoreWorkspaceStateBackup,
+  reinitializeWorkspaceState,
+  setActivePortableWorkspace,
+  type PortableWorkspaceState,
+} from '../services/workspaceStateService';
+import { setPortableGridWorkspace } from '../services/gridStateService';
 
 export interface UseWorkspaceManagerOptions {
   onWorkspaceLoaded?: (
@@ -47,6 +56,53 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     isOpen: false,
     mode: 'open',
   });
+  const [recoveryRequest, setRecoveryRequest] = useState<{
+    handle: FileSystemDirectoryHandle;
+    workspaceId: string;
+    error: string;
+  } | null>(null);
+
+  const finishRecovery = async (choice: 'restore' | 'reinitialize') => {
+    if (!recoveryRequest) return;
+    const { handle, workspaceId } = recoveryRequest;
+    const state =
+      choice === 'restore'
+        ? await restoreWorkspaceStateBackup(handle)
+        : await reinitializeWorkspaceState(handle, workspaceId);
+    applyPortableWorkspaceState(state, workspaceId);
+    setActivePortableWorkspace(handle, workspaceId);
+    setPortableGridWorkspace(handle, workspaceId);
+    const manifest = await readOrCreateWorkspaceManifest(handle);
+    const scanned = await scanWorkspaceFiles(handle);
+    const files: WorkspaceFile[] = scanned.map((item) => ({
+      name: item.name,
+      isDir: item.kind === 'directory',
+      path: item.relativePath,
+      size: item.size,
+      extension: item.extension,
+      handle: item.handle,
+    }));
+    const folder: WorkspaceFolder = {
+      id: manifest.id,
+      name: manifest.name,
+      path: handle.name,
+      handle,
+      files,
+    };
+    setWorkspaceFolder(folder);
+    await db.workspaces.put({
+      id: manifest.id,
+      name: manifest.name,
+      folderName: handle.name,
+      createdAt: manifest.createdAt,
+      updatedAt: Date.now(),
+      handle,
+    });
+    localStorage.setItem('litsift_active_workspace_id', manifest.id);
+    await syncWorkspacePdfRegistry(handle, files);
+    await onWorkspaceLoaded?.(manifest.id, files, true);
+    setRecoveryRequest(null);
+  };
 
   // Auto-restore previous workspace from Dexie on mount if permission exists
   useEffect(() => {
@@ -63,6 +119,25 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
             false,
           );
           if (hasPerm) {
+            const manifest = await readOrCreateWorkspaceManifest(record.handle);
+            let portableState: PortableWorkspaceState;
+            try {
+              portableState = await initializeWorkspaceState(
+                record.handle,
+                manifest.id,
+                manifest.activeExtractionTarget,
+              );
+            } catch (error) {
+              setRecoveryRequest({
+                handle: record.handle,
+                workspaceId: manifest.id,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              return;
+            }
+            applyPortableWorkspaceState(portableState, manifest.id);
+            setActivePortableWorkspace(record.handle, manifest.id);
+            setPortableGridWorkspace(record.handle, manifest.id);
             const scannedItems = await scanWorkspaceFiles(record.handle);
             const files: WorkspaceFile[] = scannedItems.map((item) => ({
               name: item.name,
@@ -74,8 +149,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
             }));
 
             setWorkspaceFolder({
-              id: record.id,
-              name: record.name,
+              id: manifest.id,
+              name: manifest.name,
               path: record.folderName,
               handle: record.handle,
               files,
@@ -83,7 +158,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
 
             await syncWorkspacePdfRegistry(record.handle, files);
             if (onWorkspaceLoaded) {
-              await onWorkspaceLoaded(record.id, files, false);
+              await onWorkspaceLoaded(manifest.id, files, false);
             }
           }
         }
@@ -103,6 +178,24 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         if (!dirHandle) return; // User cancelled
 
         const manifest = await readOrCreateWorkspaceManifest(dirHandle);
+        let portableState: PortableWorkspaceState;
+        try {
+          portableState = await initializeWorkspaceState(
+            dirHandle,
+            manifest.id,
+            manifest.activeExtractionTarget,
+          );
+        } catch (error) {
+          setRecoveryRequest({
+            handle: dirHandle,
+            workspaceId: manifest.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return;
+        }
+        applyPortableWorkspaceState(portableState, manifest.id);
+        setActivePortableWorkspace(dirHandle, manifest.id);
+        setPortableGridWorkspace(dirHandle, manifest.id);
         const scannedItems = await scanWorkspaceFiles(dirHandle);
 
         const files: WorkspaceFile[] = scannedItems.map((item) => ({
@@ -249,6 +342,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   };
 
   const handleCloseFolder = () => {
+    setActivePortableWorkspace(null, null);
+    setPortableGridWorkspace(null, null);
     setWorkspaceFolder(null);
     localStorage.removeItem('litsift_active_workspace_id');
     if (onWorkspaceClosed) {
@@ -261,6 +356,9 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     setWorkspaceFolder,
     folderModalState,
     setFolderModalState,
+    recoveryRequest,
+    finishRecovery,
+    dismissRecovery: () => setRecoveryRequest(null),
     handleOpenFolderClick,
     handleRefreshFolder,
     handleRenameWorkspace,

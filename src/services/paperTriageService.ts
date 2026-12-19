@@ -9,6 +9,7 @@ import {
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
 } from './fileSystemService';
+import { savePortableSection } from './workspaceStateService';
 
 export type { PaperTriageStatus };
 
@@ -161,6 +162,12 @@ export async function initWorkspaceTriage(
   }
 
   persistToLocalStorage(workspaceId, cache);
+  if (workspaceId) {
+    void savePortableSection('triage', getAllPaperStatuses(workspaceId)).catch(
+      (err: unknown) =>
+        console.warn('Failed to persist workspace triage:', err),
+    );
+  }
   return getAllPaperStatuses(workspaceId);
 }
 
@@ -210,6 +217,9 @@ export async function batchSetPaperStatus(
   if (changes.length === 0) return [];
 
   persistToLocalStorage(workspaceId, cache);
+  void savePortableSection('triage', getAllPaperStatuses(workspaceId)).catch(
+    (err: unknown) => console.warn('Failed to persist workspace triage:', err),
+  );
 
   // Record into Undo stack
   if (recordUndo) {
@@ -325,6 +335,9 @@ export async function undoLastAction(
   }
 
   persistToLocalStorage(workspaceId, cache);
+  void savePortableSection('triage', getAllPaperStatuses(workspaceId)).catch(
+    (err: unknown) => console.warn('Failed to persist workspace triage:', err),
+  );
   redoStack.push(action);
 
   if (dirHandle) {
@@ -354,6 +367,9 @@ export async function redoLastAction(
   }
 
   persistToLocalStorage(workspaceId, cache);
+  void savePortableSection('triage', getAllPaperStatuses(workspaceId)).catch(
+    (err: unknown) => console.warn('Failed to persist workspace triage:', err),
+  );
   undoStack.push(action);
 
   if (dirHandle) {

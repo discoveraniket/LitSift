@@ -8,6 +8,7 @@ import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
 import { useEditorTabs } from './hooks/useEditorTabs';
+import { RotateCcw, TriangleAlert } from 'lucide-react';
 import {
   PROVENANCE_PREVIEW_EVENT,
   type ProvenanceAnchor,
@@ -139,6 +140,52 @@ export const App: React.FC = () => {
         }
         onSubmit={workspace.handleFolderSubmit}
       />
+      {workspace.recoveryRequest && (
+        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="workspace-recovery-title"
+            className="w-full max-w-lg rounded-lg border border-[#4a4a4a] bg-[#252526] shadow-2xl"
+          >
+            <header className="flex items-center gap-2 border-b border-[#3c3c3c] px-4 py-3 text-sm font-semibold text-white">
+              <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
+              <h2 id="workspace-recovery-title">
+                LitSift workspace data needs recovery
+              </h2>
+            </header>
+            <p className="p-4 text-xs leading-5 text-[#cccccc]">
+              {workspace.recoveryRequest.error} Choose a valid backup to
+              restore, or reinitialize LitSift data from this browser.
+              Reinitializing replaces the current managed state.
+            </p>
+            <div className="flex justify-end gap-2 border-t border-[#3c3c3c] p-3">
+              <button
+                type="button"
+                onClick={workspace.dismissRecovery}
+                className="rounded px-3 py-2 text-xs text-[#cccccc] hover:bg-[#333]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void workspace.finishRecovery('restore')}
+                className="flex items-center gap-1 rounded bg-[#3c3c3c] px-3 py-2 text-xs text-white hover:bg-[#4a4a4a]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Restore backup
+              </button>
+              <button
+                type="button"
+                onClick={() => void workspace.finishRecovery('reinitialize')}
+                className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444]"
+              >
+                Reinitialize
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };

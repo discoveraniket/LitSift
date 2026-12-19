@@ -1,5 +1,6 @@
 import { gridHistoryManager, type SaveGridOptions } from './gridHistoryManager';
 import type { ProvenanceAnchor } from './provenanceService';
+import { savePortableGrid } from './workspaceStateService';
 
 export type ExtractionGranularityMode = 'per_combination' | 'one_per_primary';
 
@@ -40,6 +41,16 @@ export interface ActiveGridState {
 
 export const STORAGE_KEY = 'litsift_active_grid';
 export const EVENT_NAME = 'litsift-grid-state-changed';
+let portableWorkspace: FileSystemDirectoryHandle | null = null;
+let portableWorkspaceId: string | null = null;
+
+export function setPortableGridWorkspace(
+  handle: FileSystemDirectoryHandle | null,
+  workspaceId: string | null,
+): void {
+  portableWorkspace = handle;
+  portableWorkspaceId = workspaceId;
+}
 
 export function loadActiveGridState(): ActiveGridState {
   try {
@@ -79,6 +90,11 @@ export function saveActiveGridState(
   try {
     if (state.columns.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (portableWorkspace && portableWorkspaceId) {
+        void savePortableGrid(portableWorkspace, state).catch((err: unknown) =>
+          console.warn('Failed to persist workspace grid:', err),
+        );
+      }
     } else {
       localStorage.removeItem(STORAGE_KEY);
     }

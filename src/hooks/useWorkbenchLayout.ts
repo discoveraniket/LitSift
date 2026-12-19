@@ -5,6 +5,7 @@ import {
   saveWorkbenchLayout,
   type WorkbenchLayoutState,
 } from '../utils/sessionManager';
+import { savePortableSection } from '../services/workspaceStateService';
 
 export interface UseWorkbenchLayoutOptions {
   onOpenTab?: (tabId: string, title: string) => void;
@@ -58,6 +59,33 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const isDraggingSecondary = useRef(false);
   const isDraggingPanel = useRef(false);
 
+  useEffect(() => {
+    const restore = (event: Event) => {
+      const state = (
+        event as CustomEvent<{
+          workbenchLayout?: Partial<WorkbenchLayoutState> | null;
+        }>
+      ).detail;
+      const saved = state?.workbenchLayout;
+      if (!saved) return;
+      const defaults = loadWorkbenchLayout();
+      const next = { ...defaults, ...saved } as WorkbenchLayoutState;
+      setIsActivityBarVisible(next.isActivityBarVisible);
+      setIsPrimarySidebarOpen(next.isPrimarySidebarOpen);
+      setIsSecondarySidebarOpen(next.isSecondarySidebarOpen);
+      setIsBottomPanelOpen(next.isBottomPanelOpen);
+      setIsBottomPanelMaximized(next.isBottomPanelMaximized);
+      setIsSecondaryMaximized(next.isSecondaryMaximized);
+      setActiveActivityItem(next.activeActivityItem);
+      setPrimaryWidth(next.primaryWidth);
+      setSecondaryWidth(next.secondaryWidth);
+      setPanelHeight(next.panelHeight);
+    };
+    window.addEventListener('litsift-workspace-state-restored', restore);
+    return () =>
+      window.removeEventListener('litsift-workspace-state-restored', restore);
+  }, []);
+
   // Toggle Primary Sidebar (Full -> Slim -> Hidden -> Full)
   const handleTogglePrimarySidebar = useCallback(() => {
     if (isPrimarySidebarOpen) {
@@ -106,7 +134,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   // Debounced auto-save of workbench layout
   useEffect(() => {
     const timer = setTimeout(() => {
-      saveWorkbenchLayout({
+      const nextLayout = {
         isActivityBarVisible,
         isPrimarySidebarOpen,
         isSecondarySidebarOpen,
@@ -117,7 +145,11 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
         primaryWidth,
         secondaryWidth,
         panelHeight,
-      });
+      };
+      saveWorkbenchLayout(nextLayout);
+      void savePortableSection('workbenchLayout', nextLayout).catch(
+        (e: unknown) => console.warn('Failed to persist workspace layout:', e),
+      );
     }, 200);
 
     return () => clearTimeout(timer);

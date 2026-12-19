@@ -10,12 +10,16 @@ import {
   saveWorkspaceSession,
   loadWorkspaceSession,
 } from '../utils/sessionManager';
+import { savePortableSection } from '../services/workspaceStateService';
 import {
   getPaperFileBase,
   type ReaderViewFormat,
 } from '../utils/paperReaderUtils';
-import { parseTabularText } from '../utils/csvGridParser';
-import { saveActiveGridState } from '../services/gridStateService';
+import { reconcileGridWithCsv } from '../services/workspaceStateService';
+import {
+  loadActiveGridState,
+  saveActiveGridState,
+} from '../services/gridStateService';
 import type { ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
 import type { useWorkbenchLayout } from './useWorkbenchLayout';
 import { setActiveTabSnapshot } from '../agent/tools/uiTools';
@@ -212,14 +216,10 @@ export function useEditorTabs({
       if (isTabular && !options?.asText) {
         try {
           const rawText = await readTextFileHandle(fileHandle);
-          const parsed = parseTabularText(rawText, file.name);
+          const current = loadActiveGridState();
+          const reconciled = reconcileGridWithCsv(current, rawText, file.name);
           saveActiveGridState(
-            {
-              title: file.name,
-              filePath: file.path || file.name,
-              columns: parsed.columns,
-              rows: parsed.gridRows,
-            },
+            { ...reconciled, filePath: file.path || file.name },
             { description: `Load ${file.name}` },
           );
           handleOpenTab('data-grid', 'Data Grid');
@@ -416,7 +416,7 @@ export function useEditorTabs({
         .filter((t) => t.id !== 'welcome')
         .map((t) => ({ id: t.id, title: t.title, path: t.path }));
 
-      saveWorkspaceSession({
+      const session = {
         workspaceId,
         openTabs: tabsToSave,
         activeTabId,
@@ -431,7 +431,11 @@ export function useEditorTabs({
         isSecondaryMaximized: layout.isSecondaryMaximized,
         isActivityBarVisible: layout.isActivityBarVisible,
         updatedAt: Date.now(),
-      });
+      };
+      saveWorkspaceSession(session);
+      void savePortableSection('workspaceSession', session).catch(
+        (e: unknown) => console.warn('Failed to persist workspace session:', e),
+      );
     }, 300);
 
     return () => clearTimeout(timer);

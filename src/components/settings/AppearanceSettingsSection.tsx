@@ -8,6 +8,7 @@ import {
   GLOBAL_TYPOGRAPHY_CHANGE_EVENT,
   FONT_SIZE_SCALES,
 } from '../../utils/typographyManager';
+import { savePortableSetting } from '../../services/workspaceStateService';
 
 export type ColumnWidth = 'normal' | 'wide';
 
@@ -34,6 +35,9 @@ export function getStoredReaderPreferences(): ReaderPreferences {
 export function saveStoredReaderPreferences(prefs: ReaderPreferences): void {
   try {
     localStorage.setItem('litsift_reader_preferences', JSON.stringify(prefs));
+    void savePortableSetting('readerPreferences', prefs).catch((err: unknown) =>
+      console.warn('Could not save portable reader preferences:', err),
+    );
     window.dispatchEvent(
       new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: prefs }),
     );

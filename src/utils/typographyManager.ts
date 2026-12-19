@@ -3,6 +3,8 @@
  * Manages global font family and workbench scaling across the application.
  */
 
+import { savePortableSetting } from '../services/workspaceStateService';
+
 export type GlobalFontFamily = 'system' | 'inter' | 'serif' | 'mono';
 export type GlobalFontSizeScale = 'small' | 'medium' | 'large' | 'xlarge';
 
@@ -134,6 +136,9 @@ export function saveStoredGlobalTypography(
 ): void {
   try {
     localStorage.setItem(GLOBAL_TYPOGRAPHY_STORAGE_KEY, JSON.stringify(prefs));
+    void savePortableSetting('globalTypography', prefs).catch((err: unknown) =>
+      console.warn('Could not save portable typography preferences:', err),
+    );
     applyGlobalTypography(prefs);
     window.dispatchEvent(
       new CustomEvent(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, { detail: prefs }),

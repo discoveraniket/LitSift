@@ -6,6 +6,7 @@
 
 import type { ActivityBarItem } from '../types/layout';
 import type { ReaderViewFormat } from './paperReaderUtils';
+import { savePortableSection } from '../services/workspaceStateService';
 
 export interface PersistedTab {
   id: string;
@@ -186,6 +187,9 @@ export function clearWorkspaceSession(workspaceId: string): void {
 export function savePreferredReaderFormat(format: ReaderViewFormat): void {
   try {
     localStorage.setItem(READER_FORMAT_KEY, format);
+    void savePortableSection('readerFormat', format).catch((err: unknown) =>
+      console.warn('Could not save portable reader format:', err),
+    );
   } catch (err) {
     console.warn('Could not save preferred reader format:', err);
   }

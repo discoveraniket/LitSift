@@ -18,6 +18,7 @@ import {
   setActivePresetId,
 } from '../services/modelConfigService';
 import { CHAT_SESSIONS_UPDATED_EVENT } from '../services/quickExtractService';
+import { savePortableSection } from '../services/workspaceStateService';
 
 const SESSIONS_STORAGE_KEY = 'litsift_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift_active_session_id_v1';
@@ -72,10 +73,46 @@ export function useChat() {
     try {
       localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
       localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, activeSessionId);
+      void savePortableSection('chatSessions', sessions).catch((e: unknown) =>
+        console.warn('Failed to persist workspace chat sessions:', e),
+      );
+      void savePortableSection('activeChatSessionId', activeSessionId).catch(
+        (e: unknown) =>
+          console.warn('Failed to persist active workspace chat session:', e),
+      );
     } catch (e) {
       console.warn('Failed to persist sessions:', e);
     }
   }, [sessions, activeSessionId]);
+
+  useEffect(() => {
+    const handleWorkspaceRestore = (event: Event) => {
+      const state = (
+        event as CustomEvent<{
+          chatSessions?: ChatSession[];
+          activeChatSessionId?: string | null;
+        }>
+      ).detail;
+      if (Array.isArray(state?.chatSessions) && state.chatSessions.length > 0) {
+        setSessions(state.chatSessions);
+        const active = state.activeChatSessionId;
+        if (
+          active &&
+          state.chatSessions.some((session) => session.id === active)
+        )
+          setActiveSessionId(active);
+      }
+    };
+    window.addEventListener(
+      'litsift-workspace-state-restored',
+      handleWorkspaceRestore,
+    );
+    return () =>
+      window.removeEventListener(
+        'litsift-workspace-state-restored',
+        handleWorkspaceRestore,
+      );
+  }, []);
 
   useEffect(() => {
     const syncActivePreset = () => {
