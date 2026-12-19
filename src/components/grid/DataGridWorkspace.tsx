@@ -88,7 +88,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       if (state.columnVisibility) setColumnVisibility(state.columnVisibility);
     });
     return unsubscribe;
-  }, []);
+  }, [workspaceDirHandle]);
 
   // Auto-persist active grid state via gridStateService
   useEffect(() => {
@@ -239,7 +239,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     window.addEventListener('litsift-grid-action', handleActionEvent);
     return () =>
       window.removeEventListener('litsift-grid-action', handleActionEvent);
-  }, []);
+  }, [workspaceDirHandle]);
 
   useEffect(() => {
     if (workspaceDirHandle) {
