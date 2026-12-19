@@ -2,8 +2,9 @@
 
 LitSift is an AI-assisted literature research workbench for discovering papers, triaging sources, reading PDFs and Markdown, extracting structured evidence, and reviewing the result with human control.
 
-[Live demo](https://litsift.onrender.com/)
+[View live website](https://litsift.onrender.com/)
 
+![LitSift demo](public/litsift-demo.gif)
 ![LitSift workbench showing a research evidence grid](public/litsift-workbench.png)
 
 ## What it does
