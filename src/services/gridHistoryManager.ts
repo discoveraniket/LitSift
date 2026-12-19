@@ -141,7 +141,8 @@ class GridHistoryManager {
   public undo(): ActiveGridState | null {
     if (!this.canUndo()) return null;
 
-    const previousTx = this.past.pop()!;
+    const previousTx = this.past.pop();
+    if (!previousTx) return null;
     const current = this.loadPresent();
 
     const redoTx: GridHistoryTransaction = {
@@ -182,7 +183,8 @@ class GridHistoryManager {
   public redo(): ActiveGridState | null {
     if (!this.canRedo()) return null;
 
-    const nextTx = this.future.pop()!;
+    const nextTx = this.future.pop();
+    if (!nextTx) return null;
     const current = this.loadPresent();
 
     const undoTx: GridHistoryTransaction = {

@@ -231,8 +231,8 @@ export async function batchSetPaperStatus(
           .where('[workspaceId+fileBase]')
           .equals([workspaceId, change.fileBase])
           .first();
-        if (existing) {
-          await db.paperTriage.update(existing.id!, {
+        if (existing?.id !== undefined) {
+          await db.paperTriage.update(existing.id, {
             status: newStatus,
             updatedAt: Date.now(),
           });

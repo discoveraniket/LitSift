@@ -89,7 +89,8 @@ class AgentDiffService {
       if (!prevRowMap.has(row.id)) {
         insertedRowIds.add(row.id);
       } else {
-        const oldRow = prevRowMap.get(row.id)!;
+        const oldRow = prevRowMap.get(row.id);
+        if (!oldRow) continue;
         for (const col of currentState.columns) {
           const oldVal = String(oldRow[col.id] ?? '');
           const newVal = String(row[col.id] ?? '');

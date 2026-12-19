@@ -160,8 +160,8 @@ export async function inspectMinerUFiles(
         /(^|\/)images\/[^/]+$/i.test(normPath) &&
         /\.(png|jpe?g|webp|gif|svg)$/i.test(lowerPath)
       ) {
-        const imgName = normPath.split('/').pop()!;
-        images.push({ name: imgName, bytes });
+        const imgName = normPath.split('/').pop();
+        if (imgName) images.push({ name: imgName, bytes });
       }
     }
 

@@ -171,7 +171,8 @@ export function parseJatsToDocument(
         ) {
           isCorrespXref = true;
           if (!correspEmail && correspMap.get(rid)) {
-            const noteVal = correspMap.get(rid)!;
+            const noteVal = correspMap.get(rid);
+            if (!noteVal) continue;
             const emailMatch = noteVal.match(/[\w.-]+@[\w.-]+\.\w+/);
             correspEmail = emailMatch ? emailMatch[0] : noteVal;
           }

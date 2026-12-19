@@ -238,7 +238,7 @@ export async function hydrateManifestEntryWithOnlineCache(options: {
       checkedDoi: entry.checkedDoi,
       isOpenAccess: entry.isOpenAccess,
       hasOnlineJson: entry.hasOnlineJson,
-      onlineCheckStatus: entry.onlineCheckStatus!,
+      onlineCheckStatus: entry.onlineCheckStatus || 'unchecked',
       onlineCheckedAt: entry.onlineCheckedAt || entry.updatedAt || Date.now(),
       bibliographicMetadata: entry.bibliographicMetadata,
     });
@@ -749,6 +749,7 @@ export async function resolvePaperMetadataWithCache(
   );
 
   if (alreadyCheckedInManifest && !forceRefresh) {
+    const status = entryStatus || 'unchecked';
     void saveOnlineMetadataToDb({
       workspaceId,
       fileBase: fileBaseForDb,
@@ -759,13 +760,13 @@ export async function resolvePaperMetadataWithCache(
       checkedDoi: entry?.checkedDoi || normalizedDoiLower || undefined,
       isOpenAccess: entry?.isOpenAccess ?? merged?.isOpenAccess,
       hasOnlineJson: entry?.hasOnlineJson ?? merged?.hasOnlineJson,
-      onlineCheckStatus: entryStatus!,
+      onlineCheckStatus: status,
       onlineCheckedAt: entry?.onlineCheckedAt || entry?.updatedAt || Date.now(),
       bibliographicMetadata: entry?.bibliographicMetadata,
     });
     return {
       metadata: merged,
-      status: entryStatus!,
+      status,
       isOpenAccess: entry?.isOpenAccess ?? merged?.isOpenAccess,
       hasOnlineJson: entry?.hasOnlineJson ?? merged?.hasOnlineJson,
       networkCalled: false,
@@ -892,7 +893,7 @@ export async function resolvePaperMetadataWithCache(
       : pmid
         ? `pmid:${pmid}`
         : isQueryWorthyTitle(title)
-          ? `title:${normalizePaperKey(title!)}`
+          ? `title:${normalizePaperKey(title || '')}`
           : '';
 
   if (sessionKey && !forceRefresh && sessionCache.has(sessionKey)) {

@@ -237,7 +237,8 @@ export async function estimateActivePaperAttachmentTokens(
       try {
         const parts = rel.split('/').filter(Boolean);
         let dir: FileSystemDirectoryHandle = workspaceDirHandle;
-        const name = parts.pop()!;
+        const name = parts.pop();
+        if (!name) continue;
         for (const seg of parts) dir = await dir.getDirectoryHandle(seg);
         const fh = await dir.getFileHandle(name);
         const file = await fh.getFile();
@@ -259,7 +260,8 @@ export async function estimateActivePaperAttachmentTokens(
         try {
           const parts = rel.split('/').filter(Boolean);
           let dir: FileSystemDirectoryHandle = workspaceDirHandle;
-          const name = parts.pop()!;
+          const name = parts.pop();
+          if (!name) continue;
           for (const seg of parts) dir = await dir.getDirectoryHandle(seg);
           const fh = await dir.getFileHandle(name);
           const file = await fh.getFile();
