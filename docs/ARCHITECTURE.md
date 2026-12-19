@@ -113,6 +113,7 @@ If an operation reads or writes files, calls a provider, changes persistence, or
 Important service boundaries are:
 
 - `fileSystemService.ts` — workspace handles, scans, manifests, file operations, and workspace events.
+- `workspaceStateService.ts` — portable workspace snapshots, legacy browser-state migration, and recovery.
 - `db.ts` — Dexie database and browser-persisted workspace, triage, and online metadata records.
 - `modelConfigService.ts` — presets, credentials, active model, reasoning, and extraction configuration.
 - `geminiService.ts` — Gemini transport and content/tool requests.
@@ -132,16 +133,29 @@ Utilities handle transformations that should not require a model or network: CSV
 
 ## Workspace and persistence
 
-LitSift uses two complementary persistence mechanisms:
+LitSift uses three persistence layers:
 
-1. The selected local directory stores source documents, generated files, manifests, and tables.
-2. Browser storage keeps application metadata and session continuity.
+1. The selected workspace directory stores source documents, manifests, tables, and portable workspace state.
+2. IndexedDB/Dexie stores browser workspace handles and indexed metadata.
+3. Browser local storage stores device-local credentials and settings, plus state used by the active UI.
+
+These layers are not interchangeable: portable workspace state travels with the selected directory, while provider API keys remain on the device.
 
 ### Local workspace
 
 The File System Access API provides a `FileSystemDirectoryHandle`. `fileSystemService.ts` scans directories and performs explicit file operations after checking browser support and permissions.
 
 The workspace manifest stores relationships for papers, metadata, extraction targets, and workspace-specific information. Paper file operations can use cascade helpers to keep related references synchronized.
+
+### Portable workspace state
+
+`workspaceStateService.ts` stores a versioned snapshot at `.litsift/state.json` in the selected workspace. Version 1 includes the active grid and provenance, workspace triage, chat sessions, workbench layout, editor session, reader format, and portable non-secret settings. The active application also hydrates this state into browser storage for existing UI and service workflows.
+
+When the state file is absent, initialization can seed it from matching legacy browser state. Grid data is migrated only when the browser's active workspace ID matches the workspace being opened. If the workspace has a designated CSV, its rows are reconciled with the migrated grid while preserving provenance for matching rows.
+
+Recovery snapshots are stored under `.litsift/backups/`; up to five are retained. If the state is invalid or uses an unsupported version, initialization stops rather than silently replacing it. The user can restore a valid backup or explicitly reinitialize the workspace state.
+
+Model presets are included without their `apiKey` values. Provider API keys remain browser-local and are not written to the portable workspace snapshot.
 
 ### Dexie database
 
@@ -155,7 +169,7 @@ Schema changes use Dexie version upgrades. New persistent fields require an expl
 
 ### Browser local storage
 
-Local storage contains lightweight settings and session values such as the active workspace, model keys and presets, thinking effort, chat sessions, and layout/session preferences. Sensitive values must never be logged or committed.
+Local storage contains device-local values such as provider credentials and settings, as well as active UI/session state. Some workspace state is mirrored here while a workspace is open; `.litsift/state.json` is the portable snapshot. Sensitive values must never be logged or committed.
 
 ## Agent architecture
 
