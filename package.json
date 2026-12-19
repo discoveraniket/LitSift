@@ -10,11 +10,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "biome lint src tests vite.config.ts scripts vitest.config.ts",
-    "format": "biome format --write src tests vite.config.ts scripts vitest.config.ts biome.json tsconfig.tools.json",
-    "format:check": "biome format src tests vite.config.ts scripts vitest.config.ts biome.json tsconfig.tools.json",
+    "lint": "biome lint src tests vite.config.ts scripts vitest.config.ts playwright.config.ts",
+    "format": "biome format --write src tests vite.config.ts scripts vitest.config.ts playwright.config.ts biome.json tsconfig.tools.json",
+    "format:check": "biome format src tests vite.config.ts scripts vitest.config.ts playwright.config.ts biome.json tsconfig.tools.json",
     "typecheck": "tsc --noEmit -p tsconfig.tools.json",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -38,13 +39,14 @@
     "remark-math": "^3.0.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "@biomejs/biome": "^1.9.4",
     "postcss": "^8.5.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.7.3",

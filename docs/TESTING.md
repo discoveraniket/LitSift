@@ -27,6 +27,12 @@
 - Model-provider requests.
 - Local model endpoints.
 
+### Browser smoke tests
+
+- The Playwright smoke suite launches the Vite dev server and uses Chromium.
+- Workspace fixtures live in the browser's isolated Origin Private File System (OPFS); no user files are used.
+- External HTTPS requests are blocked, and no provider credentials are needed.
+
 ### Build checks
 
 - TypeScript project build.
@@ -45,7 +51,11 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+`npm run test:e2e` starts the development server automatically. Install Chromium once with `npx playwright install chromium` before running it locally.
 
 ## Test boundaries
 
@@ -69,10 +79,11 @@ npm run build
 - Run lint.
 - Run the Vite config and scripts TypeScript check.
 - Run tests.
+- Install Chromium with `npx playwright install --with-deps chromium`.
+- Run browser smoke tests with `npm run test:e2e`.
 - Run production build.
 
 ## TODO
 
-- Add browser smoke tests.
 - Add provider adapter contract tests.
 - Add coverage reporting if useful.

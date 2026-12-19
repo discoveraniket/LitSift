@@ -11,8 +11,11 @@ npm run build
 npm run lint
 npm run format
 npm run format:check
+npm run typecheck
 npm test
 npm test -- tests/filenameSanitizer.test.ts
+npx playwright install chromium
+npm run test:e2e
 ```
 
 Use Node.js 20 or newer. Copy `.env.example` to `.env.local` only when testing model providers. Never commit `.env.local`, API keys, PDFs, user workspaces, or generated artifacts.
@@ -35,5 +38,6 @@ Use Node.js 20 or newer. Copy `.env.example` to `.env.local` only when testing m
 - Do not change workspace persistence formats or model payloads without an explicit migration plan.
 - Run formatting, linting, tests, and the production build after code changes.
 - Use `npm test -- tests/<file>.test.ts` or `npm test -- -t "test name"` to target one test.
-- Keep provider, filesystem, and browser integration tests mocked or manual; unit tests must not require credentials or network access.
+- Mock provider calls; use isolated OPFS fixtures for browser smoke tests rather than user workspaces.
+  Unit tests must not require credentials or network access.
 - See `docs/DEPLOYMENT.md` for Render and environment-variable guidance.
