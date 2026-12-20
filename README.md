@@ -1,21 +1,24 @@
 # LitSift
 
-LitSift is an AI-assisted literature research workbench for discovering papers, triaging sources, reading PDFs and Markdown, extracting structured evidence, and reviewing the result with human control.
+LitSift is an AI-assisted literature research workbench for discovering papers, triaging sources, reading PDFs and Markdown, and extracting structured evidence for human review.
 
 [View live website](https://litsift.onrender.com/)
 
 ![LitSift demo](public/litsift-demo.gif)
 ![LitSift workbench showing a research evidence grid](public/litsift-workbench.png)
 
-## What it does
+## Why LitSift?
 
-- Search for and ingest research papers into a local workspace.
-- Triage papers and open PDF or Markdown reading views.
-- Extract structured evidence into configurable data grids.
-- Preserve provenance so extracted values can be traced back to source text.
-- Use hosted or local OpenAI-compatible model providers through the settings UI.
+Literature reviews involve finding and reading papers, then organizing findings into comparable tables. LitSift brings those steps into one workspace and uses AI to assist with extraction while keeping source evidence available for researchers to check.
 
-LitSift is designed for researchers and teams who want AI assistance without giving up reviewable, human-controlled research decisions.
+## Research workflow
+
+1. Search for papers or add sources to a workspace.
+2. Triage papers and read them in the PDF or Markdown view.
+3. Extract evidence into a configurable data grid with a selected model provider.
+4. Review extracted values and trace them back to source text through provenance.
+
+The researcher remains responsible for checking evidence and making research decisions.
 
 ## Run locally
 
