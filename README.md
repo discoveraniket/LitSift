@@ -29,7 +29,7 @@ The researcher remains responsible for checking evidence and making research dec
 - A modern browser; some workspace features use the File System Access API
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/discoveraniket/LitSift.git
 cd LitSift
 npm ci
 npm run dev
