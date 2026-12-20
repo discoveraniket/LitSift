@@ -73,5 +73,5 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render configuration, provider 
 The deployed application is working and actively evolving. Model-backed features depend on the selected provider and credentials; local persistence and file access depend on browser support and permissions. The repository intentionally keeps external provider calls out of the automated unit-test suite.
 
 ## Authors
-- **Dr. Adhip Mukhopadhyay** — *Phage & Virology Domain Specialist*: Original concept, biology domain expertise, and active biological curation.
+- **Dr. Adhip Mukhopadhyay** — *Phage & Virology Domain Specialist*: Biology domain expertise, and active biological curation.
 - **[Aniket Sarkar](https://github.com/discoveraniket)** — *Technical Lead & Developer*: Application architecture, UI/UX design, web app development, and database maintenance.
