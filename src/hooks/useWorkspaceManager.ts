@@ -1,15 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { WorkspaceFolder, WorkspaceFile } from '../types/layout';
 import {
   pickWorkspaceDirectory,
-  scanWorkspaceFiles,
+  scanWorkspaceFilesDetailed,
   readOrCreateWorkspaceManifest,
   mutateWorkspaceManifest,
   isFileSystemAccessSupported,
   verifyHandlePermission,
   renamePaperWithCascade,
   syncWorkspacePdfRegistry,
+  type ScannedFileItem,
 } from '../services/fileSystemService';
+import { reconcileWorkspaceWithDisk } from '../services/workspaceReconciliationService';
 import { db } from '../services/db';
 import {
   applyPortableWorkspaceState,
@@ -34,6 +36,17 @@ export interface UseWorkspaceManagerOptions {
     newPdfName: string,
   ) => void;
   onDefaultContentRequested?: (files: WorkspaceFile[]) => void;
+}
+
+function mapScannedToWorkspaceFiles(items: ScannedFileItem[]): WorkspaceFile[] {
+  return items.map((item) => ({
+    name: item.name,
+    isDir: item.kind === 'directory',
+    path: item.relativePath,
+    size: item.size,
+    extension: item.extension,
+    handle: item.handle,
+  }));
 }
 
 export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
@@ -63,6 +76,44 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   } | null>(null);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
+  const [reconciliationWarning, setReconciliationWarning] = useState<{
+    missingCount: number;
+    missingPaperIds: string[];
+  } | null>(null);
+
+  const runPostScanSync = useCallback(
+    async (
+      handle: FileSystemDirectoryHandle,
+      workspaceId: string,
+      scanResult: Awaited<ReturnType<typeof scanWorkspaceFilesDetailed>>,
+      files: WorkspaceFile[],
+      allowEmptyPrune = false,
+    ) => {
+      try {
+        const recon = await reconcileWorkspaceWithDisk(
+          handle,
+          workspaceId,
+          scanResult,
+          { allowEmptyPrune },
+        );
+        if (recon.needsConfirmation) {
+          setReconciliationWarning({
+            missingCount: recon.missingPaperIds.length,
+            missingPaperIds: recon.missingPaperIds,
+          });
+        } else {
+          setReconciliationWarning(null);
+        }
+      } catch (reconErr) {
+        console.warn(
+          'Workspace reconciliation skipped due to error:',
+          reconErr,
+        );
+      }
+      await syncWorkspacePdfRegistry(handle, files);
+    },
+    [],
+  );
 
   const finishRecovery = async (choice: 'restore' | 'reinitialize') => {
     if (!recoveryRequest) return;
@@ -108,19 +159,12 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
       // state is restored, so dismiss the blocking recovery dialog first.
       void (async () => {
         try {
-          const scanned = await scanWorkspaceFiles(handle);
-          const files: WorkspaceFile[] = scanned.map((item) => ({
-            name: item.name,
-            isDir: item.kind === 'directory',
-            path: item.relativePath,
-            size: item.size,
-            extension: item.extension,
-            handle: item.handle,
-          }));
+          const scanResult = await scanWorkspaceFilesDetailed(handle);
+          const files = mapScannedToWorkspaceFiles(scanResult.items);
           setWorkspaceFolder((current) =>
             current?.id === manifest.id ? { ...current, files } : current,
           );
-          await syncWorkspacePdfRegistry(handle, files);
+          await runPostScanSync(handle, manifest.id, scanResult, files);
           await onWorkspaceLoaded?.(manifest.id, files, true);
         } catch (error) {
           console.warn(
@@ -170,15 +214,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
             applyPortableWorkspaceState(portableState, manifest.id);
             setActivePortableWorkspace(record.handle, manifest.id);
             setPortableGridWorkspace(record.handle, manifest.id);
-            const scannedItems = await scanWorkspaceFiles(record.handle);
-            const files: WorkspaceFile[] = scannedItems.map((item) => ({
-              name: item.name,
-              isDir: item.kind === 'directory',
-              path: item.relativePath,
-              size: item.size,
-              extension: item.extension,
-              handle: item.handle,
-            }));
+            const scanResult = await scanWorkspaceFilesDetailed(record.handle);
+            const files = mapScannedToWorkspaceFiles(scanResult.items);
 
             setWorkspaceFolder({
               id: manifest.id,
@@ -188,7 +225,12 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
               files,
             });
 
-            await syncWorkspacePdfRegistry(record.handle, files);
+            await runPostScanSync(
+              record.handle,
+              manifest.id,
+              scanResult,
+              files,
+            );
             if (onWorkspaceLoaded) {
               await onWorkspaceLoaded(manifest.id, files, false);
             }
@@ -200,7 +242,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     };
 
     restoreLastWorkspace();
-  }, [onWorkspaceLoaded]);
+  }, [onWorkspaceLoaded, runPostScanSync]);
 
   // Folder Actions: Native File System Access API
   const handleOpenFolderClick = async () => {
@@ -228,16 +270,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         applyPortableWorkspaceState(portableState, manifest.id);
         setActivePortableWorkspace(dirHandle, manifest.id);
         setPortableGridWorkspace(dirHandle, manifest.id);
-        const scannedItems = await scanWorkspaceFiles(dirHandle);
-
-        const files: WorkspaceFile[] = scannedItems.map((item) => ({
-          name: item.name,
-          isDir: item.kind === 'directory',
-          path: item.relativePath,
-          size: item.size,
-          extension: item.extension,
-          handle: item.handle,
-        }));
+        const scanResult = await scanWorkspaceFilesDetailed(dirHandle);
+        const files = mapScannedToWorkspaceFiles(scanResult.items);
 
         const newFolder: WorkspaceFolder = {
           id: manifest.id,
@@ -260,7 +294,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         localStorage.setItem('litsift_active_workspace_id', manifest.id);
 
         setWorkspaceFolder(newFolder);
-        await syncWorkspacePdfRegistry(dirHandle, files);
+        await runPostScanSync(dirHandle, manifest.id, scanResult, files);
         if (onWorkspaceLoaded) {
           await onWorkspaceLoaded(manifest.id, files, true);
         }
@@ -276,27 +310,32 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
 
   const refreshInFlightRef = useRef<Promise<void> | null>(null);
 
-  const handleRefreshFolder = async () => {
+  const handleRefreshFolder = async (options?: {
+    allowEmptyPrune?: boolean;
+  }) => {
     const folderHandle = workspaceFolder?.handle;
     if (!folderHandle) return;
-    if (refreshInFlightRef.current) {
+    if (refreshInFlightRef.current && !options?.allowEmptyPrune) {
       return refreshInFlightRef.current;
     }
 
     const run = (async () => {
       try {
-        const scannedItems = await scanWorkspaceFiles(folderHandle);
-        const files: WorkspaceFile[] = scannedItems.map((item) => ({
-          name: item.name,
-          isDir: item.kind === 'directory',
-          path: item.relativePath,
-          size: item.size,
-          extension: item.extension,
-          handle: item.handle,
-        }));
+        const scanResult = await scanWorkspaceFilesDetailed(folderHandle);
+        const files = mapScannedToWorkspaceFiles(scanResult.items);
 
         setWorkspaceFolder((prev) => (prev ? { ...prev, files } : null));
-        await syncWorkspacePdfRegistry(folderHandle, files);
+        if (workspaceFolder?.id) {
+          await runPostScanSync(
+            folderHandle,
+            workspaceFolder.id,
+            scanResult,
+            files,
+            options?.allowEmptyPrune,
+          );
+        } else {
+          await syncWorkspacePdfRegistry(folderHandle, files);
+        }
       } catch (err) {
         console.warn('Failed to refresh folder:', err);
       } finally {
@@ -306,6 +345,15 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
 
     refreshInFlightRef.current = run;
     return run;
+  };
+
+  const confirmEmptyPrune = async () => {
+    setReconciliationWarning(null);
+    await handleRefreshFolder({ allowEmptyPrune: true });
+  };
+
+  const dismissReconciliationWarning = () => {
+    setReconciliationWarning(null);
   };
 
   const handleRenameWorkspace = async (newName: string) => {
@@ -400,5 +448,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     handleNewFolderClick,
     handleFolderSubmit,
     handleCloseFolder,
+    reconciliationWarning,
+    confirmEmptyPrune,
+    dismissReconciliationWarning,
   };
 }

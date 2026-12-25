@@ -5,6 +5,8 @@ import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
 import {
   writeWorkspaceFileContent,
   createWorkspaceFile,
+  fileExistsOnDisk,
+  normalizeWorkspacePath,
   notifyWorkspaceFileChanged,
   WORKSPACE_FILE_CHANGED_EVENT,
   type WorkspaceFileChangeDetail,
@@ -20,6 +22,9 @@ export interface WorkspaceDocumentEditorProps {
   fileHandle?: FileSystemFileHandle;
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
   viewMode?: DocumentViewMode;
+  isDeletedOnDisk?: boolean;
+  onDeletedStateChange?: (tabId: string, deleted: boolean) => void;
+  onCloseTab?: (tabId: string) => void;
   onDirtyChange?: (tabId: string, isDirty: boolean) => void;
   onContentSave?: (tabId: string, newContent: string) => void;
 }
@@ -34,6 +39,9 @@ export const WorkspaceDocumentEditor: React.FC<
   fileHandle,
   workspaceDirHandle,
   viewMode = 'edit',
+  isDeletedOnDisk: propIsDeletedOnDisk = false,
+  onDeletedStateChange,
+  onCloseTab,
   onDirtyChange,
   onContentSave,
 }) => {
@@ -41,10 +49,25 @@ export const WorkspaceDocumentEditor: React.FC<
   const [savedContent, setSavedContent] = useState<string>(initialContent);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [localDeleted, setLocalDeleted] =
+    useState<boolean>(propIsDeletedOnDisk);
   const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({
     line: 1,
     col: 1,
   });
+
+  const isDeletedOnDisk = propIsDeletedOnDisk || localDeleted;
+  const setDeleted = useCallback(
+    (deleted: boolean) => {
+      setLocalDeleted(deleted);
+      onDeletedStateChange?.(tabId, deleted);
+    },
+    [onDeletedStateChange, tabId],
+  );
+
+  useEffect(() => {
+    setLocalDeleted(propIsDeletedOnDisk);
+  }, [propIsDeletedOnDisk]);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
@@ -65,15 +88,39 @@ export const WorkspaceDocumentEditor: React.FC<
     }
   }, [initialContent, isDirty, savedContent]);
 
-  // Direct Save to disk
+  // Save to disk. Background auto-save MUST pass isExplicitSave=false so deleted
+  // files are never silently recreated (VS Code semantics).
   const saveDocument = useCallback(
-    async (contentToSave: string) => {
+    async (contentToSave: string, isExplicitSave = false) => {
+      if (!isExplicitSave && isDeletedOnDisk) {
+        return;
+      }
+
       setIsSaving(true);
       setSaveError(null);
 
       try {
-        if (fileHandle) {
-          await writeWorkspaceFileContent(fileHandle, contentToSave);
+        if (!isExplicitSave && workspaceDirHandle) {
+          const exists = await fileExistsOnDisk(workspaceDirHandle, filePath);
+          if (!exists) {
+            setDeleted(true);
+            return;
+          }
+        }
+
+        if (isExplicitSave && workspaceDirHandle) {
+          await createWorkspaceFile(
+            workspaceDirHandle,
+            filePath,
+            contentToSave,
+            {
+              overwrite: true,
+              createIfMissing: true,
+              requestPermission: true,
+              source: 'editor',
+            },
+          );
+          if (isDeletedOnDisk) setDeleted(false);
         } else if (workspaceDirHandle) {
           await createWorkspaceFile(
             workspaceDirHandle,
@@ -81,9 +128,14 @@ export const WorkspaceDocumentEditor: React.FC<
             contentToSave,
             {
               overwrite: true,
+              createIfMissing: false,
+              source: 'editor',
             },
           );
+        } else if (fileHandle) {
+          await writeWorkspaceFileContent(fileHandle, contentToSave);
         }
+
         setSavedContent(contentToSave);
         onContentSave?.(tabId, contentToSave);
         notifyWorkspaceFileChanged({
@@ -93,6 +145,11 @@ export const WorkspaceDocumentEditor: React.FC<
           source: 'editor',
         });
       } catch (err: unknown) {
+        const errName = err instanceof Error ? err.name : '';
+        if (errName === 'NotFoundError' && !isExplicitSave) {
+          setDeleted(true);
+          return;
+        }
         console.error('Failed to save document:', err);
         setSaveError(
           err instanceof Error ? err.message : 'Failed to save to disk',
@@ -101,19 +158,27 @@ export const WorkspaceDocumentEditor: React.FC<
         setIsSaving(false);
       }
     },
-    [fileHandle, workspaceDirHandle, filePath, tabId, onContentSave],
+    [
+      fileHandle,
+      workspaceDirHandle,
+      filePath,
+      tabId,
+      onContentSave,
+      isDeletedOnDisk,
+      setDeleted,
+    ],
   );
 
-  // Debounced auto-save (1.5s after typing ceases)
+  // Debounced auto-save (1.5s after typing ceases) — paused when deleted on disk
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty || isDeletedOnDisk) return;
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
 
     autoSaveTimerRef.current = setTimeout(() => {
-      saveDocument(content);
+      void saveDocument(content, false);
     }, 1500);
 
     return () => {
@@ -121,14 +186,34 @@ export const WorkspaceDocumentEditor: React.FC<
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [content, isDirty, saveDocument]);
+  }, [content, isDirty, isDeletedOnDisk, saveDocument]);
 
-  // Listen for external file changes (e.g. modified by Agent)
+  // Listen for external file changes (e.g. modified by Agent or deleted on disk)
   useEffect(() => {
     const handleExternalChange = async (e: Event) => {
       const customEvt = e as CustomEvent<WorkspaceFileChangeDetail>;
       if (customEvt.detail?.source === 'editor') return;
-      if (customEvt.detail?.path && customEvt.detail.path !== filePath) return;
+      const targetNorm = normalizeWorkspacePath(filePath).toLowerCase();
+      const eventNorm = customEvt.detail?.path
+        ? normalizeWorkspacePath(customEvt.detail.path).toLowerCase()
+        : '';
+
+      if (customEvt.detail?.action === 'delete' && eventNorm) {
+        const matches =
+          eventNorm === targetNorm ||
+          (Boolean(customEvt.detail.isDir) &&
+            targetNorm.startsWith(`${eventNorm}/`));
+        if (matches) {
+          if (autoSaveTimerRef.current) {
+            clearTimeout(autoSaveTimerRef.current);
+            autoSaveTimerRef.current = null;
+          }
+          setDeleted(true);
+          return;
+        }
+      }
+
+      if (eventNorm && eventNorm !== targetNorm) return;
 
       // Only reload if user has no unsaved modifications
       if (!isDirty && fileHandle) {
@@ -137,8 +222,13 @@ export const WorkspaceDocumentEditor: React.FC<
           const freshText = await file.text();
           setContent(freshText);
           setSavedContent(freshText);
+          if (isDeletedOnDisk) setDeleted(false);
         } catch (readErr) {
-          console.warn('Could not re-read external file changes:', readErr);
+          if (readErr instanceof Error && readErr.name === 'NotFoundError') {
+            setDeleted(true);
+          } else {
+            console.warn('Could not re-read external file changes:', readErr);
+          }
         }
       }
     };
@@ -149,14 +239,14 @@ export const WorkspaceDocumentEditor: React.FC<
         WORKSPACE_FILE_CHANGED_EVENT,
         handleExternalChange,
       );
-  }, [filePath, isDirty, fileHandle]);
+  }, [filePath, isDirty, fileHandle, isDeletedOnDisk, setDeleted]);
 
   // Keyboard shortcut Ctrl+S / Cmd+S and Tab indentation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-      saveDocument(content);
+      void saveDocument(content, true);
       return;
     }
 
@@ -202,6 +292,35 @@ export const WorkspaceDocumentEditor: React.FC<
 
   return (
     <div className="flex flex-col h-full bg-[#1e1e1e] text-[#d4d4d4] select-none">
+      {isDeletedOnDisk && (
+        <div className="px-3 py-1.5 bg-rose-950/50 border-b border-rose-500/30 flex items-center justify-between text-xs text-rose-200 flex-shrink-0">
+          <div className="flex items-center space-x-2 min-w-0">
+            <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span className="truncate">
+              This file was deleted from disk. Auto-save is paused.
+            </span>
+          </div>
+          <div className="flex items-center space-x-2 shrink-0 ml-3">
+            <button
+              type="button"
+              onClick={() => void saveDocument(content, true)}
+              className="px-2 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-white text-[11px] font-medium cursor-pointer transition-colors"
+            >
+              Save to Recreate
+            </button>
+            {onCloseTab && (
+              <button
+                type="button"
+                onClick={() => onCloseTab(tabId)}
+                className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[11px] cursor-pointer transition-colors"
+              >
+                Close Tab
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Editor Main Canvas */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* Live Edit Mode / Left Split Pane */}
@@ -280,7 +399,12 @@ export const WorkspaceDocumentEditor: React.FC<
 
         {/* Right: Save Status & Encoding */}
         <div className="flex items-center space-x-3">
-          {isSaving ? (
+          {isDeletedOnDisk ? (
+            <div className="flex items-center space-x-1 text-rose-400 font-medium">
+              <AlertCircle className="w-3 h-3" />
+              <span>Deleted on disk · Auto-save paused</span>
+            </div>
+          ) : isSaving ? (
             <div className="flex items-center space-x-1 text-sky-400">
               <Loader2 className="w-3 h-3 animate-spin" />
               <span>Saving...</span>

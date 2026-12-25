@@ -11,9 +11,15 @@ import {
   readBlobFileHandle,
   deleteWorkspaceFileOrFolder,
   createWorkspaceFile,
+  normalizeWorkspacePath,
   readOrCreateWorkspaceManifest,
   setWorkspaceExtractionTarget,
 } from '../../services/fileSystemService';
+import {
+  getPaperStatus,
+  removePaperTriageEntries,
+  setPaperStatus,
+} from '../../services/paperTriageService';
 import { parseTabularText } from '../../utils/csvGridParser';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import {
@@ -166,27 +172,49 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       window.removeEventListener('litsift-create-new-matrix', handleTrigger);
   }, [handleCreateNewMatrix]);
 
-  // Delete a workspace CSV file
+  // Delete a workspace CSV file (two-stage VS Code model: DELETED first, permanent from DELETED)
   const handleDeleteCsv = useCallback(
     async (e: React.MouseEvent | undefined, file: WorkspaceFile) => {
       e?.stopPropagation();
       if (!workspaceFolder?.handle) return;
+      const targetPath = normalizeWorkspacePath(file.path || file.name);
+      const wsId = workspaceFolder.id || 'default_ws';
+      const status = getPaperStatus(wsId, targetPath);
+
+      if (status !== 'deleted') {
+        await setPaperStatus(
+          wsId,
+          targetPath,
+          'deleted',
+          workspaceFolder.handle,
+        );
+        return;
+      }
+
       const confirmed = window.confirm(
-        `Permanently delete "${file.name}" from workspace?`,
+        `Permanently delete "${file.name}" from disk? Extracted rows currently open in the Data Grid are preserved.`,
       );
       if (!confirmed) return;
 
       try {
-        await deleteWorkspaceFileOrFolder(
+        await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath, {
+          requestPermission: true,
+          isDir: false,
+          source: 'user',
+        });
+        await removePaperTriageEntries(
+          wsId,
+          [targetPath, file.name],
           workspaceFolder.handle,
-          file.path || file.name,
         );
         onRefreshFolder?.();
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
         console.error('Failed to delete CSV file:', err);
+        window.alert(`Could not delete "${file.name}": ${message}`);
       }
     },
-    [workspaceFolder?.handle, onRefreshFolder],
+    [workspaceFolder?.handle, workspaceFolder?.id, onRefreshFolder],
   );
 
   // Reveal in explorer

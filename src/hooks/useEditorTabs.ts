@@ -5,7 +5,12 @@ import type {
   WorkspaceFolder,
   WorkspaceFile,
 } from '../types/layout';
-import { readTextFileHandle } from '../services/fileSystemService';
+import {
+  normalizeWorkspacePath,
+  readTextFileHandle,
+  WORKSPACE_FILE_CHANGED_EVENT,
+  type WorkspaceFileChangeDetail,
+} from '../services/fileSystemService';
 import {
   saveWorkspaceSession,
   loadWorkspaceSession,
@@ -604,6 +609,163 @@ export function useEditorTabs({
     });
   }, [openTabs, activeTabId]);
 
+  const setTabDeletedOnDisk = useCallback((tabId: string, deleted: boolean) => {
+    setOpenTabs((prev) =>
+      prev.map((t) =>
+        t.id === tabId && Boolean(t.isDeletedOnDisk) !== deleted
+          ? { ...t, isDeletedOnDisk: deleted }
+          : t,
+      ),
+    );
+  }, []);
+
+  // Reconcile open file tabs against disk mutations (VS Code model):
+  // - In-app permanent delete: close clean tabs immediately; keep dirty tabs marked deleted.
+  // - External delete: keep tab open with `(deleted)` badge; never discard unsaved edits.
+  // - File restored on disk: clear `(deleted)` badge automatically.
+  useEffect(() => {
+    const isSpecialTab = (t: EditorTab) =>
+      t.id === 'welcome' ||
+      t.id === 'search-import' ||
+      t.id === 'settings' ||
+      t.id === 'data-grid';
+
+    const handleFileChange = (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (!detail || detail.action !== 'delete' || !detail.path) return;
+      const deletedNorm = normalizeWorkspacePath(detail.path).toLowerCase();
+      const isInAppUserDelete = detail.source === 'user';
+
+      setOpenTabs((prev) => {
+        const next: EditorTab[] = [];
+        let changed = false;
+
+        for (const tab of prev) {
+          if (isSpecialTab(tab) || !tab.path) {
+            next.push(tab);
+            continue;
+          }
+          const tabNorm = normalizeWorkspacePath(tab.path).toLowerCase();
+          const matches =
+            tabNorm === deletedNorm ||
+            (Boolean(detail.isDir) && tabNorm.startsWith(`${deletedNorm}/`));
+
+          if (!matches) {
+            next.push(tab);
+            continue;
+          }
+
+          changed = true;
+          if (isInAppUserDelete && !tab.isDirty) {
+            // Close clean tab immediately on explicit in-app permanent delete
+            continue;
+          }
+          next.push({ ...tab, isDeletedOnDisk: true });
+        }
+
+        if (!changed) return prev;
+        if (next.length === 0) {
+          if (workspaceFolder) {
+            setActiveTabId('search-import');
+            return [{ id: 'search-import', title: 'Search & Import' }];
+          }
+          setActiveTabId('welcome');
+          return [{ id: 'welcome', title: 'Welcome' }];
+        }
+        setActiveTabId((cur) =>
+          next.some((t) => t.id === cur) ? cur : next[next.length - 1].id,
+        );
+        return next;
+      });
+    };
+
+    const handlePaperDeleted = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ fileBase?: string; permanent?: boolean }>
+      ).detail;
+      if (!detail?.fileBase) return;
+      const targetBase = detail.fileBase;
+
+      setOpenTabs((prev) => {
+        const next: EditorTab[] = [];
+        let changed = false;
+
+        for (const tab of prev) {
+          if (isSpecialTab(tab)) {
+            next.push(tab);
+            continue;
+          }
+          const matches =
+            getPaperFileBase(tab.path || tab.title) === targetBase;
+          if (!matches) {
+            next.push(tab);
+            continue;
+          }
+          changed = true;
+          if (!tab.isDirty) continue;
+          next.push({ ...tab, isDeletedOnDisk: true });
+        }
+
+        if (!changed) return prev;
+        if (next.length === 0) {
+          if (workspaceFolder) {
+            setActiveTabId('search-import');
+            return [{ id: 'search-import', title: 'Search & Import' }];
+          }
+          setActiveTabId('welcome');
+          return [{ id: 'welcome', title: 'Welcome' }];
+        }
+        setActiveTabId((cur) =>
+          next.some((t) => t.id === cur) ? cur : next[next.length - 1].id,
+        );
+        return next;
+      });
+    };
+
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleFileChange);
+    window.addEventListener('litsift-paper-deleted', handlePaperDeleted);
+    return () => {
+      window.removeEventListener(
+        WORKSPACE_FILE_CHANGED_EVENT,
+        handleFileChange,
+      );
+      window.removeEventListener('litsift-paper-deleted', handlePaperDeleted);
+    };
+  }, [workspaceFolder]);
+
+  useEffect(() => {
+    if (!workspaceFolder || !isRestoredRef.current) return;
+    const presentPaths = new Set(
+      workspaceFolder.files
+        .filter((f) => !f.isDir)
+        .map((f) => normalizeWorkspacePath(f.path || f.name).toLowerCase()),
+    );
+
+    setOpenTabs((prev) => {
+      let changed = false;
+      const next = prev.map((tab) => {
+        if (
+          tab.id === 'welcome' ||
+          tab.id === 'search-import' ||
+          tab.id === 'settings' ||
+          tab.id === 'data-grid' ||
+          !tab.path
+        ) {
+          return tab;
+        }
+        const norm = normalizeWorkspacePath(tab.path).toLowerCase();
+        const exists = presentPaths.has(norm);
+        const shouldBeDeleted = !exists;
+        if (Boolean(tab.isDeletedOnDisk) !== shouldBeDeleted) {
+          changed = true;
+          return { ...tab, isDeletedOnDisk: shouldBeDeleted };
+        }
+        return tab;
+      });
+      return changed ? next : prev;
+    });
+  }, [workspaceFolder]);
+
   return {
     openTabs,
     setOpenTabs,
@@ -614,6 +776,7 @@ export function useEditorTabs({
     handleOpenTab,
     handleCloseTab,
     closeTabsForPaper,
+    setTabDeletedOnDisk,
     handleNewFile,
     handleOpenFile,
     handleOpenSettings,

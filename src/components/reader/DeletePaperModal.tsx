@@ -15,7 +15,7 @@ interface DeletePaperModalProps {
   paperTitle: string;
   paperFileBase: string;
   onClose: () => void;
-  onConfirmDelete: (options: { removeFromGrid: boolean }) => Promise<void>;
+  onConfirmDelete: () => Promise<void>;
 }
 
 export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
@@ -25,7 +25,6 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
   onClose,
   onConfirmDelete,
 }) => {
-  const [removeFromGrid, setRemoveFromGrid] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +34,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
     setIsDeleting(true);
     setError(null);
     try {
-      await onConfirmDelete({ removeFromGrid });
+      await onConfirmDelete();
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
@@ -107,19 +106,11 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
             </div>
           </div>
 
-          {/* Grid Checkbox */}
-          <label className="flex items-start space-x-2.5 cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={removeFromGrid}
-              onChange={(e) => setRemoveFromGrid(e.target.checked)}
-              disabled={isDeleting}
-              className="mt-0.5 rounded bg-[#2b2b2b] border-[#444444] text-rose-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-            />
-            <span className="text-[#b0b0b0]">
-              Also remove any matching rows for this paper from the Data Grid
-            </span>
-          </label>
+          {/* Preservation Notice (VS Code strictly-scoped delete) */}
+          <p className="text-[11px] text-[#858585] leading-relaxed">
+            Extracted rows in the Data Grid are preserved. To delete extracted
+            rows, remove them directly from the Data Grid.
+          </p>
 
           {error && (
             <div className="p-2.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">

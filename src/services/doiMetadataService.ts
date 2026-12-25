@@ -173,6 +173,38 @@ async function saveOnlineMetadataToDb(
   }
 }
 
+/**
+ * Deletes cached online metadata records for permanently deleted papers.
+ */
+export async function removePaperOnlineMetadata(
+  workspaceId: string,
+  fileBases: string[],
+): Promise<void> {
+  const uniqueKeys = Array.from(
+    new Set(fileBases.map((b) => normalizePaperKey(b)).filter(Boolean)),
+  );
+  if (uniqueKeys.length === 0) return;
+
+  try {
+    await db.transaction('rw', db.paperOnlineMetadata, async () => {
+      for (const key of uniqueKeys) {
+        const rows = await db.paperOnlineMetadata
+          .where('[workspaceId+fileBase]')
+          .equals([workspaceId, key])
+          .toArray();
+        const ids = rows
+          .map((r) => r.id)
+          .filter((id): id is number => id !== undefined);
+        if (ids.length > 0) {
+          await db.paperOnlineMetadata.bulkDelete(ids);
+        }
+      }
+    });
+  } catch {
+    // Ignore Dexie errors in non-browser environments
+  }
+}
+
 function mergeManifestEntryWithDbRecord(
   entry: ManifestPaperEntry | undefined,
   dbRec: PaperOnlineMetadataRecord,

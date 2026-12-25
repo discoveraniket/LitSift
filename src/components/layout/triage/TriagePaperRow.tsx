@@ -125,9 +125,9 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       </div>
 
       {/* Row quick hover action icons */}
-      {!isEditing && isPaper && (
+      {!isEditing && (isPaper || status === 'deleted') && (
         <div className="hidden group-hover:flex group-focus-within:flex items-center space-x-1 shrink-0">
-          {status !== 'done' && (
+          {isPaper && status !== 'done' && (
             <button
               type="button"
               onClick={() => onMoveToStatus('done')}
@@ -138,7 +138,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
             </button>
           )}
 
-          {status !== 'review' && (
+          {isPaper && status !== 'review' && (
             <button
               type="button"
               onClick={() => onMoveToStatus('review')}
@@ -149,7 +149,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
             </button>
           )}
 
-          {status === 'done' && (
+          {isPaper && status === 'done' && (
             <button
               type="button"
               onClick={() => onMoveToStatus('pending')}

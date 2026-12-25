@@ -9,6 +9,42 @@ import {
   undoLastAction,
   redoLastAction,
 } from '../services/paperTriageService';
+import { normalizeWorkspacePath } from '../services/workspaceAccessService';
+
+/**
+ * Returns the canonical triage key for a workspace item (VS Code URI-keying model):
+ * - Non-paper files and folders use normalized relativePath (avoids bare filename collisions).
+ * - Papers keep fileBase for compatibility with existing manifest/agent workflows.
+ */
+export function getItemTriageKey(item: UnifiedPaperItem): string {
+  if (item.isOther && item.rawFile?.path) {
+    return normalizeWorkspacePath(item.rawFile.path);
+  }
+  return item.fileBase;
+}
+
+/**
+ * Checks whether an item is strictly nested inside any folder path in `prefixes`.
+ */
+export function isItemDescendantOfFolders(
+  item: UnifiedPaperItem,
+  folderPaths: string[],
+): boolean {
+  if (folderPaths.length === 0) return false;
+  const itemPaths = [item.rawFile?.path, item.pdfFile?.path, item.mdFile?.path]
+    .filter((p): p is string => Boolean(p))
+    .map((p) => normalizeWorkspacePath(p).toLowerCase());
+
+  if (itemPaths.length === 0) return false;
+
+  for (const folder of folderPaths) {
+    const prefix = `${normalizeWorkspacePath(folder).toLowerCase()}/`;
+    if (itemPaths.some((p) => p.startsWith(prefix))) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface UsePaperTriageProps {
   workspaceId?: string;
@@ -48,10 +84,14 @@ export function usePaperTriage({
       const custom = e as CustomEvent<{
         workspaceId: string;
         changes: Array<{ fileBase: string; newStatus: PaperTriageStatus }>;
+        removedFileBases?: string[];
       }>;
       if (custom.detail?.workspaceId === workspaceId) {
         setTriageMap((prev) => {
           const next = { ...prev };
+          for (const removed of custom.detail.removedFileBases || []) {
+            delete next[removed];
+          }
           for (const change of custom.detail.changes || []) {
             next[change.fileBase] = change.newStatus;
           }
@@ -104,14 +144,39 @@ export function usePaperTriage({
   }, [undoToast]);
 
   // Categorize items into the 4 buckets (Pending, Done, Review, Deleted)
+  // while hiding descendants of any folder currently placed in DELETED.
   const categorized = useMemo(() => {
+    const resolveStatus = (item: UnifiedPaperItem): PaperTriageStatus => {
+      const key = getItemTriageKey(item);
+      if (triageMap[key]) return triageMap[key];
+      // Legacy bare-name fallback for pre-existing non-paper entries
+      if (item.isOther && triageMap[item.fileBase]) {
+        return triageMap[item.fileBase];
+      }
+      return 'pending';
+    };
+
+    const deletedFolderPaths: string[] = [];
+    for (const item of items) {
+      if (item.isOther && item.rawFile?.isDir && item.rawFile.path) {
+        if (resolveStatus(item) === 'deleted') {
+          deletedFolderPaths.push(normalizeWorkspacePath(item.rawFile.path));
+        }
+      }
+    }
+
     const pending: UnifiedPaperItem[] = [];
     const done: UnifiedPaperItem[] = [];
     const review: UnifiedPaperItem[] = [];
     const deleted: UnifiedPaperItem[] = [];
 
     for (const item of items) {
-      const status = triageMap[item.fileBase] || 'pending';
+      // Atomic folder deletion: hide descendants while parent folder is in DELETED
+      if (isItemDescendantOfFolders(item, deletedFolderPaths)) {
+        continue;
+      }
+
+      const status = resolveStatus(item);
       if (status === 'done') done.push(item);
       else if (status === 'review') review.push(item);
       else if (status === 'deleted') deleted.push(item);
@@ -155,32 +220,35 @@ export function usePaperTriage({
 
       if (isRange && lastSelectedId) {
         const idx1 = sectionList.findIndex(
-          (i) => i.fileBase === lastSelectedId,
+          (i) => getItemTriageKey(i) === lastSelectedId,
         );
-        const idx2 = sectionList.findIndex((i) => i.fileBase === item.fileBase);
+        const idx2 = sectionList.findIndex(
+          (i) => getItemTriageKey(i) === getItemTriageKey(item),
+        );
         if (idx1 !== -1 && idx2 !== -1) {
           const start = Math.min(idx1, idx2);
           const end = Math.max(idx1, idx2);
           const newSet = new Set(isMulti ? selectedIds : []);
           for (let i = start; i <= end; i++) {
-            newSet.add(sectionList[i].fileBase);
+            newSet.add(getItemTriageKey(sectionList[i]));
           }
           setSelectedIds(newSet);
           return;
         }
       }
 
+      const key = getItemTriageKey(item);
       if (isMulti) {
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          if (next.has(item.fileBase)) next.delete(item.fileBase);
-          else next.add(item.fileBase);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
           return next;
         });
-        setLastSelectedId(item.fileBase);
+        setLastSelectedId(key);
       } else {
-        setSelectedIds(new Set([item.fileBase]));
-        setLastSelectedId(item.fileBase);
+        setSelectedIds(new Set([key]));
+        setLastSelectedId(key);
       }
     },
     [lastSelectedId, selectedIds],
@@ -189,9 +257,8 @@ export function usePaperTriage({
   // Drag-and-drop operations
   const handleDragStart = useCallback(
     (e: React.DragEvent, item: UnifiedPaperItem) => {
-      const targets = selectedIds.has(item.fileBase)
-        ? Array.from(selectedIds)
-        : [item.fileBase];
+      const key = getItemTriageKey(item);
+      const targets = selectedIds.has(key) ? Array.from(selectedIds) : [key];
       e.dataTransfer.setData(
         'application/json',
         JSON.stringify({ fileBases: targets }),

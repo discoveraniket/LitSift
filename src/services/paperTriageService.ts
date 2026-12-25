@@ -6,6 +6,7 @@
 
 import { db, type PaperTriageStatus } from './db';
 import {
+  mutateWorkspaceManifest,
   readOrCreateWorkspaceManifest,
   saveWorkspaceManifest,
 } from './fileSystemService';
@@ -268,11 +269,13 @@ export async function batchSetPaperStatus(
   }
 
   // Broadcast event for UI and Agent listeners
-  window.dispatchEvent(
-    new CustomEvent('litsift-triage-updated', {
-      detail: { workspaceId, changes, newStatus },
-    }),
-  );
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('litsift-triage-updated', {
+        detail: { workspaceId, changes, newStatus },
+      }),
+    );
+  }
 
   return changes;
 }
@@ -304,6 +307,108 @@ export async function saveTriageToManifest(
     await saveWorkspaceManifest(dirHandle, manifest);
   } catch (err) {
     console.warn('Could not save triage to litsift.json:', err);
+  }
+}
+
+function purgeKeysFromHistoryStack(
+  stack: TriageHistoryAction[],
+  workspaceId: string,
+  keySet: Set<string>,
+): void {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const action = stack[i];
+    if (action.workspaceId !== workspaceId) continue;
+    const remaining = action.changes.filter((c) => !keySet.has(c.fileBase));
+    if (remaining.length === 0) {
+      stack.splice(i, 1);
+    } else if (remaining.length !== action.changes.length) {
+      stack[i] = { ...action, changes: remaining };
+    }
+  }
+}
+
+/**
+ * Permanently removes triage entries from memory, localStorage, portable state,
+ * Dexie, manifest.triage, and undo/redo history stacks (so Ctrl+Z cannot resurrect them).
+ */
+export async function removePaperTriageEntries(
+  workspaceId: string,
+  keys: string[],
+  dirHandle?: FileSystemDirectoryHandle,
+): Promise<void> {
+  const uniqueKeys = Array.from(
+    new Set(keys.map((k) => k.trim()).filter(Boolean)),
+  );
+  if (uniqueKeys.length === 0) return;
+
+  const keySet = new Set(uniqueKeys);
+  const cache = getCache(workspaceId);
+  let cacheChanged = false;
+  for (const key of uniqueKeys) {
+    if (cache.delete(key)) {
+      cacheChanged = true;
+    }
+  }
+
+  // Always purge from undo/redo stacks even if key was already absent from cache
+  purgeKeysFromHistoryStack(undoStack, workspaceId, keySet);
+  purgeKeysFromHistoryStack(redoStack, workspaceId, keySet);
+
+  if (cacheChanged) {
+    persistToLocalStorage(workspaceId, cache);
+    void savePortableSection('triage', getAllPaperStatuses(workspaceId)).catch(
+      (err: unknown) =>
+        console.warn('Failed to persist workspace triage:', err),
+    );
+  }
+
+  try {
+    await db.transaction('rw', db.paperTriage, async () => {
+      for (const key of uniqueKeys) {
+        const rows = await db.paperTriage
+          .where('[workspaceId+fileBase]')
+          .equals([workspaceId, key])
+          .toArray();
+        const ids = rows
+          .map((r) => r.id)
+          .filter((id): id is number => id !== undefined);
+        if (ids.length > 0) {
+          await db.paperTriage.bulkDelete(ids);
+        }
+      }
+    });
+  } catch (err) {
+    console.warn('Failed to delete Dexie paperTriage records:', err);
+  }
+
+  if (dirHandle) {
+    try {
+      await mutateWorkspaceManifest(dirHandle, (manifest) => {
+        if (!manifest.triage) return { save: false, result: undefined };
+        let dirty = false;
+        for (const key of uniqueKeys) {
+          if (key in manifest.triage) {
+            delete manifest.triage[key];
+            dirty = true;
+          }
+        }
+        return { save: dirty, result: undefined };
+      });
+    } catch (err) {
+      console.warn('Could not remove triage entries from litsift.json:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('litsift-triage-updated', {
+        detail: {
+          workspaceId,
+          changes: [],
+          removedFileBases: uniqueKeys,
+        },
+      }),
+    );
   }
 }
 
@@ -344,11 +449,13 @@ export async function undoLastAction(
     saveTriageToManifest(dirHandle, workspaceId).catch(() => {});
   }
 
-  window.dispatchEvent(
-    new CustomEvent('litsift-triage-updated', {
-      detail: { workspaceId, changes: revertedChanges },
-    }),
-  );
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('litsift-triage-updated', {
+        detail: { workspaceId, changes: revertedChanges },
+      }),
+    );
+  }
 
   return action;
 }
@@ -376,11 +483,13 @@ export async function redoLastAction(
     saveTriageToManifest(dirHandle, workspaceId).catch(() => {});
   }
 
-  window.dispatchEvent(
-    new CustomEvent('litsift-triage-updated', {
-      detail: { workspaceId, changes },
-    }),
-  );
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('litsift-triage-updated', {
+        detail: { workspaceId, changes },
+      }),
+    );
+  }
 
   return action;
 }

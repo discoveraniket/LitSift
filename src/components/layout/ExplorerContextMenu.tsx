@@ -151,10 +151,10 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
             <div className="border-b border-[#3c3c3c] my-1" />
           </>
         )}
-        {/* Triage Status Actions */}
-        {isPaper && targetItem && onMoveToStatus && (
+        {/* Triage Status Actions (papers) & Restore/Move to Deleted (all items) */}
+        {targetItem && onMoveToStatus && (
           <>
-            {currentStatus !== 'done' && (
+            {isPaper && currentStatus !== 'done' && (
               <button
                 type="button"
                 onClick={() => {
@@ -171,7 +171,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
               </button>
             )}
 
-            {currentStatus !== 'review' && (
+            {isPaper && currentStatus !== 'review' && (
               <button
                 type="button"
                 onClick={() => {
@@ -199,7 +199,11 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
               >
                 <div className="flex items-center space-x-2">
                   <Inbox className="w-3.5 h-3.5" />
-                  <span>Move to Pending</span>
+                  <span>
+                    {currentStatus === 'deleted'
+                      ? 'Restore to Pending'
+                      : 'Move to Pending'}
+                  </span>
                 </div>
                 <span className="text-[10px] opacity-70">P</span>
               </button>
@@ -369,8 +373,8 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
               </button>
             )}
 
-            {/* In Deleted section or non-paper file: Hard delete */}
-            {(currentStatus === 'deleted' || targetItem.isOther) && (
+            {/* Only inside Deleted section: Permanent hard delete */}
+            {currentStatus === 'deleted' && (
               <button
                 type="button"
                 onClick={() => {
@@ -381,11 +385,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
               >
                 <div className="flex items-center space-x-2">
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>
-                    {currentStatus === 'deleted'
-                      ? 'Permanently Delete from Disk'
-                      : 'Delete'}
-                  </span>
+                  <span>Permanently Delete from Disk</span>
                 </div>
                 <span className="text-[10px] opacity-70">Del</span>
               </button>

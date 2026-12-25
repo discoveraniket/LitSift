@@ -10,6 +10,23 @@ export interface ScannedFileItem {
   handle: FileSystemFileHandle | FileSystemDirectoryHandle;
 }
 
+export interface ScanWorkspaceResult {
+  items: ScannedFileItem[];
+  scanComplete: boolean;
+  unreadablePaths: string[];
+  maxDepthReached: boolean;
+}
+
+/**
+ * Normalizes a workspace-relative path for consistent cross-platform keying.
+ */
+export function normalizeWorkspacePath(path: string): string {
+  return path
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
+}
+
 // Folders and prefixes to ignore when scanning
 const IGNORED_NAMES = new Set([
   'node_modules',
@@ -122,15 +139,22 @@ export function isIgnoredWorkspaceFileName(name: string): boolean {
 }
 
 /**
- * Recursively scan the selected directory for research files (.pdf, .csv, .tsv, .md, .txt).
+ * Recursively scan the selected directory and report scan completeness so
+ * callers can safely reconcile metadata without pruning on partial/error scans.
  */
-export async function scanWorkspaceFiles(
+export async function scanWorkspaceFilesDetailed(
   dirHandle: FileSystemDirectoryHandle,
   currentRelPath = '',
-  maxDepth = 3,
-): Promise<ScannedFileItem[]> {
+  maxDepth = 8,
+): Promise<ScanWorkspaceResult> {
   const items: ScannedFileItem[] = [];
-  if (maxDepth < 0) return items;
+  const unreadablePaths: string[] = [];
+  let scanComplete = true;
+  let maxDepthReached = false;
+
+  if (maxDepth < 0) {
+    return { items, scanComplete, unreadablePaths, maxDepthReached: true };
+  }
 
   const iterableDir = dirHandle as unknown as {
     entries: () => AsyncIterable<
@@ -138,7 +162,20 @@ export async function scanWorkspaceFiles(
     >;
   };
 
-  for await (const [name, handle] of iterableDir.entries()) {
+  const entries: Array<
+    [string, FileSystemFileHandle | FileSystemDirectoryHandle]
+  > = [];
+  try {
+    for await (const entry of iterableDir.entries()) {
+      entries.push(entry);
+    }
+  } catch {
+    scanComplete = false;
+    unreadablePaths.push(currentRelPath || '/');
+    return { items, scanComplete, unreadablePaths, maxDepthReached };
+  }
+
+  for (const [name, handle] of entries) {
     if (isIgnoredWorkspaceFileName(name)) {
       continue;
     }
@@ -158,7 +195,7 @@ export async function scanWorkspaceFiles(
         size = f.size;
         lastModified = f.lastModified;
       } catch {
-        // Handle read error gracefully
+        // File metadata may fail transiently; still keep the item visible.
       }
 
       items.push({
@@ -179,14 +216,40 @@ export async function scanWorkspaceFiles(
         handle: subDirHandle,
       });
 
-      const subItems = await scanWorkspaceFiles(
+      if (maxDepth === 0) {
+        maxDepthReached = true;
+        continue;
+      }
+
+      const subResult = await scanWorkspaceFilesDetailed(
         subDirHandle,
         relPath,
         maxDepth - 1,
       );
-      items.push(...subItems);
+      items.push(...subResult.items);
+      if (!subResult.scanComplete) scanComplete = false;
+      if (subResult.maxDepthReached) maxDepthReached = true;
+      if (subResult.unreadablePaths.length > 0) {
+        unreadablePaths.push(...subResult.unreadablePaths);
+      }
     }
   }
 
-  return items;
+  return { items, scanComplete, unreadablePaths, maxDepthReached };
+}
+
+/**
+ * Recursively scan the selected directory for research files (.pdf, .csv, .tsv, .md, .txt).
+ */
+export async function scanWorkspaceFiles(
+  dirHandle: FileSystemDirectoryHandle,
+  currentRelPath = '',
+  maxDepth = 8,
+): Promise<ScannedFileItem[]> {
+  const result = await scanWorkspaceFilesDetailed(
+    dirHandle,
+    currentRelPath,
+    maxDepth,
+  );
+  return result.items;
 }

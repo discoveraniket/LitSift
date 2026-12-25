@@ -53,6 +53,8 @@ async function writeJsonFile(
 ): Promise<void> {
   await createWorkspaceFile(root, path, JSON.stringify(value, null, 2), {
     overwrite: true,
+    silent: true,
+    source: 'internal',
   });
 }
 

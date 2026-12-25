@@ -40,14 +40,17 @@ import {
   createWorkspaceFile,
   createWorkspaceFolder,
   deleteWorkspaceFileOrFolder,
+  normalizeWorkspacePath,
   readBlobFileHandle,
   deletePaperWithCascade,
   WORKSPACE_FILE_CHANGED_EVENT,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
+import { removePaperTriageEntries } from '../../services/paperTriageService';
+import { removePaperOnlineMetadata } from '../../services/doiMetadataService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
-import { usePaperTriage } from '../../hooks/usePaperTriage';
+import { getItemTriageKey, usePaperTriage } from '../../hooks/usePaperTriage';
 import { TriageAccordionSection } from './triage/TriageAccordionSection';
 import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
@@ -58,6 +61,12 @@ interface PrimarySideBarProps {
   activeView: ActivityBarItem;
   width: number;
   workspaceFolder: WorkspaceFolder | null;
+  reconciliationWarning?: {
+    missingCount: number;
+    missingPaperIds: string[];
+  } | null;
+  onConfirmEmptyPrune?: () => void;
+  onDismissReconciliationWarning?: () => void;
   onResizeStart?: (e: React.MouseEvent) => void;
   onOpenFolderClick?: () => void;
   onNewFolderClick: () => void;
@@ -73,6 +82,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   activeView,
   width: _width,
   workspaceFolder,
+  reconciliationWarning,
+  onConfirmEmptyPrune,
+  onDismissReconciliationWarning,
   onResizeStart: _onResizeStart,
   onOpenFolderClick,
   onNewFolderClick: _onNewFolderClick,
@@ -124,11 +136,19 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     null,
   );
 
-  // Re-sync file tree on file system mutations (ignore internal manifest writes)
+  // Re-sync file tree on file system mutations (ignore internal manifest & .litsift writes)
   useEffect(() => {
     const handleWsFileChange = (e: Event) => {
       const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
-      if (detail?.source === 'manifest' || detail?.path === 'litsift.json') {
+      const normPath = detail?.path
+        ? normalizeWorkspacePath(detail.path).toLowerCase()
+        : '';
+      if (
+        detail?.source === 'manifest' ||
+        detail?.source === 'internal' ||
+        normPath === 'litsift.json' ||
+        normPath.startsWith('.litsift/')
+      ) {
         return;
       }
       onRefreshFolder?.();
@@ -185,7 +205,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       } else if (key === 'delete') {
         e.preventDefault();
         const deletedSet = new Set(
-          triage.categorized.deleted.map((p) => p.fileBase),
+          triage.categorized.deleted.map((p) => getItemTriageKey(p)),
         );
         const allInDeleted = selected.every((id) => deletedSet.has(id));
         if (allInDeleted) {
@@ -618,45 +638,102 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
   };
 
+  const collectFolderDescendantCleanup = (folderPath: string) => {
+    const prefix = `${normalizeWorkspacePath(folderPath).toLowerCase()}/`;
+    const descendantPapers: UnifiedPaperItem[] = [];
+    const descendantKeys: string[] = [];
+    for (const candidate of unifiedItems) {
+      const paths = [
+        candidate.rawFile?.path,
+        candidate.pdfFile?.path,
+        candidate.mdFile?.path,
+      ]
+        .filter((p): p is string => Boolean(p))
+        .map((p) => normalizeWorkspacePath(p).toLowerCase());
+      if (paths.some((p) => p.startsWith(prefix))) {
+        descendantKeys.push(getItemTriageKey(candidate), candidate.fileBase);
+        if (!candidate.isOther) descendantPapers.push(candidate);
+      }
+    }
+    return { descendantPapers, descendantKeys };
+  };
+
+  const permanentlyDeleteSingleNonPaper = async (item: UnifiedPaperItem) => {
+    if (!workspaceFolder?.handle) return false;
+    const wsId = workspaceFolder.id || 'default_ws';
+    const targetPath = normalizeWorkspacePath(item.rawFile?.path || item.title);
+    const isDir = Boolean(item.rawFile?.isDir);
+    const triageKey = getItemTriageKey(item);
+    const { descendantPapers, descendantKeys } = isDir
+      ? collectFolderDescendantCleanup(targetPath)
+      : { descendantPapers: [], descendantKeys: [] };
+
+    await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath, {
+      recursive: true,
+      requestPermission: true,
+      isDir,
+      source: 'user',
+    });
+
+    // Clean up internal .litsift artifacts for any papers that lived inside the deleted folder
+    for (const paper of descendantPapers) {
+      const knownPaths = [paper.pdfFile?.path, paper.mdFile?.path].filter(
+        (p): p is string => Boolean(p),
+      );
+      await deletePaperWithCascade(
+        workspaceFolder.handle,
+        paper.pdfFile?.path || paper.mdFile?.path || paper.fileBase,
+        { knownPaths, requestPermission: false },
+      ).catch(() => null);
+      await removePaperOnlineMetadata(wsId, [paper.fileBase]);
+    }
+
+    const keysToPurge = [triageKey, item.fileBase, ...descendantKeys];
+    await removePaperTriageEntries(wsId, keysToPurge, workspaceFolder.handle);
+    return true;
+  };
+
   const handleDeleteItem = async (item: UnifiedPaperItem) => {
     if (!workspaceFolder?.handle) return;
+    const triageKey = getItemTriageKey(item);
     const isAlreadyInDeleted = triage.categorized.deleted.some(
-      (p) => p.fileBase === item.fileBase,
+      (p) => getItemTriageKey(p) === triageKey,
     );
 
-    if (isAlreadyInDeleted || item.isOther) {
-      // Hard delete from disk
+    if (isAlreadyInDeleted) {
+      // Permanent hard delete from disk (only allowed from DELETED section)
       if (!item.isOther) {
         setPaperToDelete(item);
       } else {
-        const targetPath = item.rawFile?.path || item.title;
-        const isConfirmed = window.confirm(
-          `Permanently delete "${item.title}" from disk?`,
-        );
+        const isDir = Boolean(item.rawFile?.isDir);
+        const promptMsg = isDir
+          ? `Permanently delete folder "${item.title}" and all its contents from disk?`
+          : `Permanently delete "${item.title}" from disk? Extracted rows in the Data Grid are preserved.`;
+        const isConfirmed = window.confirm(promptMsg);
         if (isConfirmed) {
           try {
-            await deleteWorkspaceFileOrFolder(
-              workspaceFolder.handle,
-              targetPath,
-            );
+            await permanentlyDeleteSingleNonPaper(item);
             onRefreshFolder?.();
           } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
             console.error('Failed to delete file/folder:', err);
+            window.alert(`Could not delete "${item.title}": ${msg}`);
           }
         }
       }
     } else {
-      // Soft delete to 'deleted' section
-      await triage.handleMoveToStatus([item.fileBase], 'deleted');
+      // Uniform VS Code-style soft delete: move ALL files and folders to DELETED first
+      await triage.handleMoveToStatus([triageKey], 'deleted');
     }
   };
 
-  const handlePermanentDeleteSelection = async (fileBases: string[]) => {
-    if (!workspaceFolder?.handle || fileBases.length === 0) return;
+  const handlePermanentDeleteSelection = async (selectedKeys: string[]) => {
+    if (!workspaceFolder?.handle || selectedKeys.length === 0) return;
+    const wsId = workspaceFolder.id || 'default_ws';
 
-    if (fileBases.length === 1) {
+    if (selectedKeys.length === 1) {
       const target = unifiedItems.find(
-        (item) => item.fileBase === fileBases[0],
+        (item) => getItemTriageKey(item) === selectedKeys[0],
       );
       if (target) {
         await handleDeleteItem(target);
@@ -665,30 +742,58 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
 
     const confirmed = window.confirm(
-      `Permanently delete ${fileBases.length} selected items from disk?`,
+      `Permanently delete ${selectedKeys.length} selected items from disk? Extracted rows in the Data Grid are preserved.`,
     );
     if (!confirmed) return;
 
-    for (const base of fileBases) {
-      const target = unifiedItems.find((item) => item.fileBase === base);
+    const failed: string[] = [];
+    for (const key of selectedKeys) {
+      const target = unifiedItems.find(
+        (item) => getItemTriageKey(item) === key,
+      );
       if (!target) continue;
-      if (target.isOther) {
-        await deleteWorkspaceFileOrFolder(
-          workspaceFolder.handle,
-          target.rawFile?.path || target.title,
-        ).catch(() => false);
-      } else {
-        const targetPath =
-          target.pdfFile?.path || target.mdFile?.path || target.title;
-        await deletePaperWithCascade(workspaceFolder.handle, targetPath).catch(
-          () => null,
-        );
-        window.dispatchEvent(
-          new CustomEvent('litsift-paper-deleted', {
-            detail: { fileBase: target.fileBase, removeFromGrid: true },
-          }),
+      try {
+        if (target.isOther) {
+          await permanentlyDeleteSingleNonPaper(target);
+        } else {
+          const knownPaths = [target.pdfFile?.path, target.mdFile?.path].filter(
+            (p): p is string => Boolean(p),
+          );
+          const targetPath =
+            target.pdfFile?.path || target.mdFile?.path || target.title;
+          const res = await deletePaperWithCascade(
+            workspaceFolder.handle,
+            targetPath,
+            { knownPaths, requestPermission: true },
+          );
+          if (!res.success) {
+            failed.push(`${target.title}: ${res.error || 'Delete failed'}`);
+            continue;
+          }
+          await removePaperTriageEntries(
+            wsId,
+            [target.fileBase, ...(res.removedTriageKeys || [])],
+            workspaceFolder.handle,
+          );
+          await removePaperOnlineMetadata(wsId, [
+            target.fileBase,
+            ...(res.removedTriageKeys || []),
+          ]);
+          window.dispatchEvent(
+            new CustomEvent('litsift-paper-deleted', {
+              detail: { fileBase: target.fileBase, permanent: true },
+            }),
+          );
+        }
+      } catch (err) {
+        failed.push(
+          `${target.title}: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+    }
+
+    if (failed.length > 0) {
+      window.alert(`Some items could not be deleted:\n\n${failed.join('\n')}`);
     }
 
     triage.clearSelection();
@@ -723,30 +828,48 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     );
   };
 
-  const handleConfirmDeletePaper = async (
-    options: { removeFromGrid: boolean } = { removeFromGrid: true },
-  ) => {
+  const handleConfirmDeletePaper = async () => {
     if (!workspaceFolder?.handle || !paperToDelete) return;
-    try {
-      const targetPath =
-        paperToDelete.pdfFile?.path ||
-        paperToDelete.mdFile?.path ||
-        paperToDelete.title;
-      await deletePaperWithCascade(workspaceFolder.handle, targetPath);
-      window.dispatchEvent(
-        new CustomEvent('litsift-paper-deleted', {
-          detail: {
-            fileBase: paperToDelete.fileBase,
-            removeFromGrid: options.removeFromGrid,
-          },
-        }),
+    const wsId = workspaceFolder.id || 'default_ws';
+    const knownPaths = [
+      paperToDelete.pdfFile?.path,
+      paperToDelete.mdFile?.path,
+    ].filter((p): p is string => Boolean(p));
+    const targetPath =
+      paperToDelete.pdfFile?.path ||
+      paperToDelete.mdFile?.path ||
+      paperToDelete.title;
+
+    const res = await deletePaperWithCascade(
+      workspaceFolder.handle,
+      targetPath,
+      { knownPaths, requestPermission: true },
+    );
+
+    if (!res.success) {
+      throw new Error(
+        res.error ||
+          `Failed to delete files for "${paperToDelete.title}" from disk.`,
       );
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to delete paper:', err);
-    } finally {
-      setPaperToDelete(null);
     }
+
+    const keysToPurge = [
+      paperToDelete.fileBase,
+      ...(res.removedTriageKeys || []),
+    ];
+    await removePaperTriageEntries(wsId, keysToPurge, workspaceFolder.handle);
+    await removePaperOnlineMetadata(wsId, keysToPurge);
+
+    window.dispatchEvent(
+      new CustomEvent('litsift-paper-deleted', {
+        detail: {
+          fileBase: paperToDelete.fileBase,
+          permanent: true,
+        },
+      }),
+    );
+    setPaperToDelete(null);
+    onRefreshFolder?.();
   };
 
   const handleRevealInExplorer = (item?: UnifiedPaperItem | null) => {
@@ -1096,6 +1219,32 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   </div>
                 )}
 
+                {/* Mass-disappearance circuit breaker warning banner */}
+                {reconciliationWarning && (
+                  <div className="mx-2 my-1.5 p-2 rounded border border-amber-500/40 bg-amber-950/40 text-[11px] text-amber-100 space-y-1.5 shrink-0">
+                    <div className="leading-snug">
+                      All {reconciliationWarning.missingCount} indexed paper(s)
+                      appear missing from disk. Internal data was kept safe.
+                    </div>
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={onConfirmEmptyPrune}
+                        className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-white text-[10px] font-medium cursor-pointer"
+                      >
+                        Prune Data
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onDismissReconciliationWarning}
+                        className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[10px] cursor-pointer"
+                      >
+                        Keep for Now
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* 1. PENDING */}
                 <TriageAccordionSection
                   status="pending"
@@ -1112,7 +1261,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) =>
-                    triage.handleMoveToStatus([item.fileBase], status)
+                    triage.handleMoveToStatus([getItemTriageKey(item)], status)
                   }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
@@ -1161,7 +1310,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) =>
-                    triage.handleMoveToStatus([item.fileBase], status)
+                    triage.handleMoveToStatus([getItemTriageKey(item)], status)
                   }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
@@ -1210,7 +1359,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) =>
-                    triage.handleMoveToStatus([item.fileBase], status)
+                    triage.handleMoveToStatus([getItemTriageKey(item)], status)
                   }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
@@ -1259,7 +1408,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onContextMenu={handleContextMenu}
                   onDragStart={triage.handleDragStart}
                   onMoveToStatus={(item, status) =>
-                    triage.handleMoveToStatus([item.fileBase], status)
+                    triage.handleMoveToStatus([getItemTriageKey(item)], status)
                   }
                   onPermanentDelete={handleDeleteItem}
                   expandedFile={expandedFile}
@@ -1362,7 +1511,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         isDeletedView={
           triage.selectedIds.size > 0 &&
           Array.from(triage.selectedIds).every((id) =>
-            triage.categorized.deleted.some((p) => p.fileBase === id),
+            triage.categorized.deleted.some((p) => getItemTriageKey(p) === id),
           )
         }
         onMoveToStatus={(status) => {
@@ -1370,7 +1519,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           const allInDeleted =
             selected.length > 0 &&
             selected.every((id) =>
-              triage.categorized.deleted.some((p) => p.fileBase === id),
+              triage.categorized.deleted.some(
+                (p) => getItemTriageKey(p) === id,
+              ),
             );
           if (status === 'deleted' && allInDeleted) {
             void handlePermanentDeleteSelection(selected);
@@ -1421,23 +1572,32 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           onAskAgent={handleAskAgent}
           currentStatus={
             contextMenu.targetItem
-              ? triage.categorized.done.some(
-                  (p) => p.fileBase === contextMenu.targetItem?.fileBase,
-                )
-                ? 'done'
-                : triage.categorized.review.some(
-                      (p) => p.fileBase === contextMenu.targetItem?.fileBase,
+              ? (() => {
+                  const key = getItemTriageKey(contextMenu.targetItem);
+                  if (
+                    triage.categorized.done.some(
+                      (p) => getItemTriageKey(p) === key,
                     )
-                  ? 'review'
-                  : triage.categorized.deleted.some(
-                        (p) => p.fileBase === contextMenu.targetItem?.fileBase,
-                      )
-                    ? 'deleted'
-                    : 'pending'
+                  )
+                    return 'done';
+                  if (
+                    triage.categorized.review.some(
+                      (p) => getItemTriageKey(p) === key,
+                    )
+                  )
+                    return 'review';
+                  if (
+                    triage.categorized.deleted.some(
+                      (p) => getItemTriageKey(p) === key,
+                    )
+                  )
+                    return 'deleted';
+                  return 'pending';
+                })()
               : undefined
           }
           onMoveToStatus={(item, status) =>
-            triage.handleMoveToStatus([item.fileBase], status)
+            triage.handleMoveToStatus([getItemTriageKey(item)], status)
           }
         />
       )}

@@ -67,11 +67,12 @@ import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import {
   loadActiveGridState,
-  saveActiveGridState,
   subscribeToGridState,
   type GridColumn,
 } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
+import { removePaperTriageEntries } from '../../services/paperTriageService';
+import { removePaperOnlineMetadata } from '../../services/doiMetadataService';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { agentLogger } from '../../agent/telemetry/logger';
 
@@ -80,6 +81,7 @@ import type { ActivePaperContext } from './BottomPanelDataGrid';
 interface EditorAreaProps {
   openTabs: EditorTab[];
   activeTabId: string;
+  workspaceId?: string;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string, e: React.MouseEvent) => void;
   onOpenFolder: () => void;
@@ -92,11 +94,13 @@ interface EditorAreaProps {
   onCloseTabsForPaper?: (fileBase: string) => void;
   onTabDirtyChange?: (tabId: string, isDirty: boolean) => void;
   onTabContentSave?: (tabId: string, newContent: string) => void;
+  onTabDeletedStateChange?: (tabId: string, isDeletedOnDisk: boolean) => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
   openTabs,
   activeTabId,
+  workspaceId = 'default_ws',
   onSelectTab,
   onCloseTab,
   onOpenFolder,
@@ -109,6 +113,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onCloseTabsForPaper,
   onTabDirtyChange,
   onTabContentSave,
+  onTabDeletedStateChange,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
@@ -423,15 +428,16 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  const handleConfirmDeletePaper = async (options: {
-    removeFromGrid: boolean;
-  }) => {
+  const handleConfirmDeletePaper = async () => {
     if (!workspaceDirHandle || !activeTab) return;
     const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
     const targetPath = activeTab.path || activeTab.title;
 
-    // 1. Cascade delete files from disk and manifest
-    const res = await deletePaperWithCascade(workspaceDirHandle, targetPath);
+    // 1. Cascade delete paper files, internal .litsift artifacts, and manifest entries
+    const res = await deletePaperWithCascade(workspaceDirHandle, targetPath, {
+      knownPaths: activeTab.path ? [activeTab.path] : undefined,
+      requestPermission: true,
+    });
     if (!res.success) {
       throw new Error(
         res.error ||
@@ -439,60 +445,16 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       );
     }
 
-    // 2. Optionally prune matching rows from Data Grid
-    if (options.removeFromGrid) {
-      try {
-        const currentGrid = loadActiveGridState();
-        if (currentGrid.rows.length > 0) {
-          const paperInfo = paperInfoMap[fileBase];
-          const targetDoi = (paperInfo?.metadata?.doi || '')
-            .toLowerCase()
-            .trim();
-          const targetTitle = (
-            paperInfo?.metadata?.title ||
-            activeTab.title ||
-            fileBase
-          )
-            .toLowerCase()
-            .trim();
+    // 2. Purge triage & online metadata caches (extracted Data Grid rows are preserved)
+    const keysToPurge = [fileBase, ...(res.removedTriageKeys || [])];
+    await removePaperTriageEntries(
+      workspaceId,
+      keysToPurge,
+      workspaceDirHandle,
+    );
+    await removePaperOnlineMetadata(workspaceId, keysToPurge);
 
-          const remainingRows = currentGrid.rows.filter((r) => {
-            const rowDoi = String(r.doi || r.DOI || r['Article DOI'] || '')
-              .toLowerCase()
-              .trim();
-            if (targetDoi && rowDoi === targetDoi) return false;
-
-            const rowTitle = String(
-              r.title || r.Title || r['Paper Title'] || '',
-            )
-              .toLowerCase()
-              .trim();
-            if (
-              rowTitle &&
-              (rowTitle === targetTitle ||
-                rowTitle.includes(fileBase.toLowerCase()))
-            )
-              return false;
-
-            return true;
-          });
-
-          if (remainingRows.length !== currentGrid.rows.length) {
-            saveActiveGridState(
-              { ...currentGrid, rows: remainingRows },
-              {
-                description: `Delete paper rows (${activeTab.title})`,
-                source: 'user',
-              },
-            );
-          }
-        }
-      } catch (gridErr) {
-        console.warn('Could not remove paper rows from grid:', gridErr);
-      }
-    }
-
-    // 3. Atomically close all open tabs matching this paper identity
+    // 3. Close clean open tabs matching this paper identity
     if (onCloseTabsForPaper) {
       onCloseTabsForPaper(fileBase);
     } else {
@@ -511,7 +473,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
     window.dispatchEvent(
       new CustomEvent('litsift-paper-deleted', {
-        detail: { fileBase },
+        detail: { fileBase, permanent: true },
       }),
     );
 
@@ -1489,6 +1451,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             workspaceDirHandle={workspaceDirHandle}
             fileHandle={activeTab.handle}
             activeFormat={currentFormat}
+            isDeletedOnDisk={activeTab.isDeletedOnDisk}
+            onCloseTab={() =>
+              onCloseTab(activeTab.id, {
+                stopPropagation: () => {},
+              } as React.MouseEvent)
+            }
             onFormatChange={handleSetFormat}
             onPaperInfoLoaded={handleActivePaperInfoLoaded}
             onRefreshWorkspace={onRefreshFolder}
@@ -1503,6 +1471,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             fileHandle={activeTab.handle}
             workspaceDirHandle={workspaceDirHandle}
             viewMode={currentDocViewMode}
+            isDeletedOnDisk={activeTab.isDeletedOnDisk}
+            onDeletedStateChange={onTabDeletedStateChange}
+            onCloseTab={(tabId) =>
+              onCloseTab(tabId, {
+                stopPropagation: () => {},
+              } as React.MouseEvent)
+            }
             onDirtyChange={onTabDirtyChange}
             onContentSave={onTabContentSave}
           />

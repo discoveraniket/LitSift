@@ -10,6 +10,8 @@ export interface EditorTab {
   title: string;
   content?: string;
   isDirty?: boolean;
+  /** Ephemeral in-memory flag (never persisted): true when the backing file is gone from disk. */
+  isDeletedOnDisk?: boolean;
   path?: string;
   handle?: FileSystemFileHandle;
 }

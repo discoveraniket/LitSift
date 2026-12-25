@@ -19,7 +19,11 @@ import {
 import { runBackfillPaperMetadata } from '../../services/quickExtractService';
 import {
   createWorkspaceFile,
+  fileExistsOnDisk,
+  normalizeWorkspacePath,
   notifyWorkspaceFileChanged,
+  WORKSPACE_FILE_CHANGED_EVENT,
+  type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
 import {
   exportToBibTeX,
@@ -59,6 +63,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const [activeFilePath, setActiveFilePath] = useState<string | undefined>(
     () => loadActiveGridState().filePath,
   );
+  const [isSourceFileDeleted, setIsSourceFileDeleted] = useState(false);
   const [columns, setColumns] = useState<GridColumn[]>(
     () => loadActiveGridState().columns,
   );
@@ -82,7 +87,12 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
       if (isInternalUpdate.current) return;
       isIncomingUpdate.current = true;
       setGridTitle(state.title);
-      if (state.filePath) setActiveFilePath(state.filePath);
+      setActiveFilePath((prev) => {
+        if (state.filePath !== prev) {
+          setIsSourceFileDeleted(false);
+        }
+        return state.filePath;
+      });
       setColumns(state.columns);
       setRows(state.rows);
       if (state.columnVisibility) setColumnVisibility(state.columnVisibility);
@@ -110,9 +120,65 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     return () => clearTimeout(timer);
   }, [gridTitle, activeFilePath, columns, rows, columnVisibility]);
 
-  // Debounced auto-save directly to workspace CSV file on disk (P1)
+  // Detect deletion of the active CSV backing file (keep extracted rows intact)
   useEffect(() => {
-    if (!workspaceDirHandle || columns.length === 0) return;
+    if (!activeFilePath) {
+      setIsSourceFileDeleted(false);
+      return;
+    }
+    const targetNorm = normalizeWorkspacePath(activeFilePath).toLowerCase();
+
+    const handleFileChanged = (e: Event) => {
+      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
+      if (!detail?.path) return;
+      const eventNorm = normalizeWorkspacePath(detail.path).toLowerCase();
+      const matches =
+        eventNorm === targetNorm ||
+        (Boolean(detail.isDir) && targetNorm.startsWith(`${eventNorm}/`));
+      if (!matches) return;
+
+      if (detail.action === 'delete') {
+        if (autoSaveTimerRef.current) {
+          clearTimeout(autoSaveTimerRef.current);
+          autoSaveTimerRef.current = null;
+        }
+        setIsSourceFileDeleted(true);
+      } else if (detail.action === 'create' || detail.action === 'write') {
+        setIsSourceFileDeleted(false);
+      }
+    };
+
+    window.addEventListener(WORKSPACE_FILE_CHANGED_EVENT, handleFileChanged);
+    return () =>
+      window.removeEventListener(
+        WORKSPACE_FILE_CHANGED_EVENT,
+        handleFileChanged,
+      );
+  }, [activeFilePath]);
+
+  // Verify backing CSV still exists when folder handle or activeFilePath changes
+  useEffect(() => {
+    if (!workspaceDirHandle || !activeFilePath) return;
+    let cancelled = false;
+    void fileExistsOnDisk(workspaceDirHandle, activeFilePath).then((exists) => {
+      if (!cancelled) setIsSourceFileDeleted(!exists);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceDirHandle, activeFilePath]);
+
+  // Debounced auto-save directly to an EXISTING workspace CSV file on disk.
+  // Never silently recreates deleted or unsaved CSV files (VS Code semantics).
+  useEffect(() => {
+    if (
+      !workspaceDirHandle ||
+      columns.length === 0 ||
+      !activeFilePath ||
+      isSourceFileDeleted
+    ) {
+      return;
+    }
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
@@ -120,21 +186,37 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
 
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
+        const exists = await fileExistsOnDisk(
+          workspaceDirHandle,
+          activeFilePath,
+        );
+        if (!exists) {
+          setIsSourceFileDeleted(true);
+          return;
+        }
         const csvContent = exportToCsv(columns, rows);
-        const targetPath =
-          activeFilePath ||
-          (gridTitle.endsWith('.csv') ? gridTitle : `${gridTitle}.csv`);
-        await createWorkspaceFile(workspaceDirHandle, targetPath, csvContent, {
-          overwrite: true,
-        });
+        await createWorkspaceFile(
+          workspaceDirHandle,
+          activeFilePath,
+          csvContent,
+          {
+            overwrite: true,
+            createIfMissing: false,
+            source: 'editor',
+          },
+        );
         notifyWorkspaceFileChanged({
           action: 'write',
-          path: targetPath,
+          path: activeFilePath,
           isDir: false,
           source: 'editor',
         });
         _onRefreshWorkspace?.();
       } catch (err) {
+        if (err instanceof Error && err.name === 'NotFoundError') {
+          setIsSourceFileDeleted(true);
+          return;
+        }
         console.warn('Auto-save grid to disk failed:', err);
       }
     }, 800);
@@ -147,8 +229,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   }, [
     columns,
     rows,
-    gridTitle,
     activeFilePath,
+    isSourceFileDeleted,
     workspaceDirHandle,
     _onRefreshWorkspace,
   ]);
@@ -351,15 +433,56 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   const handleSaveToWorkspace = async () => {
     if (!workspaceDirHandle || columns.length === 0) return;
     try {
-      const isTsv = gridTitle.toLowerCase().endsWith('.tsv');
+      const targetPath =
+        activeFilePath ||
+        (gridTitle.endsWith('.csv') || gridTitle.endsWith('.tsv')
+          ? gridTitle
+          : `${gridTitle}.csv`);
+      const isTsv = targetPath.toLowerCase().endsWith('.tsv');
       const csvData = isTsv
         ? exportGridToDelimitedText(columns, rows, '\t')
         : exportToCsv(columns, rows);
-      const fileName = gridTitle;
-      await createWorkspaceFile(workspaceDirHandle, fileName, csvData);
+      await createWorkspaceFile(workspaceDirHandle, targetPath, csvData, {
+        overwrite: true,
+        createIfMissing: true,
+        requestPermission: true,
+        source: 'user',
+      });
+      setActiveFilePath(targetPath);
+      setIsSourceFileDeleted(false);
       _onRefreshWorkspace?.();
     } catch (err) {
       console.error('Failed to save to workspace:', err);
+    }
+  };
+
+  const handleSaveAsWorkspace = async () => {
+    if (!workspaceDirHandle || columns.length === 0) return;
+    const suggested = activeFilePath || gridTitle || 'Untitled Grid.csv';
+    const nextName = window.prompt('Save grid as workspace file:', suggested);
+    if (!nextName || !nextName.trim()) return;
+    const trimmed =
+      nextName.trim().toLowerCase().endsWith('.csv') ||
+      nextName.trim().toLowerCase().endsWith('.tsv')
+        ? nextName.trim()
+        : `${nextName.trim()}.csv`;
+    try {
+      const isTsv = trimmed.toLowerCase().endsWith('.tsv');
+      const csvData = isTsv
+        ? exportGridToDelimitedText(columns, rows, '\t')
+        : exportToCsv(columns, rows);
+      await createWorkspaceFile(workspaceDirHandle, trimmed, csvData, {
+        overwrite: true,
+        createIfMissing: true,
+        requestPermission: true,
+        source: 'user',
+      });
+      setGridTitle(trimmed.split('/').pop() || trimmed);
+      setActiveFilePath(trimmed);
+      setIsSourceFileDeleted(false);
+      _onRefreshWorkspace?.();
+    } catch (err) {
+      console.error('Failed to save grid as:', err);
     }
   };
 
@@ -649,20 +772,41 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     setRows(nextState.rows);
   };
 
+  const resetGridToEmpty = useCallback((description: string) => {
+    const emptyState = {
+      title: 'Untitled Grid.csv',
+      filePath: undefined,
+      columns: [],
+      rows: [],
+      columnVisibility: {},
+    };
+    setColumns([]);
+    setRows([]);
+    setGridTitle(emptyState.title);
+    setActiveFilePath(undefined);
+    setIsSourceFileDeleted(false);
+    setColumnVisibility({});
+    saveActiveGridState(emptyState, { description, source: 'user' });
+  }, []);
+
+  const handleDiscardDeletedGrid = () => {
+    const label = activeFilePath || gridTitle;
+    if (
+      window.confirm(
+        `Discard the preserved rows from "${label}"? This clears the active Data Grid and cannot be undone after reload.`,
+      )
+    ) {
+      resetGridToEmpty(`Discard deleted grid (${label})`);
+    }
+  };
+
   const handleDeleteGrid = () => {
     if (
       window.confirm(
         `Clear and delete "${gridTitle}"? All active columns and rows will be reset.`,
       )
     ) {
-      setColumns([]);
-      setRows([]);
-      setGridTitle('Untitled Grid.csv');
-      setActiveFilePath(undefined);
-      setColumnVisibility({});
-      try {
-        localStorage.removeItem('litsift_active_grid');
-      } catch {}
+      resetGridToEmpty(`Clear grid (${gridTitle})`);
     }
   };
 
@@ -691,6 +835,42 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
           e.target.value = '';
         }}
       />
+
+      {/* Banner when source CSV was deleted on disk (extracted rows stay safe) */}
+      {isSourceFileDeleted && columns.length > 0 && (
+        <div className="px-3 py-1.5 bg-amber-950/50 border-b border-amber-500/30 flex items-center justify-between text-xs text-amber-100 flex-shrink-0">
+          <span className="truncate">
+            Source file{' '}
+            <span className="font-mono text-amber-300">{activeFilePath}</span>{' '}
+            was deleted from disk. Extracted rows are preserved in this
+            workspace.
+          </span>
+          <div className="flex items-center space-x-2 shrink-0 ml-3">
+            <button
+              type="button"
+              onClick={() => void handleSaveToWorkspace()}
+              className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-medium cursor-pointer transition-colors"
+            >
+              Save to Recreate
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveAsWorkspace()}
+              className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[11px] cursor-pointer transition-colors"
+            >
+              Save As...
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardDeletedGrid}
+              className="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-700/80 border border-rose-500/40 text-rose-200 hover:text-white text-[11px] cursor-pointer transition-colors"
+              title="Discard preserved rows and clear the Data Grid"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Canvas Body - starts directly beneath editor tab bar */}
       <div className="flex-1 overflow-hidden relative">

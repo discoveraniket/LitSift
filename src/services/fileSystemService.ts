@@ -6,7 +6,10 @@
 import { getPaperFileBase } from '../utils/paperReaderUtils';
 import type { WorkspaceFile } from '../types/layout';
 import { agentLogger } from '../agent/telemetry/logger';
-import { verifyHandlePermission } from './workspaceAccessService';
+import {
+  normalizeWorkspacePath,
+  verifyHandlePermission,
+} from './workspaceAccessService';
 export * from './workspaceAccessService';
 
 type WritableFileHandle = FileSystemFileHandle & {
@@ -648,24 +651,85 @@ export async function writeBinaryWorkspaceFile(
 }
 
 /**
- * Completely deletes a paper and its associated representations (root PDF, companion markdown in markdown/,
- * root markdown, and .litsift metadata/LLM text, cleanly pruning it from the workspace manifest).
+ * Ensures write permission is granted on a directory handle; throws a clear error on denial.
+ */
+export async function ensureWritePermission(
+  dirHandle: FileSystemDirectoryHandle,
+  requestIfNeeded = true,
+): Promise<void> {
+  const hasPerm = await verifyHandlePermission(
+    dirHandle,
+    true,
+    requestIfNeeded,
+  );
+  if (!hasPerm) {
+    throw new Error(
+      'File System write permission was not granted for this workspace folder.',
+    );
+  }
+}
+
+/**
+ * Checks whether a relative file path exists on disk.
+ * Returns `false` strictly on NotFoundError so transient permission/IO errors never
+ * falsely mark an open file as deleted.
+ */
+export async function fileExistsOnDisk(
+  rootDirHandle: FileSystemDirectoryHandle,
+  relativePath: string,
+): Promise<boolean> {
+  const cleanPath = normalizeWorkspacePath(relativePath);
+  if (!cleanPath) return false;
+  const parts = cleanPath.split('/').filter(Boolean);
+  const fileName = parts.pop();
+  if (!fileName) return false;
+
+  try {
+    let currentDir = rootDirHandle;
+    for (const part of parts) {
+      currentDir = await currentDir.getDirectoryHandle(part, { create: false });
+    }
+    await currentDir.getFileHandle(fileName, { create: false });
+    return true;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotFoundError') {
+      return false;
+    }
+    if (err instanceof Error && err.name === 'NotFoundError') {
+      return false;
+    }
+    return true;
+  }
+}
+
+export interface DeletePaperOptions {
+  /** Additional known workspace-relative paths (e.g. pdfFile.path, mdFile.path). */
+  knownPaths?: string[];
+  /** Prompt browser for write permission if missing (default: true for user actions). */
+  requestPermission?: boolean;
+}
+
+/**
+ * Completely deletes a paper and its associated representations (all known paths,
+ * companion markdown, .litsift metadata/LLM text/assets, and manifest/triage entries).
  */
 export async function deletePaperWithCascade(
   workspaceDirHandle: FileSystemDirectoryHandle,
   paperFileNameOrPath: string,
+  options?: DeletePaperOptions,
 ): Promise<{
   success: boolean;
   deletedFiles: string[];
   paperId?: string;
+  removedTriageKeys?: string[];
   error?: string;
 }> {
   try {
-    // 0. Verify write permissions on directory handle
+    // 0. Verify (and optionally request) write permission on directory handle
     const hasPerm = await verifyHandlePermission(
       workspaceDirHandle,
       true,
-      false,
+      options?.requestPermission ?? true,
     );
     if (!hasPerm) {
       return {
@@ -678,115 +742,150 @@ export async function deletePaperWithCascade(
 
     const baseName = getPaperFileBase(paperFileNameOrPath);
     const deletedFiles: string[] = [];
-    let matchedPaperId: string | undefined;
+    const deletedPathSet = new Set<string>();
+    const trackDeleted = (relPath: string) => {
+      const normalized = normalizeWorkspacePath(relPath);
+      if (normalized && !deletedPathSet.has(normalized)) {
+        deletedPathSet.add(normalized);
+        deletedFiles.push(normalized);
+      }
+    };
 
-    // 1. If an exact relative path was passed (e.g. "literature_plan.md" or "markdown/paper.md"), try removing it directly first
+    const candidatePaths = new Set<string>();
+    const addCandidate = (p?: string) => {
+      if (!p) return;
+      const normalized = normalizeWorkspacePath(p);
+      if (normalized) candidatePaths.add(normalized);
+    };
+
     if (
       paperFileNameOrPath.includes('.') ||
       paperFileNameOrPath.includes('/') ||
       paperFileNameOrPath.includes('\\')
     ) {
-      const directRemoved = await removeFileByRelativePath(
-        workspaceDirHandle,
-        paperFileNameOrPath,
-      );
-      if (directRemoved) {
-        deletedFiles.push(paperFileNameOrPath);
-      }
+      addCandidate(paperFileNameOrPath);
     }
+    for (const extra of options?.knownPaths || []) {
+      addCandidate(extra);
+    }
+    // Standard layout locations
+    addCandidate(`${baseName}.pdf`);
+    addCandidate(`papers/${baseName}.pdf`);
+    addCandidate(`${baseName}.md`);
+    addCandidate(`markdown/${baseName}.md`);
+    addCandidate(`papers/${baseName}.md`);
 
-    // 2. Cascade delete all representations:
-    // A. Root PDF and papers/ PDF
-    const rootPdfDeleted = await removeFileByRelativePath(
-      workspaceDirHandle,
-      `${baseName}.pdf`,
-    );
-    if (rootPdfDeleted && !deletedFiles.includes(`${baseName}.pdf`))
-      deletedFiles.push(`${baseName}.pdf`);
+    // 1. Inspect manifest to collect all tracked paths and explicit .litsift artifact paths
+    let matchedPaperId: string | undefined;
+    const artifactPaths = new Set<string>();
+    const removedTriageKeys = new Set<string>([baseName]);
 
-    const papersPdfDeleted = await removeFileByRelativePath(
-      workspaceDirHandle,
-      `papers/${baseName}.pdf`,
-    );
-    if (papersPdfDeleted && !deletedFiles.includes(`papers/${baseName}.pdf`))
-      deletedFiles.push(`papers/${baseName}.pdf`);
-
-    // B. Root Markdown, markdown/ Markdown, and papers/ Markdown
-    const rootMdDeleted = await removeFileByRelativePath(
-      workspaceDirHandle,
-      `${baseName}.md`,
-    );
-    if (rootMdDeleted && !deletedFiles.includes(`${baseName}.md`))
-      deletedFiles.push(`${baseName}.md`);
-
-    const subMdDeleted = await removeFileByRelativePath(
-      workspaceDirHandle,
-      `markdown/${baseName}.md`,
-    );
-    if (subMdDeleted && !deletedFiles.includes(`markdown/${baseName}.md`))
-      deletedFiles.push(`markdown/${baseName}.md`);
-
-    const papersMdDeleted = await removeFileByRelativePath(
-      workspaceDirHandle,
-      `papers/${baseName}.md`,
-    );
-    if (papersMdDeleted && !deletedFiles.includes(`papers/${baseName}.md`))
-      deletedFiles.push(`papers/${baseName}.md`);
-
-    // 3. Inspect manifest and remove .litsift data/LLM artifacts
     try {
       const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
       if (manifest.papers) {
+        const normalizedTarget = normalizeWorkspacePath(paperFileNameOrPath);
         for (const [id, entry] of Object.entries(manifest.papers)) {
-          const entryPdfBase = getPaperFileBase(entry.pdfPath);
-          const entryMdBase = entry.mdPath
-            ? getPaperFileBase(entry.mdPath)
+          const entryPdfNorm = entry.pdfPath
+            ? normalizeWorkspacePath(entry.pdfPath)
             : '';
+          const entryMdNorm = entry.mdPath
+            ? normalizeWorkspacePath(entry.mdPath)
+            : '';
+          const entryPdfBase = entryPdfNorm
+            ? getPaperFileBase(entryPdfNorm)
+            : '';
+          const entryMdBase = entryMdNorm ? getPaperFileBase(entryMdNorm) : '';
+
           if (
             entryPdfBase === baseName ||
             entryMdBase === baseName ||
+            entryPdfNorm === normalizedTarget ||
+            entryMdNorm === normalizedTarget ||
             id === paperFileNameOrPath
           ) {
             matchedPaperId = id;
-            delete manifest.papers[id];
-            await saveWorkspaceManifest(workspaceDirHandle, manifest);
+            addCandidate(entry.pdfPath);
+            addCandidate(entry.mdPath);
+            if (entry.dataPath)
+              artifactPaths.add(normalizeWorkspacePath(entry.dataPath));
+            if (entry.llmPath)
+              artifactPaths.add(normalizeWorkspacePath(entry.llmPath));
+            if (entry.mineruJsonPath)
+              artifactPaths.add(normalizeWorkspacePath(entry.mineruJsonPath));
+            if (entryPdfBase) removedTriageKeys.add(entryPdfBase);
+            if (entryMdBase) removedTriageKeys.add(entryMdBase);
             break;
           }
         }
       }
-
-      if (matchedPaperId) {
-        const dataJsonDeleted = await removeFileByRelativePath(
-          workspaceDirHandle,
-          `.litsift/data/${matchedPaperId}.json`,
-        );
-        if (dataJsonDeleted)
-          deletedFiles.push(`.litsift/data/${matchedPaperId}.json`);
-
-        const mineruJsonDeleted = await removeFileByRelativePath(
-          workspaceDirHandle,
-          `.litsift/data/${matchedPaperId}.mineru.json`,
-        );
-        if (mineruJsonDeleted)
-          deletedFiles.push(`.litsift/data/${matchedPaperId}.mineru.json`);
-
-        const assetsDeleted = await removeFileByRelativePath(
-          workspaceDirHandle,
-          `.litsift/assets/${matchedPaperId}`,
-        );
-        if (assetsDeleted)
-          deletedFiles.push(`.litsift/assets/${matchedPaperId}`);
-
-        const llmTxtDeleted = await removeFileByRelativePath(
-          workspaceDirHandle,
-          `.litsift/llm/${matchedPaperId}.llm.txt`,
-        );
-        if (llmTxtDeleted)
-          deletedFiles.push(`.litsift/llm/${matchedPaperId}.llm.txt`);
-      }
     } catch (manifestErr) {
       console.warn(
-        'Could not clean manifest or .litsift during paper delete:',
+        'Could not inspect manifest prior to paper delete:',
+        manifestErr,
+      );
+    }
+
+    // 2. Delete all candidate paper files from disk
+    for (const relPath of candidatePaths) {
+      const removed = await removeFileByRelativePath(
+        workspaceDirHandle,
+        relPath,
+      );
+      if (removed) {
+        trackDeleted(relPath);
+      }
+    }
+
+    // 3. Delete all internal .litsift artifacts (by paperId, explicit path, AND legacy fileBase)
+    const idCandidates = new Set<string>([baseName]);
+    if (matchedPaperId) idCandidates.add(matchedPaperId);
+    for (const key of idCandidates) {
+      artifactPaths.add(`.litsift/data/${key}.json`);
+      artifactPaths.add(`.litsift/data/${key}.mineru.json`);
+      artifactPaths.add(`.litsift/llm/${key}.llm.txt`);
+      artifactPaths.add(`.litsift/assets/${key}`);
+    }
+
+    for (const artPath of artifactPaths) {
+      const removed = await removeFileByRelativePath(
+        workspaceDirHandle,
+        artPath,
+      );
+      if (removed) {
+        trackDeleted(artPath);
+      }
+    }
+
+    // 4. Atomically prune manifest.papers, manifest.triage, and stale activeExtractionTarget
+    try {
+      await mutateWorkspaceManifest(workspaceDirHandle, (manifest) => {
+        let dirty = false;
+        if (matchedPaperId && manifest.papers?.[matchedPaperId]) {
+          delete manifest.papers[matchedPaperId];
+          dirty = true;
+        }
+        if (manifest.triage) {
+          for (const key of removedTriageKeys) {
+            if (key in manifest.triage) {
+              delete manifest.triage[key];
+              dirty = true;
+            }
+          }
+        }
+        if (
+          manifest.activeExtractionTarget &&
+          deletedPathSet.has(
+            normalizeWorkspacePath(manifest.activeExtractionTarget),
+          )
+        ) {
+          manifest.activeExtractionTarget = undefined;
+          dirty = true;
+        }
+        return { save: dirty, result: undefined };
+      });
+    } catch (manifestErr) {
+      console.warn(
+        'Could not clean manifest during paper delete:',
         manifestErr,
       );
     }
@@ -799,10 +898,22 @@ export async function deletePaperWithCascade(
       };
     }
 
+    // Notify listeners only AFTER deletion succeeded
+    for (const relPath of deletedFiles) {
+      if (relPath.startsWith('.litsift/')) continue;
+      notifyWorkspaceFileChanged({
+        action: 'delete',
+        path: relPath,
+        isDir: false,
+        source: 'user',
+      });
+    }
+
     return {
       success: true,
       deletedFiles,
       paperId: matchedPaperId,
+      removedTriageKeys: Array.from(removedTriageKeys),
     };
   } catch (err) {
     return {
@@ -819,11 +930,19 @@ export async function deletePaperWithCascade(
 
 export const WORKSPACE_FILE_CHANGED_EVENT = 'litsift-workspace-file-changed';
 
+export type WorkspaceFileChangeSource =
+  | 'user'
+  | 'agent'
+  | 'editor'
+  | 'manifest'
+  | 'internal'
+  | 'mineru-import';
+
 export interface WorkspaceFileChangeDetail {
   action: 'create' | 'write' | 'delete' | 'rename';
   path: string;
   isDir?: boolean;
-  source?: string;
+  source?: WorkspaceFileChangeSource;
 }
 
 export function notifyWorkspaceFileChanged(
@@ -860,11 +979,20 @@ export async function resolveDirectoryPath(
 export interface CreateWorkspaceFileOptions {
   defaultExtension?: '.txt' | '.md' | string;
   overwrite?: boolean;
+  /** When false, throws NotFoundError instead of recreating a missing file (for auto-save). */
+  createIfMissing?: boolean;
+  /** Prompt browser for write permission if needed (default: false). */
+  requestPermission?: boolean;
+  /** Originating actor for the change event. */
+  source?: WorkspaceFileChangeSource;
+  /** Suppress emitting litsift-workspace-file-changed (e.g. internal .litsift writes). */
+  silent?: boolean;
 }
 
 /**
- * Creates a new file on disk within the workspace folder.
+ * Creates or updates a file on disk within the workspace folder.
  * Defaults to `.txt` for human creation unless an extension is provided, or `.md` if requested by agent.
+ * Pass `createIfMissing: false` for background auto-saves so deleted files are never recreated.
  */
 export async function createWorkspaceFile(
   workspaceDirHandle: FileSystemDirectoryHandle,
@@ -876,7 +1004,11 @@ export async function createWorkspaceFile(
   relativePath: string;
   name: string;
 }> {
-  await verifyHandlePermission(workspaceDirHandle, true, false);
+  const createIfMissing = options?.createIfMissing ?? true;
+  await ensureWritePermission(
+    workspaceDirHandle,
+    options?.requestPermission ?? false,
+  );
 
   const cleanPath = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
   if (!cleanPath) {
@@ -901,11 +1033,11 @@ export async function createWorkspaceFile(
   const targetDir = await resolveDirectoryPath(
     workspaceDirHandle,
     dirPart,
-    true,
+    createIfMissing,
   );
 
   const fileHandle = await targetDir.getFileHandle(finalFileName, {
-    create: true,
+    create: createIfMissing,
   });
 
   // Write initial content
@@ -913,11 +1045,14 @@ export async function createWorkspaceFile(
     await writeWorkspaceFileContent(fileHandle, content);
   }
 
-  notifyWorkspaceFileChanged({
-    action: 'create',
-    path: finalRelativePath,
-    isDir: false,
-  });
+  if (!options?.silent) {
+    notifyWorkspaceFileChanged({
+      action: createIfMissing ? 'create' : 'write',
+      path: finalRelativePath,
+      isDir: false,
+      source: options?.source,
+    });
+  }
 
   return {
     handle: fileHandle,
@@ -988,14 +1123,19 @@ export async function writeWorkspaceFileContent(
 export async function deleteWorkspaceFileOrFolder(
   workspaceDirHandle: FileSystemDirectoryHandle,
   relativePath: string,
-  options?: { recursive?: boolean },
+  options?: {
+    recursive?: boolean;
+    requestPermission?: boolean;
+    isDir?: boolean;
+    source?: WorkspaceFileChangeSource;
+  },
 ): Promise<boolean> {
-  await verifyHandlePermission(workspaceDirHandle, true, false);
+  await ensureWritePermission(
+    workspaceDirHandle,
+    options?.requestPermission ?? true,
+  );
 
-  const cleanPath = relativePath
-    .replace(/\\/g, '/')
-    .trim()
-    .replace(/^\/+|\/+$/g, '');
+  const cleanPath = normalizeWorkspacePath(relativePath);
   if (!cleanPath) {
     throw new Error('Cannot delete root workspace directory.');
   }
@@ -1025,9 +1165,30 @@ export async function deleteWorkspaceFileOrFolder(
     recursive: options?.recursive ?? true,
   });
 
+  // Clear stale activeExtractionTarget if it pointed to this file or a child of this folder
+  try {
+    await mutateWorkspaceManifest(workspaceDirHandle, (manifest) => {
+      const target = manifest.activeExtractionTarget
+        ? normalizeWorkspacePath(manifest.activeExtractionTarget)
+        : '';
+      if (
+        target &&
+        (target === cleanPath || target.startsWith(`${cleanPath}/`))
+      ) {
+        manifest.activeExtractionTarget = undefined;
+        return { save: true, result: undefined };
+      }
+      return { save: false, result: undefined };
+    });
+  } catch {
+    // Non-fatal: manifest may be absent or temporarily busy
+  }
+
   notifyWorkspaceFileChanged({
     action: 'delete',
     path: cleanPath,
+    isDir: options?.isDir,
+    source: options?.source ?? 'user',
   });
 
   return true;

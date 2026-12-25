@@ -2,6 +2,7 @@ import type React from 'react';
 import { Search } from 'lucide-react';
 import type { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
 import type { PaperTriageStatus } from '../../../services/paperTriageService';
+import { getItemTriageKey } from '../../../hooks/usePaperTriage';
 import { TriageAccordionHeader } from './TriageAccordionHeader';
 import { TriagePaperRow } from './TriagePaperRow';
 import { TriageEmptyDropZone } from './TriageEmptyDropZone';
@@ -111,7 +112,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
               <div className="space-y-0.5">
                 {filteredItems.map((item) => {
                   const isExpanded = expandedFile === item.fileBase;
-                  const isSelected = selectedIds.has(item.fileBase);
+                  const isSelected = selectedIds.has(getItemTriageKey(item));
                   const isEditing = editingFileKey === item.fileBase;
                   const currentToc = tocMap[item.fileBase] || [];
 

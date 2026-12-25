@@ -90,13 +90,13 @@ export function saveActiveGridState(
   try {
     if (state.columns.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (portableWorkspace && portableWorkspaceId) {
-        void savePortableGrid(portableWorkspace, state).catch((err: unknown) =>
-          console.warn('Failed to persist workspace grid:', err),
-        );
-      }
     } else {
       localStorage.removeItem(STORAGE_KEY);
+    }
+    if (portableWorkspace && portableWorkspaceId) {
+      void savePortableGrid(portableWorkspace, state).catch((err: unknown) =>
+        console.warn('Failed to persist workspace grid:', err),
+      );
     }
     window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: state }));
 

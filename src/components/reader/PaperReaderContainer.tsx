@@ -46,6 +46,8 @@ interface PaperReaderContainerProps {
   workspaceDirHandle?: FileSystemDirectoryHandle;
   fileHandle?: FileSystemFileHandle;
   activeFormat?: ReaderViewFormat;
+  isDeletedOnDisk?: boolean;
+  onCloseTab?: () => void;
   onFormatChange?: (format: ReaderViewFormat) => void;
   onPaperInfoLoaded?: (info: {
     availableFormats: AvailableFormats;
@@ -61,6 +63,8 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   workspaceDirHandle,
   fileHandle,
   activeFormat: propActiveFormat,
+  isDeletedOnDisk = false,
+  onCloseTab,
   onFormatChange,
   onPaperInfoLoaded,
   onRefreshWorkspace,
@@ -787,6 +791,32 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       return false;
     }
   };
+
+  if (isDeletedOnDisk) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full bg-[#1f1f1f] text-[#cccccc] px-6 text-center select-none">
+        <div className="max-w-md space-y-3 p-6 rounded-xl bg-[#181818] border border-[#2d2d2d]">
+          <div className="text-sm font-semibold text-rose-400">
+            This file was deleted from disk
+          </div>
+          <div className="text-xs text-[#999999] leading-relaxed">
+            <span className="font-mono text-[#d4d4d4]">{filePath}</span> is no
+            longer in the workspace folder. Extracted rows in the Data Grid are
+            preserved.
+          </div>
+          {onCloseTab && (
+            <button
+              type="button"
+              onClick={onCloseTab}
+              className="mt-2 px-3.5 py-1.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-xs text-white cursor-pointer transition-colors"
+            >
+              Close Tab
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">

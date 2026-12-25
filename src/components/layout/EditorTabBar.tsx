@@ -113,9 +113,23 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
           )}
 
           <span
-            className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''}`}
+            className={`truncate max-w-[160px] mr-2.5 font-normal ${isWelcome ? 'italic' : ''} ${
+              tab.isDeletedOnDisk
+                ? 'line-through opacity-60 text-[#f87171]'
+                : ''
+            }`}
+            title={
+              tab.isDeletedOnDisk
+                ? `${tabDisplayTitle} (deleted from disk)`
+                : tabDisplayTitle
+            }
           >
             {tabDisplayTitle}
+            {tab.isDeletedOnDisk && (
+              <span className="no-underline ml-1 text-[10px] text-[#f87171]/90">
+                (deleted)
+              </span>
+            )}
           </span>
 
           {tab.isDirty && (

@@ -59,6 +59,11 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
                 activeView={layout.activeActivityItem}
                 width={layout.primaryWidth}
                 workspaceFolder={workspace.workspaceFolder}
+                reconciliationWarning={workspace.reconciliationWarning}
+                onConfirmEmptyPrune={() => void workspace.confirmEmptyPrune()}
+                onDismissReconciliationWarning={
+                  workspace.dismissReconciliationWarning
+                }
                 onOpenFolderClick={workspace.handleOpenFolderClick}
                 onNewFolderClick={workspace.handleNewFolderClick}
                 onCloseFolder={workspace.handleCloseFolder}
@@ -104,6 +109,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             <EditorArea
               openTabs={tabs.openTabs}
               activeTabId={tabs.activeTabId}
+              workspaceId={workspace.workspaceFolder?.id}
               onSelectTab={(id) => tabs.setActiveTabId(id)}
               onCloseTab={tabs.handleCloseTab}
               onOpenFolder={workspace.handleOpenFolderClick}
@@ -114,6 +120,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
               onOpenSettings={tabs.handleOpenSettings}
               onActivePaperChange={tabs.setActivePaperContext}
               onCloseTabsForPaper={tabs.closeTabsForPaper}
+              onTabDeletedStateChange={tabs.setTabDeletedOnDisk}
               onTabDirtyChange={(tabId, isDirty) => {
                 tabs.setOpenTabs((prev) =>
                   prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t)),
