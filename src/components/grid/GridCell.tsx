@@ -264,6 +264,7 @@ export const GridCell: React.FC<GridCellProps> = ({
     <div
       onClick={handleContainerClick}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           handleContainerClick(
@@ -334,6 +335,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             setTimeout(() => textareaRef.current?.focus(), 10);
           }}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               setIsFocused(true);
@@ -406,6 +408,10 @@ export const GridCell: React.FC<GridCellProps> = ({
             inputRef.current?.focus();
           }}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) {
+              e.stopPropagation();
+              return;
+            }
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               inputRef.current?.focus();

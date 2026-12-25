@@ -62,6 +62,8 @@ export function buildStructuredExtractionPrompt({
     contract.granularityMode === 'one_per_primary'
       ? `- Row granularity: Consolidate related observations for each primary entity (${contract.rowKey[0] || 'primary entity'}) into one summary row rather than splitting across secondary keys.\n`
       : `- Row granularity: Emit one separate row object for every unique [${rowKeyStr}] combination with actual reported data; do NOT merge multiple distinct key entities into one concatenated row.\n`;
+  const multiValueInstruction =
+    '- Multi-value cells: When a single cell contains multiple distinct items, conditions, or observations, format them as bullet-separated lines using escaped newlines in JSON (e.g. "• Item 1\\n• Item 2") rather than semicolons or commas.\n';
 
   if (hasMetaFallback) {
     return `You are a structured data extraction engine.
@@ -72,7 +74,7 @@ Schema:
 - Paper-level metadata columns (extract once in "_paperMeta"): ${metaColsStr}
 - Observation row columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
-${granularityInstruction}${doiInstruction}- For "_paperMeta": include ONLY these exact keys [${metaColsStr}] using exact values from the front matter, affiliation notes, correspondence footnotes, or header/footer. Do not add extra keys. Set any unavailable field to "Not Reported".
+${granularityInstruction}${multiValueInstruction}${doiInstruction}- For "_paperMeta": include ONLY these exact keys [${metaColsStr}] using exact values from the front matter, affiliation notes, correspondence footnotes, or header/footer. Do not add extra keys. Set any unavailable field to "Not Reported".
 - For "_paperMetaEvidence": include verbatim supporting quotes ONLY for populated "_paperMeta" fields; omit keys whose value is "Not Reported" (use {} if none are populated).
 - Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
 - For each cell, extract the actual reported value, word, or line from the paper; return "Not Reported" when it is actually not present in the paper. Never leave cells as empty strings "". Never omit a column key.
@@ -100,7 +102,7 @@ ${errorBlock}${guidanceBlock}
 Schema:
 - Columns (in order): ${allColsStr}
 - A unique row is identified by: ${rowKeyStr}
-${granularityInstruction}${doiInstruction}- Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
+${granularityInstruction}${multiValueInstruction}${doiInstruction}- Only extract rows for entities that have actual reported or measured data in the document. Entities that are merely mentioned, cited, or compared do not produce rows.
 - For each cell, extract the actual reported value, word, or line from the paper; return "Not Reported" when it is actually not present in the paper. Never leave cells as empty strings "". Never omit a column key.
 - _evidence must be an object keyed by exact column name. For each actual reported data value, provide a verbatim document quote that supports that specific cell. Values marked "Not Reported" do not need evidence quotes. Do not paraphrase or invent quotes.
 
