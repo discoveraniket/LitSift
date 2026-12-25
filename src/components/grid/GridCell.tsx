@@ -6,6 +6,7 @@ import {
   provenanceService,
 } from '../../services/provenanceService';
 import type { ActiveCellInfo } from './GridSelectionToolbar';
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface GridCellProps {
   initialValue: string;
@@ -447,42 +448,48 @@ export const GridCell: React.FC<GridCellProps> = ({
           />
 
           {/* Autocomplete suggestion popover for DOI columns */}
-          {isFocused && isDoi && filteredSuggestions.length > 0 && (
-            <div
-              className="absolute left-0 top-[30px] z-50 w-72 max-h-48 overflow-y-auto bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none"
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              <div className="px-2 py-1 text-[10px] text-[#858585] uppercase tracking-wider font-semibold border-b border-[#333333]">
-                Workspace Papers ({filteredSuggestions.length})
-              </div>
-              {filteredSuggestions.map((suggestion) => (
-                <button
-                  type="button"
-                  key={suggestion.doi}
-                  onClick={() => {
-                    setValue(suggestion.doi);
-                    commitValue(suggestion.doi);
-                    setIsFocused(false);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 hover:bg-[#007acc]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
-                >
-                  <div className="text-white truncate font-medium text-[11px]">
-                    {suggestion.title}
-                  </div>
-                  <div className="flex items-center space-x-1.5 mt-0.5">
-                    <span className="text-[10px] text-[#4ec9b0] font-mono">
-                      {suggestion.doi}
-                    </span>
-                    {suggestion.authors?.[0] && (
-                      <span className="text-[10px] text-[#888888] truncate">
-                        · {suggestion.authors[0]}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              ))}
+          <FloatingSurface
+            isOpen={isFocused && isDoi && filteredSuggestions.length > 0}
+            anchorRef={inputRef}
+            placement="bottom-start"
+            offset={2}
+            closeOnEscape={false}
+            closeOnOutsideClick={false}
+            onClose={() => setIsFocused(false)}
+            onMouseDown={(e) => e.preventDefault()}
+            ariaLabel="Workspace Paper Suggestions"
+            surfaceClassName={`w-72 ${POPOVER_SURFACE_CLASS} max-h-48 py-1 select-none`}
+          >
+            <div className="px-2 py-1 text-[10px] text-[#858585] uppercase tracking-wider font-semibold border-b border-[#333333]">
+              Workspace Papers ({filteredSuggestions.length})
             </div>
-          )}
+            {filteredSuggestions.map((suggestion) => (
+              <button
+                type="button"
+                key={suggestion.doi}
+                onClick={() => {
+                  setValue(suggestion.doi);
+                  commitValue(suggestion.doi);
+                  setIsFocused(false);
+                }}
+                className="w-full text-left px-2.5 py-1.5 hover:bg-[#007acc]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
+              >
+                <div className="text-white truncate font-medium text-[11px]">
+                  {suggestion.title}
+                </div>
+                <div className="flex items-center space-x-1.5 mt-0.5">
+                  <span className="text-[10px] text-[#4ec9b0] font-mono">
+                    {suggestion.doi}
+                  </span>
+                  {suggestion.authors?.[0] && (
+                    <span className="text-[10px] text-[#888888] truncate">
+                      · {suggestion.authors[0]}
+                    </span>
+                  )}
+                </div>
+              </button>
+            ))}
+          </FloatingSurface>
         </div>
       )}
     </div>

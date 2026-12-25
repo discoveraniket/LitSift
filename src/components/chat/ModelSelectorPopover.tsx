@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Check, Settings } from 'lucide-react';
 import type { AIModelOption } from '../../types/chat';
 import {
@@ -8,14 +8,19 @@ import {
   MODEL_CONFIG_CHANGE_EVENT,
 } from '../../services/modelConfigService';
 import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface ModelSelectorPopoverProps {
+  isOpen: boolean;
+  anchorRef: React.RefObject<HTMLElement | null>;
   selectedModelId: string;
   onSelectModel: (modelId: string) => void;
   onClose: () => void;
 }
 
 export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
+  isOpen,
+  anchorRef,
   selectedModelId,
   onSelectModel,
   onClose,
@@ -24,7 +29,6 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   const [availableModels, setAvailableModels] = useState<AIModelOption[]>(
     getAllAvailableModels,
   );
-  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleSavedChange = () => {
@@ -37,31 +41,6 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
       window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, handleSavedChange);
     };
   }, []);
-
-  // Outside click & Escape listener
-  useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
-        onClose();
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
 
   const filteredModels = availableModels.filter(
     (m) =>
@@ -104,9 +83,14 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
   };
 
   return (
-    <div
-      ref={popoverRef}
-      className="absolute bottom-full mb-2 left-0 z-50 w-64 bg-[#252525] border border-[#383838] rounded-lg shadow-2xl p-1.5 text-xs font-sans select-none animate-in fade-in zoom-in-95 duration-100"
+    <FloatingSurface
+      isOpen={isOpen}
+      anchorRef={anchorRef}
+      placement="top-start"
+      offset={6}
+      onClose={onClose}
+      ariaLabel="Select Model"
+      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} p-1.5 select-none`}
     >
       {/* Search Input */}
       <div className="p-1 mb-1">
@@ -163,7 +147,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         <Settings className="w-3.5 h-3.5" />
         <span>Configure Models...</span>
       </button>
-    </div>
+    </FloatingSurface>
   );
 };
 

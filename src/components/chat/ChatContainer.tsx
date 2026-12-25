@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { useAgent } from '../../hooks/useAgent';
 import { useContextStaging } from '../../hooks/useContextStaging';
@@ -50,6 +50,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
   const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort>(
     getStoredThinkingEffort,
   );
@@ -190,11 +191,13 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       <ChatHeader
         sessionTitle={chatHook.sessionTitle}
         isHistoryOpen={isHistoryOpen}
+        historyButtonRef={historyButtonRef}
         onToggleHistory={() => setIsHistoryOpen((prev) => !prev)}
         onCloseHistory={() => setIsHistoryOpen(false)}
         historyDrawer={
           <ChatHistoryDrawer
             isOpen={isHistoryOpen}
+            anchorRef={historyButtonRef}
             onClose={() => setIsHistoryOpen(false)}
             sessions={chatHook.sessions}
             activeSessionId={chatHook.activeSessionId}

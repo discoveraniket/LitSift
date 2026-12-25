@@ -1,9 +1,12 @@
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { FileText, File, Search, Table2 } from 'lucide-react';
 import type { ManualContextItem, StagedContextItem } from '../../types/context';
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface AddContextPopoverProps {
+  isOpen: boolean;
+  anchorRef: React.RefObject<HTMLElement | null>;
   stagedItems: StagedContextItem[];
   availableItems: ManualContextItem[];
   onReenableExcluded: (itemId: string) => void;
@@ -12,6 +15,8 @@ interface AddContextPopoverProps {
 }
 
 export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
+  isOpen,
+  anchorRef,
   stagedItems,
   availableItems,
   onReenableExcluded,
@@ -19,24 +24,6 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
   onClose,
 }) => {
   const [query, setQuery] = useState('');
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [onClose]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const excludedAuto = stagedItems.filter(
@@ -54,9 +41,14 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
   );
 
   return (
-    <div
-      ref={panelRef}
-      className="absolute bottom-full left-0 mb-2 w-72 rounded-md bg-[#1f1f1f] border border-[#333333] shadow-2xl p-2 z-50 text-[11px] font-sans text-[#cccccc] space-y-2"
+    <FloatingSurface
+      isOpen={isOpen}
+      anchorRef={anchorRef}
+      placement="top-start"
+      offset={6}
+      onClose={onClose}
+      ariaLabel="Add Context"
+      surfaceClassName={`w-72 ${POPOVER_SURFACE_CLASS} p-2 text-[11px] space-y-2`}
     >
       <div className="flex items-center space-x-1.5 bg-[#141414] border border-[#303030] rounded px-2 py-1">
         <Search className="w-3 h-3 text-[#666666] shrink-0" />
@@ -120,6 +112,6 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </FloatingSurface>
   );
 };

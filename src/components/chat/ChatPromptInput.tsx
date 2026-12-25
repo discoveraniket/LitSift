@@ -69,6 +69,9 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   const [reasoningCapability, setReasoningCapability] =
     useState<ReasoningCapability>({ mode: 'level' });
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const addContextButtonRef = useRef<HTMLButtonElement>(null);
+  const modelButtonRef = useRef<HTMLButtonElement>(null);
+  const thinkingButtonRef = useRef<HTMLButtonElement>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: selected model changes trigger a capability refresh from persisted settings
   useEffect(() => {
@@ -207,18 +210,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
             <div className="flex items-center space-x-2">
               {/* 1. Add Context Button */}
               <div className="relative">
-                {isAddContextOpen &&
-                  onAddManualContextItem &&
-                  onReenableContextItem && (
-                    <AddContextPopover
-                      stagedItems={stagedItems}
-                      availableItems={availableContextItems}
-                      onReenableExcluded={onReenableContextItem}
-                      onAddManualItem={onAddManualContextItem}
-                      onClose={() => setIsAddContextOpen(false)}
-                    />
-                  )}
                 <button
+                  ref={addContextButtonRef}
                   type="button"
                   onClick={() => setIsAddContextOpen((prev) => !prev)}
                   title="Attach Paper or Workspace File to Context"
@@ -230,22 +223,23 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 >
                   <Plus className="w-4 h-4" />
                 </button>
+                {onAddManualContextItem && onReenableContextItem && (
+                  <AddContextPopover
+                    isOpen={isAddContextOpen}
+                    anchorRef={addContextButtonRef}
+                    stagedItems={stagedItems}
+                    availableItems={availableContextItems}
+                    onReenableExcluded={onReenableContextItem}
+                    onAddManualItem={onAddManualContextItem}
+                    onClose={() => setIsAddContextOpen(false)}
+                  />
+                )}
               </div>
 
               {/* 2. Model Selector */}
               <div className="relative">
-                {isModelPopoverOpen && (
-                  <ModelSelectorPopover
-                    selectedModelId={selectedModelId || 'gemini-3.1-flash-lite'}
-                    onSelectModel={(modelId) => {
-                      onSelectModel?.(modelId);
-                      setIsModelPopoverOpen(false);
-                    }}
-                    onClose={() => setIsModelPopoverOpen(false)}
-                  />
-                )}
-
                 <button
+                  ref={modelButtonRef}
                   type="button"
                   onClick={() => setIsModelPopoverOpen((prev) => !prev)}
                   title="Select Model"
@@ -257,24 +251,22 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 >
                   {selectedModelName}
                 </button>
+                <ModelSelectorPopover
+                  isOpen={isModelPopoverOpen}
+                  anchorRef={modelButtonRef}
+                  selectedModelId={selectedModelId || 'gemini-3.1-flash-lite'}
+                  onSelectModel={(modelId) => {
+                    onSelectModel?.(modelId);
+                    setIsModelPopoverOpen(false);
+                  }}
+                  onClose={() => setIsModelPopoverOpen(false)}
+                />
               </div>
 
               {/* 3. Thinking Effort Selector */}
               <div className="relative">
-                {isThinkingPopoverOpen &&
-                  reasoningCapability.mode !== 'none' && (
-                    <ThinkingEffortPopover
-                      value={thinkingEffort}
-                      capability={reasoningCapability}
-                      onChange={(effort) => {
-                        onChangeThinkingEffort?.(effort);
-                        setIsThinkingPopoverOpen(false);
-                      }}
-                      onClose={() => setIsThinkingPopoverOpen(false)}
-                    />
-                  )}
-
                 <button
+                  ref={thinkingButtonRef}
                   type="button"
                   disabled={reasoningCapability.mode === 'none'}
                   onClick={() => setIsThinkingPopoverOpen((prev) => !prev)}
@@ -296,6 +288,19 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   />
                   <span>{getEffortLabel(thinkingEffort)}</span>
                 </button>
+                {reasoningCapability.mode !== 'none' && (
+                  <ThinkingEffortPopover
+                    isOpen={isThinkingPopoverOpen}
+                    anchorRef={thinkingButtonRef}
+                    value={thinkingEffort}
+                    capability={reasoningCapability}
+                    onChange={(effort) => {
+                      onChangeThinkingEffort?.(effort);
+                      setIsThinkingPopoverOpen(false);
+                    }}
+                    onClose={() => setIsThinkingPopoverOpen(false)}
+                  />
+                )}
               </div>
             </div>
 

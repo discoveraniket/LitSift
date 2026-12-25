@@ -1,12 +1,14 @@
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { Plus, History, MoreHorizontal, X, Pencil, Check } from 'lucide-react';
+import { FloatingMenu, MENU_ITEM_CLASS } from '../layout/FloatingMenu';
 
 interface ChatHeaderProps {
   sessionTitle?: string;
   isHistoryOpen?: boolean;
   onToggleHistory?: () => void;
   onCloseHistory?: () => void;
+  historyButtonRef?: React.RefObject<HTMLButtonElement | null>;
   historyDrawer?: React.ReactNode;
   isMaximized?: boolean;
   onToggleMaximize?: () => void;
@@ -21,7 +23,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   sessionTitle = 'New Session',
   isHistoryOpen = false,
   onToggleHistory,
-  onCloseHistory,
+  historyButtonRef,
   historyDrawer,
   isMaximized = false,
   onToggleMaximize,
@@ -35,8 +37,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   const [editTitle, setEditTitle] = useState(sessionTitle);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const historyRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setEditTitle(sessionTitle);
@@ -48,35 +49,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       inputRef.current?.select();
     }
   }, [isEditing]);
-
-  // Click outside to close history dropdown
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        historyRef.current &&
-        !historyRef.current.contains(e.target as Node)
-      ) {
-        onCloseHistory?.();
-      }
-    };
-    if (isHistoryOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isHistoryOpen, onCloseHistory]);
-
-  // Click outside to close more actions menu
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-    if (isMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isMenuOpen]);
 
   const handleCommitRename = () => {
     const trimmed = editTitle.trim();
@@ -154,78 +126,85 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </button>
 
         {/* History Menu Button & Compact Popover */}
-        <div className="relative" ref={historyRef}>
-          <button
-            type="button"
-            onClick={onToggleHistory}
-            title="Chat History & Sessions"
-            className={`p-1 rounded transition-colors cursor-pointer ${
-              isHistoryOpen
-                ? 'text-white bg-[#2a2d2e]'
-                : 'hover:text-white hover:bg-[#2a2d2e]'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-          </button>
-
-          {isHistoryOpen && historyDrawer}
-        </div>
+        <button
+          ref={historyButtonRef}
+          type="button"
+          onClick={onToggleHistory}
+          title="Chat History & Sessions"
+          aria-expanded={isHistoryOpen}
+          className={`p-1 rounded transition-colors cursor-pointer ${
+            isHistoryOpen
+              ? 'text-white bg-[#2a2d2e]'
+              : 'hover:text-white hover:bg-[#2a2d2e]'
+          }`}
+        >
+          <History className="w-3.5 h-3.5" />
+        </button>
+        {historyDrawer}
 
         {/* More Actions Menu Button & Dropdown */}
-        <div className="relative" ref={menuRef}>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          onClick={() => setIsMenuOpen((prev) => !prev)}
+          title="More Actions"
+          aria-expanded={isMenuOpen}
+          aria-haspopup="menu"
+          className={`p-1 rounded transition-colors cursor-pointer ${
+            isMenuOpen
+              ? 'text-white bg-[#2a2d2e]'
+              : 'hover:text-white hover:bg-[#2a2d2e]'
+          }`}
+        >
+          <MoreHorizontal className="w-3.5 h-3.5" />
+        </button>
+
+        <FloatingMenu
+          isOpen={isMenuOpen}
+          anchorRef={menuButtonRef}
+          placement="bottom-end"
+          onClose={() => setIsMenuOpen(false)}
+          ariaLabel="Chat Actions"
+        >
           <button
             type="button"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-            title="More Actions"
-            className={`p-1 rounded transition-colors cursor-pointer ${
-              isMenuOpen
-                ? 'text-white bg-[#2a2d2e]'
-                : 'hover:text-white hover:bg-[#2a2d2e]'
-            }`}
+            role="menuitem"
+            onClick={() => {
+              setIsEditing(true);
+              setIsMenuOpen(false);
+            }}
+            className={MENU_ITEM_CLASS}
           >
-            <MoreHorizontal className="w-3.5 h-3.5" />
+            <Pencil className="w-3 h-3 mr-2 flex-shrink-0 text-[#888888]" />
+            <span>Rename Thread</span>
           </button>
-
-          {isMenuOpen && (
-            <div className="absolute right-0 top-full mt-1 w-44 bg-[#202020] border border-[#333333] rounded-md shadow-2xl py-1 z-50 text-xs text-[#cccccc]">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditing(true);
-                  setIsMenuOpen(false);
-                }}
-                className="w-full text-left px-3 py-1.5 hover:bg-[#2b2b2b] hover:text-white flex items-center space-x-2 cursor-pointer"
-              >
-                <Pencil className="w-3 h-3 text-[#888888]" />
-                <span>Rename Thread</span>
-              </button>
-              {onExportMarkdown && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onExportMarkdown();
-                    setIsMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 hover:bg-[#2b2b2b] hover:text-white flex items-center space-x-2 cursor-pointer"
-                >
-                  <span>Export as Markdown</span>
-                </button>
-              )}
-              {onClearThread && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearThread();
-                    setIsMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 hover:bg-[#2b2b2b] text-rose-400 hover:text-rose-300 flex items-center space-x-2 cursor-pointer border-t border-[#2a2a2a] mt-1 pt-1"
-                >
-                  <span>Clear Messages</span>
-                </button>
-              )}
-            </div>
+          {onExportMarkdown && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onExportMarkdown();
+                setIsMenuOpen(false);
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <span>Export as Markdown</span>
+            </button>
           )}
-        </div>
+          {onClearThread && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onClearThread();
+                setIsMenuOpen(false);
+              }}
+              className={`${MENU_ITEM_CLASS} text-rose-400 hover:bg-rose-950/60 hover:text-rose-200 border-t border-[#333333] mt-1 pt-1.5`}
+            >
+              <span>Clear Messages</span>
+            </button>
+          )}
+        </FloatingMenu>
 
         {onToggleMaximize && (
           <button

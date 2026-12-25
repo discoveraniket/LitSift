@@ -74,6 +74,7 @@ import { GridHistoryControls } from '../grid/GridHistoryControls';
 import { removePaperTriageEntries } from '../../services/paperTriageService';
 import { removePaperOnlineMetadata } from '../../services/doiMetadataService';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
+import { FloatingMenu } from './FloatingMenu';
 import { agentLogger } from '../../agent/telemetry/logger';
 
 import type { ActivePaperContext } from './BottomPanelDataGrid';
@@ -176,6 +177,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     Record<string, boolean>
   >(() => loadActiveGridState().columnVisibility || {});
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
+  const columnsButtonRef = useRef<HTMLButtonElement>(null);
+  const moreMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [isSchemaKeyModalOpen, setIsSchemaKeyModalOpen] = useState(false);
   const [activePaperManifest, setActivePaperManifest] =
     useState<ManifestPaperEntry | null>(null);
@@ -406,7 +409,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   }, []);
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
   const handlePdfFileSelected = async (
@@ -498,21 +500,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       `Deleted paper "${fileBase}" from workspace folder.`,
     );
   };
-
-  // Close dropdown menu on click outside
-  useEffect(() => {
-    if (!isMoreMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsMoreMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isMoreMenuOpen]);
 
   // Synchronize paper format changes triggered externally (e.g. Explorer file clicks)
   useEffect(() => {
@@ -683,10 +670,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         />
 
         {/* Tab actions on right */}
-        <div
-          className="flex items-center space-x-1.5 px-2 text-[#858585] relative"
-          ref={moreMenuRef}
-        >
+        <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative">
           {isPaperDoc &&
             activeTab &&
             workspaceDirHandle &&
@@ -827,6 +811,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           {isDataGridActive && gridColumns.length > 0 && (
             <div className="relative mr-1">
               <button
+                ref={columnsButtonRef}
                 type="button"
                 onClick={() => setIsColumnsMenuOpen((prev) => !prev)}
                 title="Hidden Columns & Metadata"
@@ -839,41 +824,44 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
                 <Columns3 className="w-3.5 h-3.5" />
               </button>
 
-              {isColumnsMenuOpen && (
-                <ColumnVisibilityPopover
-                  columns={gridColumns}
-                  columnVisibility={gridColumnVisibility}
-                  onToggleColumnVisibility={(colId) => {
-                    window.dispatchEvent(
-                      new CustomEvent('litsift-grid-column-action', {
-                        detail: { type: 'toggle_visibility', colId },
-                      }),
-                    );
-                  }}
-                  onShowAllColumns={() => {
-                    window.dispatchEvent(
-                      new CustomEvent('litsift-grid-column-action', {
-                        detail: { type: 'show_all' },
-                      }),
-                    );
-                  }}
-                  onAddBibliographicColumn={(fieldKey) => {
-                    window.dispatchEvent(
-                      new CustomEvent('litsift-grid-column-action', {
-                        detail: { type: 'add_metadata_column', fieldKey },
-                      }),
-                    );
-                  }}
-                  onClose={() => setIsColumnsMenuOpen(false)}
-                />
-              )}
+              <ColumnVisibilityPopover
+                isOpen={isColumnsMenuOpen}
+                anchorRef={columnsButtonRef}
+                columns={gridColumns}
+                columnVisibility={gridColumnVisibility}
+                onToggleColumnVisibility={(colId) => {
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-grid-column-action', {
+                      detail: { type: 'toggle_visibility', colId },
+                    }),
+                  );
+                }}
+                onShowAllColumns={() => {
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-grid-column-action', {
+                      detail: { type: 'show_all' },
+                    }),
+                  );
+                }}
+                onAddBibliographicColumn={(fieldKey) => {
+                  window.dispatchEvent(
+                    new CustomEvent('litsift-grid-column-action', {
+                      detail: { type: 'add_metadata_column', fieldKey },
+                    }),
+                  );
+                }}
+                onClose={() => setIsColumnsMenuOpen(false)}
+              />
             </div>
           )}
 
           <button
+            ref={moreMenuButtonRef}
             type="button"
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             title="More Actions & Formats"
+            aria-expanded={isMoreMenuOpen}
+            aria-haspopup="menu"
             className={`p-1 rounded transition-colors cursor-pointer ${
               isMoreMenuOpen
                 ? 'text-white bg-[#383838]'
@@ -884,506 +872,504 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           </button>
 
           {/* Dropdown Menu for More Actions */}
-          {isMoreMenuOpen && (
-            <div className="absolute right-2 top-8 w-60 max-h-[calc(100vh-120px)] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans">
-              {/* Data Grid Contextual Menu Actions */}
-              {isDataGridActive && (
-                <>
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Table Actions
+          <FloatingMenu
+            isOpen={isMoreMenuOpen}
+            anchorRef={moreMenuButtonRef}
+            placement="bottom-end"
+            onClose={() => setIsMoreMenuOpen(false)}
+            ariaLabel="Editor Actions and Formats"
+          >
+            {/* Data Grid Contextual Menu Actions */}
+            {isDataGridActive && (
+              <>
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Table Actions
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'save_workspace' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <Save className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
+                  <span>Save to Workspace (.csv)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'backfill_metadata' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
+                  <span>Backfill Missing Metadata</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsSchemaKeyModalOpen(true);
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <KeyRound className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
+                  <span>Configure Schema Row Key...</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'reset_dimensions' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                  <span>Restore Default Dimensions</span>
+                </button>
+
+                <div className="border-b border-[#3c3c3c] my-1" />
+
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Apply Template
+                </div>
+                {SCIENTIFIC_TEMPLATES.map((tmpl) => (
+                  <button
+                    type="button"
+                    key={tmpl.id}
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      window.dispatchEvent(
+                        new CustomEvent('litsift-grid-action', {
+                          detail: {
+                            action: 'apply_template',
+                            templateId: tmpl.id,
+                          },
+                        }),
+                      );
+                    }}
+                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  >
+                    <span className="truncate">{tmpl.name}</span>
+                  </button>
+                ))}
+
+                <div className="border-b border-[#3c3c3c] my-1" />
+
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Import
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'import_csv' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <Upload className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                  <span>Import CSV File...</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'import_schema' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <FileCode className="w-3.5 h-3.5 mr-2 text-[#858585]" />
+                  <span>Import Schema JSON...</span>
+                </button>
+
+                <div className="border-b border-[#3c3c3c] my-1" />
+
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Export
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'export_csv' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <Download className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
+                  <span>Export CSV (.csv)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'export_bibtex' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <Download className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
+                  <span>Export BibTeX (.bib)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'export_ris' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <Download className="w-3.5 h-3.5 mr-2 text-[#d29922]" />
+                  <span>Export RIS (.ris)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'export_schema' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                >
+                  <FileCode className="w-3.5 h-3.5 mr-2 text-[#a371f7]" />
+                  <span>Export Schema (.json)</span>
+                </button>
+
+                <div className="border-b border-[#3c3c3c] my-1" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-grid-action', {
+                        detail: { action: 'clear_table' },
+                      }),
+                    );
+                  }}
+                  className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] text-[#f48771] hover:text-[#ff7b72] transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-2 text-[#f48771]" />
+                  <span>Clear Table</span>
+                </button>
+              </>
+            )}
+
+            {/* Split View option inside (...) menu (document editor tabs only) */}
+            {isDocumentEditorTab && activeTab && (
+              <>
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Editor View
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setDocViewModeMap((prev) => ({
+                      ...prev,
+                      [activeTab.id]:
+                        currentDocViewMode === 'split' ? 'edit' : 'split',
+                    }));
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Split className="w-3.5 h-3.5 text-[#858585]" />
+                    <span>Split View (Side-by-Side)</span>
                   </div>
+                  {currentDocViewMode === 'split' && (
+                    <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  )}
+                </button>
+                <div className="border-b border-[#3c3c3c] my-1" />
+              </>
+            )}
+            {isPaperDoc && activeTab && (
+              <>
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Companion Formats
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'save_workspace' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <Save className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
-                    <span>Save to Workspace (.csv)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'backfill_metadata' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
-                    <span>Backfill Missing Metadata</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      setIsSchemaKeyModalOpen(true);
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <KeyRound className="w-3.5 h-3.5 mr-2 text-[#4ec9b0]" />
-                    <span>Configure Schema Row Key...</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'reset_dimensions' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 mr-2 text-[#858585]" />
-                    <span>Restore Default Dimensions</span>
-                  </button>
-
-                  <div className="border-b border-[#3c3c3c] my-1" />
-
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Apply Template
+                <button
+                  type="button"
+                  onClick={() => handleSetFormat('llm')}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                    currentFormat === 'llm' ? 'text-[#58a6ff] font-medium' : ''
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Cpu className="w-3.5 h-3.5 text-[#58a6ff]" />
+                    <span>LLM Context (.llm.txt)</span>
                   </div>
-                  {SCIENTIFIC_TEMPLATES.map((tmpl) => (
+                  {currentFormat === 'llm' && <Check className="w-3.5 h-3.5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSetFormat('json')}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                    currentFormat === 'json' ? 'text-[#58a6ff] font-medium' : ''
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Database className="w-3.5 h-3.5 text-[#3fb950]" />
+                    <span>BioC JSON (.json)</span>
+                  </div>
+                  {currentFormat === 'json' && (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSetFormat('source')}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
+                    currentFormat === 'source'
+                      ? 'text-[#58a6ff] font-medium'
+                      : ''
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Code className="w-3.5 h-3.5 text-[#d29922]" />
+                    <span>Raw Markdown (.md)</span>
+                  </div>
+                  {currentFormat === 'source' && (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {(() => {
+                  const publisherUrl =
+                    metadata?.publisherUrl ||
+                    (metadata?.doi
+                      ? `https://doi.org/${metadata.doi}`
+                      : metadata?.oaUrl);
+                  if (
+                    !publisherUrl &&
+                    !metadata?.doi &&
+                    !metadata?.pmcid &&
+                    !metadata?.pmid
+                  )
+                    return null;
+
+                  return (
+                    <>
+                      <div className="h-[1px] bg-[#333333] my-1.5" />
+                      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                        Publication Links
+                      </div>
+
+                      {publisherUrl && (
+                        <a
+                          href={publisherUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#58a6ff]"
+                          title="Open original publisher webpage"
+                        >
+                          <div className="flex items-center space-x-2 truncate mr-2">
+                            <Globe className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                            <span className="truncate font-medium">
+                              Publisher Webpage
+                            </span>
+                          </div>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+
+                      {metadata?.doi && (
+                        <a
+                          href={`https://doi.org/${metadata.doi}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#cccccc]"
+                          title={`Open DOI: ${metadata.doi}`}
+                        >
+                          <div className="flex items-center space-x-2 truncate mr-2">
+                            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                              DOI
+                            </span>
+                            <span className="truncate font-mono text-[11px]">
+                              {metadata.doi}
+                            </span>
+                          </div>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+
+                      {metadata?.pmid && (
+                        <a
+                          href={`https://pubmed.ncbi.nlm.nih.gov/${metadata.pmid}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#d29922]"
+                          title={`View on PubMed: ${metadata.pmid}`}
+                        >
+                          <div className="flex items-center space-x-2 truncate mr-2">
+                            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                              PMID
+                            </span>
+                            <span className="truncate font-mono text-[11px]">
+                              {metadata.pmid}
+                            </span>
+                          </div>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+
+                      {metadata?.pmcid && (
+                        <a
+                          href={`https://europepmc.org/article/PMC/${metadata.pmcid.replace(/^PMC/i, '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#3fb950]"
+                          title={`View on Europe PMC: ${metadata.pmcid}`}
+                        >
+                          <div className="flex items-center space-x-2 truncate mr-2">
+                            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
+                              PMC
+                            </span>
+                            <span className="truncate font-mono text-[11px]">
+                              {metadata.pmcid}
+                            </span>
+                          </div>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
+                        </a>
+                      )}
+                    </>
+                  );
+                })()}
+
+                <div className="h-[1px] bg-[#333333] my-1.5" />
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+                  Actions
+                </div>
+
+                {currentFormat === 'pdf' && (
+                  <>
                     <button
                       type="button"
-                      key={tmpl.id}
                       onClick={() => {
                         setIsMoreMenuOpen(false);
                         window.dispatchEvent(
-                          new CustomEvent('litsift-grid-action', {
-                            detail: {
-                              action: 'apply_template',
-                              templateId: tmpl.id,
-                            },
-                          }),
+                          new CustomEvent('litsift-toggle-native-pdf'),
                         );
                       }}
-                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                      className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                      title="Toggle between Canvas view and Native browser PDF viewer"
                     >
-                      <span className="truncate">{tmpl.name}</span>
+                      <FileCode className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                      <span>Toggle Native PDF Viewer</span>
                     </button>
-                  ))}
 
-                  <div className="border-b border-[#3c3c3c] my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent('litsift-open-pdf-window'),
+                        );
+                      }}
+                      className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#58a6ff]"
+                      title="Open PDF in external browser tab"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                      <span>Open PDF in New Window</span>
+                    </button>
+                  </>
+                )}
 
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Import
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'import_csv' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <Upload className="w-3.5 h-3.5 mr-2 text-[#858585]" />
-                    <span>Import CSV File...</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'import_schema' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <FileCode className="w-3.5 h-3.5 mr-2 text-[#858585]" />
-                    <span>Import Schema JSON...</span>
-                  </button>
-
-                  <div className="border-b border-[#3c3c3c] my-1" />
-
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Export
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'export_csv' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <Download className="w-3.5 h-3.5 mr-2 text-[#98c379]" />
-                    <span>Export CSV (.csv)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'export_bibtex' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <Download className="w-3.5 h-3.5 mr-2 text-[#58a6ff]" />
-                    <span>Export BibTeX (.bib)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'export_ris' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <Download className="w-3.5 h-3.5 mr-2 text-[#d29922]" />
-                    <span>Export RIS (.ris)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'export_schema' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                  >
-                    <FileCode className="w-3.5 h-3.5 mr-2 text-[#a371f7]" />
-                    <span>Export Schema (.json)</span>
-                  </button>
-
-                  <div className="border-b border-[#3c3c3c] my-1" />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-grid-action', {
-                          detail: { action: 'clear_table' },
-                        }),
-                      );
-                    }}
-                    className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] text-[#f48771] hover:text-[#ff7b72] transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 mr-2 text-[#f48771]" />
-                    <span>Clear Table</span>
-                  </button>
-                </>
-              )}
-
-              {/* Split View option inside (...) menu (document editor tabs only) */}
-              {isDocumentEditorTab && activeTab && (
-                <>
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Editor View
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      setDocViewModeMap((prev) => ({
-                        ...prev,
-                        [activeTab.id]:
-                          currentDocViewMode === 'split' ? 'edit' : 'split',
-                      }));
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <Split className="w-3.5 h-3.5 text-[#858585]" />
-                      <span>Split View (Side-by-Side)</span>
-                    </div>
-                    {currentDocViewMode === 'split' && (
-                      <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    )}
-                  </button>
-                  <div className="border-b border-[#3c3c3c] my-1" />
-                </>
-              )}
-              {isPaperDoc && activeTab && (
-                <>
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Companion Formats
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSetFormat('llm')}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'llm'
-                        ? 'text-[#58a6ff] font-medium'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <Cpu className="w-3.5 h-3.5 text-[#58a6ff]" />
-                      <span>LLM Context (.llm.txt)</span>
-                    </div>
-                    {currentFormat === 'llm' && (
-                      <Check className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSetFormat('json')}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'json'
-                        ? 'text-[#58a6ff] font-medium'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <Database className="w-3.5 h-3.5 text-[#3fb950]" />
-                      <span>BioC JSON (.json)</span>
-                    </div>
-                    {currentFormat === 'json' && (
-                      <Check className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSetFormat('source')}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer ${
-                      currentFormat === 'source'
-                        ? 'text-[#58a6ff] font-medium'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <Code className="w-3.5 h-3.5 text-[#d29922]" />
-                      <span>Raw Markdown (.md)</span>
-                    </div>
-                    {currentFormat === 'source' && (
-                      <Check className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  {(() => {
-                    const publisherUrl =
-                      metadata?.publisherUrl ||
-                      (metadata?.doi
-                        ? `https://doi.org/${metadata.doi}`
-                        : metadata?.oaUrl);
-                    if (
-                      !publisherUrl &&
-                      !metadata?.doi &&
-                      !metadata?.pmcid &&
-                      !metadata?.pmid
-                    )
-                      return null;
-
-                    return (
-                      <>
-                        <div className="h-[1px] bg-[#333333] my-1.5" />
-                        <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                          Publication Links
-                        </div>
-
-                        {publisherUrl && (
-                          <a
-                            href={publisherUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setIsMoreMenuOpen(false)}
-                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#58a6ff]"
-                            title="Open original publisher webpage"
-                          >
-                            <div className="flex items-center space-x-2 truncate mr-2">
-                              <Globe className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
-                              <span className="truncate font-medium">
-                                Publisher Webpage
-                              </span>
-                            </div>
-                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                          </a>
-                        )}
-
-                        {metadata?.doi && (
-                          <a
-                            href={`https://doi.org/${metadata.doi}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setIsMoreMenuOpen(false)}
-                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#cccccc]"
-                            title={`Open DOI: ${metadata.doi}`}
-                          >
-                            <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
-                                DOI
-                              </span>
-                              <span className="truncate font-mono text-[11px]">
-                                {metadata.doi}
-                              </span>
-                            </div>
-                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                          </a>
-                        )}
-
-                        {metadata?.pmid && (
-                          <a
-                            href={`https://pubmed.ncbi.nlm.nih.gov/${metadata.pmid}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setIsMoreMenuOpen(false)}
-                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#d29922]"
-                            title={`View on PubMed: ${metadata.pmid}`}
-                          >
-                            <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
-                                PMID
-                              </span>
-                              <span className="truncate font-mono text-[11px]">
-                                {metadata.pmid}
-                              </span>
-                            </div>
-                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                          </a>
-                        )}
-
-                        {metadata?.pmcid && (
-                          <a
-                            href={`https://europepmc.org/article/PMC/${metadata.pmcid.replace(/^PMC/i, '')}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setIsMoreMenuOpen(false)}
-                            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors text-[#3fb950]"
-                            title={`View on Europe PMC: ${metadata.pmcid}`}
-                          >
-                            <div className="flex items-center space-x-2 truncate mr-2">
-                              <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-[#1e1e1e] border border-[#333333] text-[#8b949e]">
-                                PMC
-                              </span>
-                              <span className="truncate font-mono text-[11px]">
-                                {metadata.pmcid}
-                              </span>
-                            </div>
-                            <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-70" />
-                          </a>
-                        )}
-                      </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent('litsift-open-pdf-modal'),
                     );
-                  })()}
+                  }}
+                  className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+                  title="Attach or download PDF"
+                >
+                  <Paperclip className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
+                  <span>Attach or Download PDF...</span>
+                </button>
+              </>
+            )}
 
-                  <div className="h-[1px] bg-[#333333] my-1.5" />
-                  <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
-                    Actions
-                  </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreMenuOpen(false);
+                onOpenSettings?.();
+              }}
+              className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#858585]" />
+              <span>Reader Settings...</span>
+            </button>
 
-                  {currentFormat === 'pdf' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          window.dispatchEvent(
-                            new CustomEvent('litsift-toggle-native-pdf'),
-                          );
-                        }}
-                        className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                        title="Toggle between Canvas view and Native browser PDF viewer"
-                      >
-                        <FileCode className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
-                        <span>Toggle Native PDF Viewer</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          window.dispatchEvent(
-                            new CustomEvent('litsift-open-pdf-window'),
-                          );
-                        }}
-                        className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#58a6ff]"
-                        title="Open PDF in external browser tab"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
-                        <span>Open PDF in New Window</span>
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-open-pdf-modal'),
-                      );
-                    }}
-                    className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-                    title="Attach or download PDF"
-                  >
-                    <Paperclip className="w-3.5 h-3.5 text-[#58a6ff] flex-shrink-0" />
-                    <span>Attach or Download PDF...</span>
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreMenuOpen(false);
-                  onOpenSettings?.();
-                }}
-                className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[#cccccc]"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#858585]" />
-                <span>Reader Settings...</span>
-              </button>
-
-              {isPaperDoc && (
-                <>
-                  <div className="h-[1px] bg-[#333333] my-1.5" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      setIsDeleteModalOpen(true);
-                    }}
-                    className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-rose-950/40 hover:text-rose-300 text-rose-400 transition-colors cursor-pointer text-xs"
-                    title="Permanently remove paper and companion files from workspace"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>Delete Paper from Workspace...</span>
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+            {isPaperDoc && (
+              <>
+                <div className="h-[1px] bg-[#333333] my-1.5" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsDeleteModalOpen(true);
+                  }}
+                  className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-rose-950/40 hover:text-rose-300 text-rose-400 transition-colors cursor-pointer text-xs"
+                  title="Permanently remove paper and companion files from workspace"
+                >
+                  <Trash2 className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>Delete Paper from Workspace...</span>
+                </button>
+              </>
+            )}
+          </FloatingMenu>
 
           {/* Hidden file input for attaching local PDF */}
           <input

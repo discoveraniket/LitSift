@@ -1,10 +1,12 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChatSession } from '../../types/chat';
 import { Check, MessageSquare, Trash2, X, Pencil } from 'lucide-react';
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface ChatHistoryDrawerProps {
   isOpen: boolean;
+  anchorRef?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   sessions: ChatSession[];
   activeSessionId: string;
@@ -15,6 +17,7 @@ interface ChatHistoryDrawerProps {
 
 export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   isOpen,
+  anchorRef,
   onClose,
   sessions,
   activeSessionId,
@@ -22,7 +25,6 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   onDeleteSession,
   onRenameSession,
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
 
@@ -58,9 +60,14 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="absolute top-full right-0 mt-1 w-64 bg-[#202020] border border-[#333333] rounded-md shadow-2xl overflow-hidden flex flex-col max-h-[340px] z-50 text-xs text-[#cccccc] animate-in fade-in zoom-in-95 duration-100"
+    <FloatingSurface
+      isOpen={isOpen}
+      anchorRef={anchorRef}
+      placement="bottom-end"
+      closeOnEscape={false}
+      onClose={onClose}
+      ariaLabel="Chat History"
+      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} overflow-hidden flex flex-col max-h-[min(340px,calc(100vh-20px))]`}
     >
       <div className="px-3 py-2 flex items-center justify-between border-b border-[#2b2b2b] bg-[#1a1a1a]">
         <span className="text-[11px] font-semibold text-[#cccccc] tracking-tight uppercase">
@@ -160,7 +167,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
           );
         })}
       </div>
-    </div>
+    </FloatingSurface>
   );
 };
 

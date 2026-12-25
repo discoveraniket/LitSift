@@ -1,10 +1,13 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
 import { Check, Brain, Zap, Sparkles, Flame, Ban } from 'lucide-react';
 import type { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
 
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+
 interface ThinkingEffortPopoverProps {
+  isOpen: boolean;
+  anchorRef: React.RefObject<HTMLElement | null>;
   value: ThinkingEffort;
   capability?: ReasoningCapability;
   onChange: (effort: ThinkingEffort) => void;
@@ -154,42 +157,24 @@ function getOptionsForCapability(
 }
 
 export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
+  isOpen,
+  anchorRef,
   value,
   capability,
   onChange,
   onClose,
 }) => {
   const options = getOptionsForCapability(capability);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
-        onClose();
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
 
   return (
-    <div
-      ref={popoverRef}
-      className="absolute bottom-full mb-2 left-0 w-64 bg-[#1f1f1f] border border-[#333333] rounded-lg shadow-2xl z-50 p-1.5 font-sans animate-in fade-in zoom-in-95 duration-100"
+    <FloatingSurface
+      isOpen={isOpen}
+      anchorRef={anchorRef}
+      placement="top-start"
+      offset={6}
+      onClose={onClose}
+      ariaLabel="Thinking Effort"
+      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} p-1.5 select-none`}
     >
       <div className="flex items-center space-x-1.5 px-2 py-1.5 border-b border-[#2d2d2d] mb-1">
         <Brain className="w-3.5 h-3.5 text-[#58a6ff]" />
@@ -254,7 +239,7 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
             ? 'Configures Gemini 3+ thinkingLevel.'
             : 'Configures reasoning for the active model.'}
       </div>
-    </div>
+    </FloatingSurface>
   );
 };
 

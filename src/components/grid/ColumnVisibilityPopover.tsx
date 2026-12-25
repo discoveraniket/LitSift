@@ -1,10 +1,12 @@
 import type React from 'react';
-import { useRef, useEffect } from 'react';
 import { Eye, Plus, Check } from 'lucide-react';
 import type { GridColumn } from '../../services/gridStateService';
 import { BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
+import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface ColumnVisibilityPopoverProps {
+  isOpen: boolean;
+  anchorRef: React.RefObject<HTMLElement | null>;
   columns: GridColumn[];
   columnVisibility: Record<string, boolean>;
   onToggleColumnVisibility: (colId: string) => void;
@@ -16,6 +18,8 @@ interface ColumnVisibilityPopoverProps {
 export const ColumnVisibilityPopover: React.FC<
   ColumnVisibilityPopoverProps
 > = ({
+  isOpen,
+  anchorRef,
   columns,
   columnVisibility,
   onToggleColumnVisibility,
@@ -23,21 +27,6 @@ export const ColumnVisibilityPopover: React.FC<
   onAddBibliographicColumn,
   onClose,
 }) => {
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
-        onClose();
-      }
-    };
-    window.addEventListener('mousedown', handleOutsideClick);
-    return () => window.removeEventListener('mousedown', handleOutsideClick);
-  }, [onClose]);
-
   // Only show columns that are actually hidden from the main grid
   const hiddenColumns = columns.filter(
     (col) => columnVisibility[col.id] === false,
@@ -68,9 +57,13 @@ export const ColumnVisibilityPopover: React.FC<
   });
 
   return (
-    <div
-      ref={popoverRef}
-      className="absolute right-0 top-full mt-1 w-64 bg-[#252526] border border-[#3c3c3c] rounded-md shadow-2xl py-1.5 z-50 text-xs text-[#cccccc] font-sans animate-in fade-in zoom-in-95 duration-100"
+    <FloatingSurface
+      isOpen={isOpen}
+      anchorRef={anchorRef}
+      placement="bottom-end"
+      onClose={onClose}
+      ariaLabel="Hidden Columns and Metadata"
+      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} py-1.5`}
     >
       {/* Add Paper Metadata Section (Approach B) */}
       <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
@@ -153,6 +146,6 @@ export const ColumnVisibilityPopover: React.FC<
           </div>
         )}
       </div>
-    </div>
+    </FloatingSurface>
   );
 };
