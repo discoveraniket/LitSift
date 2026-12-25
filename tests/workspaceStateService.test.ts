@@ -161,6 +161,8 @@ describe('workspace switching state isolation', () => {
     storage.setItem('litsift_workbench_layout', '{"primaryWidth":300}');
     storage.setItem('litsift_preferred_reader_format', 'pdf');
     storage.setItem('litsift_active_workspace_id', 'ws-a');
+    storage.setItem('litsift_triage_ws-a', '{"paper":"done"}');
+    storage.setItem('litsift_session_ws-a', '{"openTabs":[]}');
     storage.setItem('litsift_gemini_api_key', 'keep-me');
     storage.setItem('litsift_saved_model_presets_v3', '[{"id":"p1"}]');
 
@@ -172,6 +174,8 @@ describe('workspace switching state isolation', () => {
     expect(storage.getItem('litsift_workbench_layout')).toBeNull();
     expect(storage.getItem('litsift_preferred_reader_format')).toBeNull();
     expect(storage.getItem('litsift_active_workspace_id')).toBeNull();
+    expect(storage.getItem('litsift_triage_ws-a')).toBeNull();
+    expect(storage.getItem('litsift_session_ws-a')).toBeNull();
     expect(storage.getItem('litsift_gemini_api_key')).toBe('keep-me');
     expect(storage.getItem('litsift_saved_model_presets_v3')).toBe(
       '[{"id":"p1"}]',

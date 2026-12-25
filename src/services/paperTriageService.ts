@@ -328,6 +328,26 @@ function purgeKeysFromHistoryStack(
 }
 
 /**
+ * Drops the in-memory triage cache (and pending undo/redo entries) for a workspace
+ * so the next read hydrates cleanly from portable state / localStorage / manifest.
+ */
+export function invalidateTriageCache(workspaceId?: string): void {
+  if (!workspaceId) {
+    triageCache.clear();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    return;
+  }
+  triageCache.delete(workspaceId);
+  for (let i = undoStack.length - 1; i >= 0; i--) {
+    if (undoStack[i].workspaceId === workspaceId) undoStack.splice(i, 1);
+  }
+  for (let i = redoStack.length - 1; i >= 0; i--) {
+    if (redoStack[i].workspaceId === workspaceId) redoStack.splice(i, 1);
+  }
+}
+
+/**
  * Permanently removes triage entries from memory, localStorage, portable state,
  * Dexie, manifest.triage, and undo/redo history stacks (so Ctrl+Z cannot resurrect them).
  */

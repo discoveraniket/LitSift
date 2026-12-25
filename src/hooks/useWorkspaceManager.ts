@@ -3,6 +3,7 @@ import type { WorkspaceFolder, WorkspaceFile } from '../types/layout';
 import {
   pickWorkspaceDirectory,
   scanWorkspaceFilesDetailed,
+  fileExistsOnDisk,
   readOrCreateWorkspaceManifest,
   mutateWorkspaceManifest,
   isFileSystemAccessSupported,
@@ -12,6 +13,7 @@ import {
   type ScannedFileItem,
   type WorkspaceManifest,
 } from '../services/fileSystemService';
+import { invalidateTriageCache } from '../services/paperTriageService';
 import { reconcileWorkspaceWithDisk } from '../services/workspaceReconciliationService';
 import { db, type WorkspaceRecord } from '../services/db';
 import {
@@ -19,6 +21,8 @@ import {
   clearActiveBrowserWorkspaceState,
   flushPortableWorkspaceWrites,
   initializeWorkspaceState,
+  readPortableWorkspaceState,
+  resetWorkspaceStateFresh,
   restoreWorkspaceStateBackup,
   reinitializeWorkspaceState,
   setActivePortableWorkspace,
@@ -28,6 +32,10 @@ import {
   resetGridHistoryForWorkspace,
   setPortableGridWorkspace,
 } from '../services/gridStateService';
+import {
+  deleteWorkspaceData,
+  type WorkspaceDeleteMode,
+} from '../services/workspaceDeletionService';
 import {
   ACTIVE_WORKSPACE_STORAGE_KEY,
   getReconnectCandidate,
@@ -107,8 +115,11 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   });
   const [recoveryRequest, setRecoveryRequest] = useState<{
     handle: FileSystemDirectoryHandle;
-    workspaceId: string;
+    workspaceId?: string;
+    reason: 'corrupt_state' | 'missing_manifest';
     error: string;
+    isFreshOpen?: boolean;
+    folderName?: string;
   } | null>(null);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -167,6 +178,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
       await onBeforeWorkspaceSwitchRef.current?.();
       await flushPortableWorkspaceWrites();
 
+      invalidateTriageCache(manifest.id);
       applyPortableWorkspaceState(state, manifest.id);
       resetGridHistoryForWorkspace();
       setActivePortableWorkspace(handle, manifest.id);
@@ -220,24 +232,48 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
           return false;
         }
 
-        const manifest = await readOrCreateWorkspaceManifest(handle);
-        let portableState: PortableWorkspaceState;
+        const folderName = opts.folderNameHint || handle.name;
+        const hasManifest = await fileExistsOnDisk(handle, 'litsift.json');
+
+        let existingPortableState: PortableWorkspaceState | null = null;
         try {
-          portableState = await initializeWorkspaceState(
-            handle,
-            manifest.id,
-            manifest.activeExtractionTarget,
-          );
+          existingPortableState = await readPortableWorkspaceState(handle);
         } catch (error) {
+          const manifest = await readOrCreateWorkspaceManifest(handle);
           setRecoveryRequest({
             handle,
             workspaceId: manifest.id,
+            reason: 'corrupt_state',
             error: error instanceof Error ? error.message : String(error),
+            isFreshOpen: opts.isFreshOpen,
+            folderName,
           });
           return false;
         }
 
-        const folderName = opts.folderNameHint || handle.name;
+        // Split-brain guard: litsift.json was deleted while hidden .litsift/state.json survived.
+        // Never silently adopt orphaned chat/triage/grid state or silently wipe it.
+        if (!hasManifest && existingPortableState !== null) {
+          setRecoveryRequest({
+            handle,
+            reason: 'missing_manifest',
+            error:
+              'Found existing hidden .litsift/ workspace data (chat history, triage categories, or Data Grid), but litsift.json is missing.',
+            isFreshOpen: opts.isFreshOpen,
+            folderName,
+          });
+          return false;
+        }
+
+        const manifest = await readOrCreateWorkspaceManifest(handle);
+        const portableState =
+          existingPortableState ??
+          (await initializeWorkspaceState(
+            handle,
+            manifest.id,
+            manifest.activeExtractionTarget,
+          ));
+
         await commitActivatedWorkspace(
           handle,
           manifest,
@@ -249,6 +285,10 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         const scanResult = await scanWorkspaceFilesDetailed(handle);
         const files = mapScannedToWorkspaceFiles(scanResult.items);
 
+        // Reconcile disk truth BEFORE mounting/updating React triage consumers
+        // so initWorkspaceTriage never races and overwrites .litsift/state.json with stale keys.
+        await runPostScanSync(handle, manifest.id, scanResult, files);
+
         setWorkspaceFolder({
           id: manifest.id,
           name: manifest.name,
@@ -258,7 +298,6 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
         });
 
         await refreshRecentWorkspaces();
-        await runPostScanSync(handle, manifest.id, scanResult, files);
         await onWorkspaceLoadedRef.current?.(
           manifest.id,
           files,
@@ -293,7 +332,8 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     if (!recoveryRequest) return;
     setIsRecovering(true);
     setRecoveryError(null);
-    const { handle, workspaceId } = recoveryRequest;
+    const { handle, workspaceId, reason, isFreshOpen, folderName } =
+      recoveryRequest;
     try {
       const hasPermission = await verifyHandlePermission(handle, true, true);
       if (!hasPermission) {
@@ -301,36 +341,52 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
           'LitSift needs read/write access to this folder. Cancel this dialog and select the workspace folder again to renew access.',
         );
       }
-      const state =
-        choice === 'restore'
-          ? await restoreWorkspaceStateBackup(handle)
-          : await reinitializeWorkspaceState(handle, workspaceId);
+
+      let state: PortableWorkspaceState;
+      if (reason === 'missing_manifest') {
+        state =
+          choice === 'restore'
+            ? await initializeWorkspaceState(handle, workspaceId || '')
+            : await resetWorkspaceStateFresh(handle);
+      } else {
+        state =
+          choice === 'restore'
+            ? await restoreWorkspaceStateBackup(handle)
+            : await reinitializeWorkspaceState(handle, workspaceId || '');
+      }
 
       const manifest = await readOrCreateWorkspaceManifest(handle);
-      await commitActivatedWorkspace(handle, manifest, state, handle.name);
-      const folder: WorkspaceFolder = {
-        id: manifest.id,
-        name: manifest.name,
-        path: handle.name,
+      const effectiveFolderName = folderName || handle.name;
+      await commitActivatedWorkspace(
         handle,
-        files: [],
-      };
-      setWorkspaceFolder(folder);
+        manifest,
+        state,
+        effectiveFolderName,
+      );
       setRecoveryRequest(null);
       setRecoveryError(null);
       await refreshRecentWorkspaces();
 
       // Folder scanning can be slow for large paper collections. The managed
-      // state is restored, so dismiss the blocking recovery dialog first.
+      // state is restored/reset, so dismiss the blocking recovery dialog first
+      // and finish reconciliation before mounting triage state.
       void (async () => {
         try {
           const scanResult = await scanWorkspaceFilesDetailed(handle);
           const files = mapScannedToWorkspaceFiles(scanResult.items);
-          setWorkspaceFolder((current) =>
-            current?.id === manifest.id ? { ...current, files } : current,
-          );
           await runPostScanSync(handle, manifest.id, scanResult, files);
-          await onWorkspaceLoadedRef.current?.(manifest.id, files, true);
+          setWorkspaceFolder({
+            id: manifest.id,
+            name: manifest.name,
+            path: effectiveFolderName,
+            handle,
+            files,
+          });
+          await onWorkspaceLoadedRef.current?.(
+            manifest.id,
+            files,
+            isFreshOpen ?? true,
+          );
         } catch (error) {
           console.warn(
             'Workspace recovered, but its file list could not refresh:',
@@ -555,11 +611,13 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
   };
 
   const handleCloseFolder = useCallback(async () => {
+    const closingId = workspaceFolder?.id;
     await onBeforeWorkspaceSwitchRef.current?.();
     await flushPortableWorkspaceWrites();
     setActivePortableWorkspace(null, null);
     setPortableGridWorkspace(null, null);
-    clearActiveBrowserWorkspaceState();
+    invalidateTriageCache(closingId);
+    clearActiveBrowserWorkspaceState(closingId);
     resetGridHistoryForWorkspace();
     setWorkspaceFolder(null);
     setReconciliationWarning(null);
@@ -568,7 +626,31 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     if (onWorkspaceClosed) {
       onWorkspaceClosed();
     }
-  }, [onWorkspaceClosed, refreshRecentWorkspaces]);
+  }, [onWorkspaceClosed, refreshRecentWorkspaces, workspaceFolder?.id]);
+
+  const handleDeleteWorkspace = useCallback(
+    async (mode: WorkspaceDeleteMode) => {
+      if (!workspaceFolder?.handle || !workspaceFolder.id) {
+        throw new Error('No open workspace folder is available to delete.');
+      }
+      await onBeforeWorkspaceSwitchRef.current?.();
+      await deleteWorkspaceData(
+        workspaceFolder.handle,
+        workspaceFolder.id,
+        mode,
+        { requestPermission: true },
+      );
+      setWorkspaceFolder(null);
+      setReconciliationWarning(null);
+      setWorkspaceSwitchError(null);
+      setPendingReconnect(null);
+      await refreshRecentWorkspaces();
+      if (onWorkspaceClosed) {
+        onWorkspaceClosed();
+      }
+    },
+    [onWorkspaceClosed, refreshRecentWorkspaces, workspaceFolder],
+  );
 
   return {
     workspaceFolder,
@@ -595,6 +677,7 @@ export function useWorkspaceManager(options: UseWorkspaceManagerOptions = {}) {
     handleNewFolderClick,
     handleFolderSubmit,
     handleCloseFolder,
+    handleDeleteWorkspace,
     reconciliationWarning,
     confirmEmptyPrune,
     dismissReconciliationWarning,

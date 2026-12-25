@@ -18,6 +18,7 @@ import {
   Plus,
   History,
   RotateCw,
+  Trash2,
 } from 'lucide-react';
 import type { WorkspaceRecord } from '../../services/db';
 import type {
@@ -75,6 +76,7 @@ interface PrimarySideBarProps {
   onOpenFolderClick?: () => void;
   onNewFolderClick: () => void;
   onCloseFolder: () => void;
+  onDeleteWorkspace?: () => void;
   onOpenWorkspacePicker?: () => void;
   pendingReconnect?: WorkspaceRecord | null;
   onReconnectWorkspace?: () => void;
@@ -96,6 +98,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onOpenFolderClick,
   onNewFolderClick: _onNewFolderClick,
   onCloseFolder,
+  onDeleteWorkspace,
   onOpenWorkspacePicker,
   pendingReconnect,
   onReconnectWorkspace,
@@ -1142,6 +1145,20 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   >
                     <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
                     <span>Close Workspace</span>
+                  </button>
+                )}
+                {onDeleteWorkspace && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHeaderMenuOpen(false);
+                      onDeleteWorkspace();
+                    }}
+                    className={`${MENU_ITEM_CLASS} text-[#f87171]`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#f87171]" />
+                    <span>Delete Workspace…</span>
                   </button>
                 )}
               </FloatingMenu>

@@ -22,8 +22,15 @@ import type {
   ScannedFileItem,
   ScanWorkspaceResult,
 } from './workspaceAccessService';
-import { removePaperTriageEntries } from './paperTriageService';
+import {
+  getAllPaperStatuses,
+  removePaperTriageEntries,
+} from './paperTriageService';
 import { removePaperOnlineMetadata } from './doiMetadataService';
+import {
+  prunePortableTriageKeys,
+  readPortableWorkspaceState,
+} from './workspaceStateService';
 
 type IterableDirectoryHandle = FileSystemDirectoryHandle & {
   entries: () => AsyncIterable<
@@ -420,9 +427,46 @@ export async function reconcileWorkspaceWithDisk(
     }
   }
 
-  // Purge browser-side triage & online metadata caches (Data Grid rows are NEVER touched)
+  // Purge browser-side & portable-state triage caches (Data Grid rows are NEVER touched).
+  // Checks ALL triage stores (manifest.triage, .litsift/state.json triage, localStorage/cache)
+  // so deleting litsift.json or losing manifest sync never leaves orphaned triage behind.
+  if (!scanResult.maxDepthReached) {
+    const candidateTriageKeys = new Set<string>(removedTriageKeys);
+    try {
+      const portable = await readPortableWorkspaceState(dirHandle);
+      if (portable?.triage) {
+        for (const key of Object.keys(portable.triage)) {
+          candidateTriageKeys.add(key);
+        }
+      }
+    } catch {
+      // Missing or invalid state.json is handled by workspace recovery flow.
+    }
+    for (const key of Object.keys(getAllPaperStatuses(workspaceId))) {
+      candidateTriageKeys.add(key);
+    }
+
+    for (const key of candidateTriageKeys) {
+      const normKeyLower = normalizeWorkspacePath(key).toLowerCase();
+      const keyBaseLower = getPaperFileBase(key).toLowerCase();
+      const exists =
+        presentFilesByPath.has(normKeyLower) ||
+        presentDirsLower.has(normKeyLower) ||
+        presentPaperBasesLower.has(keyBaseLower) ||
+        presentNamesLower.has(normKeyLower);
+      if (!exists && !removedTriageKeys.includes(key)) {
+        removedTriageKeys.push(key);
+      }
+    }
+  }
+
   if (removedTriageKeys.length > 0) {
-    await removePaperTriageEntries(workspaceId, removedTriageKeys);
+    try {
+      await prunePortableTriageKeys(dirHandle, removedTriageKeys);
+    } catch {
+      // Missing or invalid state.json is handled by workspace recovery flow.
+    }
+    await removePaperTriageEntries(workspaceId, removedTriageKeys, dirHandle);
     await removePaperOnlineMetadata(workspaceId, removedTriageKeys);
   }
 

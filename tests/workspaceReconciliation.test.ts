@@ -322,4 +322,55 @@ describe('workspaceReconciliationService', () => {
     expect(ro.skippedReason).toBe('readonly');
     expect(readonlyFs.files()['.litsift/data/p-1.json']).toBe('{"keep":true}');
   });
+
+  it('prunes orphaned triage keys that exist only in .litsift/state.json when manifest.triage is empty', async () => {
+    const manifest: WorkspaceManifest = {
+      version: 1,
+      id: 'ws-state-only',
+      name: 'State Only WS',
+      createdAt: 1,
+      updatedAt: 1,
+      papers: {
+        'p-live': {
+          id: 'p-live',
+          pdfPath: 'live.pdf',
+          addedAt: 1,
+          updatedAt: 1,
+        },
+      },
+    };
+    const state = {
+      version: 1,
+      migratedAt: 1,
+      grid: { title: 'Untitled Grid.csv', columns: [], rows: [] },
+      triage: {
+        live: 'done',
+        ghost_from_old_manifest: 'review',
+      },
+      chatSessions: [],
+      activeChatSessionId: null,
+      workbenchLayout: null,
+      workspaceSession: null,
+      readerFormat: null,
+      settings: {},
+    };
+
+    const fs = createMemoryFs({
+      'litsift.json': JSON.stringify(manifest),
+      'live.pdf': 'pdf-bytes',
+      '.litsift/state.json': JSON.stringify(state),
+    });
+
+    const scan = await scanWorkspaceFilesDetailed(fs.root);
+    const result = await reconcileWorkspaceWithDisk(
+      fs.root,
+      'ws-state-only',
+      scan,
+    );
+
+    expect(result.removedTriageKeys).toContain('ghost_from_old_manifest');
+    expect(result.removedTriageKeys).not.toContain('live');
+    const updatedState = JSON.parse(fs.files()['.litsift/state.json']);
+    expect(updatedState.triage).toEqual({ live: 'done' });
+  });
 });

@@ -9,6 +9,10 @@ import {
   undoLastAction,
   redoLastAction,
 } from '../services/paperTriageService';
+import {
+  WORKSPACE_STATE_CLEARED_EVENT,
+  WORKSPACE_STATE_RESTORED_EVENT,
+} from '../services/workspaceStateService';
 import { normalizeWorkspacePath } from '../services/workspaceAccessService';
 
 /**
@@ -100,10 +104,41 @@ export function usePaperTriage({
       }
     };
 
+    const handleWorkspaceCleared = () => {
+      setTriageMap({});
+      setSelectedIds(new Set());
+      setLastSelectedId(null);
+    };
+
+    const handleWorkspaceRestored = (e: Event) => {
+      const state = (
+        e as CustomEvent<{ triage?: Record<string, PaperTriageStatus> }>
+      ).detail;
+      setTriageMap(state?.triage ? { ...state.triage } : {});
+      setSelectedIds(new Set());
+      setLastSelectedId(null);
+    };
+
     window.addEventListener('litsift-triage-updated', handleTriageUpdated);
+    window.addEventListener(
+      WORKSPACE_STATE_CLEARED_EVENT,
+      handleWorkspaceCleared,
+    );
+    window.addEventListener(
+      WORKSPACE_STATE_RESTORED_EVENT,
+      handleWorkspaceRestored,
+    );
     return () => {
       isMounted = false;
       window.removeEventListener('litsift-triage-updated', handleTriageUpdated);
+      window.removeEventListener(
+        WORKSPACE_STATE_CLEARED_EVENT,
+        handleWorkspaceCleared,
+      );
+      window.removeEventListener(
+        WORKSPACE_STATE_RESTORED_EVENT,
+        handleWorkspaceRestored,
+      );
     };
   }, [workspaceId, dirHandle]);
 

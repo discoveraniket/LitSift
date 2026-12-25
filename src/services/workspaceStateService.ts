@@ -41,6 +41,15 @@ export async function flushPortableWorkspaceWrites(): Promise<void> {
   }
 }
 
+function enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
+  const next = writeQueue.then(task, task);
+  writeQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
 async function readJsonFile(
   root: FileSystemDirectoryHandle,
   path: string,
@@ -58,7 +67,10 @@ async function readJsonFile(
     const snapshot = await file.getFile();
     return JSON.parse(await snapshot.text());
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'NotFoundError')
+    if (
+      (error instanceof DOMException || error instanceof Error) &&
+      error.name === 'NotFoundError'
+    )
       return null;
     throw error;
   }
@@ -182,18 +194,30 @@ export function isPortableState(
   );
 }
 
+/**
+ * Reads `.litsift/state.json` without creating or modifying it.
+ * Returns `null` when the file does not exist; throws if present and unreadable/invalid.
+ */
+export async function readPortableWorkspaceState(
+  root: FileSystemDirectoryHandle,
+): Promise<PortableWorkspaceState | null> {
+  const existing = await readJsonFile(root, STATE_PATH);
+  if (existing === null) return null;
+  if (!isPortableState(existing)) {
+    throw new Error(
+      'LitSift workspace data is invalid or uses an unsupported version. Preserve the .litsift folder and restore a valid backup before continuing.',
+    );
+  }
+  return existing;
+}
+
 export async function initializeWorkspaceState(
   root: FileSystemDirectoryHandle,
   workspaceId: string,
   extractionTarget?: string,
 ): Promise<PortableWorkspaceState> {
-  const existing = await readJsonFile(root, STATE_PATH);
+  const existing = await readPortableWorkspaceState(root);
   if (existing !== null) {
-    if (!isPortableState(existing)) {
-      throw new Error(
-        'LitSift workspace data is invalid or uses an unsupported version. Preserve the .litsift folder and restore a valid backup before continuing.',
-      );
-    }
     return existing;
   }
 
@@ -292,8 +316,7 @@ export async function savePortableWorkspaceState(
   root: FileSystemDirectoryHandle,
   state: PortableWorkspaceState,
 ): Promise<void> {
-  writeQueue = writeQueue.then(() => writeStateWithBackup(root, state));
-  return writeQueue;
+  return enqueueWrite(() => writeStateWithBackup(root, state));
 }
 
 async function createBackup(
@@ -333,13 +356,12 @@ async function updatePortableState(
   root: FileSystemDirectoryHandle,
   update: (current: PortableWorkspaceState) => PortableWorkspaceState,
 ): Promise<void> {
-  writeQueue = writeQueue.then(async () => {
+  return enqueueWrite(async () => {
     const current = await readJsonFile(root, STATE_PATH);
     if (!isPortableState(current))
       throw new Error('Workspace state is missing or invalid.');
     await writeJsonFile(root, STATE_PATH, update(current));
   });
-  return writeQueue;
 }
 
 export async function savePortableSection<
@@ -350,6 +372,36 @@ export async function savePortableSection<
     ...current,
     [section]: value,
   }));
+}
+
+/**
+ * Removes specific keys directly from `.litsift/state.json`'s `triage` map
+ * on the serialized write queue (independent of in-memory cache state).
+ */
+export async function prunePortableTriageKeys(
+  root: FileSystemDirectoryHandle,
+  keys: string[],
+): Promise<boolean> {
+  if (keys.length === 0) return false;
+  return enqueueWrite(async () => {
+    const current = await readJsonFile(root, STATE_PATH);
+    if (!isPortableState(current) || !current.triage) return false;
+    let dirty = false;
+    const nextTriage = { ...current.triage };
+    for (const key of keys) {
+      if (key in nextTriage) {
+        delete nextTriage[key];
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      await writeJsonFile(root, STATE_PATH, {
+        ...current,
+        triage: nextTriage,
+      });
+    }
+    return dirty;
+  });
 }
 
 export async function savePortableSetting(
@@ -407,6 +459,36 @@ export async function reinitializeWorkspaceState(
   const state = collectBrowserState(workspaceId);
   await writeJsonFile(root, STATE_PATH, state);
   return state;
+}
+
+/**
+ * Backs up any existing valid `.litsift/state.json` and writes a clean empty
+ * portable workspace state (empty chat, triage, grid, and session).
+ * Used when `litsift.json` was deleted and the user chooses "Start fresh".
+ */
+export async function resetWorkspaceStateFresh(
+  root: FileSystemDirectoryHandle,
+): Promise<PortableWorkspaceState> {
+  const current = await readJsonFile(root, STATE_PATH).catch(() => null);
+  if (current && isPortableState(current)) await createBackup(root, current);
+  const fresh: PortableWorkspaceState = {
+    version: 1,
+    migratedAt: Date.now(),
+    grid: {
+      title: 'Untitled Grid.csv',
+      columns: [],
+      rows: [],
+    },
+    triage: {},
+    chatSessions: [],
+    activeChatSessionId: null,
+    workbenchLayout: null,
+    workspaceSession: null,
+    readerFormat: null,
+    settings: {},
+  };
+  await writeJsonFile(root, STATE_PATH, fresh);
+  return fresh;
 }
 
 export function applyPortableWorkspaceState(
@@ -513,7 +595,8 @@ export function applyPortableWorkspaceState(
  * Clears workspace-scoped browser state on Close Workspace while preserving
  * global credentials, model presets, and device-level preferences.
  */
-export function clearActiveBrowserWorkspaceState(): void {
+export function clearActiveBrowserWorkspaceState(workspaceId?: string): void {
+  const activeId = workspaceId || localStorage.getItem(ACTIVE_WORKSPACE_KEY);
   const emptyGrid: ActiveGridState = {
     title: 'Untitled Grid.csv',
     columns: [],
@@ -525,6 +608,10 @@ export function clearActiveBrowserWorkspaceState(): void {
   localStorage.removeItem(WORKBENCH_LAYOUT_KEY);
   localStorage.removeItem(READER_FORMAT_KEY);
   localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+  if (activeId) {
+    localStorage.removeItem(`litsift_triage_${activeId}`);
+    localStorage.removeItem(`litsift_session_${activeId}`);
+  }
   window.dispatchEvent(
     new CustomEvent('litsift-grid-state-changed', { detail: emptyGrid }),
   );

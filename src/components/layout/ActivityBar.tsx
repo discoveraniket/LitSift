@@ -10,6 +10,7 @@ import {
   Settings,
   FolderOpen,
   History,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { ActivityBarItem } from '../../types/layout';
@@ -24,6 +25,7 @@ interface ActivityBarProps {
   onOpenFolder?: () => void;
   onOpenWorkspacePicker?: () => void;
   onCloseWorkspace?: () => void;
+  onDeleteWorkspace?: () => void;
 }
 
 export const ActivityBar: React.FC<ActivityBarProps> = ({
@@ -34,6 +36,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   onOpenFolder,
   onOpenWorkspacePicker,
   onCloseWorkspace,
+  onDeleteWorkspace,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -141,6 +144,21 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
             >
               <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
               <span>Close Workspace</span>
+            </button>
+          )}
+          {onDeleteWorkspace && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!hasWorkspace}
+              onClick={() => {
+                setIsMenuOpen(false);
+                onDeleteWorkspace();
+              }}
+              className={`${MENU_ITEM_CLASS} text-[#f87171]`}
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#f87171]" />
+              <span>Delete Workspace…</span>
             </button>
           )}
         </FloatingMenu>

@@ -4,6 +4,7 @@ import { TitleBar } from './components/layout/TitleBar';
 import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
 import { FolderModal } from './components/layout/FolderModal';
+import { DeleteWorkspaceModal } from './components/layout/DeleteWorkspaceModal';
 import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
 import { WorkspaceQuickPick } from './components/layout/WorkspaceQuickPick';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
@@ -27,6 +28,7 @@ export const App: React.FC = () => {
   const [evidencePreview, setEvidencePreview] =
     useState<ProvenanceAnchor | null>(null);
   const [isWorkspacePickerOpen, setIsWorkspacePickerOpen] = useState(false);
+  const [isDeleteWorkspaceOpen, setIsDeleteWorkspaceOpen] = useState(false);
   const [isAgentBusy, setIsAgentBusy] = useState(false);
   const [pendingConfirmAction, setPendingConfirmAction] =
     useState<PendingWorkspaceAction | null>(null);
@@ -206,6 +208,7 @@ export const App: React.FC = () => {
         onCloseWorkspaceRequested={() =>
           requestWorkspaceAction({ kind: 'close' })
         }
+        onDeleteWorkspaceRequested={() => setIsDeleteWorkspaceOpen(true)}
         onOpenWorkspacePicker={handleOpenWorkspacePicker}
         onAgentBusyChange={setIsAgentBusy}
       />
@@ -328,6 +331,15 @@ export const App: React.FC = () => {
         }
         onSubmit={workspace.handleFolderSubmit}
       />
+      {workspace.workspaceFolder && (
+        <DeleteWorkspaceModal
+          isOpen={isDeleteWorkspaceOpen}
+          workspaceName={workspace.workspaceFolder.name}
+          folderName={workspace.workspaceFolder.path}
+          onClose={() => setIsDeleteWorkspaceOpen(false)}
+          onConfirmDelete={workspace.handleDeleteWorkspace}
+        />
+      )}
       {workspace.recoveryRequest && (
         <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
           <section
@@ -339,13 +351,15 @@ export const App: React.FC = () => {
             <header className="flex items-center gap-2 border-b border-[#3c3c3c] px-4 py-3 text-sm font-semibold text-white">
               <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
               <h2 id="workspace-recovery-title">
-                LitSift workspace data needs recovery
+                {workspace.recoveryRequest.reason === 'missing_manifest'
+                  ? 'Existing hidden workspace data found'
+                  : 'LitSift workspace data needs recovery'}
               </h2>
             </header>
             <p className="p-4 text-xs leading-5 text-[#cccccc]">
-              {workspace.recoveryRequest.error} Choose a valid backup to
-              restore, or reinitialize LitSift data from this browser.
-              Reinitializing replaces the current managed state.
+              {workspace.recoveryRequest.reason === 'missing_manifest'
+                ? `${workspace.recoveryRequest.error} Choose whether to restore that previous state under a new litsift.json, or start fresh (your previous .litsift/state.json is backed up first).`
+                : `${workspace.recoveryRequest.error} Choose a valid backup to restore, or reinitialize LitSift data from this browser. Reinitializing replaces the current managed state.`}
             </p>
             {workspace.recoveryError && (
               <p
@@ -370,7 +384,11 @@ export const App: React.FC = () => {
                 className="flex items-center gap-1 rounded bg-[#3c3c3c] px-3 py-2 text-xs text-white hover:bg-[#4a4a4a]"
               >
                 <RotateCcw className="h-3 w-3" />
-                {workspace.isRecovering ? 'Working…' : 'Restore backup'}
+                {workspace.isRecovering
+                  ? 'Working…'
+                  : workspace.recoveryRequest.reason === 'missing_manifest'
+                    ? 'Restore previous state'
+                    : 'Restore backup'}
               </button>
               <button
                 type="button"
@@ -378,7 +396,11 @@ export const App: React.FC = () => {
                 onClick={() => void workspace.finishRecovery('reinitialize')}
                 className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444]"
               >
-                {workspace.isRecovering ? 'Working…' : 'Reinitialize'}
+                {workspace.isRecovering
+                  ? 'Working…'
+                  : workspace.recoveryRequest.reason === 'missing_manifest'
+                    ? 'Start fresh'
+                    : 'Reinitialize'}
               </button>
             </div>
           </section>

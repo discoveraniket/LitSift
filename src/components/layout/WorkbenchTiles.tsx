@@ -19,6 +19,7 @@ export interface WorkbenchTilesProps {
   onOpenRecentRequested: (workspaceId: string) => void;
   onReconnectRequested: () => void;
   onCloseWorkspaceRequested: () => void;
+  onDeleteWorkspaceRequested: () => void;
   onOpenWorkspacePicker: () => void;
   onAgentBusyChange?: (isBusy: boolean) => void;
 }
@@ -33,6 +34,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
   onOpenRecentRequested,
   onReconnectRequested,
   onCloseWorkspaceRequested,
+  onDeleteWorkspaceRequested,
   onOpenWorkspacePicker,
   onAgentBusyChange,
 }) => {
@@ -68,6 +70,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             onOpenFolder={onOpenFolderRequested}
             onOpenWorkspacePicker={onOpenWorkspacePicker}
             onCloseWorkspace={onCloseWorkspaceRequested}
+            onDeleteWorkspace={onDeleteWorkspaceRequested}
           />
           {layout.isPrimarySidebarOpen && (
             <div className="flex-1 h-full min-w-0 flex flex-col relative overflow-hidden">
@@ -83,6 +86,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
                 onOpenFolderClick={onOpenFolderRequested}
                 onNewFolderClick={onOpenFolderRequested}
                 onCloseFolder={onCloseWorkspaceRequested}
+                onDeleteWorkspace={onDeleteWorkspaceRequested}
                 onOpenWorkspacePicker={onOpenWorkspacePicker}
                 pendingReconnect={workspace.pendingReconnect}
                 onReconnectWorkspace={onReconnectRequested}
