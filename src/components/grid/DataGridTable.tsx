@@ -872,7 +872,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           <tbody className="divide-y divide-[#242424]">
             {table.getRowModel().rows.map((row) => {
               const isRowSelected = selectedRowIds.has(row.original.id);
-              const rowHeight = rowHeights[row.original.id] || 30;
+              const explicitRowHeight = rowHeights[row.original.id];
+              const rowHeight = explicitRowHeight ?? 30;
 
               return (
                 <tr
@@ -886,7 +887,11 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       rowId: row.original.id,
                     });
                   }}
-                  style={{ height: `${rowHeight}px` }}
+                  style={
+                    explicitRowHeight !== undefined
+                      ? { height: `${explicitRowHeight}px` }
+                      : { minHeight: `${rowHeight}px` }
+                  }
                   className={`group transition-colors ${
                     isRowSelected
                       ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]'
@@ -947,7 +952,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                           width: colWidth,
                           minWidth: colWidth,
                           maxWidth: colWidth,
-                          height: `${rowHeight}px`,
+                          ...(explicitRowHeight !== undefined
+                            ? { height: `${explicitRowHeight}px` }
+                            : { minHeight: `${rowHeight}px` }),
                           left:
                             stickyLeft !== undefined
                               ? `${stickyLeft}px`

@@ -77,10 +77,13 @@ export const GridCell: React.FC<GridCellProps> = ({
 }) => {
   const [value, setValue] = useState(initialValue);
   const [isFocused, setIsFocused] = useState(false);
+  const [forceMultiline, setForceMultiline] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pendingCursorPosRef = useRef<number | null>(null);
+  const isTransitioningToTextareaRef = useRef(false);
 
   // Synchronize external value changes when not actively typing
   useEffect(() => {
@@ -116,6 +119,39 @@ export const GridCell: React.FC<GridCellProps> = ({
   );
 
   const bulletItems = useMemo(() => parseCellBulletItems(value), [value]);
+  const useMultilineEditor = Boolean(bulletItems) || forceMultiline;
+
+  // Focus textarea and restore caret position when transitioning from single-line input
+  useEffect(() => {
+    if (
+      isFocused &&
+      useMultilineEditor &&
+      isTransitioningToTextareaRef.current
+    ) {
+      const textarea = textareaRef.current;
+      if (textarea) {
+        textarea.focus();
+        const pos = pendingCursorPosRef.current;
+        if (pos !== null) {
+          textarea.setSelectionRange(pos, pos);
+        }
+      }
+      pendingCursorPosRef.current = null;
+      isTransitioningToTextareaRef.current = false;
+    }
+  }, [isFocused, useMultilineEditor]);
+
+  const scheduleValueUpdate = useCallback(
+    (nextVal: string) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        onUpdateCell(rowId, colId, nextVal);
+      }, 400);
+    },
+    [onUpdateCell, rowId, colId],
+  );
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -123,16 +159,13 @@ export const GridCell: React.FC<GridCellProps> = ({
     const nextVal = e.target.value;
     setValue(nextVal);
     notifyActiveCell(nextVal);
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = setTimeout(() => {
-      onUpdateCell(rowId, colId, nextVal);
-    }, 400);
+    scheduleValueUpdate(nextVal);
   };
 
   const handleBlur = (e: React.FocusEvent) => {
+    if (isTransitioningToTextareaRef.current) {
+      return;
+    }
     // If focus moves to another element inside this cell (e.g. DOI autocomplete), do not blur
     if (
       e.currentTarget &&
@@ -142,6 +175,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       return;
     }
     setIsFocused(false);
+    setForceMultiline(false);
     commitValue(value);
   };
 
@@ -151,10 +185,39 @@ export const GridCell: React.FC<GridCellProps> = ({
     notifyActiveCell(value);
   };
 
+  const insertIntoMultilineEditor = (
+    input: HTMLInputElement,
+    insertedText: string,
+  ) => {
+    const start = input.selectionStart ?? value.length;
+    const end = input.selectionEnd ?? value.length;
+    const nextVal = value.slice(0, start) + insertedText + value.slice(end);
+    pendingCursorPosRef.current = start + insertedText.length;
+    isTransitioningToTextareaRef.current = true;
+    setForceMultiline(true);
+    setValue(nextVal);
+    notifyActiveCell(nextVal);
+    scheduleValueUpdate(nextVal);
+  };
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      insertIntoMultilineEditor(e.currentTarget, '\n');
+      return;
+    }
     if (e.key === 'Enter') {
       commitValue(value);
       inputRef.current?.blur();
+    }
+  };
+
+  const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text');
+    if (pasted && (pasted.includes('\n') || pasted.includes('\r'))) {
+      e.preventDefault();
+      const normalized = pasted.replace(/\r\n?/g, '\n');
+      insertIntoMultilineEditor(e.currentTarget, normalized);
     }
   };
 
@@ -297,7 +360,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       )}
 
       {/* 2. Multiline / Bullet-separated edit mode (uses auto-fitting textarea) */}
-      {bulletItems && isFocused && (
+      {useMultilineEditor && isFocused && (
         <div
           className="relative w-full h-full p-1"
           onMouseDown={(e) => e.stopPropagation()}
@@ -307,7 +370,7 @@ export const GridCell: React.FC<GridCellProps> = ({
           <textarea
             ref={textareaRef}
             value={value}
-            rows={Math.max(2, Math.min(bulletItems.length, 6))}
+            rows={Math.max(2, Math.min(value.split('\n').length, 6))}
             onFocus={handleFocus}
             onMouseDown={(e) => {
               e.stopPropagation();
@@ -328,7 +391,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       )}
 
       {/* 3. Standard single-line / expanded cell (view & edit) */}
-      {!bulletItems && (
+      {!bulletItems && !(useMultilineEditor && isFocused) && (
         <div
           className={`relative w-full h-full flex items-center ${isExpanded ? 'min-h-[34px]' : 'min-h-[28px]'} select-text transition-all overflow-hidden`}
           onMouseDown={(e) => {
@@ -367,6 +430,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleInputKeyDown}
+            onPaste={handleInputPaste}
             placeholder={
               isDoi && paperSuggestions && paperSuggestions.length > 0
                 ? 'Enter DOI or pick...'
