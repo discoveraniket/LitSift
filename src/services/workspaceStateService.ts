@@ -16,12 +16,30 @@ export interface PortableWorkspaceState {
   settings: Record<string, unknown>;
 }
 
+export const WORKSPACE_STATE_RESTORED_EVENT =
+  'litsift-workspace-state-restored';
+export const WORKSPACE_STATE_CLEARED_EVENT = 'litsift-workspace-state-cleared';
+
 const STATE_PATH = '.litsift/state.json';
 const BACKUP_DIR = '.litsift/backups';
 const MAX_BACKUPS = 5;
+const CHAT_SESSIONS_KEY = 'litsift_chat_sessions_v1';
+const ACTIVE_CHAT_SESSION_KEY = 'litsift_active_session_id_v1';
+const WORKBENCH_LAYOUT_KEY = 'litsift_workbench_layout';
+const READER_FORMAT_KEY = 'litsift_preferred_reader_format';
+const ACTIVE_WORKSPACE_KEY = 'litsift_active_workspace_id';
+
 let activeRoot: FileSystemDirectoryHandle | null = null;
 let activeWorkspaceId: string | null = null;
 let writeQueue = Promise.resolve();
+
+export async function flushPortableWorkspaceWrites(): Promise<void> {
+  try {
+    await writeQueue;
+  } catch {
+    // Individual save callers already log or surface write failures.
+  }
+}
 
 async function readJsonFile(
   root: FileSystemDirectoryHandle,
@@ -395,8 +413,11 @@ export function applyPortableWorkspaceState(
   state: PortableWorkspaceState,
   workspaceId: string,
 ): void {
-  localStorage.removeItem(STORAGE_KEY);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.grid));
+  if (state.grid.columns.length > 0) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.grid));
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+  }
   window.dispatchEvent(
     new CustomEvent('litsift-grid-state-changed', { detail: state.grid }),
   );
@@ -404,27 +425,33 @@ export function applyPortableWorkspaceState(
     `litsift_triage_${workspaceId}`,
     JSON.stringify(state.triage),
   );
-  localStorage.setItem(
-    'litsift_chat_sessions_v1',
-    JSON.stringify(state.chatSessions),
-  );
-  if (state.activeChatSessionId)
+  localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(state.chatSessions));
+  if (state.activeChatSessionId) {
+    localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, state.activeChatSessionId);
+  } else {
+    localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+  }
+  if (state.workbenchLayout) {
     localStorage.setItem(
-      'litsift_active_session_id_v1',
-      state.activeChatSessionId,
-    );
-  if (state.workbenchLayout)
-    localStorage.setItem(
-      'litsift_workbench_layout',
+      WORKBENCH_LAYOUT_KEY,
       JSON.stringify(state.workbenchLayout),
     );
-  if (state.workspaceSession)
+  } else {
+    localStorage.removeItem(WORKBENCH_LAYOUT_KEY);
+  }
+  if (state.workspaceSession) {
     localStorage.setItem(
       `litsift_session_${workspaceId}`,
       JSON.stringify(state.workspaceSession),
     );
-  if (state.readerFormat)
-    localStorage.setItem('litsift_preferred_reader_format', state.readerFormat);
+  } else {
+    localStorage.removeItem(`litsift_session_${workspaceId}`);
+  }
+  if (state.readerFormat) {
+    localStorage.setItem(READER_FORMAT_KEY, state.readerFormat);
+  } else {
+    localStorage.removeItem(READER_FORMAT_KEY);
+  }
   const {
     savedModelPresets,
     activePresetId,
@@ -478,6 +505,28 @@ export function applyPortableWorkspaceState(
       JSON.stringify(state.settings.readerPreferences),
     );
   window.dispatchEvent(
-    new CustomEvent('litsift-workspace-state-restored', { detail: state }),
+    new CustomEvent(WORKSPACE_STATE_RESTORED_EVENT, { detail: state }),
   );
+}
+
+/**
+ * Clears workspace-scoped browser state on Close Workspace while preserving
+ * global credentials, model presets, and device-level preferences.
+ */
+export function clearActiveBrowserWorkspaceState(): void {
+  const emptyGrid: ActiveGridState = {
+    title: 'Untitled Grid.csv',
+    columns: [],
+    rows: [],
+  };
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(CHAT_SESSIONS_KEY);
+  localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+  localStorage.removeItem(WORKBENCH_LAYOUT_KEY);
+  localStorage.removeItem(READER_FORMAT_KEY);
+  localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+  window.dispatchEvent(
+    new CustomEvent('litsift-grid-state-changed', { detail: emptyGrid }),
+  );
+  window.dispatchEvent(new CustomEvent(WORKSPACE_STATE_CLEARED_EVENT));
 }

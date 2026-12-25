@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type {
   ChatMessage,
   ChatSession,
@@ -18,7 +18,11 @@ import {
   setActivePresetId,
 } from '../services/modelConfigService';
 import { CHAT_SESSIONS_UPDATED_EVENT } from '../services/quickExtractService';
-import { savePortableSection } from '../services/workspaceStateService';
+import {
+  savePortableSection,
+  WORKSPACE_STATE_CLEARED_EVENT,
+  WORKSPACE_STATE_RESTORED_EVENT,
+} from '../services/workspaceStateService';
 
 const SESSIONS_STORAGE_KEY = 'litsift_chat_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'litsift_active_session_id_v1';
@@ -68,8 +72,13 @@ export function useChat() {
     () => getActiveModelTarget().presetId,
   );
   const [configVersion, setConfigVersion] = useState(0);
+  const lastRestoredSessionsRef = useRef<ChatSession[] | null>(null);
 
   useEffect(() => {
+    if (lastRestoredSessionsRef.current === sessions) {
+      lastRestoredSessionsRef.current = null;
+      return;
+    }
     try {
       localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
       localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, activeSessionId);
@@ -93,25 +102,47 @@ export function useChat() {
           activeChatSessionId?: string | null;
         }>
       ).detail;
-      if (Array.isArray(state?.chatSessions) && state.chatSessions.length > 0) {
-        setSessions(state.chatSessions);
-        const active = state.activeChatSessionId;
-        if (
-          active &&
-          state.chatSessions.some((session) => session.id === active)
-        )
-          setActiveSessionId(active);
-      }
+      const nextSessions =
+        Array.isArray(state?.chatSessions) && state.chatSessions.length > 0
+          ? state.chatSessions
+          : [createInitialSession()];
+      const active = state?.activeChatSessionId;
+      const nextActiveId =
+        active && nextSessions.some((session) => session.id === active)
+          ? active
+          : nextSessions[0].id;
+      lastRestoredSessionsRef.current = nextSessions;
+      setSessions(nextSessions);
+      setActiveSessionId(nextActiveId);
+      setError(null);
+      setIsLoading(false);
+    };
+    const handleWorkspaceClear = () => {
+      const fresh = [createInitialSession()];
+      lastRestoredSessionsRef.current = fresh;
+      setSessions(fresh);
+      setActiveSessionId(fresh[0].id);
+      setError(null);
+      setIsLoading(false);
     };
     window.addEventListener(
-      'litsift-workspace-state-restored',
+      WORKSPACE_STATE_RESTORED_EVENT,
       handleWorkspaceRestore,
     );
-    return () =>
+    window.addEventListener(
+      WORKSPACE_STATE_CLEARED_EVENT,
+      handleWorkspaceClear,
+    );
+    return () => {
       window.removeEventListener(
-        'litsift-workspace-state-restored',
+        WORKSPACE_STATE_RESTORED_EVENT,
         handleWorkspaceRestore,
       );
+      window.removeEventListener(
+        WORKSPACE_STATE_CLEARED_EVENT,
+        handleWorkspaceClear,
+      );
+    };
   }, []);
 
   useEffect(() => {

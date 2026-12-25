@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { MENU_SURFACE_CLASS } from './FloatingMenu';
 import {
   FolderOpen,
   FilePlus,
@@ -111,7 +112,7 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
       <div
         ref={menuRef}
         style={{ top: safeY, left: safeX }}
-        className="fixed z-[9999] w-56 max-h-[min(420px,calc(100vh-20px))] overflow-y-auto thin-scrollbar overscroll-contain bg-[#252526] border border-[#454545] rounded-md shadow-2xl py-1 text-xs select-none text-[#cccccc] animate-in fade-in zoom-in-95 duration-75 font-sans"
+        className={`fixed z-[9999] ${MENU_SURFACE_CLASS} animate-in fade-in zoom-in-95 duration-75`}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();

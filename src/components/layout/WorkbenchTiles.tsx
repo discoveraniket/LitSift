@@ -15,6 +15,12 @@ export interface WorkbenchTilesProps {
   tabs: ReturnType<typeof useEditorTabs>;
   evidencePreview?: ProvenanceAnchor | null;
   onCloseEvidence?: () => void;
+  onOpenFolderRequested: () => void;
+  onOpenRecentRequested: (workspaceId: string) => void;
+  onReconnectRequested: () => void;
+  onCloseWorkspaceRequested: () => void;
+  onOpenWorkspacePicker: () => void;
+  onAgentBusyChange?: (isBusy: boolean) => void;
 }
 
 export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
@@ -23,6 +29,12 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
   tabs,
   evidencePreview,
   onCloseEvidence,
+  onOpenFolderRequested,
+  onOpenRecentRequested,
+  onReconnectRequested,
+  onCloseWorkspaceRequested,
+  onOpenWorkspacePicker,
+  onAgentBusyChange,
 }) => {
   if (layout.isBottomPanelMaximized) {
     return null;
@@ -52,6 +64,10 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             activeItem={layout.activeActivityItem}
             onSelectItem={layout.handleSelectActivityItem}
             onOpenSettings={tabs.handleOpenSettings}
+            hasWorkspace={Boolean(workspace.workspaceFolder)}
+            onOpenFolder={onOpenFolderRequested}
+            onOpenWorkspacePicker={onOpenWorkspacePicker}
+            onCloseWorkspace={onCloseWorkspaceRequested}
           />
           {layout.isPrimarySidebarOpen && (
             <div className="flex-1 h-full min-w-0 flex flex-col relative overflow-hidden">
@@ -64,9 +80,12 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
                 onDismissReconciliationWarning={
                   workspace.dismissReconciliationWarning
                 }
-                onOpenFolderClick={workspace.handleOpenFolderClick}
-                onNewFolderClick={workspace.handleNewFolderClick}
-                onCloseFolder={workspace.handleCloseFolder}
+                onOpenFolderClick={onOpenFolderRequested}
+                onNewFolderClick={onOpenFolderRequested}
+                onCloseFolder={onCloseWorkspaceRequested}
+                onOpenWorkspacePicker={onOpenWorkspacePicker}
+                pendingReconnect={workspace.pendingReconnect}
+                onReconnectWorkspace={onReconnectRequested}
                 onOpenTab={tabs.handleOpenTab}
                 onRenameWorkspace={workspace.handleRenameWorkspace}
                 onRefreshFolder={workspace.handleRefreshFolder}
@@ -112,9 +131,18 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
               workspaceId={workspace.workspaceFolder?.id}
               onSelectTab={(id) => tabs.setActiveTabId(id)}
               onCloseTab={tabs.handleCloseTab}
-              onOpenFolder={workspace.handleOpenFolderClick}
-              onNewFolder={workspace.handleNewFolderClick}
+              onOpenFolder={onOpenFolderRequested}
+              onNewFolder={onOpenFolderRequested}
               onNewFile={tabs.handleNewFile}
+              recentWorkspaces={workspace.recentWorkspaces}
+              pendingReconnect={workspace.pendingReconnect}
+              workspaceSwitchError={workspace.workspaceSwitchError}
+              onOpenRecentWorkspace={onOpenRecentRequested}
+              onReconnectWorkspace={onReconnectRequested}
+              onRemoveRecentWorkspace={(id) =>
+                void workspace.handleRemoveRecentWorkspace(id)
+              }
+              onDismissSwitchError={workspace.dismissWorkspaceSwitchError}
               workspaceDirHandle={workspace.workspaceFolder?.handle}
               onRefreshFolder={workspace.handleRefreshFolder}
               onOpenSettings={tabs.handleOpenSettings}
@@ -204,6 +232,7 @@ export const WorkbenchTiles: React.FC<WorkbenchTilesProps> = ({
             workspaceId={workspace.workspaceFolder?.id}
             activePaperContext={tabs.activePaperContext}
             onRefreshFolder={workspace.handleRefreshFolder}
+            onAgentBusyChange={onAgentBusyChange}
             onResizeStart={(e) => {
               e.preventDefault();
               layout.isDraggingSecondary.current = true;

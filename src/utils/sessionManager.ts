@@ -100,7 +100,7 @@ export function loadWorkbenchLayout(): WorkbenchLayoutState {
         DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,
       primaryWidth:
         typeof parsed.primaryWidth === 'number' &&
-        parsed.primaryWidth >= 160 &&
+        parsed.primaryWidth >= 170 &&
         parsed.primaryWidth <= 600
           ? parsed.primaryWidth
           : DEFAULT_WORKBENCH_LAYOUT.primaryWidth,

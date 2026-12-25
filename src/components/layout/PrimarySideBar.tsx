@@ -16,7 +16,10 @@ import {
   Folder,
   FolderOpen,
   Plus,
+  History,
+  RotateCw,
 } from 'lucide-react';
+import type { WorkspaceRecord } from '../../services/db';
 import type {
   ActivityBarItem,
   WorkspaceFolder,
@@ -56,6 +59,7 @@ import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
 import { DataGridSideBarPanel } from './DataGridSideBarPanel';
 import { PdfConversionSideBarPanel } from './PdfConversionSideBarPanel';
+import { FloatingMenu, MENU_ITEM_CLASS } from './FloatingMenu';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -71,6 +75,9 @@ interface PrimarySideBarProps {
   onOpenFolderClick?: () => void;
   onNewFolderClick: () => void;
   onCloseFolder: () => void;
+  onOpenWorkspacePicker?: () => void;
+  pendingReconnect?: WorkspaceRecord | null;
+  onReconnectWorkspace?: () => void;
   onOpenTab: (tabId: string, title: string) => void;
   onRenameWorkspace?: (newName: string) => void;
   onRefreshFolder?: () => void;
@@ -89,6 +96,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onOpenFolderClick,
   onNewFolderClick: _onNewFolderClick,
   onCloseFolder,
+  onOpenWorkspacePicker,
+  pendingReconnect,
+  onReconnectWorkspace,
   onOpenTab,
   onRenameWorkspace,
   onRefreshFolder,
@@ -97,21 +107,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 }) => {
   const [isNoFolderOpen, setIsNoFolderOpen] = useState(true);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
-  const headerMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isHeaderMenuOpen) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (
-        headerMenuRef.current &&
-        !headerMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsHeaderMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isHeaderMenuOpen]);
+  const headerMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Inline Table of Contents state
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
@@ -1055,60 +1051,101 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           )}
 
           {activeView === 'explorer' && workspaceFolder ? (
-            <div className="relative" ref={headerMenuRef}>
+            <>
               <button
+                ref={headerMenuButtonRef}
                 type="button"
                 onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
                 title="More Actions"
+                aria-expanded={isHeaderMenuOpen}
+                aria-haspopup="menu"
                 className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
 
-              {isHeaderMenuOpen && (
-                <div className="absolute right-0 top-full mt-1 w-44 bg-[#252526] border border-[#3c3c3c] rounded shadow-xl py-1 z-50 text-xs text-[#cccccc]">
-                  {onRenameWorkspace && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        setIsHeaderMenuOpen(false);
-                        handleStartRename(e);
-                      }}
-                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5 mr-2 text-[#858585]" />
-                      <span>Rename</span>
-                    </button>
-                  )}
-                  {workspaceFolder && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHeaderMenuOpen(false);
-                        handleRevealInExplorer();
-                      }}
-                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5 mr-2 text-[#e5c07b]" />
-                      <span>Reveal in File Explorer</span>
-                    </button>
-                  )}
-                  {onCloseFolder && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsHeaderMenuOpen(false);
-                        onCloseFolder();
-                      }}
-                      className="w-full flex items-center px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5 mr-2 text-[#858585]" />
-                      <span>Close</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+              <FloatingMenu
+                isOpen={isHeaderMenuOpen}
+                anchorRef={headerMenuButtonRef}
+                onClose={() => setIsHeaderMenuOpen(false)}
+                align="start"
+                ariaLabel="Workspace Actions"
+              >
+                {onOpenFolderClick && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHeaderMenuOpen(false);
+                      onOpenFolderClick();
+                    }}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+                    <span>Open Folder…</span>
+                  </button>
+                )}
+                {onOpenWorkspacePicker && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHeaderMenuOpen(false);
+                      onOpenWorkspacePicker();
+                    }}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <History className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+                    <span>Switch Workspace…</span>
+                  </button>
+                )}
+                {(onOpenFolderClick || onOpenWorkspacePicker) && (
+                  <div className="my-1 border-t border-[#333333]" />
+                )}
+                {onRenameWorkspace && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      setIsHeaderMenuOpen(false);
+                      handleStartRename(e);
+                    }}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <Pencil className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+                    <span>Rename</span>
+                  </button>
+                )}
+                {workspaceFolder && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHeaderMenuOpen(false);
+                      handleRevealInExplorer();
+                    }}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#e5c07b]" />
+                    <span>Reveal in File Explorer</span>
+                  </button>
+                )}
+                {onCloseFolder && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsHeaderMenuOpen(false);
+                      onCloseFolder();
+                    }}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+                    <span>Close Workspace</span>
+                  </button>
+                )}
+              </FloatingMenu>
+            </>
           ) : (
             <button
               type="button"
@@ -1156,6 +1193,18 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     </p>
 
                     <div className="space-y-2">
+                      {pendingReconnect && onReconnectWorkspace && (
+                        <button
+                          type="button"
+                          onClick={onReconnectWorkspace}
+                          className="w-full py-1.5 px-3 flex items-center justify-center gap-1.5 bg-[#007acc]/20 hover:bg-[#007acc]/30 border border-[#007acc]/50 text-[#7dd3fc] rounded text-xs font-medium cursor-pointer transition-colors"
+                        >
+                          <RotateCw className="w-3 h-3 flex-shrink-0" />
+                          <span className="truncate">
+                            Reconnect {pendingReconnect.name}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={handleOpenAction}

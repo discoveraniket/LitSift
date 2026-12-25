@@ -1,11 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ActivityBarItem } from '../types/layout';
 import {
+  DEFAULT_WORKBENCH_LAYOUT,
   loadWorkbenchLayout,
   saveWorkbenchLayout,
   type WorkbenchLayoutState,
 } from '../utils/sessionManager';
-import { savePortableSection } from '../services/workspaceStateService';
+import {
+  savePortableSection,
+  WORKSPACE_STATE_CLEARED_EVENT,
+  WORKSPACE_STATE_RESTORED_EVENT,
+} from '../services/workspaceStateService';
 
 export interface UseWorkbenchLayoutOptions {
   onOpenTab?: (tabId: string, title: string) => void;
@@ -58,18 +63,14 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const isDraggingPrimary = useRef(false);
   const isDraggingSecondary = useRef(false);
   const isDraggingPanel = useRef(false);
+  const skipNextPersistRef = useRef(false);
 
   useEffect(() => {
-    const restore = (event: Event) => {
-      const state = (
-        event as CustomEvent<{
-          workbenchLayout?: Partial<WorkbenchLayoutState> | null;
-        }>
-      ).detail;
-      const saved = state?.workbenchLayout;
-      if (!saved) return;
-      const defaults = loadWorkbenchLayout();
-      const next = { ...defaults, ...saved } as WorkbenchLayoutState;
+    const applyLayout = (saved?: Partial<WorkbenchLayoutState> | null) => {
+      const next = saved
+        ? ({ ...DEFAULT_WORKBENCH_LAYOUT, ...saved } as WorkbenchLayoutState)
+        : { ...DEFAULT_WORKBENCH_LAYOUT };
+      skipNextPersistRef.current = true;
       setIsActivityBarVisible(next.isActivityBarVisible);
       setIsPrimarySidebarOpen(next.isPrimarySidebarOpen);
       setIsSecondarySidebarOpen(next.isSecondarySidebarOpen);
@@ -81,9 +82,23 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
       setSecondaryWidth(next.secondaryWidth);
       setPanelHeight(next.panelHeight);
     };
-    window.addEventListener('litsift-workspace-state-restored', restore);
-    return () =>
-      window.removeEventListener('litsift-workspace-state-restored', restore);
+    const restore = (event: Event) => {
+      const state = (
+        event as CustomEvent<{
+          workbenchLayout?: Partial<WorkbenchLayoutState> | null;
+        }>
+      ).detail;
+      applyLayout(state?.workbenchLayout ?? null);
+    };
+    const clear = () => {
+      applyLayout(null);
+    };
+    window.addEventListener(WORKSPACE_STATE_RESTORED_EVENT, restore);
+    window.addEventListener(WORKSPACE_STATE_CLEARED_EVENT, clear);
+    return () => {
+      window.removeEventListener(WORKSPACE_STATE_RESTORED_EVENT, restore);
+      window.removeEventListener(WORKSPACE_STATE_CLEARED_EVENT, clear);
+    };
   }, []);
 
   // Toggle Primary Sidebar (Full -> Slim -> Hidden -> Full)
@@ -133,6 +148,10 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
 
   // Debounced auto-save of workbench layout
   useEffect(() => {
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
       const nextLayout = {
         isActivityBarVisible,
@@ -170,7 +189,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (isDraggingPrimary.current) {
-        const newWidth = Math.max(160, Math.min(600, e.clientX - 48));
+        const newWidth = Math.max(170, Math.min(600, e.clientX - 48));
         setPrimaryWidth(newWidth);
       }
       if (isDraggingSecondary.current) {

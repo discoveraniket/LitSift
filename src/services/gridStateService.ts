@@ -52,6 +52,10 @@ export function setPortableGridWorkspace(
   portableWorkspaceId = workspaceId;
 }
 
+export function resetGridHistoryForWorkspace(): void {
+  gridHistoryManager.clearHistory();
+}
+
 export function loadActiveGridState(): ActiveGridState {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);

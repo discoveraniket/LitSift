@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useRef, useState } from 'react';
 import {
   Menu,
   Files,
@@ -7,20 +8,36 @@ import {
   ArrowLeftRight,
   User,
   Settings,
+  FolderOpen,
+  History,
+  X,
 } from 'lucide-react';
 import type { ActivityBarItem } from '../../types/layout';
+import { getOpenRecentShortcutLabel } from '../../utils/workspaceShortcuts';
+import { FloatingMenu, MENU_ITEM_CLASS } from './FloatingMenu';
 
 interface ActivityBarProps {
   activeItem: ActivityBarItem;
   onSelectItem: (item: ActivityBarItem) => void;
   onOpenSettings?: () => void;
+  hasWorkspace?: boolean;
+  onOpenFolder?: () => void;
+  onOpenWorkspacePicker?: () => void;
+  onCloseWorkspace?: () => void;
 }
 
 export const ActivityBar: React.FC<ActivityBarProps> = ({
   activeItem,
   onSelectItem,
   onOpenSettings,
+  hasWorkspace = false,
+  onOpenFolder,
+  onOpenWorkspacePicker,
+  onCloseWorkspace,
 }) => {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const shortcutLabel = getOpenRecentShortcutLabel();
   const topNavItems: Array<{
     id: ActivityBarItem;
     label: string;
@@ -54,12 +71,79 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       <div className="flex flex-col items-center space-y-1 w-full">
         {/* Application Menu Button (Hamburger) */}
         <button
+          ref={menuButtonRef}
           type="button"
           title="Application Menu"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-white hover:bg-[#383838]/60 transition-colors cursor-pointer"
+          aria-expanded={isMenuOpen}
+          aria-haspopup="menu"
+          onClick={() => setIsMenuOpen((prev) => !prev)}
+          className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+            isMenuOpen
+              ? 'bg-[#383838] text-white'
+              : 'text-[#858585] hover:text-white hover:bg-[#383838]/60'
+          }`}
         >
           <Menu className="w-4 h-4" />
         </button>
+
+        <FloatingMenu
+          isOpen={isMenuOpen}
+          anchorRef={menuButtonRef}
+          onClose={() => setIsMenuOpen(false)}
+          align="right-start"
+          ariaLabel="Application Menu"
+        >
+          <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#858585]">
+            File
+          </div>
+          {onOpenFolder && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsMenuOpen(false);
+                onOpenFolder();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+              <span>Open Folder…</span>
+            </button>
+          )}
+          {onOpenWorkspacePicker && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsMenuOpen(false);
+                onOpenWorkspacePicker();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <History className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+              <span>Open Recent…</span>
+              <span className="ml-auto pl-4 text-[10px] opacity-70">
+                {shortcutLabel}
+              </span>
+            </button>
+          )}
+          <div className="my-1 border-t border-[#333333]" />
+          {onCloseWorkspace && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!hasWorkspace}
+              onClick={() => {
+                setIsMenuOpen(false);
+                onCloseWorkspace();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
+              <span>Close Workspace</span>
+            </button>
+          )}
+        </FloatingMenu>
 
         {topNavItems.map((item) => {
           const isActive = activeItem === item.id;

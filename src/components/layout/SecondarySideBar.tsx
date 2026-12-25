@@ -14,6 +14,7 @@ interface SecondarySideBarProps {
   workspaceId?: string;
   activePaperContext?: ActivePaperContext | null;
   onRefreshFolder?: () => Promise<void> | void;
+  onAgentBusyChange?: (isBusy: boolean) => void;
 }
 
 export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
@@ -26,6 +27,7 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
   workspaceId,
   activePaperContext,
   onRefreshFolder,
+  onAgentBusyChange,
 }) => {
   const toolContext: ToolExecutionContext = useMemo(
     () => ({
@@ -44,6 +46,7 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
         onToggleMaximize={onToggleMaximize}
         onClose={onClose}
         toolContext={toolContext}
+        onAgentBusyChange={onAgentBusyChange}
       />
     </div>
   );

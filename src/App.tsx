@@ -5,19 +5,31 @@ import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
 import { FolderModal } from './components/layout/FolderModal';
 import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
+import { WorkspaceQuickPick } from './components/layout/WorkspaceQuickPick';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
 import { useEditorTabs } from './hooks/useEditorTabs';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
+import { isOpenRecentShortcutEvent } from './utils/workspaceShortcuts';
 import {
   PROVENANCE_PREVIEW_EVENT,
   type ProvenanceAnchor,
   type ProvenancePreviewEventDetail,
 } from './services/provenanceService';
 
+type PendingWorkspaceAction =
+  | { kind: 'open-folder' }
+  | { kind: 'open-recent'; workspaceId: string }
+  | { kind: 'reconnect' }
+  | { kind: 'close' };
+
 export const App: React.FC = () => {
   const [evidencePreview, setEvidencePreview] =
     useState<ProvenanceAnchor | null>(null);
+  const [isWorkspacePickerOpen, setIsWorkspacePickerOpen] = useState(false);
+  const [isAgentBusy, setIsAgentBusy] = useState(false);
+  const [pendingConfirmAction, setPendingConfirmAction] =
+    useState<PendingWorkspaceAction | null>(null);
   const tabsRef = useRef<ReturnType<typeof useEditorTabs> | null>(null);
 
   useEffect(() => {
@@ -31,9 +43,34 @@ export const App: React.FC = () => {
       window.removeEventListener(PROVENANCE_PREVIEW_EVENT, handlePreview);
   }, []);
 
+  // VS Code-style Open Recent shortcut:
+  // Ctrl+R on Windows/Linux, Control+R on macOS (avoids Cmd+R browser reload).
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+      if (isEditable) return;
+
+      if (isOpenRecentShortcutEvent(e)) {
+        e.preventDefault();
+        setIsWorkspacePickerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const layout = useWorkbenchLayout({
     onOpenTab: (tabId, title) => tabsRef.current?.handleOpenTab(tabId, title),
   });
+
+  const handleBeforeWorkspaceSwitch = useCallback(() => {
+    tabsRef.current?.prepareForWorkspaceSwitch();
+    setEvidencePreview(null);
+  }, []);
 
   const handleWorkspaceLoaded = useCallback(
     async (
@@ -47,6 +84,7 @@ export const App: React.FC = () => {
   );
 
   const workspace = useWorkspaceManager({
+    onBeforeWorkspaceSwitch: handleBeforeWorkspaceSwitch,
     onWorkspaceLoaded: handleWorkspaceLoaded,
     onWorkspaceClosed: () => {
       tabsRef.current?.setOpenTabs([{ id: 'welcome', title: 'Welcome' }]);
@@ -66,6 +104,69 @@ export const App: React.FC = () => {
   });
   tabsRef.current = tabs;
 
+  const hasDirtyTabs = tabs.openTabs.some((tab) => tab.isDirty);
+
+  const executeWorkspaceAction = useCallback(
+    async (action: PendingWorkspaceAction) => {
+      if (action.kind === 'open-folder') {
+        const opened = await workspace.handleOpenFolderClick();
+        if (opened) setIsWorkspacePickerOpen(false);
+        return;
+      }
+      if (action.kind === 'open-recent') {
+        const opened = await workspace.handleOpenRecentWorkspace(
+          action.workspaceId,
+        );
+        if (opened) {
+          setIsWorkspacePickerOpen(false);
+        } else if (workspace.workspaceFolder) {
+          setIsWorkspacePickerOpen(true);
+        }
+        return;
+      }
+      if (action.kind === 'reconnect') {
+        const opened = await workspace.handleReconnectWorkspace();
+        if (opened) setIsWorkspacePickerOpen(false);
+        return;
+      }
+      await workspace.handleCloseFolder();
+      setIsWorkspacePickerOpen(false);
+    },
+    [workspace],
+  );
+
+  const requestWorkspaceAction = useCallback(
+    (action: PendingWorkspaceAction) => {
+      if (
+        action.kind === 'open-recent' &&
+        action.workspaceId === workspace.workspaceFolder?.id
+      ) {
+        setIsWorkspacePickerOpen(false);
+        return;
+      }
+      if (workspace.workspaceFolder && (hasDirtyTabs || isAgentBusy)) {
+        setIsWorkspacePickerOpen(false);
+        setPendingConfirmAction(action);
+        return;
+      }
+      void executeWorkspaceAction(action);
+    },
+    [
+      executeWorkspaceAction,
+      hasDirtyTabs,
+      isAgentBusy,
+      workspace.workspaceFolder,
+    ],
+  );
+
+  const handleOpenWorkspacePicker = useCallback(() => {
+    workspace.dismissWorkspaceSwitchError();
+    setIsWorkspacePickerOpen(true);
+  }, [workspace]);
+
+  const confirmVerb =
+    pendingConfirmAction?.kind === 'close' ? 'Close' : 'Switch';
+
   return (
     <div className="h-screen w-screen flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans">
       {/* 1. TITLE BAR */}
@@ -83,6 +184,7 @@ export const App: React.FC = () => {
         onToggleSecondarySidebar={() =>
           layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)
         }
+        onOpenWorkspacePicker={handleOpenWorkspacePicker}
       />
 
       {/* 2. 3-TILE FLOATING WORKBENCH BODY */}
@@ -92,6 +194,20 @@ export const App: React.FC = () => {
         tabs={tabs}
         evidencePreview={evidencePreview}
         onCloseEvidence={() => setEvidencePreview(null)}
+        onOpenFolderRequested={() =>
+          requestWorkspaceAction({ kind: 'open-folder' })
+        }
+        onOpenRecentRequested={(workspaceId) =>
+          requestWorkspaceAction({ kind: 'open-recent', workspaceId })
+        }
+        onReconnectRequested={() =>
+          requestWorkspaceAction({ kind: 'reconnect' })
+        }
+        onCloseWorkspaceRequested={() =>
+          requestWorkspaceAction({ kind: 'close' })
+        }
+        onOpenWorkspacePicker={handleOpenWorkspacePicker}
+        onAgentBusyChange={setIsAgentBusy}
       />
 
       {/* 3. HORIZONTAL RESIZER SASH */}
@@ -140,7 +256,70 @@ export const App: React.FC = () => {
         workspaceDirHandle={workspace.workspaceFolder?.handle}
       />
 
-      {/* 6. OPEN / CREATE FOLDER MODAL DIALOG */}
+      {/* 6. WORKSPACE QUICK PICK (VS Code Open Recent) */}
+      <WorkspaceQuickPick
+        isOpen={isWorkspacePickerOpen}
+        activeWorkspaceId={workspace.workspaceFolder?.id}
+        recentWorkspaces={workspace.recentWorkspaces}
+        switchError={workspace.workspaceSwitchError}
+        onClose={() => setIsWorkspacePickerOpen(false)}
+        onOpenFolder={() => requestWorkspaceAction({ kind: 'open-folder' })}
+        onSelectWorkspace={(workspaceId) =>
+          requestWorkspaceAction({ kind: 'open-recent', workspaceId })
+        }
+        onRemoveRecent={(workspaceId) =>
+          void workspace.handleRemoveRecentWorkspace(workspaceId)
+        }
+        onDismissError={workspace.dismissWorkspaceSwitchError}
+      />
+
+      {/* 7. CONFIRM WORKSPACE SWITCH / CLOSE WHEN DIRTY OR AGENT RUNNING */}
+      {pendingConfirmAction && (
+        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="workspace-switch-confirm-title"
+            className="w-full max-w-md rounded-lg border border-[#4a4a4a] bg-[#252526] shadow-2xl"
+          >
+            <header className="flex items-center gap-2 border-b border-[#3c3c3c] px-4 py-3 text-sm font-semibold text-white">
+              <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
+              <h2 id="workspace-switch-confirm-title">
+                {confirmVerb} workspace?
+              </h2>
+            </header>
+            <p className="p-4 text-xs leading-5 text-[#cccccc]">
+              {hasDirtyTabs && isAgentBusy
+                ? 'You have unsaved editor changes and an active agent run. Continuing will discard unsaved changes and leave the current run.'
+                : hasDirtyTabs
+                  ? 'You have unsaved changes in open editor tabs. Continuing will discard those unsaved changes.'
+                  : 'An agent task is currently running in this workspace. Continuing will leave the current run.'}
+            </p>
+            <div className="flex justify-end gap-2 border-t border-[#3c3c3c] p-3">
+              <button
+                type="button"
+                onClick={() => setPendingConfirmAction(null)}
+                className="rounded px-3 py-2 text-xs text-[#cccccc] hover:bg-[#333] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const action = pendingConfirmAction;
+                  setPendingConfirmAction(null);
+                  void executeWorkspaceAction(action);
+                }}
+                className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444] cursor-pointer"
+              >
+                {confirmVerb} & Discard
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* 8. OPEN / CREATE FOLDER MODAL DIALOG */}
       <FolderModal
         isOpen={workspace.folderModalState.isOpen}
         mode={workspace.folderModalState.mode}

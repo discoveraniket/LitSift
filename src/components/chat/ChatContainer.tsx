@@ -32,6 +32,7 @@ interface ChatContainerProps {
   selectedModelName?: string;
   onSelectModel?: () => void;
   toolContext?: ToolExecutionContext;
+  onAgentBusyChange?: (isBusy: boolean) => void;
 }
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({
@@ -45,6 +46,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   selectedModelName,
   onSelectModel,
   toolContext,
+  onAgentBusyChange,
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -83,6 +85,13 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   const messages = externalMessages ?? chatHook.messages;
   const isLoading =
     externalIsLoading ?? (chatHook.isLoading || agentHook.isAgentExecuting);
+
+  useEffect(() => {
+    onAgentBusyChange?.(isLoading);
+    return () => {
+      onAgentBusyChange?.(false);
+    };
+  }, [isLoading, onAgentBusyChange]);
 
   // Listen for external agent intervention prompts (e.g. Ask Agent on extraction error)
   useEffect(() => {

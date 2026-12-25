@@ -351,6 +351,11 @@ export function useEditorTabs({
     });
   };
 
+  const prepareForWorkspaceSwitch = useCallback(() => {
+    isRestoredRef.current = false;
+    setActivePaperContext(null);
+  }, []);
+
   // Restores saved tabs and layout for a workspace from localStorage
   const applyWorkspaceSession = async (
     workspaceId: string,
@@ -783,5 +788,6 @@ export function useEditorTabs({
     handleRenameFileCascade,
     openDefaultWorkspaceContent,
     applyWorkspaceSession,
+    prepareForWorkspaceSwitch,
   };
 }

@@ -77,6 +77,8 @@ import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { agentLogger } from '../../agent/telemetry/logger';
 
 import type { ActivePaperContext } from './BottomPanelDataGrid';
+import type { WorkspaceRecord } from '../../services/db';
+import type { WorkspaceSwitchError } from '../../hooks/useWorkspaceManager';
 
 interface EditorAreaProps {
   openTabs: EditorTab[];
@@ -87,6 +89,13 @@ interface EditorAreaProps {
   onOpenFolder: () => void;
   onNewFolder: () => void;
   onNewFile: () => void;
+  recentWorkspaces?: WorkspaceRecord[];
+  pendingReconnect?: WorkspaceRecord | null;
+  workspaceSwitchError?: WorkspaceSwitchError | null;
+  onOpenRecentWorkspace?: (workspaceId: string) => void;
+  onReconnectWorkspace?: () => void;
+  onRemoveRecentWorkspace?: (workspaceId: string) => void;
+  onDismissSwitchError?: () => void;
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onRefreshFolder?: () => void;
   onOpenSettings?: () => void;
@@ -106,6 +115,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onOpenFolder,
   onNewFolder,
   onNewFile,
+  recentWorkspaces,
+  pendingReconnect,
+  workspaceSwitchError,
+  onOpenRecentWorkspace,
+  onReconnectWorkspace,
+  onRemoveRecentWorkspace,
+  onDismissSwitchError,
   workspaceDirHandle,
   onRefreshFolder,
   onOpenSettings,
@@ -1430,6 +1446,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onOpenFolder={onOpenFolder}
             onNewFolder={onNewFolder}
             onNewFile={onNewFile}
+            recentWorkspaces={recentWorkspaces}
+            pendingReconnect={pendingReconnect}
+            switchError={workspaceSwitchError}
+            onOpenRecentWorkspace={onOpenRecentWorkspace}
+            onReconnectWorkspace={onReconnectWorkspace}
+            onRemoveRecentWorkspace={onRemoveRecentWorkspace}
+            onDismissSwitchError={onDismissSwitchError}
           />
         ) : isSearchActive ? (
           <PaperSearchCanvas
