@@ -341,7 +341,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             <button
               type="button"
               onClick={handleCreateNewMatrix}
-              className="px-2.5 py-1 bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
+              className="px-2.5 py-1 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
               + Create Matrix
             </button>

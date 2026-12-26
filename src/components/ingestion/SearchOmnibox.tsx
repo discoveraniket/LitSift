@@ -48,7 +48,7 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
         <button
           type="submit"
           disabled={!query.trim() || isLoading}
-          className="ml-2 px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[#0062a3] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
+          className="ml-2 px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
         >
           {isLoading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

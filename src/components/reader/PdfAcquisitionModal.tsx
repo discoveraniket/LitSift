@@ -179,7 +179,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
               <div className="text-xs font-medium text-[var(--vs-fg-active)]">
                 Searching Open Access Repositories...
               </div>
-              <p className="text-[11px] text-[#7d8590] max-w-xs leading-relaxed">
+              <p className="text-[11px] text-[var(--vs-fg-muted)] max-w-xs leading-relaxed">
                 Checking Europe PMC and open access resolvers. Stream telemetry
                 is streaming in the <strong>Output</strong> panel below.
               </p>
@@ -188,10 +188,10 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
             <>
               {/* Paywall / Download Restricted Banner */}
               {downloadError && (
-                <div className="bg-[#2d1b1f] border border-[#f85149]/35 rounded-lg p-3 flex items-start space-x-2.5 text-xs text-[#ff7b72]">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#f85149]" />
+                <div className="bg-[#2d1b1f] border border-[var(--vs-fg-danger)]/35 rounded-lg p-3 flex items-start space-x-2.5 text-xs text-[#ff7b72]">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[var(--vs-fg-danger)]" />
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-[#f85149]">
+                    <div className="font-semibold text-[var(--vs-fg-danger)]">
                       Direct download restricted
                     </div>
                     <div className="text-[11px] text-[var(--vs-fg-active)]/80 mt-0.5 line-clamp-2">
@@ -203,7 +203,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                           href={publisherUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-[#3c1e24] hover:bg-[#4d262e] border border-[#f85149]/50 rounded text-xs text-white transition-colors"
+                          className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-[#3c1e24] hover:bg-[#4d262e] border border-[var(--vs-fg-danger)]/50 rounded text-xs text-white transition-colors"
                         >
                           <Globe className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
                           <span>Open Publisher Webpage</span>
@@ -217,7 +217,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
 
               {/* Local Error */}
               {localError && (
-                <div className="bg-[#2d1b1f] border border-[#f85149]/40 rounded-lg p-2.5 text-xs text-[#f85149]">
+                <div className="bg-[#2d1b1f] border border-[var(--vs-fg-danger)]/40 rounded-lg p-2.5 text-xs text-[var(--vs-fg-danger)]">
                   {localError}
                 </div>
               )}
@@ -258,7 +258,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                       ? 'Attaching PDF...'
                       : 'Drop local PDF here or click to browse'}
                   </div>
-                  <div className="text-[11px] text-[#7d8590]">
+                  <div className="text-[11px] text-[var(--vs-fg-muted)]">
                     Saves to{' '}
                     <span className="font-mono text-[var(--vs-fg-muted)]">
                       papers/{fileBase}.pdf

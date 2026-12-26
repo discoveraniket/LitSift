@@ -112,7 +112,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
 
       {/* 2. Expandable Command & Output Logs Drawer (Minimal Left-Rail) */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78] select-text">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78] select-text">
           {tool.command && (
             <div className="text-[var(--vs-fg-info)] mb-1">
               <span className="text-[var(--vs-fg-muted)] select-none">$ </span>

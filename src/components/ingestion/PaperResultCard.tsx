@@ -91,7 +91,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-[var(--vs-fg-muted)]">
             {paper.year && (
-              <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-muted)] font-mono text-[10px] font-medium border border-[var(--vs-border-subtle)]/60">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-tabbar)] text-[var(--vs-fg-muted)] font-mono text-[10px] font-medium border border-[var(--vs-border-subtle)]/60">
                 {paper.year}
               </span>
             )}
@@ -134,7 +134,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   ? 'Import Paper to Workspace'
                   : 'Open a workspace first'
               }
-              className="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] hover:text-white border border-[var(--vs-border-subtle)] hover:border-[#8b949e] text-[#c9d1d9] rounded-md text-[11px] font-medium transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-40"
+              className="px-3 py-1.5 bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] hover:text-white border border-[var(--vs-border-subtle)] hover:border-[#8b949e] text-[#c9d1d9] rounded-md text-[11px] font-medium transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-40"
             >
               {isImporting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)]" />
@@ -166,7 +166,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                     className="space-y-0.5"
                   >
                     {sec.title && (
-                      <span className="inline-block px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-info)] text-[10px] font-semibold uppercase tracking-wider mr-2 border border-[var(--vs-border-subtle)]">
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--vs-bg-tabbar)] text-[var(--vs-fg-info)] text-[10px] font-semibold uppercase tracking-wider mr-2 border border-[var(--vs-border-subtle)]">
                         {sec.title}
                       </span>
                     )}
@@ -201,7 +201,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://doi.org/${paper.doi}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[var(--vs-fg-info)] hover:text-[#79c0ff] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[var(--vs-fg-info)] hover:text-[#79c0ff] text-[11px] font-mono transition-colors group"
                   title="Open DOI"
                 >
                   <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">
@@ -217,7 +217,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://europepmc.org/article/PMC/${paper.pmcid.replace(/^PMC/i, '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#3fb950] hover:text-[#56d364] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#3fb950] hover:text-[#56d364] text-[11px] font-mono transition-colors group"
                   title="View on Europe PMC / PubMed Central"
                 >
                   <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">
@@ -233,7 +233,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#d29922] hover:text-[#e3b341] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#d29922] hover:text-[#e3b341] text-[11px] font-mono transition-colors group"
                   title="View on PubMed"
                 >
                   <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">

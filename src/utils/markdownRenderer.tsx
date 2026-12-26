@@ -170,7 +170,7 @@ function createMarkdownComponents(
           <img
             src={resolvedSrc}
             alt={alt || ''}
-            className="max-w-full h-auto max-h-[540px] object-contain mx-auto rounded border border-[#2e2e2e] bg-[var(--vs-bg-surface)]/60 p-1"
+            className="max-w-full h-auto max-h-[540px] object-contain mx-auto rounded border border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)]/60 p-1"
             loading="lazy"
           />
           {alt && (
@@ -205,11 +205,11 @@ function createMarkdownComponents(
       return <li className="leading-relaxed">{children}</li>;
     },
     hr() {
-      return <hr className="border-0 border-t border-[#2e2e2e] my-5" />;
+      return <hr className="border-0 border-t border-[var(--vs-border-subtle)] my-5" />;
     },
     table({ children }) {
       return (
-        <div className="my-4 overflow-x-auto rounded border border-[#2e2e2e]">
+        <div className="my-4 overflow-x-auto rounded border border-[var(--vs-border-subtle)]">
           <table className="w-full border-collapse text-left text-xs">
             {children}
           </table>
@@ -237,7 +237,7 @@ function createMarkdownComponents(
           colSpan={colSpan}
           rowSpan={rowSpan}
           style={style}
-          className="border-b border-r border-[#2e2e2e] last:border-r-0 px-3 py-2 text-[var(--vs-fg-primary)] align-top"
+          className="border-b border-r border-[var(--vs-border-subtle)] last:border-r-0 px-3 py-2 text-[var(--vs-fg-primary)] align-top"
         >
           {children}
         </td>

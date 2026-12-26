@@ -19,7 +19,7 @@ export const FollowUpChipsGroup: React.FC<FollowUpChipsGroupProps> = ({
           key={chip}
           type="button"
           onClick={() => onSelectChip?.(chip)}
-          className="group px-2.5 py-1 rounded-md bg-[var(--vs-bg-surface)] hover:bg-[#292929] border border-[var(--vs-border-subtle)] hover:border-[#444444] text-[var(--vs-fg-primary)] hover:text-white text-[11px] font-normal transition-all cursor-pointer inline-flex items-center space-x-1 shadow-sm"
+          className="group px-2.5 py-1 rounded-md bg-[var(--vs-bg-surface)] hover:bg-[#292929] border border-[var(--vs-border-subtle)] hover:border-[var(--vs-border-separator)] text-[var(--vs-fg-primary)] hover:text-white text-[11px] font-normal transition-all cursor-pointer inline-flex items-center space-x-1 shadow-sm"
         >
           <span>{chip}</span>
           <ArrowUpRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-sky-400 transition-colors" />

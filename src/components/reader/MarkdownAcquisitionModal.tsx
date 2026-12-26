@@ -374,7 +374,7 @@ export const MarkdownAcquisitionModal: React.FC<
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[var(--vs-fg-primary)] border border-[#363b42] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded text-xs font-medium bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] text-[var(--vs-fg-primary)] border border-[#363b42] transition-colors cursor-pointer"
                 >
                   Keep PDF Only
                 </button>

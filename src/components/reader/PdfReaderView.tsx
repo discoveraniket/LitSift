@@ -594,7 +594,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           </div>
         ) : error && !useNativeViewer ? (
           <div className="text-center p-6 space-y-3 my-auto select-none">
-            <p className="text-sm text-[#f85149]">{error}</p>
+            <p className="text-sm text-[var(--vs-fg-danger)]">{error}</p>
             <button
               type="button"
               onClick={() => setUseNativeViewer(true)}

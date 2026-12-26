@@ -124,7 +124,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                 type="button"
                 onClick={resetToAuto}
                 title="Revert to automatic column inference"
-                className="inline-flex items-center space-x-1 text-[11px] text-[var(--vs-fg-muted)] hover:text-[#e0e0e0] cursor-pointer px-1.5 py-0.5 rounded hover:bg-[var(--vs-bg-hover)]"
+                className="inline-flex items-center space-x-1 text-[11px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] cursor-pointer px-1.5 py-0.5 rounded hover:bg-[var(--vs-bg-hover)]"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset Auto</span>
@@ -141,7 +141,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
           </div>
         </div>
 
-        <div className="text-[11px] text-[#9aa0a6] bg-[#161616] border border-[#282828] rounded px-2.5 py-2 leading-relaxed">
+        <div className="text-[11px] text-[var(--vs-fg-muted)] bg-[#161616] border border-[#282828] rounded px-2.5 py-2 leading-relaxed">
           <span className="text-[var(--vs-fg-muted)] font-mono mr-1.5">Active rule:</span>
           <span className="text-[var(--vs-fg-primary)]">{describeContract(contract)}</span>
         </div>
@@ -153,7 +153,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
         ) : (
           <>
             <div className="space-y-1.5">
-              <div className="text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono">
                 Key Columns (select 1 or more)
               </div>
               <div className="max-h-52 overflow-y-auto thin-scrollbar space-y-1 pr-1">
@@ -169,7 +169,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                       className={`w-full text-left px-2.5 py-1.5 rounded flex items-center justify-between transition-colors ${
                         checked
                           ? 'bg-[#26323d] text-[var(--vs-fg-active)]'
-                          : 'hover:bg-[var(--vs-bg-hover)] text-[#9aa0a6]'
+                          : 'hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)]'
                       } ${isOnlyOne ? 'cursor-default opacity-85' : 'cursor-pointer'}`}
                     >
                       <span className="truncate pr-2">{col.name}</span>
@@ -177,7 +177,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                         className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
                           checked
                             ? 'bg-[#38bdf8]/20 border-[var(--vs-fg-info)] text-[var(--vs-fg-info)]'
-                            : 'border-[#444444] bg-transparent'
+                            : 'border-[var(--vs-border-separator)] bg-transparent'
                         }`}
                       >
                         {checked && <Check className="w-2.5 h-2.5" />}
@@ -189,7 +189,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-[var(--vs-border-subtle)]">
-              <div className="text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono">
                 Row Granularity
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -199,7 +199,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'per_combination'
                       ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
-                      : 'bg-[var(--vs-bg-surface)] border-[#2e2e2e] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+                      : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
                   <div className="font-medium text-[11px]">Per Key Combo</div>
@@ -213,7 +213,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'one_per_primary'
                       ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
-                      : 'bg-[var(--vs-bg-surface)] border-[#2e2e2e] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+                      : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
                   <div className="font-medium text-[11px]">
@@ -232,7 +232,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded bg-[#2d2d2d] hover:bg-[#3a3a3a] text-[#e0e0e0] text-xs cursor-pointer"
+            className="px-3 py-1.5 rounded bg-[#2d2d2d] hover:bg-[#3a3a3a] text-[var(--vs-fg-primary)] text-xs cursor-pointer"
           >
             Done
           </button>

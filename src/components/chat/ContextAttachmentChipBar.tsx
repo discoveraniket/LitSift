@@ -33,7 +33,7 @@ export const ContextAttachmentChipBar: React.FC<
       case 'grid':
         return <Table2 className="w-3 h-3 text-[var(--vs-fg-success)] shrink-0" />;
       default:
-        return <File className="w-3 h-3 text-[#9aa0a6] shrink-0" />;
+        return <File className="w-3 h-3 text-[var(--vs-fg-muted)] shrink-0" />;
     }
   };
 
@@ -48,7 +48,7 @@ export const ContextAttachmentChipBar: React.FC<
             className={`inline-flex h-6 max-w-[230px] min-w-0 flex-none items-center gap-1.5 rounded border px-1.5 text-[10.5px] transition-colors ${
               isFull
                 ? 'bg-[#1c2632] border-[var(--vs-fg-info)]/40 text-[#d8e6f3]'
-                : 'bg-[#1b1b1b] border-[#343434] text-[#9aa0a6]'
+                : 'bg-[#1b1b1b] border-[#343434] text-[var(--vs-fg-muted)]'
             }`}
           >
             {renderIcon(item.kind)}
@@ -89,7 +89,7 @@ export const ContextAttachmentChipBar: React.FC<
           type="button"
           onClick={onResetOverrides}
           title="Restore default model-tier context staging"
-          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[var(--vs-fg-muted)] hover:text-[#e0e0e0] hover:bg-[#2b2b2b] cursor-pointer"
+          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[#2b2b2b] cursor-pointer"
         >
           <RotateCcw className="w-2.5 h-2.5" />
           <span>Reset</span>

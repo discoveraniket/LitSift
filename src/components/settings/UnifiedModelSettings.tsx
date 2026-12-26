@@ -654,7 +654,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="font-medium text-white truncate">{m.name}</p>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#222222] text-[#9aa0a6]">
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#222222] text-[var(--vs-fg-muted)]">
                       {PROVIDER_CAPABILITIES[m.providerDialect].badgeLabel}
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1d2530] text-[#7dd3fc]">

@@ -1146,7 +1146,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               <button
                 type="button"
                 onClick={() => handleTogglePinColumn(targetCol.id)}
-                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
               >
                 {isPinned ? (
                   <>
@@ -1168,7 +1168,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
               >
                 <Columns className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
                 <span>
@@ -1182,7 +1182,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   handleStartRename(targetCol);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
               >
                 <Edit2 className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Rename Column</span>
@@ -1195,7 +1195,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
               >
                 <ArrowUp className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Sort Ascending</span>
@@ -1208,7 +1208,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
               >
                 <ArrowDown className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Sort Descending</span>
@@ -1227,7 +1227,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
                   isFirst
                     ? 'text-[var(--vs-fg-muted)] cursor-not-allowed'
-                    : 'text-[var(--vs-fg-primary)] hover:bg-[#323233] cursor-pointer'
+                    : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] cursor-pointer'
                 }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1245,7 +1245,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
                   isLast
                     ? 'text-[var(--vs-fg-muted)] cursor-not-allowed'
-                    : 'text-[var(--vs-fg-primary)] hover:bg-[#323233] cursor-pointer'
+                    : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] cursor-pointer'
                 }`}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1262,7 +1262,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     setActiveMenuColId(null);
                     setColMenuPos(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                  className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                   <span>Hide Column</span>
@@ -1290,7 +1290,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     setActiveMenuColId(null);
                     setColMenuPos(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-[#f48771] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                  className="w-full text-left px-3 py-1.5 text-[#f48771] hover:bg-[var(--vs-bg-hover)] flex items-center space-x-2 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Column</span>

@@ -472,7 +472,7 @@ export const GridCell: React.FC<GridCellProps> = ({
                   commitValue(suggestion.doi);
                   setIsFocused(false);
                 }}
-                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
+                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-white transition-colors cursor-pointer border-b border-[var(--vs-border-subtle)]/50 last:border-0"
               >
                 <div className="text-white truncate font-medium text-[11px]">
                   {suggestion.title}

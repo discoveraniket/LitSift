@@ -139,7 +139,7 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
 
       {/* Expandable Tools Drawer (Minimalist Left-Rail borderless layout) */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] space-y-1 select-text">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] space-y-1 select-text">
           {toolSteps.map((tool) => (
             <ToolExecutionBadge key={tool.id} tool={tool} />
           ))}

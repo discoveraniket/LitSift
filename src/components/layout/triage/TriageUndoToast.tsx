@@ -18,7 +18,7 @@ export const TriageUndoToast: React.FC<TriageUndoToastProps> = ({
       <button
         type="button"
         onClick={onUndo}
-        className="flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white text-[11px] font-medium transition-colors cursor-pointer"
+        className="flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white text-[11px] font-medium transition-colors cursor-pointer"
       >
         <RotateCcw className="w-3 h-3" />
         <span>Undo</span>

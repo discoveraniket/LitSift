@@ -66,7 +66,7 @@ export const ColumnVisibilityPopover: React.FC<
       surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} py-1.5`}
     >
       {/* Add Paper Metadata Section (Approach B) */}
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono">
         Add Paper Metadata
       </div>
 
@@ -87,7 +87,7 @@ export const ColumnVisibilityPopover: React.FC<
             </button>
           ))
         ) : (
-          <div className="px-3 py-1.5 text-[11px] text-[#7d8590] italic flex items-center">
+          <div className="px-3 py-1.5 text-[11px] text-[var(--vs-fg-muted)] italic flex items-center">
             <Check className="w-3 h-3 mr-1 text-[var(--vs-fg-success)]" />
             <span>All paper metadata fields added</span>
           </div>
@@ -97,7 +97,7 @@ export const ColumnVisibilityPopover: React.FC<
       <div className="h-[1px] bg-[#333333] my-1.5" />
 
       {/* Hidden Columns Section */}
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#7d8590] font-mono flex items-center justify-between">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono flex items-center justify-between">
         <span>
           Hidden Columns{' '}
           {hiddenColumns.length > 0 && `(${hiddenColumns.length})`}
@@ -141,7 +141,7 @@ export const ColumnVisibilityPopover: React.FC<
             </button>
           ))
         ) : (
-          <div className="px-3 py-1 text-[11px] text-[#7d8590] italic">
+          <div className="px-3 py-1 text-[11px] text-[var(--vs-fg-muted)] italic">
             No hidden columns
           </div>
         )}

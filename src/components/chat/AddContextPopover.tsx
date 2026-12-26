@@ -57,7 +57,7 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Attach paper or workspace file..."
-          className="w-full bg-transparent text-[11px] text-[#e0e0e0] placeholder-[#666666] focus:outline-none"
+          className="w-full bg-transparent text-[11px] text-[var(--vs-fg-primary)] placeholder-[#666666] focus:outline-none"
         />
       </div>
 
@@ -97,7 +97,7 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
             {item.kind === 'paper' ? (
               <FileText className="w-3.5 h-3.5 text-[var(--vs-fg-info)] shrink-0" />
             ) : (
-              <File className="w-3.5 h-3.5 text-[#9aa0a6] shrink-0" />
+              <File className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] shrink-0" />
             )}
             <span className="truncate flex-1">{item.label}</span>
             <span className="text-[9.5px] text-[var(--vs-fg-muted)] font-mono">

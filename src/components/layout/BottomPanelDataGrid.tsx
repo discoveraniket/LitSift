@@ -650,7 +650,7 @@ export const BottomPanelDataGrid = forwardRef<
               clearQuickExtractError();
               handoffExtractionErrorToAgent(paperContext, err);
             }}
-            className="px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white cursor-pointer shrink-0"
+            className="px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white cursor-pointer shrink-0"
           >
             Ask Agent
           </button>

@@ -114,7 +114,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
           }}
           aria-label="Copy evidence quote"
           title="Copy quote"
-          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] hover:bg-[var(--vs-bg-hover)] transition-all flex-shrink-0"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] transition-all flex-shrink-0"
         >
           {copied ? (
             <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
@@ -133,7 +133,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
             }}
             aria-label="Minimize evidence quote"
             title="Minimize"
-            className="p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex-shrink-0"
+            className="p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex-shrink-0"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>

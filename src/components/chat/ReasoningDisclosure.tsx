@@ -133,7 +133,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
 
       {/* Expandable Thinking Drawer */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78] select-text space-y-2.5">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78] select-text space-y-2.5">
           {segments.map((seg) => (
             <div
               key={`${seg.source}-${seg.label || 'segment'}-${seg.text.slice(0, 32)}`}

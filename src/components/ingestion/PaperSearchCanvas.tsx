@@ -296,7 +296,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       No papers resolved successfully.
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#2a2a2a] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
+                    <div className="divide-y divide-[var(--vs-border-subtle)] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
                       {batchResult.successful.map((paper) =>
                         renderPaperRow(paper),
                       )}
@@ -363,7 +363,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       type="button"
                       onClick={() => handleImportSelected(results)}
                       disabled={selected.length === 0 || isBatchImporting}
-                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[#0062a3] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isBatchImporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -374,7 +374,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="divide-y divide-[#2a2a2a] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
+                <div className="divide-y divide-[var(--vs-border-subtle)] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
                   {results.map((paper) => renderPaperRow(paper))}
                 </div>
               </div>

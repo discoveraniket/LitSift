@@ -703,7 +703,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             <button
               type="button"
               onClick={() => onOpenTab('search-import', 'Search & Import')}
-              className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
+              className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
             >
               <FileSearch className="w-3.5 h-3.5" />
               <span>Open Search Canvas</span>

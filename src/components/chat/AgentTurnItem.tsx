@@ -116,7 +116,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                 <button
                   type="button"
                   onClick={() => setActivePresetId(DEFAULT_MODEL_PRESET_ID)}
-                  className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
+                  className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[var(--vs-border-separator)] transition-colors cursor-pointer"
                   title="Switch to Google Gemini Flash Lite"
                 >
                   <Sparkles className="w-3 h-3 text-[var(--vs-fg-info)]" />
@@ -135,7 +135,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                       openWorkbenchSettings();
                     }
                   }}
-                  className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
+                  className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[var(--vs-border-separator)] transition-colors cursor-pointer"
                   title="Switch to NVIDIA NIM"
                 >
                   <Cpu className="w-3 h-3 text-emerald-400" />

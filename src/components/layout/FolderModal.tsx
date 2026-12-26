@@ -88,7 +88,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
               className={`px-4 py-1.5 text-xs font-semibold text-white rounded transition-colors ${
                 isCreate
                   ? 'bg-[#238636] hover:bg-[#2ea043] disabled:opacity-50'
-                  : 'bg-[var(--vs-accent)] hover:bg-[#0062a3] disabled:opacity-50'
+                  : 'bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-50'
               }`}
             >
               {isCreate ? 'Create & Open' : 'Open Folder'}
