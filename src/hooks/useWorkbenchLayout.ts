@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { ActivityBarItem } from '../types/layout';
+import type { ActivityBarItem, MaximizedPane } from '../types/layout';
+import { subscribeWorkbenchCommands } from '../services/workbenchCommandService';
 import {
   DEFAULT_WORKBENCH_LAYOUT,
   loadWorkbenchLayout,
@@ -37,8 +38,8 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(
     initialLayout.isBottomPanelOpen,
   );
-  const [isBottomPanelMaximized, setIsBottomPanelMaximized] = useState(
-    initialLayout.isBottomPanelMaximized,
+  const [maximizedPane, setMaximizedPane] = useState<MaximizedPane>(
+    initialLayout.maximizedPane,
   );
   const [bottomPanelTab, setBottomPanelTab] = useState<'output' | 'grid'>(
     'output',
@@ -55,8 +56,12 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     initialLayout.secondaryWidth,
   );
   const [panelHeight, setPanelHeight] = useState(initialLayout.panelHeight);
-  const [isSecondaryMaximized, setIsSecondaryMaximized] = useState(
-    initialLayout.isSecondaryMaximized,
+
+  const toggleMaximizePane = useCallback(
+    (pane: Exclude<MaximizedPane, null>) => {
+      setMaximizedPane((prev) => (prev === pane ? null : pane));
+    },
+    [],
   );
 
   // Dragging states
@@ -75,8 +80,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
       setIsPrimarySidebarOpen(next.isPrimarySidebarOpen);
       setIsSecondarySidebarOpen(next.isSecondarySidebarOpen);
       setIsBottomPanelOpen(next.isBottomPanelOpen);
-      setIsBottomPanelMaximized(next.isBottomPanelMaximized);
-      setIsSecondaryMaximized(next.isSecondaryMaximized);
+      setMaximizedPane(next.maximizedPane);
       setActiveActivityItem(next.activeActivityItem);
       setPrimaryWidth(next.primaryWidth);
       setSecondaryWidth(next.secondaryWidth);
@@ -158,8 +162,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
         isPrimarySidebarOpen,
         isSecondarySidebarOpen,
         isBottomPanelOpen,
-        isBottomPanelMaximized,
-        isSecondaryMaximized,
+        maximizedPane,
         activeActivityItem,
         primaryWidth,
         secondaryWidth,
@@ -177,8 +180,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     isPrimarySidebarOpen,
     isSecondarySidebarOpen,
     isBottomPanelOpen,
-    isBottomPanelMaximized,
-    isSecondaryMaximized,
+    maximizedPane,
     activeActivityItem,
     primaryWidth,
     secondaryWidth,
@@ -261,39 +263,27 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
       // Ctrl+Alt+M -> Toggle Maximize Secondary Sidebar
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
-        setIsSecondaryMaximized((prev) => !prev);
+        toggleMaximizePane('secondarySideBar');
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleTogglePrimarySidebar]);
+  }, [handleTogglePrimarySidebar, toggleMaximizePane]);
 
-  // Global Event Listener for Workbench Navigation (via Agent ui_navigate or internal shortcuts)
+  // Typed workbench command listener for navigation (Agent ui_navigate & internal controls)
   useEffect(() => {
-    const handleWorkbenchNavigate = (e: Event) => {
-      const customEvent = e as CustomEvent<{ target: string }>;
-      const target = customEvent.detail?.target;
-      if (!target) return;
+    return subscribeWorkbenchCommands((command) => {
+      if (command.type !== 'navigate') return;
 
-      switch (target) {
+      switch (command.target) {
         case 'bottom_data_grid':
           setIsBottomPanelOpen(true);
           setBottomPanelTab('grid');
-          window.dispatchEvent(
-            new CustomEvent('litsift-bottom-panel-tab', {
-              detail: { tab: 'grid' },
-            }),
-          );
           break;
         case 'bottom_output':
           setIsBottomPanelOpen(true);
           setBottomPanelTab('output');
-          window.dispatchEvent(
-            new CustomEvent('litsift-bottom-panel-tab', {
-              detail: { tab: 'output' },
-            }),
-          );
           break;
         case 'full_data_grid':
           handleSelectActivityItem('data-grid');
@@ -314,18 +304,7 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
           setIsSecondarySidebarOpen(true);
           break;
       }
-    };
-
-    window.addEventListener(
-      'litsift-workbench-navigate',
-      handleWorkbenchNavigate,
-    );
-    return () => {
-      window.removeEventListener(
-        'litsift-workbench-navigate',
-        handleWorkbenchNavigate,
-      );
-    };
+    });
   }, [handleSelectActivityItem, handleTogglePrimarySidebar]);
 
   return {
@@ -337,10 +316,9 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     setIsSecondarySidebarOpen,
     isBottomPanelOpen,
     setIsBottomPanelOpen,
-    isBottomPanelMaximized,
-    setIsBottomPanelMaximized,
-    isSecondaryMaximized,
-    setIsSecondaryMaximized,
+    maximizedPane,
+    setMaximizedPane,
+    toggleMaximizePane,
     bottomPanelTab,
     setBottomPanelTab,
     activeActivityItem,

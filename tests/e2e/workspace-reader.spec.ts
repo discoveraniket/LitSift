@@ -55,7 +55,7 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
     .click();
 
   await expect(
-    page.getByRole('button', { name: 'E2E Workspace' }),
+    page.getByRole('button', { name: 'E2E Workspace', exact: true }),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Select Browser Smoke Paper' })

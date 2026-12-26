@@ -35,13 +35,8 @@ import {
   deleteRowsById,
   type MergeColumnsOptions,
 } from '../../utils/gridOperations';
+import type { ActivePaperContext } from '../../types/layout';
 import { DataGridTable } from '../grid/DataGridTable';
-
-export interface ActivePaperContext {
-  doi?: string;
-  title?: string;
-  fileBase: string;
-}
 
 export interface BottomPanelGridActionState {
   hasColumns: boolean;

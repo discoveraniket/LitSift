@@ -2,7 +2,7 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { ChatContainer } from '../chat/ChatContainer';
 import type { ToolExecutionContext } from '../../agent/tools/registry';
-import type { ActivePaperContext } from './BottomPanelDataGrid';
+import type { ActivePaperContext } from '../../types/layout';
 
 interface SecondarySideBarProps {
   width: number;

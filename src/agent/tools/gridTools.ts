@@ -45,16 +45,11 @@ import {
   describeContract,
 } from '../../services/schemaContractService';
 import { parseTabularText } from '../../utils/csvGridParser';
+import { navigateWorkbench } from '../../services/workbenchCommandService';
 import { agentLogger } from '../telemetry/logger';
 
 function revealBottomDataGrid(): void {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('litsift-workbench-navigate', {
-        detail: { target: 'bottom_data_grid' },
-      }),
-    );
-  }
+  navigateWorkbench('bottom_data_grid');
 }
 
 /**

@@ -1,5 +1,4 @@
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
 import {
   Folder,
   Target,
@@ -9,295 +8,149 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { readOrCreateWorkspaceManifest } from '../../services/fileSystemService';
-import {
-  ACTIVE_MODEL_CHANGE_EVENT,
-  MODEL_CONFIG_CHANGE_EVENT,
-  SAVED_MODELS_CHANGE_EVENT,
-  getActiveModelTarget,
-} from '../../services/modelConfigService';
-
-export const STATUS_MESSAGE_EVENT = 'litsift-status-message';
-
-export type StatusBarMessageKind = 'info' | 'loading' | 'success' | 'error';
-export type StatusBarActionTarget = 'chat' | 'grid' | 'output';
-
-export interface StatusBarMessageOptions {
-  kind?: StatusBarMessageKind;
-  duration?: number; // 0 = sticky until replaced
-  actionTarget?: StatusBarActionTarget;
-}
-
-interface StatusBarMessageState {
-  message: string;
-  kind: StatusBarMessageKind;
-  actionTarget?: StatusBarActionTarget;
-}
-
-export function setStatusBarMessage(
-  message: string,
-  durationOrOptions: number | StatusBarMessageOptions = 3000,
-) {
-  const opts: StatusBarMessageOptions =
-    typeof durationOrOptions === 'number'
-      ? { duration: durationOrOptions, kind: 'success' }
-      : durationOrOptions;
-
-  window.dispatchEvent(
-    new CustomEvent(STATUS_MESSAGE_EVENT, {
-      detail: {
-        message,
-        kind: opts.kind || 'success',
-        duration: opts.duration ?? 3000,
-        actionTarget: opts.actionTarget,
-      },
-    }),
-  );
-}
+import { useStatusBarState } from '../../hooks/useStatusBarState';
 
 interface StatusBarProps {
   folderName?: string;
   workspaceDirHandle?: FileSystemDirectoryHandle;
 }
 
+/**
+ * Pure presentation StatusBar shaped 1:1 to `vs-ui`'s left/right slot structure.
+ * All subscriptions and navigation logic live in `useStatusBarState`.
+ */
 export const StatusBar: React.FC<StatusBarProps> = ({
   folderName,
   workspaceDirHandle,
 }) => {
-  const [extractionTarget, setExtractionTarget] = useState<string | null>(null);
-  const [activeModel, setActiveModel] = useState<string>(
-    () => getActiveModelTarget().name,
-  );
-  const [statusState, setStatusState] = useState<StatusBarMessageState | null>(
-    null,
-  );
-  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const {
+    extractionTarget,
+    activeModel,
+    notification,
+    openPapersSidebar,
+    openFullDataGrid,
+    openSettings,
+    handleNotificationClick,
+  } = useStatusBarState(workspaceDirHandle);
 
-  // Listen for global status bar feedback messages
-  useEffect(() => {
-    const handleStatusMessage = (e: Event) => {
-      const customEvent = e as CustomEvent<{
-        message: string;
-        kind?: StatusBarMessageKind;
-        duration?: number;
-        actionTarget?: StatusBarActionTarget;
-      }>;
-      if (!customEvent.detail?.message) return;
-
-      if (statusTimerRef.current) {
-        clearTimeout(statusTimerRef.current);
-        statusTimerRef.current = null;
-      }
-
-      setStatusState({
-        message: customEvent.detail.message,
-        kind: customEvent.detail.kind || 'success',
-        actionTarget: customEvent.detail.actionTarget,
-      });
-
-      const duration = customEvent.detail.duration ?? 3000;
-      if (duration > 0) {
-        statusTimerRef.current = setTimeout(() => {
-          setStatusState(null);
-          statusTimerRef.current = null;
-        }, duration);
-      }
-    };
-
-    window.addEventListener(STATUS_MESSAGE_EVENT, handleStatusMessage);
-    return () => {
-      window.removeEventListener(STATUS_MESSAGE_EVENT, handleStatusMessage);
-      if (statusTimerRef.current) {
-        clearTimeout(statusTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Sync active extraction target from workspace manifest
-  useEffect(() => {
-    let isMounted = true;
-    const loadTarget = async () => {
-      if (!workspaceDirHandle) {
-        if (isMounted) setExtractionTarget(null);
-        return;
-      }
-      try {
-        const manifest =
-          await readOrCreateWorkspaceManifest(workspaceDirHandle);
-        if (isMounted) {
-          setExtractionTarget(manifest.activeExtractionTarget || null);
+  const leftItems = (
+    <div className="flex items-center space-x-3 h-full">
+      <div
+        className="flex items-center space-x-1.5 text-[#cccccc] hover:text-white transition-colors cursor-pointer"
+        title={
+          folderName
+            ? `Workspace Folder: ${folderName}`
+            : 'No Workspace Folder Open'
         }
-      } catch {
-        if (isMounted) setExtractionTarget(null);
-      }
-    };
-
-    loadTarget();
-    window.addEventListener('litsift-workspace-file-changed', loadTarget);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('litsift-workspace-file-changed', loadTarget);
-    };
-  }, [workspaceDirHandle]);
-
-  // Sync active model provider configuration
-  useEffect(() => {
-    const handleModelChange = () => {
-      setActiveModel(getActiveModelTarget().name);
-    };
-
-    window.addEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
-    window.addEventListener(SAVED_MODELS_CHANGE_EVENT, handleModelChange);
-    window.addEventListener(ACTIVE_MODEL_CHANGE_EVENT, handleModelChange);
-    return () => {
-      window.removeEventListener(MODEL_CONFIG_CHANGE_EVENT, handleModelChange);
-      window.removeEventListener(SAVED_MODELS_CHANGE_EVENT, handleModelChange);
-      window.removeEventListener(ACTIVE_MODEL_CHANGE_EVENT, handleModelChange);
-    };
-  }, []);
-
-  return (
-    <footer className="h-[22px] bg-transparent text-[#858585] flex items-center justify-between px-3 text-[11px] select-none flex-shrink-0 z-30 font-sans">
-      {/* Left: LitSift Workspace & Target Telemetry */}
-      <div className="flex items-center space-x-3 h-full">
-        {/* Workspace Folder Name */}
-        <div
-          className="flex items-center space-x-1.5 text-[#cccccc] hover:text-white transition-colors cursor-pointer"
-          title={
-            folderName
-              ? `Workspace Folder: ${folderName}`
-              : 'No Workspace Folder Open'
+        onClick={openPapersSidebar}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openPapersSidebar();
           }
-          onClick={() => {
-            window.dispatchEvent(
-              new CustomEvent('litsift-workbench-navigate', {
-                detail: { target: 'papers_sidebar' },
-              }),
-            );
-          }}
+        }}
+        // biome-ignore lint/a11y/useSemanticElements: compact status telemetry control is intentionally styled as a div
+        role="button"
+        tabIndex={0}
+      >
+        <Folder className="w-3 h-3 text-[#38bdf8]" />
+        <span className="font-medium truncate max-w-[200px]">
+          {folderName || 'No Folder Open'}
+        </span>
+      </div>
+
+      {extractionTarget && (
+        <div
+          className="flex items-center space-x-1 text-[#4ec9b0] hover:text-[#5eead4] transition-colors cursor-pointer"
+          title={`Active Extraction Target: ${extractionTarget}`}
+          onClick={openFullDataGrid}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              event.currentTarget.click();
+              openFullDataGrid();
             }
           }}
           // biome-ignore lint/a11y/useSemanticElements: compact status telemetry control is intentionally styled as a div
           role="button"
           tabIndex={0}
         >
-          <Folder className="w-3 h-3 text-[#38bdf8]" />
-          <span className="font-medium truncate max-w-[200px]">
-            {folderName || 'No Folder Open'}
+          <Target className="w-3 h-3" />
+          <span className="font-mono text-[10.5px] truncate max-w-[180px]">
+            {extractionTarget}
           </span>
         </div>
+      )}
+    </div>
+  );
 
-        {/* Active Extraction Target */}
-        {extractionTarget && (
-          <div
-            className="flex items-center space-x-1 text-[#4ec9b0] hover:text-[#5eead4] transition-colors cursor-pointer"
-            title={`Active Extraction Target: ${extractionTarget}`}
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent('litsift-workbench-navigate', {
-                  detail: { target: 'bottom_data_grid' },
-                }),
-              );
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                event.currentTarget.click();
-              }
-            }}
-            // biome-ignore lint/a11y/useSemanticElements: compact status telemetry control is intentionally styled as a div
-            role="button"
-            tabIndex={0}
-          >
-            <Target className="w-3 h-3" />
-            <span className="font-mono text-[10.5px] truncate max-w-[180px]">
-              {extractionTarget}
-            </span>
-          </div>
+  const rightItems = (
+    <div className="flex items-center space-x-3 h-full">
+      <div
+        onClick={openSettings}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openSettings();
+          }
+        }}
+        // biome-ignore lint/a11y/useSemanticElements: compact model status control is intentionally styled as a div
+        role="button"
+        tabIndex={0}
+        className="flex items-center space-x-1 text-[#858585] hover:text-[#cccccc] transition-colors cursor-pointer font-mono text-[10.5px]"
+        title={`Active Model: ${activeModel} (Click to configure)`}
+      >
+        {activeModel.includes('gemini') ? (
+          <Sparkles className="w-3 h-3 text-[#58a6ff]" />
+        ) : (
+          <Cpu className="w-3 h-3 text-[#e5c07b]" />
         )}
+        <span className="truncate max-w-[160px]">{activeModel}</span>
       </div>
+    </div>
+  );
 
-      {/* Center: Global Status / Feedback Message (flat VS Code status style) */}
-      {statusState && (
+  return (
+    <footer className="h-[22px] bg-transparent text-[#858585] flex items-center justify-between px-3 text-[11px] select-none flex-shrink-0 z-30 font-sans">
+      {leftItems}
+
+      {notification && (
         <div
-          onClick={() => {
-            if (!statusState.actionTarget) return;
-            const targetMap: Record<StatusBarActionTarget, string> = {
-              chat: 'chat_sidebar',
-              grid: 'bottom_data_grid',
-              output: 'bottom_output',
-            };
-            window.dispatchEvent(
-              new CustomEvent('litsift-workbench-navigate', {
-                detail: { target: targetMap[statusState.actionTarget] },
-              }),
-            );
-          }}
+          onClick={handleNotificationClick}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              event.currentTarget.click();
+              handleNotificationClick();
             }
           }}
-          role={statusState.actionTarget ? 'button' : undefined}
-          tabIndex={statusState.actionTarget ? 0 : undefined}
+          role={notification.actionTarget ? 'button' : undefined}
+          tabIndex={notification.actionTarget ? 0 : undefined}
           title={
-            statusState.actionTarget === 'chat'
+            notification.actionTarget === 'chat'
               ? 'Click to open Agent panel'
-              : statusState.actionTarget
-                ? `Click to open ${statusState.actionTarget}`
+              : notification.actionTarget
+                ? `Click to open ${notification.actionTarget}`
                 : undefined
           }
           className={`flex items-center space-x-1.5 truncate max-w-[460px] px-1.5 py-0.5 rounded transition-colors ${
-            statusState.actionTarget
+            notification.actionTarget
               ? 'cursor-pointer hover:bg-[#222222] hover:text-white'
               : ''
           } ${
-            statusState.kind === 'error' ? 'text-rose-300' : 'text-[#cccccc]'
+            notification.kind === 'error' ? 'text-rose-300' : 'text-[#cccccc]'
           }`}
         >
-          {statusState.kind === 'loading' ? (
+          {notification.kind === 'loading' ? (
             <Loader2 className="w-3 h-3 text-[#858585] animate-spin flex-shrink-0" />
-          ) : statusState.kind === 'error' ? (
+          ) : notification.kind === 'error' ? (
             <AlertCircle className="w-3 h-3 text-rose-400 flex-shrink-0" />
           ) : (
             <Check className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
           )}
-          <span className="truncate text-[10.5px]">{statusState.message}</span>
+          <span className="truncate text-[10.5px]">{notification.message}</span>
         </div>
       )}
 
-      {/* Right: Active AI Model */}
-      <div className="flex items-center space-x-3 h-full">
-        {/* Active AI Model */}
-        <div
-          onClick={() => {
-            window.dispatchEvent(new CustomEvent('litsift_open_settings'));
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              event.currentTarget.click();
-            }
-          }}
-          // biome-ignore lint/a11y/useSemanticElements: compact model status control is intentionally styled as a div
-          role="button"
-          tabIndex={0}
-          className="flex items-center space-x-1 text-[#858585] hover:text-[#cccccc] transition-colors cursor-pointer font-mono text-[10.5px]"
-          title={`Active Model: ${activeModel} (Click to configure)`}
-        >
-          {activeModel.includes('gemini') ? (
-            <Sparkles className="w-3 h-3 text-[#58a6ff]" />
-          ) : (
-            <Cpu className="w-3 h-3 text-[#e5c07b]" />
-          )}
-          <span className="truncate max-w-[160px]">{activeModel}</span>
-        </div>
-      </div>
+      {rightItems}
     </footer>
   );
 };

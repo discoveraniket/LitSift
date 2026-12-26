@@ -5,6 +5,7 @@ import {
   getAllAvailableModels,
   setActivePresetId,
 } from '../../services/modelConfigService';
+import { openWorkbenchSettings } from '../../services/workbenchCommandService';
 import { ToolGroupDisclosure } from './ToolGroupDisclosure';
 import { ReasoningDisclosure } from './ReasoningDisclosure';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
@@ -131,9 +132,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                     if (nvidiaPreset) {
                       setActivePresetId(nvidiaPreset.id);
                     } else {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift_open_settings'),
-                      );
+                      openWorkbenchSettings();
                     }
                   }}
                   className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"

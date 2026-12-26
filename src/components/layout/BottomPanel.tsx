@@ -19,9 +19,10 @@ import {
 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, type LogLevel } from '../../agent/telemetry/logger';
+import { navigateWorkbench } from '../../services/workbenchCommandService';
+import type { ActivePaperContext } from '../../types/layout';
 import {
   BottomPanelDataGrid,
-  type ActivePaperContext,
   type BottomPanelDataGridHandle,
   type BottomPanelGridActionState,
 } from './BottomPanelDataGrid';
@@ -90,19 +91,6 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   const { canUndo, canRedo, undoDescription, redoDescription, undo, redo } =
     useGridHistory({ enableShortcuts: activeTab === 'grid' });
 
-  // Listen for programmatic tab switch events (e.g. from ui_navigate or auto-reveal)
-  useEffect(() => {
-    const handleSetTab = (e: Event) => {
-      const customEvent = e as CustomEvent<{ tab: 'output' | 'grid' }>;
-      if (customEvent.detail?.tab) {
-        setActiveTab(customEvent.detail.tab);
-      }
-    };
-    window.addEventListener('litsift-bottom-panel-tab', handleSetTab);
-    return () =>
-      window.removeEventListener('litsift-bottom-panel-tab', handleSetTab);
-  }, [setActiveTab]);
-
   useEffect(() => {
     const unsubscribe = agentLogger.subscribe((logs) => {
       setLogCount(logs.length);
@@ -125,6 +113,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     agentLogger.clear();
   };
 
+  const panelTabs: Array<{
+    id: 'output' | 'grid';
+    label: string;
+    activeBgClass: string;
+  }> = [
+    { id: 'output', label: 'Output', activeBgClass: 'bg-[#181818]' },
+    { id: 'grid', label: 'Data Grid', activeBgClass: 'bg-[#1f1f1f]' },
+  ];
+
   return (
     <div
       style={{ height: isMaximized ? '100%' : `${height}px` }}
@@ -135,42 +132,42 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       <div className="w-full h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative min-w-0">
         {/* Unified Compact Header Bar */}
         <div className="h-[35px] flex items-center justify-between text-xs bg-[#2b2b2b]">
-          {/* Left: Panel tabs */}
+          {/* Left: Panel tabs (shaped to vs-ui TabBar variant="panel") */}
           <div
+            role="tablist"
             className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${
               activeTab === 'output' ? 'pl-0 pr-1' : 'px-1'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setActiveTab('output')}
-              style={{
-                marginRight: activeTab === 'output' ? 8 : 2,
-                marginLeft: activeTab === 'output' ? 0 : 4,
-              }}
-              className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
-                activeTab === 'output'
-                  ? 'h-[28px] my-auto bg-[#181818] text-white z-10 rounded-[10px]'
-                  : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
-              }`}
-            >
-              Output
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('grid')}
-              style={{
-                marginRight: activeTab === 'grid' ? 8 : 2,
-                marginLeft: activeTab === 'grid' ? 8 : 2,
-              }}
-              className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
-                activeTab === 'grid'
-                  ? 'h-[28px] my-auto bg-[#1f1f1f] text-white z-10 rounded-[10px]'
-                  : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
-              }`}
-            >
-              Data Grid
-            </button>
+            {panelTabs.map((tab, index) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.id)}
+                  style={{
+                    marginRight: isSelected ? 8 : 2,
+                    marginLeft: isSelected
+                      ? index === 0
+                        ? 0
+                        : 8
+                      : index === 0
+                        ? 4
+                        : 2,
+                  }}
+                  className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
+                    isSelected
+                      ? `h-[28px] my-auto ${tab.activeBgClass} text-white z-10 rounded-[10px]`
+                      : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Right: Contextual Controls & Window Actions */}
@@ -412,11 +409,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 type="button"
                 onClick={() => {
                   setIsMenuOpen(false);
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-workbench-navigate', {
-                      detail: { target: 'full_data_grid' },
-                    }),
-                  );
+                  navigateWorkbench('full_data_grid');
                 }}
                 className="w-full text-left px-3 py-1.5 hover:bg-[#2a2d2e] flex items-center space-x-2 text-[#cccccc] cursor-pointer"
               >

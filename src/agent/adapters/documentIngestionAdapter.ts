@@ -12,7 +12,7 @@ import type { ManifestPaperEntry } from '../../services/fileSystemService';
 import { normalizePaperKey } from '../../utils/paperReaderUtils';
 import { normalizeScientificTextForLlm } from '../../utils/latexNormalization';
 import { agentLogger } from '../telemetry/logger';
-import { setStatusBarMessage } from '../../components/layout/StatusBar';
+import { setStatusBarMessage } from '../../services/statusService';
 import { extractPdfText } from '../../utils/pdfTextExtractor';
 
 export type ExtractionDocumentSource =

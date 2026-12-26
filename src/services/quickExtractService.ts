@@ -16,7 +16,8 @@ import {
   getActiveModelTarget,
   resolveExtractionTarget,
 } from './modelConfigService';
-import { setStatusBarMessage } from '../components/layout/StatusBar';
+import { setStatusBarMessage } from './statusService';
+import { navigateWorkbench } from './workbenchCommandService';
 import type { ExtractionOutcomeStatus, RejectedSummary } from '../types/agent';
 import type {
   ChatMessage,
@@ -209,11 +210,7 @@ export function handoffExtractionErrorToAgent(
 ): void {
   if (typeof window === 'undefined') return;
 
-  window.dispatchEvent(
-    new CustomEvent('litsift-workbench-navigate', {
-      detail: { target: 'chat_sidebar' },
-    }),
-  );
+  navigateWorkbench('chat_sidebar');
 
   const label = paper?.title || paper?.fileBase || 'the active paper';
   const prompt = `Direct data extraction failed for "${label}"${paper?.doi ? ` (DOI: ${paper.doi})` : ''}: ${errorMessage}. Please inspect the issue and complete the extraction.`;

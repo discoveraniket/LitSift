@@ -8,6 +8,7 @@ import {
   MODEL_CONFIG_CHANGE_EVENT,
 } from '../../services/modelConfigService';
 import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
+import { openWorkbenchSettings } from '../../services/workbenchCommandService';
 import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
 
 interface ModelSelectorPopoverProps {
@@ -139,7 +140,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
       <button
         type="button"
         onClick={() => {
-          window.dispatchEvent(new CustomEvent('litsift_open_settings'));
+          openWorkbenchSettings();
           onClose();
         }}
         className="w-full px-2 py-1.5 text-left rounded text-xs text-[#858585] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer flex items-center space-x-2"

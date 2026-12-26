@@ -9,7 +9,7 @@ vi.mock('../src/utils/pdfTextExtractor', () => ({
   extractPdfText: extractPdfTextMock,
 }));
 
-vi.mock('../src/components/layout/StatusBar', () => ({
+vi.mock('../src/services/statusService', () => ({
   setStatusBarMessage: setStatusBarMessageMock,
 }));
 

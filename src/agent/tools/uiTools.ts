@@ -5,6 +5,7 @@
  * in response to user requests.
  */
 
+import { navigateWorkbench } from '../../services/workbenchCommandService';
 import type { AgentTool } from './registry';
 
 export type WorkbenchNavigationTarget =
@@ -87,13 +88,7 @@ export const uiNavigateTool: AgentTool = {
       };
     }
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('litsift-workbench-navigate', {
-          detail: { target: normalizedTarget },
-        }),
-      );
-    }
+    navigateWorkbench(normalizedTarget);
 
     return {
       success: true,

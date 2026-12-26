@@ -4,9 +4,10 @@
  * states, and reader preferences across page reloads.
  */
 
-import type { ActivityBarItem } from '../types/layout';
+import type { ActivityBarItem, MaximizedPane } from '../types/layout';
 import type { ReaderViewFormat } from './paperReaderUtils';
 import { savePortableSection } from '../services/workspaceStateService';
+import { normalizeMaximizedPane } from './shellViewModels';
 
 export interface PersistedTab {
   id: string;
@@ -19,8 +20,7 @@ export interface WorkbenchLayoutState {
   isPrimarySidebarOpen: boolean;
   isSecondarySidebarOpen: boolean;
   isBottomPanelOpen: boolean;
-  isBottomPanelMaximized: boolean;
-  isSecondaryMaximized: boolean;
+  maximizedPane: MaximizedPane;
   activeActivityItem: ActivityBarItem;
   primaryWidth: number;
   secondaryWidth: number;
@@ -32,8 +32,7 @@ export const DEFAULT_WORKBENCH_LAYOUT: WorkbenchLayoutState = {
   isPrimarySidebarOpen: true,
   isSecondarySidebarOpen: true,
   isBottomPanelOpen: false,
-  isBottomPanelMaximized: false,
-  isSecondaryMaximized: false,
+  maximizedPane: null,
   activeActivityItem: 'explorer',
   primaryWidth: 260,
   secondaryWidth: 320,
@@ -51,8 +50,7 @@ export interface WorkspaceSessionState {
   secondaryWidth: number;
   isBottomPanelOpen: boolean;
   panelHeight: number;
-  isBottomPanelMaximized?: boolean;
-  isSecondaryMaximized?: boolean;
+  maximizedPane?: MaximizedPane;
   isActivityBarVisible?: boolean;
   preferredReaderFormat?: ReaderViewFormat;
   updatedAt: number;
@@ -87,14 +85,7 @@ export function loadWorkbenchLayout(): WorkbenchLayoutState {
         typeof parsed.isBottomPanelOpen === 'boolean'
           ? parsed.isBottomPanelOpen
           : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
-      isBottomPanelMaximized:
-        typeof parsed.isBottomPanelMaximized === 'boolean'
-          ? parsed.isBottomPanelMaximized
-          : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelMaximized,
-      isSecondaryMaximized:
-        typeof parsed.isSecondaryMaximized === 'boolean'
-          ? parsed.isSecondaryMaximized
-          : DEFAULT_WORKBENCH_LAYOUT.isSecondaryMaximized,
+      maximizedPane: normalizeMaximizedPane(parsed.maximizedPane),
       activeActivityItem:
         parsed.activeActivityItem ||
         DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,

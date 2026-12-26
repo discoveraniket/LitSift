@@ -19,6 +19,7 @@ import type {
   RejectionReasonCategory,
   ResolvedModelTarget,
 } from '../types/agent';
+import { navigateWorkbench } from '../services/workbenchCommandService';
 import type { PerformanceMetrics } from '../types/chat';
 import type { GridRow } from '../services/gridStateService';
 import {
@@ -679,13 +680,7 @@ function insertValidatedRows(
     });
 
     // Reveal data grid
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('litsift-workbench-navigate', {
-          detail: { target: 'bottom_data_grid' },
-        }),
-      );
-    }
+    navigateWorkbench('bottom_data_grid');
   }
 
   return {

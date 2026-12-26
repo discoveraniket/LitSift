@@ -38,7 +38,7 @@ import {
 } from '../../services/doiMetadataService';
 import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
 import { agentLogger } from '../../agent/telemetry/logger';
-import { setStatusBarMessage } from '../layout/StatusBar';
+import { setStatusBarMessage } from '../../services/statusService';
 
 interface PaperReaderContainerProps {
   filePath: string;

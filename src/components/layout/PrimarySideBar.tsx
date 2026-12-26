@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -26,35 +26,21 @@ import type {
   WorkspaceFolder,
   WorkspaceFile,
 } from '../../types/layout';
-import { extractTocFromMarkdown, type TocItem } from '../../utils/tocParser';
-import * as pdfjsLib from 'pdfjs-dist';
-import { extractOutlineFromPdf } from '../../utils/pdfOutlineParser';
 import {
   groupWorkspaceFilesIntoPapers,
   type UnifiedPaperItem,
-  getPaperFileBase,
   type ReaderViewFormat,
 } from '../../utils/paperReaderUtils';
+import { ExplorerContextMenu } from './ExplorerContextMenu';
 import {
-  ExplorerContextMenu,
-  type ContextMenuPosition,
-  type WorkspaceClipboard,
-} from './ExplorerContextMenu';
-import {
-  createWorkspaceFile,
-  createWorkspaceFolder,
-  deleteWorkspaceFileOrFolder,
   normalizeWorkspacePath,
-  readBlobFileHandle,
-  deletePaperWithCascade,
   WORKSPACE_FILE_CHANGED_EVENT,
   type WorkspaceFileChangeDetail,
 } from '../../services/fileSystemService';
-import { removePaperTriageEntries } from '../../services/paperTriageService';
-import { removePaperOnlineMetadata } from '../../services/doiMetadataService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
-import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { getItemTriageKey, usePaperTriage } from '../../hooks/usePaperTriage';
+import { usePaperToc } from '../../hooks/usePaperToc';
+import { useExplorerFileActions } from '../../hooks/useExplorerFileActions';
 import { TriageAccordionSection } from './triage/TriageAccordionSection';
 import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
@@ -112,28 +98,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const headerMenuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Inline Table of Contents state
-  const [expandedFile, setExpandedFile] = useState<string | null>(null);
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
-  const [tocMap, setTocMap] = useState<Record<string, TocItem[]>>({});
-  const [paperActiveFormats, setPaperActiveFormats] = useState<
-    Record<string, ReaderViewFormat>
-  >({});
-
-  // Context Menu, Clipboard & Inline Creation State
-  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
-    null,
-  );
-  const [clipboard, setClipboard] = useState<WorkspaceClipboard | null>(null);
-  const [_cutItemKey, setCutItemKey] = useState<string | null>(null);
-  const [creatingItem, setCreatingItem] = useState<{
-    type: 'file' | 'folder';
-    parentDirPath: string;
-  } | null>(null);
-  const [newItemDraft, setNewItemDraft] = useState<string>('');
-  const [paperToDelete, setPaperToDelete] = useState<UnifiedPaperItem | null>(
-    null,
-  );
+  // Workspace header inline rename state
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
 
   // Re-sync file tree on file system mutations (ignore internal manifest & .litsift writes)
   useEffect(() => {
@@ -171,6 +138,58 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     dirHandle: workspaceFolder?.handle,
     items: unifiedItems,
     onOpenFile,
+  });
+
+  const {
+    expandedFile,
+    setExpandedFile,
+    tocMap,
+    activeSectionId,
+    setPaperActiveFormats,
+    loadTocForPaper,
+    handleToggleExpandChevron,
+    navigateToTocItem,
+  } = usePaperToc({
+    unifiedItems,
+    onRefreshFolder,
+  });
+
+  const {
+    contextMenu,
+    setContextMenu,
+    clipboard,
+    creatingItem,
+    setCreatingItem,
+    newItemDraft,
+    setNewItemDraft,
+    editingFileKey,
+    setEditingFileKey,
+    fileRenameDraft,
+    setFileRenameDraft,
+    paperToDelete,
+    setPaperToDelete,
+    handleSaveItemRename,
+    handleContextMenu,
+    handleStartCreate,
+    handleSaveCreate,
+    handleCut,
+    handleCopy,
+    handlePaste,
+    handleStartRenameItem,
+    handleDuplicate,
+    handleDeleteItem,
+    handlePermanentDeleteSelection,
+    handleConfirmDeletePaper,
+    handleCopyPath,
+    handleAskAgent,
+    handleRevealInExplorer,
+  } = useExplorerFileActions({
+    workspaceFolder,
+    unifiedItems,
+    triage,
+    onOpenFile,
+    onRenameFile,
+    onRefreshFolder,
   });
 
   // Single-key triage hotkeys while reading/navigating
@@ -217,208 +236,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [triage]);
-
-  // Listen to active section from reader scroll spy
-  useEffect(() => {
-    const handleActiveSection = (e: Event) => {
-      const customEvent = e as CustomEvent<{ sectionId: string }>;
-      if (customEvent.detail?.sectionId) {
-        setActiveSectionId(customEvent.detail.sectionId);
-      }
-    };
-
-    window.addEventListener('litsift-active-section', handleActiveSection);
-    return () =>
-      window.removeEventListener('litsift-active-section', handleActiveSection);
-  }, []);
-
-  // Listen to PDF outline broadcasts and active page changes
-  useEffect(() => {
-    const handlePdfOutline = (e: Event) => {
-      const customEvent = e as CustomEvent<{
-        fileName: string;
-        items: TocItem[];
-      }>;
-      if (customEvent.detail?.items?.length) {
-        const key = customEvent.detail.fileName;
-        const fileBase = getPaperFileBase(key);
-        setTocMap((prev) => ({
-          ...prev,
-          [key]: customEvent.detail.items,
-          [fileBase]: customEvent.detail.items,
-          [`${fileBase}:pdf`]: customEvent.detail.items,
-        }));
-      }
-    };
-
-    const handlePdfPage = (e: Event) => {
-      const customEvent = e as CustomEvent<{
-        pageNumber: number;
-        fileName?: string;
-      }>;
-      if (customEvent.detail?.pageNumber) {
-        const fileKey = expandedFile;
-        const items = fileKey
-          ? tocMap[`${fileKey}:pdf`] ||
-            tocMap[fileKey] ||
-            (customEvent.detail.fileName
-              ? tocMap[getPaperFileBase(customEvent.detail.fileName)]
-              : [])
-          : [];
-        if (items && items.length > 0) {
-          let currentItem = items[0];
-          for (const it of items) {
-            if (
-              it.pageNumber !== undefined &&
-              it.pageNumber <= customEvent.detail.pageNumber
-            ) {
-              currentItem = it;
-            } else if (
-              it.pageNumber !== undefined &&
-              it.pageNumber > customEvent.detail.pageNumber
-            ) {
-              break;
-            }
-          }
-          if (currentItem) {
-            setActiveSectionId(currentItem.id);
-          }
-        }
-      }
-    };
-
-    window.addEventListener('litsift-pdf-outline-loaded', handlePdfOutline);
-    window.addEventListener('litsift-pdf-page-changed', handlePdfPage);
-    return () => {
-      window.removeEventListener(
-        'litsift-pdf-outline-loaded',
-        handlePdfOutline,
-      );
-      window.removeEventListener('litsift-pdf-page-changed', handlePdfPage);
-    };
-  }, [expandedFile, tocMap]);
-
-  // Inline rename state
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
-  const [editingFileKey, setEditingFileKey] = useState<string | null>(null);
-  const [fileRenameDraft, setFileRenameDraft] = useState('');
-
-  const loadTocForPaper = useCallback(
-    async (item: UnifiedPaperItem, targetFormat?: ReaderViewFormat) => {
-      const format =
-        targetFormat ||
-        paperActiveFormats[item.fileBase] ||
-        (item.hasMd ? 'reading' : 'pdf');
-      const isPdf = format === 'pdf';
-      const formatKey = `${item.fileBase}:${isPdf ? 'pdf' : 'md'}`;
-
-      if (tocMap[formatKey]) return;
-
-      if (isPdf) {
-        if (
-          item.hasPdf &&
-          item.pdfFile?.handle &&
-          item.pdfFile.handle.kind === 'file'
-        ) {
-          try {
-            const fh = item.pdfFile.handle as FileSystemFileHandle;
-            const fileObj = await fh.getFile();
-            const buffer = await fileObj.arrayBuffer();
-            const loadingTask = pdfjsLib.getDocument({ data: buffer });
-            const doc = await loadingTask.promise;
-            const items = await extractOutlineFromPdf(doc, true);
-            setTocMap((prev) => ({
-              ...prev,
-              [formatKey]: items,
-              [`${item.fileBase}:pdf`]: items,
-              [item.fileBase]: items,
-            }));
-          } catch (err) {
-            console.warn('Could not read PDF outline for paper:', err);
-          }
-        }
-      } else {
-        if (
-          item.hasMd &&
-          item.mdFile?.handle &&
-          item.mdFile.handle.kind === 'file'
-        ) {
-          try {
-            const fh = item.mdFile.handle as FileSystemFileHandle;
-            const fileObj = await fh.getFile();
-            const text = await fileObj.text();
-            const items = extractTocFromMarkdown(text);
-            setTocMap((prev) => ({
-              ...prev,
-              [formatKey]: items,
-              [`${item.fileBase}:md`]: items,
-              [item.fileBase]: items,
-            }));
-          } catch (err) {
-            console.warn('Could not read Markdown TOC for paper:', err);
-          }
-        }
-      }
-    },
-    [paperActiveFormats, tocMap],
-  );
-
-  // Synchronize format and automatically refresh TOC when format changes in reader
-  useEffect(() => {
-    const handlePaperFormatChanged = (e: Event) => {
-      const customEvent = e as CustomEvent<{
-        tabId?: string;
-        fileBase: string;
-        format: ReaderViewFormat;
-      }>;
-      if (customEvent.detail?.fileBase) {
-        const { fileBase, format } = customEvent.detail;
-        setPaperActiveFormats((prev) => ({
-          ...prev,
-          [fileBase]: format,
-        }));
-
-        // If this paper is currently expanded in the Explorer, load the TOC for the new format immediately
-        const matchingItem = unifiedItems.find((p) => p.fileBase === fileBase);
-        if (matchingItem && expandedFile === fileBase) {
-          loadTocForPaper(matchingItem, format);
-        }
-      }
-    };
-
-    window.addEventListener(
-      'litsift-set-paper-format',
-      handlePaperFormatChanged,
-    );
-    return () =>
-      window.removeEventListener(
-        'litsift-set-paper-format',
-        handlePaperFormatChanged,
-      );
-  }, [unifiedItems, expandedFile, loadTocForPaper]);
-
-  // Clean up TOC and collapse state if paper was deleted
-  useEffect(() => {
-    const handlePaperDeleted = (e: Event) => {
-      const customEvent = e as CustomEvent<{ fileBase: string }>;
-      const fileBase = customEvent.detail?.fileBase;
-      if (fileBase) {
-        setExpandedFile((prev) => (prev === fileBase ? null : prev));
-        setTocMap((prev) => {
-          const next = { ...prev };
-          delete next[`${fileBase}:md`];
-          delete next[`${fileBase}:pdf`];
-          return next;
-        });
-      }
-      onRefreshFolder?.();
-    };
-    window.addEventListener('litsift-paper-deleted', handlePaperDeleted);
-    return () =>
-      window.removeEventListener('litsift-paper-deleted', handlePaperDeleted);
-  }, [onRefreshFolder]);
+  }, [triage, handlePermanentDeleteSelection]);
 
   const handleItemClick = async (item: UnifiedPaperItem) => {
     if (item.isOther) {
@@ -433,7 +251,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       return;
     }
 
-    // Default to Markdown if available, otherwise PDF
     const targetFile = item.hasMd && item.mdFile ? item.mdFile : item.pdfFile;
     if (targetFile) {
       if (onOpenFile) {
@@ -457,429 +274,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
     setExpandedFile(item.fileBase);
     await loadTocForPaper(item, defaultFmt);
-  };
-
-  const handleToggleExpandChevron = async (
-    e: React.MouseEvent,
-    item: UnifiedPaperItem,
-  ) => {
-    e.stopPropagation();
-    if (expandedFile === item.fileBase) {
-      setExpandedFile(null);
-    } else {
-      setExpandedFile(item.fileBase);
-      await loadTocForPaper(item);
-    }
-  };
-
-  const handleSaveItemRename = async (item: UnifiedPaperItem) => {
-    const trimmed = fileRenameDraft.trim();
-    if (trimmed && trimmed !== item.title && onRenameFile) {
-      const targetFile = item.pdfFile || item.mdFile || item.rawFile;
-      if (targetFile) {
-        await onRenameFile(targetFile, trimmed);
-      }
-    }
-    setEditingFileKey(null);
-  };
-
-  const handleContextMenu = (
-    e: React.MouseEvent,
-    item: UnifiedPaperItem | null,
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    let parentDir = '';
-    if (item) {
-      const rawPath =
-        item.rawFile?.path || item.pdfFile?.path || item.mdFile?.path || '';
-      if (item.rawFile?.isDir) {
-        parentDir = rawPath || item.title;
-      } else {
-        const parts = rawPath.replace(/\\/g, '/').split('/');
-        parts.pop();
-        parentDir = parts.join('/');
-      }
-    }
-
-    setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      targetItem: item,
-      parentDirPath: parentDir,
-    });
-  };
-
-  const handleStartCreate = (
-    type: 'file' | 'folder',
-    parentDirPath: string,
-  ) => {
-    setCreatingItem({ type, parentDirPath });
-    setNewItemDraft('');
-  };
-
-  const handleSaveCreate = async () => {
-    const trimmed = newItemDraft.trim();
-    if (!trimmed || !workspaceFolder?.handle) {
-      setCreatingItem(null);
-      setNewItemDraft('');
-      return;
-    }
-
-    try {
-      const targetPath = creatingItem?.parentDirPath
-        ? `${creatingItem.parentDirPath}/${trimmed}`
-        : trimmed;
-      if (creatingItem?.type === 'file') {
-        const res = await createWorkspaceFile(
-          workspaceFolder.handle,
-          targetPath,
-          '',
-          { defaultExtension: '.txt' },
-        );
-        if (res.handle && onOpenFile) {
-          onOpenFile({
-            name: res.name,
-            path: res.relativePath,
-            handle: res.handle,
-          });
-        }
-      } else {
-        await createWorkspaceFolder(workspaceFolder.handle, targetPath);
-      }
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to create file/folder:', err);
-    } finally {
-      setCreatingItem(null);
-      setNewItemDraft('');
-    }
-  };
-
-  const handleCut = (item: UnifiedPaperItem) => {
-    const targetFile = item.rawFile || item.pdfFile || item.mdFile;
-    if (!targetFile) return;
-    setClipboard({ operation: 'cut', item, file: targetFile });
-    setCutItemKey(item.fileBase || item.id);
-  };
-
-  const handleCopy = (item: UnifiedPaperItem) => {
-    const targetFile = item.rawFile || item.pdfFile || item.mdFile;
-    if (!targetFile) return;
-    setClipboard({ operation: 'copy', item, file: targetFile });
-    setCutItemKey(null);
-  };
-
-  const handlePaste = async (targetParentDirPath: string) => {
-    if (!clipboard || !workspaceFolder?.handle) return;
-    const srcFile = clipboard.file;
-    if (!srcFile.handle || srcFile.handle.kind !== 'file') return;
-
-    try {
-      const srcName = srcFile.name;
-      const targetPath = targetParentDirPath
-        ? `${targetParentDirPath}/${srcName}`
-        : srcName;
-
-      const fileData = await readBlobFileHandle(
-        srcFile.handle as FileSystemFileHandle,
-      );
-      const content = await fileData.text();
-      await createWorkspaceFile(workspaceFolder.handle, targetPath, content);
-
-      if (clipboard.operation === 'cut') {
-        await deleteWorkspaceFileOrFolder(
-          workspaceFolder.handle,
-          srcFile.path || srcFile.name,
-        );
-        setClipboard(null);
-        setCutItemKey(null);
-      }
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to paste item:', err);
-    }
-  };
-
-  const handleStartRenameItem = (item: UnifiedPaperItem) => {
-    setEditingFileKey(item.fileBase);
-    setFileRenameDraft(item.title);
-  };
-
-  const handleDuplicate = async (item: UnifiedPaperItem) => {
-    if (!workspaceFolder?.handle) return;
-    const targetFile = item.rawFile || item.mdFile || item.pdfFile;
-    if (!targetFile || !targetFile.handle || targetFile.handle.kind !== 'file')
-      return;
-
-    try {
-      const name = targetFile.name;
-      const dotIdx = name.lastIndexOf('.');
-      const baseName = dotIdx !== -1 ? name.slice(0, dotIdx) : name;
-      const ext = dotIdx !== -1 ? name.slice(dotIdx) : '';
-      const newName = `${baseName}_copy${ext}`;
-
-      const rawPath = targetFile.path || targetFile.name;
-      const parts = rawPath.replace(/\\/g, '/').split('/');
-      parts.pop();
-      const parentDir = parts.join('/');
-      const destPath = parentDir ? `${parentDir}/${newName}` : newName;
-
-      const file = await readBlobFileHandle(
-        targetFile.handle as FileSystemFileHandle,
-      );
-      const text = await file.text();
-      await createWorkspaceFile(workspaceFolder.handle, destPath, text);
-      onRefreshFolder?.();
-    } catch (err) {
-      console.error('Failed to duplicate file:', err);
-    }
-  };
-
-  const collectFolderDescendantCleanup = (folderPath: string) => {
-    const prefix = `${normalizeWorkspacePath(folderPath).toLowerCase()}/`;
-    const descendantPapers: UnifiedPaperItem[] = [];
-    const descendantKeys: string[] = [];
-    for (const candidate of unifiedItems) {
-      const paths = [
-        candidate.rawFile?.path,
-        candidate.pdfFile?.path,
-        candidate.mdFile?.path,
-      ]
-        .filter((p): p is string => Boolean(p))
-        .map((p) => normalizeWorkspacePath(p).toLowerCase());
-      if (paths.some((p) => p.startsWith(prefix))) {
-        descendantKeys.push(getItemTriageKey(candidate), candidate.fileBase);
-        if (!candidate.isOther) descendantPapers.push(candidate);
-      }
-    }
-    return { descendantPapers, descendantKeys };
-  };
-
-  const permanentlyDeleteSingleNonPaper = async (item: UnifiedPaperItem) => {
-    if (!workspaceFolder?.handle) return false;
-    const wsId = workspaceFolder.id || 'default_ws';
-    const targetPath = normalizeWorkspacePath(item.rawFile?.path || item.title);
-    const isDir = Boolean(item.rawFile?.isDir);
-    const triageKey = getItemTriageKey(item);
-    const { descendantPapers, descendantKeys } = isDir
-      ? collectFolderDescendantCleanup(targetPath)
-      : { descendantPapers: [], descendantKeys: [] };
-
-    await deleteWorkspaceFileOrFolder(workspaceFolder.handle, targetPath, {
-      recursive: true,
-      requestPermission: true,
-      isDir,
-      source: 'user',
-    });
-
-    // Clean up internal .litsift artifacts for any papers that lived inside the deleted folder
-    for (const paper of descendantPapers) {
-      const knownPaths = [paper.pdfFile?.path, paper.mdFile?.path].filter(
-        (p): p is string => Boolean(p),
-      );
-      await deletePaperWithCascade(
-        workspaceFolder.handle,
-        paper.pdfFile?.path || paper.mdFile?.path || paper.fileBase,
-        { knownPaths, requestPermission: false },
-      ).catch(() => null);
-      await removePaperOnlineMetadata(wsId, [paper.fileBase]);
-    }
-
-    const keysToPurge = [triageKey, item.fileBase, ...descendantKeys];
-    await removePaperTriageEntries(wsId, keysToPurge, workspaceFolder.handle);
-    return true;
-  };
-
-  const handleDeleteItem = async (item: UnifiedPaperItem) => {
-    if (!workspaceFolder?.handle) return;
-    const triageKey = getItemTriageKey(item);
-    const isAlreadyInDeleted = triage.categorized.deleted.some(
-      (p) => getItemTriageKey(p) === triageKey,
-    );
-
-    if (isAlreadyInDeleted) {
-      // Permanent hard delete from disk (only allowed from DELETED section)
-      if (!item.isOther) {
-        setPaperToDelete(item);
-      } else {
-        const isDir = Boolean(item.rawFile?.isDir);
-        const promptMsg = isDir
-          ? `Permanently delete folder "${item.title}" and all its contents from disk?`
-          : `Permanently delete "${item.title}" from disk? Extracted rows in the Data Grid are preserved.`;
-        const isConfirmed = window.confirm(promptMsg);
-        if (isConfirmed) {
-          try {
-            await permanentlyDeleteSingleNonPaper(item);
-            onRefreshFolder?.();
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            console.error('Failed to delete file/folder:', err);
-            window.alert(`Could not delete "${item.title}": ${msg}`);
-          }
-        }
-      }
-    } else {
-      // Uniform VS Code-style soft delete: move ALL files and folders to DELETED first
-      await triage.handleMoveToStatus([triageKey], 'deleted');
-    }
-  };
-
-  const handlePermanentDeleteSelection = async (selectedKeys: string[]) => {
-    if (!workspaceFolder?.handle || selectedKeys.length === 0) return;
-    const wsId = workspaceFolder.id || 'default_ws';
-
-    if (selectedKeys.length === 1) {
-      const target = unifiedItems.find(
-        (item) => getItemTriageKey(item) === selectedKeys[0],
-      );
-      if (target) {
-        await handleDeleteItem(target);
-      }
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Permanently delete ${selectedKeys.length} selected items from disk? Extracted rows in the Data Grid are preserved.`,
-    );
-    if (!confirmed) return;
-
-    const failed: string[] = [];
-    for (const key of selectedKeys) {
-      const target = unifiedItems.find(
-        (item) => getItemTriageKey(item) === key,
-      );
-      if (!target) continue;
-      try {
-        if (target.isOther) {
-          await permanentlyDeleteSingleNonPaper(target);
-        } else {
-          const knownPaths = [target.pdfFile?.path, target.mdFile?.path].filter(
-            (p): p is string => Boolean(p),
-          );
-          const targetPath =
-            target.pdfFile?.path || target.mdFile?.path || target.title;
-          const res = await deletePaperWithCascade(
-            workspaceFolder.handle,
-            targetPath,
-            { knownPaths, requestPermission: true },
-          );
-          if (!res.success) {
-            failed.push(`${target.title}: ${res.error || 'Delete failed'}`);
-            continue;
-          }
-          await removePaperTriageEntries(
-            wsId,
-            [target.fileBase, ...(res.removedTriageKeys || [])],
-            workspaceFolder.handle,
-          );
-          await removePaperOnlineMetadata(wsId, [
-            target.fileBase,
-            ...(res.removedTriageKeys || []),
-          ]);
-          window.dispatchEvent(
-            new CustomEvent('litsift-paper-deleted', {
-              detail: { fileBase: target.fileBase, permanent: true },
-            }),
-          );
-        }
-      } catch (err) {
-        failed.push(
-          `${target.title}: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }
-
-    if (failed.length > 0) {
-      window.alert(`Some items could not be deleted:\n\n${failed.join('\n')}`);
-    }
-
-    triage.clearSelection();
-    onRefreshFolder?.();
-  };
-
-  const handleCopyPath = (item: UnifiedPaperItem) => {
-    const targetPath =
-      item.rawFile?.path ||
-      item.pdfFile?.path ||
-      item.mdFile?.path ||
-      item.title;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(targetPath);
-    }
-  };
-
-  const handleAskAgent = (item: UnifiedPaperItem) => {
-    const targetPath =
-      item.rawFile?.path ||
-      item.pdfFile?.path ||
-      item.mdFile?.path ||
-      item.title;
-    window.dispatchEvent(
-      new CustomEvent('litsift-ask-agent-file', {
-        detail: {
-          fileName: item.title,
-          path: targetPath,
-          isPaper: !item.isOther,
-        },
-      }),
-    );
-  };
-
-  const handleConfirmDeletePaper = async () => {
-    if (!workspaceFolder?.handle || !paperToDelete) return;
-    const wsId = workspaceFolder.id || 'default_ws';
-    const knownPaths = [
-      paperToDelete.pdfFile?.path,
-      paperToDelete.mdFile?.path,
-    ].filter((p): p is string => Boolean(p));
-    const targetPath =
-      paperToDelete.pdfFile?.path ||
-      paperToDelete.mdFile?.path ||
-      paperToDelete.title;
-
-    const res = await deletePaperWithCascade(
-      workspaceFolder.handle,
-      targetPath,
-      { knownPaths, requestPermission: true },
-    );
-
-    if (!res.success) {
-      throw new Error(
-        res.error ||
-          `Failed to delete files for "${paperToDelete.title}" from disk.`,
-      );
-    }
-
-    const keysToPurge = [
-      paperToDelete.fileBase,
-      ...(res.removedTriageKeys || []),
-    ];
-    await removePaperTriageEntries(wsId, keysToPurge, workspaceFolder.handle);
-    await removePaperOnlineMetadata(wsId, keysToPurge);
-
-    window.dispatchEvent(
-      new CustomEvent('litsift-paper-deleted', {
-        detail: {
-          fileBase: paperToDelete.fileBase,
-          permanent: true,
-        },
-      }),
-    );
-    setPaperToDelete(null);
-    onRefreshFolder?.();
-  };
-
-  const handleRevealInExplorer = (item?: UnifiedPaperItem | null) => {
-    if (!workspaceFolder) return;
-    const relPath =
-      item?.rawFile?.path || item?.pdfFile?.path || item?.mdFile?.path;
-    revealInSystemExplorer({
-      folderName: workspaceFolder.name,
-      relativePath: relPath,
-      cachedPath: workspaceFolder.path,
-    });
   };
 
   const handleStartRename = (e?: React.MouseEvent) => {
@@ -1334,22 +728,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
                   activeSectionId={activeSectionId}
-                  onTocItemClick={(tocItem) => {
-                    setActiveSectionId(tocItem.id);
-                    if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-pdf-jump-page', {
-                          detail: { pageNumber: tocItem.pageNumber },
-                        }),
-                      );
-                    } else {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-scroll-to-section', {
-                          detail: { sectionId: tocItem.id },
-                        }),
-                      );
-                    }
-                  }}
+                  onTocItemClick={navigateToTocItem}
                   editingFileKey={editingFileKey}
                   fileRenameDraft={fileRenameDraft}
                   onRenameDraftChange={setFileRenameDraft}
@@ -1383,22 +762,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
                   activeSectionId={activeSectionId}
-                  onTocItemClick={(tocItem) => {
-                    setActiveSectionId(tocItem.id);
-                    if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-pdf-jump-page', {
-                          detail: { pageNumber: tocItem.pageNumber },
-                        }),
-                      );
-                    } else {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-scroll-to-section', {
-                          detail: { sectionId: tocItem.id },
-                        }),
-                      );
-                    }
-                  }}
+                  onTocItemClick={navigateToTocItem}
                   editingFileKey={editingFileKey}
                   fileRenameDraft={fileRenameDraft}
                   onRenameDraftChange={setFileRenameDraft}
@@ -1432,22 +796,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
                   activeSectionId={activeSectionId}
-                  onTocItemClick={(tocItem) => {
-                    setActiveSectionId(tocItem.id);
-                    if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-pdf-jump-page', {
-                          detail: { pageNumber: tocItem.pageNumber },
-                        }),
-                      );
-                    } else {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-scroll-to-section', {
-                          detail: { sectionId: tocItem.id },
-                        }),
-                      );
-                    }
-                  }}
+                  onTocItemClick={navigateToTocItem}
                   editingFileKey={editingFileKey}
                   fileRenameDraft={fileRenameDraft}
                   onRenameDraftChange={setFileRenameDraft}
@@ -1481,22 +830,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                   onToggleExpandChevron={handleToggleExpandChevron}
                   tocMap={tocMap}
                   activeSectionId={activeSectionId}
-                  onTocItemClick={(tocItem) => {
-                    setActiveSectionId(tocItem.id);
-                    if (tocItem.pageNumber !== undefined) {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-pdf-jump-page', {
-                          detail: { pageNumber: tocItem.pageNumber },
-                        }),
-                      );
-                    } else {
-                      window.dispatchEvent(
-                        new CustomEvent('litsift-scroll-to-section', {
-                          detail: { sectionId: tocItem.id },
-                        }),
-                      );
-                    }
-                  }}
+                  onTocItemClick={navigateToTocItem}
                   editingFileKey={editingFileKey}
                   fileRenameDraft={fileRenameDraft}
                   onRenameDraftChange={setFileRenameDraft}

@@ -41,28 +41,12 @@ import {
   type AvailableFormats,
   type PaperMetadata,
   getPaperFileBase,
-  normalizePaperKey,
 } from '../../utils/paperReaderUtils';
 import {
   loadPreferredReaderFormat,
   savePreferredReaderFormat,
 } from '../../utils/sessionManager';
-import { saveLocalPdfToWorkspace } from '../../services/openAccessService';
-import {
-  deletePaperWithCascade,
-  readOrCreateWorkspaceManifest,
-  verifyHandlePermission,
-  WORKSPACE_FILE_CHANGED_EVENT,
-  type ManifestPaperEntry,
-  type WorkspaceFileChangeDetail,
-} from '../../services/fileSystemService';
-import {
-  hydrateManifestEntryWithOnlineCache,
-  normalizeDoi,
-  resolvePaperMetadataWithCache,
-} from '../../services/doiMetadataService';
-import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
-import { setStatusBarMessage } from './StatusBar';
+import { navigateWorkbench } from '../../services/workbenchCommandService';
 import { revealInSystemExplorer } from '../../services/systemExplorerService';
 import { DeletePaperModal } from '../reader/DeletePaperModal';
 import {
@@ -71,13 +55,11 @@ import {
   type GridColumn,
 } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
-import { removePaperTriageEntries } from '../../services/paperTriageService';
-import { removePaperOnlineMetadata } from '../../services/doiMetadataService';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
 import { FloatingMenu } from './FloatingMenu';
-import { agentLogger } from '../../agent/telemetry/logger';
+import { useEditorPaperActions } from '../../hooks/useEditorPaperActions';
 
-import type { ActivePaperContext } from './BottomPanelDataGrid';
+import type { ActivePaperContext } from '../../types/layout';
 import type { WorkspaceRecord } from '../../services/db';
 import type { WorkspaceSwitchError } from '../../hooks/useWorkspaceManager';
 
@@ -180,220 +162,56 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const columnsButtonRef = useRef<HTMLButtonElement>(null);
   const moreMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [isSchemaKeyModalOpen, setIsSchemaKeyModalOpen] = useState(false);
-  const [activePaperManifest, setActivePaperManifest] =
-    useState<ManifestPaperEntry | null>(null);
-  const [isRefetchingPmc, setIsRefetchingPmc] = useState(false);
-  const [pmcErrorMap, setPmcErrorMap] = useState<Record<string, string>>({});
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
   const activeFileBase = activeTab
     ? getPaperFileBase(activeTab.path || activeTab.title)
     : '';
-  const activeTabDoiValue = activeTab
-    ? paperInfoMap[activeTab.id]?.metadata?.doi
-    : undefined;
-  const activeTabDoi = activeTabDoiValue
-    ? normalizeDoi(activeTabDoiValue).toLowerCase()
-    : '';
 
-  const loadActivePaperManifestEntry = useCallback(async () => {
-    if (!workspaceDirHandle || !isPaperDoc || !activeFileBase) {
-      setActivePaperManifest((previous) =>
-        previous === null ? previous : null,
-      );
-      return;
-    }
-    let manifestId: string | undefined;
-    let entry: ManifestPaperEntry | undefined;
-    try {
-      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
-      manifestId = manifest.id;
-      const papers = Object.values(manifest.papers || {});
-      const targetKey = normalizePaperKey(activeFileBase);
-      entry =
-        papers.find(
-          (p) =>
-            normalizePaperKey(getPaperFileBase(p.pdfPath || p.id)) ===
-              targetKey ||
-            (p.mdPath &&
-              normalizePaperKey(getPaperFileBase(p.mdPath)) === targetKey) ||
-            (p.pmid && p.pmid.trim() === activeFileBase.trim()),
-        ) ||
-        (activeTabDoi
-          ? papers.find(
-              (p) =>
-                p.doi && normalizeDoi(p.doi).toLowerCase() === activeTabDoi,
-            )
-          : undefined);
-    } catch {
-      // Fallback to Dexie cache below if litsift.json cannot be read yet
-    }
-
-    try {
-      const hydrated = await hydrateManifestEntryWithOnlineCache({
-        workspaceDirHandle,
-        workspaceId: manifestId,
-        entry,
-        fileBase: activeFileBase,
-        doi: activeTabDoi,
-      });
-      setActivePaperManifest((previous) =>
-        JSON.stringify(previous) === JSON.stringify(hydrated)
-          ? previous
-          : hydrated,
-      );
-    } catch {
-      const fallback = entry || null;
-      setActivePaperManifest((previous) =>
-        JSON.stringify(previous) === JSON.stringify(fallback)
-          ? previous
-          : fallback,
-      );
-    }
-  }, [workspaceDirHandle, isPaperDoc, activeFileBase, activeTabDoi]);
-
-  useEffect(() => {
-    void loadActivePaperManifestEntry();
-  }, [loadActivePaperManifestEntry]);
-
-  useEffect(() => {
-    const handleManifestChanged = (e: Event) => {
-      const detail = (e as CustomEvent<WorkspaceFileChangeDetail>).detail;
-      if (detail?.source === 'manifest' || detail?.path === 'litsift.json') {
-        void loadActivePaperManifestEntry();
+  const handleSetFormat = useCallback(
+    (fmt: ReaderViewFormat) => {
+      if (!activeTab) return;
+      setPaperFormatMap((prev) => ({ ...prev, [activeTab.id]: fmt }));
+      if (!activeTab.title.toLowerCase().endsWith('.pdf')) {
+        savePreferredReaderFormat(fmt);
       }
-    };
-    window.addEventListener(
-      WORKSPACE_FILE_CHANGED_EVENT,
-      handleManifestChanged,
-    );
-    return () =>
-      window.removeEventListener(
-        WORKSPACE_FILE_CHANGED_EVENT,
-        handleManifestChanged,
-      );
-  }, [loadActivePaperManifestEntry]);
-
-  const handleRefetchPmcStatus = useCallback(async () => {
-    if (!workspaceDirHandle || !activeTab || !activeFileBase || isRefetchingPmc)
-      return;
-    setIsRefetchingPmc(true);
-    const activeInfo = paperInfoMap[activeTab.id];
-    agentLogger.info(
-      'PMC Check',
-      `Checking Europe PMC status for "${activeFileBase}"...`,
-    );
-    setStatusBarMessage(`Checking Europe PMC for "${activeFileBase}"...`, {
-      kind: 'loading',
-      duration: 0,
-    });
-    try {
-      // Request write permission on user gesture so restored read-only handles can persist litsift.json
-      await verifyHandlePermission(workspaceDirHandle, true, true).catch(
-        () => false,
-      );
-      const frontMatterText = await loadPaperFrontMatterSnippet({
-        handle: workspaceDirHandle,
-        paperBase: activeFileBase,
-        resolvedPaper: activePaperManifest,
-      });
-      const result = await resolvePaperMetadataWithCache({
-        workspaceDirHandle,
-        paperEntry: activePaperManifest || undefined,
-        doi: activeInfo?.metadata?.doi || activePaperManifest?.doi,
-        title: activeInfo?.metadata?.title || activePaperManifest?.title,
-        fileBase: activeFileBase,
-        frontMatterText,
-        forceRefresh: true,
-      });
-      if (result.paperEntry) {
-        setActivePaperManifest({ ...result.paperEntry });
-      } else {
-        setActivePaperManifest((prev) => ({
-          id: prev?.id || activeFileBase,
-          pdfPath: prev?.pdfPath || `${activeFileBase}.pdf`,
-          mdPath: prev?.mdPath || `markdown/${activeFileBase}.md`,
-          doi: result.metadata?.doi || prev?.doi,
-          pmcid: result.metadata?.pmcid || prev?.pmcid,
-          pmid: result.metadata?.pmid || prev?.pmid,
-          isOpenAccess: result.isOpenAccess,
-          hasOnlineJson: result.hasOnlineJson,
-          onlineCheckStatus: result.status,
-          onlineCheckedAt: Date.now(),
-          addedAt: prev?.addedAt || Date.now(),
-          updatedAt: Date.now(),
-        }));
-      }
-      const error = result.error;
-      if (error) {
-        setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: error }));
-        agentLogger.error(
-          'PMC Check',
-          `Europe PMC check failed for "${activeFileBase}": ${error}`,
-          {
-            doi: result.metadata?.doi,
+      const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
+      window.dispatchEvent(
+        new CustomEvent('litsift-set-paper-format', {
+          detail: {
+            tabId: activeTab.id,
+            fileBase,
+            format: fmt,
           },
-        );
-        setStatusBarMessage(`Europe PMC check failed: ${error}`, {
-          kind: 'error',
-          duration: 5000,
-          actionTarget: 'output',
-        });
-        return;
-      }
-
-      setPmcErrorMap((prev) => {
-        if (!prev[activeFileBase]) return prev;
-        const next = { ...prev };
-        delete next[activeFileBase];
-        return next;
-      });
-
-      const label =
-        result.isOpenAccess === true
-          ? 'Europe PMC: Open Access'
-          : result.status === 'resolved' || result.status === 'partial'
-            ? 'Europe PMC: Closed Access'
-            : result.status === 'not_found'
-              ? 'Europe PMC: Not Found'
-              : 'Europe PMC: No DOI/PMID found';
-      agentLogger.info('PMC Check', `${label} (${activeFileBase})`, {
-        status: result.status,
-        isOpenAccess: result.isOpenAccess,
-        hasOnlineJson: result.hasOnlineJson,
-        doi: result.metadata?.doi,
-        pmcid: result.metadata?.pmcid,
-      });
-      setStatusBarMessage(label, {
-        kind:
-          result.status === 'not_found' || result.status === 'no_identifier'
-            ? 'info'
-            : 'success',
-        duration: 4500,
-        actionTarget: 'output',
-      });
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      setPmcErrorMap((prev) => ({ ...prev, [activeFileBase]: errMsg }));
-      agentLogger.error(
-        'PMC Check',
-        `Europe PMC check failed for "${activeFileBase}": ${errMsg}`,
+        }),
       );
-      setStatusBarMessage('Europe PMC check failed', {
-        kind: 'error',
-        duration: 4500,
-        actionTarget: 'output',
-      });
-    } finally {
-      setIsRefetchingPmc(false);
-    }
-  }, [
-    workspaceDirHandle,
-    activeTab,
-    activeFileBase,
-    isRefetchingPmc,
-    paperInfoMap,
+      setIsMoreMenuOpen(false);
+    },
+    [activeTab],
+  );
+
+  const {
     activePaperManifest,
-  ]);
+    isRefetchingPmc,
+    pmcErrorMap,
+    handleRefetchPmcStatus,
+    handlePdfFileSelected,
+    handleConfirmDeletePaper,
+  } = useEditorPaperActions({
+    openTabs,
+    activeTab,
+    workspaceId,
+    workspaceDirHandle,
+    isPaperDoc,
+    activeFileBase,
+    paperInfoMap,
+    onSetFormat: handleSetFormat,
+    onCloseTabsForPaper,
+    onCloseTab,
+    onRefreshFolder,
+  });
 
   useEffect(() => {
     const initialState = loadActiveGridState();
@@ -407,99 +225,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       setGridColumnVisibility(state.columnVisibility || {});
     });
   }, []);
-
-  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const pdfFileInputRef = useRef<HTMLInputElement>(null);
-
-  const handlePdfFileSelected = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    if (!e.target.files || e.target.files.length === 0 || !activeTab) return;
-    const file = e.target.files[0];
-    if (
-      !file.name.toLowerCase().endsWith('.pdf') &&
-      file.type !== 'application/pdf'
-    ) {
-      agentLogger.warn('PDF', 'Selected file is not a valid PDF.');
-      return;
-    }
-
-    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
-    if (workspaceDirHandle) {
-      const res = await saveLocalPdfToWorkspace(
-        workspaceDirHandle,
-        fileBase,
-        file,
-      );
-      if (res.success) {
-        window.dispatchEvent(
-          new CustomEvent('litsift-pdf-attached', {
-            detail: { fileBase, blob: file },
-          }),
-        );
-        handleSetFormat('pdf');
-        onRefreshFolder?.();
-      }
-    }
-    e.target.value = '';
-  };
-
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-
-  const handleConfirmDeletePaper = async () => {
-    if (!workspaceDirHandle || !activeTab) return;
-    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
-    const targetPath = activeTab.path || activeTab.title;
-
-    // 1. Cascade delete paper files, internal .litsift artifacts, and manifest entries
-    const res = await deletePaperWithCascade(workspaceDirHandle, targetPath, {
-      knownPaths: activeTab.path ? [activeTab.path] : undefined,
-      requestPermission: true,
-    });
-    if (!res.success) {
-      throw new Error(
-        res.error ||
-          `Failed to delete files for "${activeTab.title}" from disk.`,
-      );
-    }
-
-    // 2. Purge triage & online metadata caches (extracted Data Grid rows are preserved)
-    const keysToPurge = [fileBase, ...(res.removedTriageKeys || [])];
-    await removePaperTriageEntries(
-      workspaceId,
-      keysToPurge,
-      workspaceDirHandle,
-    );
-    await removePaperOnlineMetadata(workspaceId, keysToPurge);
-
-    // 3. Close clean open tabs matching this paper identity
-    if (onCloseTabsForPaper) {
-      onCloseTabsForPaper(fileBase);
-    } else {
-      const matchingTabs = openTabs.filter(
-        (t) => getPaperFileBase(t.path || t.title) === fileBase,
-      );
-      for (const t of matchingTabs) {
-        onCloseTab(t.id, { stopPropagation: () => {} } as React.MouseEvent);
-      }
-    }
-
-    // 4. Refresh folder in sidebar
-    if (onRefreshFolder) {
-      await onRefreshFolder();
-    }
-
-    window.dispatchEvent(
-      new CustomEvent('litsift-paper-deleted', {
-        detail: { fileBase, permanent: true },
-      }),
-    );
-
-    agentLogger.info(
-      'Workspace',
-      `Deleted paper "${fileBase}" from workspace folder.`,
-    );
-  };
 
   // Synchronize paper format changes triggered externally (e.g. Explorer file clicks)
   useEffect(() => {
@@ -572,25 +297,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     metadata?.title,
     onActivePaperChange,
   ]);
-
-  const handleSetFormat = (fmt: ReaderViewFormat) => {
-    if (!activeTab) return;
-    setPaperFormatMap((prev) => ({ ...prev, [activeTab.id]: fmt }));
-    if (!activeTab.title.toLowerCase().endsWith('.pdf')) {
-      savePreferredReaderFormat(fmt);
-    }
-    const fileBase = getPaperFileBase(activeTab.path || activeTab.title);
-    window.dispatchEvent(
-      new CustomEvent('litsift-set-paper-format', {
-        detail: {
-          tabId: activeTab.id,
-          fileBase,
-          format: fmt,
-        },
-      }),
-    );
-    setIsMoreMenuOpen(false);
-  };
 
   // Sync format to sidebar when active tab changes
   useEffect(() => {
@@ -1392,11 +1098,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
             <span
               onClick={() => {
-                window.dispatchEvent(
-                  new CustomEvent('litsift-workbench-navigate', {
-                    detail: { target: 'papers_sidebar' },
-                  }),
-                );
+                navigateWorkbench('papers_sidebar');
                 if (workspaceDirHandle?.name) {
                   revealInSystemExplorer({
                     folderName: workspaceDirHandle.name,

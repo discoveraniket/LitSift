@@ -5,6 +5,15 @@ export type ActivityBarItem =
   | 'pdf-sync'
   | 'settings';
 
+/** Canonical mutually exclusive maximized pane state (matches vs-ui WorkbenchMaximizedPane). */
+export type MaximizedPane = 'bottomPanel' | 'secondarySideBar' | null;
+
+export interface ActivePaperContext {
+  doi?: string;
+  title?: string;
+  fileBase: string;
+}
+
 export interface EditorTab {
   id: string;
   title: string;

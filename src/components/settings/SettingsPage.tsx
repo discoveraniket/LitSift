@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Settings, Cpu, Type, RotateCcw } from 'lucide-react';
 import { UnifiedModelSettings } from './UnifiedModelSettings';
-import { setStatusBarMessage } from '../layout/StatusBar';
+import { setStatusBarMessage } from '../../services/statusService';
 import {
   AppearanceSettingsSection,
   type ColumnWidth,

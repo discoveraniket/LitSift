@@ -25,7 +25,8 @@ import {
   loadActiveGridState,
   saveActiveGridState,
 } from '../services/gridStateService';
-import type { ActivePaperContext } from '../components/layout/BottomPanelDataGrid';
+import { subscribeWorkbenchCommands } from '../services/workbenchCommandService';
+import type { ActivePaperContext } from '../types/layout';
 import type { useWorkbenchLayout } from './useWorkbenchLayout';
 import { setActiveTabSnapshot } from '../agent/tools/uiTools';
 import {
@@ -135,8 +136,10 @@ export function useEditorTabs({
       setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
     }
     setActiveTabId('settings');
-    layout.setIsSecondaryMaximized(false);
-  }, [layout.setIsSecondaryMaximized, openTabs]);
+    layout.setMaximizedPane((prev) =>
+      prev === 'secondarySideBar' ? null : prev,
+    );
+  }, [layout.setMaximizedPane, openTabs]);
 
   // Close Tab Handler
   const handleCloseTab = (id: string, e?: React.MouseEvent) => {
@@ -378,10 +381,8 @@ export function useEditorTabs({
         layout.setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
       if (savedSession.panelHeight)
         layout.setPanelHeight(savedSession.panelHeight);
-      if (typeof savedSession.isBottomPanelMaximized === 'boolean')
-        layout.setIsBottomPanelMaximized(savedSession.isBottomPanelMaximized);
-      if (typeof savedSession.isSecondaryMaximized === 'boolean')
-        layout.setIsSecondaryMaximized(savedSession.isSecondaryMaximized);
+      if (savedSession.maximizedPane !== undefined)
+        layout.setMaximizedPane(savedSession.maximizedPane);
       if (typeof savedSession.isActivityBarVisible === 'boolean')
         layout.setIsActivityBarVisible(savedSession.isActivityBarVisible);
 
@@ -437,8 +438,7 @@ export function useEditorTabs({
         secondaryWidth: layout.secondaryWidth,
         isBottomPanelOpen: layout.isBottomPanelOpen,
         panelHeight: layout.panelHeight,
-        isBottomPanelMaximized: layout.isBottomPanelMaximized,
-        isSecondaryMaximized: layout.isSecondaryMaximized,
+        maximizedPane: layout.maximizedPane,
         isActivityBarVisible: layout.isActivityBarVisible,
         updatedAt: Date.now(),
       };
@@ -460,21 +460,17 @@ export function useEditorTabs({
     layout.secondaryWidth,
     layout.isBottomPanelOpen,
     layout.panelHeight,
-    layout.isBottomPanelMaximized,
-    layout.isSecondaryMaximized,
+    layout.maximizedPane,
     layout.isActivityBarVisible,
   ]);
 
-  // Global Event Listener for Opening Settings Tab
+  // Global typed workbench command listener for opening Settings tab
   useEffect(() => {
-    const handleOpenSettingsEvent = () => handleOpenSettings();
-    window.addEventListener('litsift_open_settings', handleOpenSettingsEvent);
-    return () => {
-      window.removeEventListener(
-        'litsift_open_settings',
-        handleOpenSettingsEvent,
-      );
-    };
+    return subscribeWorkbenchCommands((command) => {
+      if (command.type === 'open_settings') {
+        handleOpenSettings();
+      }
+    });
   }, [handleOpenSettings]);
 
   // Global Event Listener for Provenance Navigation Tab Activation

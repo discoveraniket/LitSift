@@ -1,12 +1,17 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TitleBar } from './components/layout/TitleBar';
+import { ActivityBar } from './components/layout/ActivityBar';
+import { PrimarySideBar } from './components/layout/PrimarySideBar';
+import { EditorArea } from './components/layout/EditorArea';
+import { SecondarySideBar } from './components/layout/SecondarySideBar';
 import { BottomPanel } from './components/layout/BottomPanel';
 import { StatusBar } from './components/layout/StatusBar';
 import { FolderModal } from './components/layout/FolderModal';
 import { DeleteWorkspaceModal } from './components/layout/DeleteWorkspaceModal';
 import { WorkbenchTiles } from './components/layout/WorkbenchTiles';
 import { WorkspaceQuickPick } from './components/layout/WorkspaceQuickPick';
+import { CellEvidenceViewer } from './components/reader/CellEvidenceViewer';
 import { useWorkbenchLayout } from './hooks/useWorkbenchLayout';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
 import { useEditorTabs } from './hooks/useEditorTabs';
@@ -169,94 +174,213 @@ export const App: React.FC = () => {
   const confirmVerb =
     pendingConfirmAction?.kind === 'close' ? 'Close' : 'Switch';
 
+  const activeTab = tabs.openTabs.find((t) => t.id === tabs.activeTabId);
+  const isPdfActive = Boolean(
+    activeTab?.title?.toLowerCase().endsWith('.pdf') ||
+      activeTab?.path?.toLowerCase().endsWith('.pdf'),
+  );
+
+  const startPrimaryResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    layout.isDraggingPrimary.current = true;
+    document.body.classList.add('cursor-col-resize');
+  };
+
+  const startSecondaryResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    layout.isDraggingSecondary.current = true;
+    document.body.classList.add('cursor-col-resize');
+  };
+
+  const startPanelResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    layout.isDraggingPanel.current = true;
+    document.body.classList.add('cursor-row-resize');
+  };
+
+  const toggleSecondaryHalfWidth = () => {
+    const leftTileWidth = layout.isActivityBarVisible
+      ? layout.isPrimarySidebarOpen
+        ? 48 + layout.primaryWidth
+        : 48
+      : 0;
+    const halfWidth = Math.round((window.innerWidth - leftTileWidth) * 0.5);
+    layout.setSecondaryWidth((prev) =>
+      prev > 380 ? 320 : Math.max(480, halfWidth),
+    );
+  };
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans">
-      {/* 1. TITLE BAR */}
-      <TitleBar
-        folderName={workspace.workspaceFolder?.name}
-        isPrimarySidebarOpen={
-          layout.isPrimarySidebarOpen || layout.isActivityBarVisible
-        }
-        isBottomPanelOpen={layout.isBottomPanelOpen}
-        isSecondarySidebarOpen={layout.isSecondarySidebarOpen}
-        onTogglePrimarySidebar={layout.handleTogglePrimarySidebar}
-        onToggleBottomPanel={() =>
-          layout.setIsBottomPanelOpen(!layout.isBottomPanelOpen)
-        }
-        onToggleSecondarySidebar={() =>
-          layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)
-        }
-        onOpenWorkspacePicker={handleOpenWorkspacePicker}
-      />
-
-      {/* 2. 3-TILE FLOATING WORKBENCH BODY */}
+    <>
       <WorkbenchTiles
-        layout={layout}
-        workspace={workspace}
-        tabs={tabs}
-        evidencePreview={evidencePreview}
-        onCloseEvidence={() => setEvidencePreview(null)}
-        onOpenFolderRequested={() =>
-          requestWorkspaceAction({ kind: 'open-folder' })
+        showActivityBar={layout.isActivityBarVisible}
+        showPrimarySideBar={layout.isPrimarySidebarOpen}
+        showBottomPanel={layout.isBottomPanelOpen}
+        showSecondarySideBar={layout.isSecondarySidebarOpen}
+        maximizedPane={layout.maximizedPane}
+        primaryWidth={layout.primaryWidth}
+        secondaryWidth={layout.secondaryWidth}
+        onStartPrimaryResize={startPrimaryResize}
+        onStartSecondaryResize={startSecondaryResize}
+        onToggleSecondaryHalfWidth={toggleSecondaryHalfWidth}
+        onStartPanelResize={startPanelResize}
+        titleBar={
+          <TitleBar
+            folderName={workspace.workspaceFolder?.name}
+            showPrimarySideBar={
+              layout.isPrimarySidebarOpen || layout.isActivityBarVisible
+            }
+            showBottomPanel={layout.isBottomPanelOpen}
+            showSecondarySideBar={layout.isSecondarySidebarOpen}
+            onTogglePrimarySideBar={layout.handleTogglePrimarySidebar}
+            onToggleBottomPanel={() =>
+              layout.setIsBottomPanelOpen(!layout.isBottomPanelOpen)
+            }
+            onToggleSecondarySideBar={() =>
+              layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)
+            }
+            onOpenWorkspacePicker={handleOpenWorkspacePicker}
+          />
         }
-        onOpenRecentRequested={(workspaceId) =>
-          requestWorkspaceAction({ kind: 'open-recent', workspaceId })
+        activityBar={
+          <ActivityBar
+            activeItem={layout.activeActivityItem}
+            onSelectItem={layout.handleSelectActivityItem}
+            onOpenSettings={tabs.handleOpenSettings}
+            hasWorkspace={Boolean(workspace.workspaceFolder)}
+            onOpenFolder={() => requestWorkspaceAction({ kind: 'open-folder' })}
+            onOpenWorkspacePicker={handleOpenWorkspacePicker}
+            onCloseWorkspace={() => requestWorkspaceAction({ kind: 'close' })}
+            onDeleteWorkspace={() => setIsDeleteWorkspaceOpen(true)}
+          />
         }
-        onReconnectRequested={() =>
-          requestWorkspaceAction({ kind: 'reconnect' })
+        primarySideBar={
+          <PrimarySideBar
+            activeView={layout.activeActivityItem}
+            width={layout.primaryWidth}
+            workspaceFolder={workspace.workspaceFolder}
+            reconciliationWarning={workspace.reconciliationWarning}
+            onConfirmEmptyPrune={() => void workspace.confirmEmptyPrune()}
+            onDismissReconciliationWarning={
+              workspace.dismissReconciliationWarning
+            }
+            onOpenFolderClick={() =>
+              requestWorkspaceAction({ kind: 'open-folder' })
+            }
+            onNewFolderClick={() =>
+              requestWorkspaceAction({ kind: 'open-folder' })
+            }
+            onCloseFolder={() => requestWorkspaceAction({ kind: 'close' })}
+            onDeleteWorkspace={() => setIsDeleteWorkspaceOpen(true)}
+            onOpenWorkspacePicker={handleOpenWorkspacePicker}
+            pendingReconnect={workspace.pendingReconnect}
+            onReconnectWorkspace={() =>
+              requestWorkspaceAction({ kind: 'reconnect' })
+            }
+            onOpenTab={tabs.handleOpenTab}
+            onRenameWorkspace={workspace.handleRenameWorkspace}
+            onRefreshFolder={workspace.handleRefreshFolder}
+            onOpenFile={tabs.handleOpenFile}
+            onRenameFile={workspace.handleRenameFile}
+            onResizeStart={startPrimaryResize}
+          />
         }
-        onCloseWorkspaceRequested={() =>
-          requestWorkspaceAction({ kind: 'close' })
-        }
-        onDeleteWorkspaceRequested={() => setIsDeleteWorkspaceOpen(true)}
-        onOpenWorkspacePicker={handleOpenWorkspacePicker}
-        onAgentBusyChange={setIsAgentBusy}
-      />
+        editorArea={
+          <>
+            <div className="flex-1 overflow-hidden min-h-0">
+              <EditorArea
+                openTabs={tabs.openTabs}
+                activeTabId={tabs.activeTabId}
+                workspaceId={workspace.workspaceFolder?.id}
+                onSelectTab={(id) => tabs.setActiveTabId(id)}
+                onCloseTab={tabs.handleCloseTab}
+                onOpenFolder={() =>
+                  requestWorkspaceAction({ kind: 'open-folder' })
+                }
+                onNewFolder={() =>
+                  requestWorkspaceAction({ kind: 'open-folder' })
+                }
+                onNewFile={tabs.handleNewFile}
+                recentWorkspaces={workspace.recentWorkspaces}
+                pendingReconnect={workspace.pendingReconnect}
+                workspaceSwitchError={workspace.workspaceSwitchError}
+                onOpenRecentWorkspace={(workspaceId) =>
+                  requestWorkspaceAction({ kind: 'open-recent', workspaceId })
+                }
+                onReconnectWorkspace={() =>
+                  requestWorkspaceAction({ kind: 'reconnect' })
+                }
+                onRemoveRecentWorkspace={(id) =>
+                  void workspace.handleRemoveRecentWorkspace(id)
+                }
+                onDismissSwitchError={workspace.dismissWorkspaceSwitchError}
+                workspaceDirHandle={workspace.workspaceFolder?.handle}
+                onRefreshFolder={workspace.handleRefreshFolder}
+                onOpenSettings={tabs.handleOpenSettings}
+                onActivePaperChange={tabs.setActivePaperContext}
+                onCloseTabsForPaper={tabs.closeTabsForPaper}
+                onTabDeletedStateChange={tabs.setTabDeletedOnDisk}
+                onTabDirtyChange={(tabId, isDirty) => {
+                  tabs.setOpenTabs((prev) =>
+                    prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t)),
+                  );
+                }}
+                onTabContentSave={(tabId, newContent) => {
+                  tabs.setOpenTabs((prev) =>
+                    prev.map((t) =>
+                      t.id === tabId
+                        ? { ...t, content: newContent, isDirty: false }
+                        : t,
+                    ),
+                  );
+                }}
+              />
+            </div>
 
-      {/* 3. HORIZONTAL RESIZER SASH */}
-      {layout.isBottomPanelOpen && !layout.isBottomPanelMaximized && (
-        <div
-          onMouseDown={(e) => {
-            e.preventDefault();
-            layout.isDraggingPanel.current = true;
-            document.body.classList.add('cursor-row-resize');
-          }}
-          className="h-[4px] w-full cursor-row-resize hover:bg-[#0078d4]/40 active:bg-[#0078d4] transition-colors z-30 flex-shrink-0 flex items-center justify-center group select-none"
-          title="Resize Panel"
-        >
-          <div className="flex flex-row items-center space-x-[3px] group-hover:opacity-0 transition-opacity pointer-events-none select-none">
-            <span className="w-[3px] h-[2px] rounded-full bg-[#666666]" />
-            <span className="w-[3px] h-[2px] rounded-full bg-[#666666]" />
-            <span className="w-[3px] h-[2px] rounded-full bg-[#666666]" />
-          </div>
-        </div>
-      )}
-
-      {/* 4. FULL-WIDTH DOCKED BOTTOM PANEL */}
-      {layout.isBottomPanelOpen && (
-        <BottomPanel
-          height={layout.panelHeight}
-          isMaximized={layout.isBottomPanelMaximized}
-          onToggleMaximize={() =>
-            layout.setIsBottomPanelMaximized(!layout.isBottomPanelMaximized)
-          }
-          onClose={() => layout.setIsBottomPanelOpen(false)}
-          activePaperContext={tabs.activePaperContext}
-          workspaceDirHandle={workspace.workspaceFolder?.handle}
-          activeTab={layout.bottomPanelTab}
-          onTabChange={layout.setBottomPanelTab}
-          onResizeStart={(e) => {
-            e.preventDefault();
-            layout.isDraggingPanel.current = true;
-            document.body.classList.add('cursor-row-resize');
-          }}
-        />
-      )}
-
-      {/* 5. STATUS BAR */}
-      <StatusBar
-        folderName={workspace.workspaceFolder?.name}
-        workspaceDirHandle={workspace.workspaceFolder?.handle}
+            {evidencePreview && (
+              <CellEvidenceViewer
+                evidence={evidencePreview}
+                onClose={() => setEvidencePreview(null)}
+                isPdfActive={isPdfActive}
+              />
+            )}
+          </>
+        }
+        bottomPanel={
+          <BottomPanel
+            height={layout.panelHeight}
+            isMaximized={layout.maximizedPane === 'bottomPanel'}
+            onToggleMaximize={() => layout.toggleMaximizePane('bottomPanel')}
+            onClose={() => layout.setIsBottomPanelOpen(false)}
+            activePaperContext={tabs.activePaperContext}
+            workspaceDirHandle={workspace.workspaceFolder?.handle}
+            activeTab={layout.bottomPanelTab}
+            onTabChange={layout.setBottomPanelTab}
+            onResizeStart={startPanelResize}
+          />
+        }
+        secondarySideBar={
+          <SecondarySideBar
+            width={layout.secondaryWidth}
+            isMaximized={layout.maximizedPane === 'secondarySideBar'}
+            onToggleMaximize={() =>
+              layout.toggleMaximizePane('secondarySideBar')
+            }
+            onClose={() => layout.setIsSecondarySidebarOpen(false)}
+            workspaceDirHandle={workspace.workspaceFolder?.handle}
+            workspaceId={workspace.workspaceFolder?.id}
+            activePaperContext={tabs.activePaperContext}
+            onRefreshFolder={workspace.handleRefreshFolder}
+            onAgentBusyChange={setIsAgentBusy}
+            onResizeStart={startSecondaryResize}
+          />
+        }
+        statusBar={
+          <StatusBar
+            folderName={workspace.workspaceFolder?.name}
+            workspaceDirHandle={workspace.workspaceFolder?.handle}
+          />
+        }
       />
 
       {/* 6. WORKSPACE QUICK PICK (VS Code Open Recent) */}
@@ -406,7 +530,7 @@ export const App: React.FC = () => {
           </section>
         </div>
       )}
-    </div>
+    </>
   );
 };
 
