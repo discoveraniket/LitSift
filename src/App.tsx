@@ -376,10 +376,10 @@ export const App: React.FC = () => {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-switch-confirm-title"
-            className="w-full max-w-md rounded-lg border border-[#4a4a4a] bg-[var(--vs-bg-menu)] shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-[var(--vs-border-menu)] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
             <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
-              <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
+              <TriangleAlert className="h-4 w-4 text-[var(--vs-fg-warning)]" />
               <h2 id="workspace-switch-confirm-title">
                 {confirmVerb} workspace?
               </h2>
@@ -406,7 +406,7 @@ export const App: React.FC = () => {
                   setPendingConfirmAction(null);
                   void executeWorkspaceAction(action);
                 }}
-                className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444] cursor-pointer"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-active)] hover:opacity-90 cursor-pointer"
               >
                 {confirmVerb} & Discard
               </button>
@@ -439,10 +439,10 @@ export const App: React.FC = () => {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-recovery-title"
-            className="w-full max-w-lg rounded-lg border border-[#4a4a4a] bg-[var(--vs-bg-menu)] shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-[var(--vs-border-menu)] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
             <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
-              <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
+              <TriangleAlert className="h-4 w-4 text-[var(--vs-fg-warning)]" />
               <h2 id="workspace-recovery-title">
                 {workspace.recoveryRequest.reason === 'missing_manifest'
                   ? 'Existing hidden workspace data found'
@@ -457,7 +457,7 @@ export const App: React.FC = () => {
             {workspace.recoveryError && (
               <p
                 role="alert"
-                className="mx-4 mb-3 rounded border border-[#8b3a3a] bg-[#3a2020] p-3 text-xs leading-5 text-[#ffb4a9]"
+                className="mx-4 mb-3 rounded border border-[var(--vs-fg-danger)]/50 bg-[var(--vs-fg-danger)]/10 p-3 text-xs leading-5 text-[var(--vs-fg-danger)]"
               >
                 Recovery failed: {workspace.recoveryError}
               </p>
@@ -474,7 +474,7 @@ export const App: React.FC = () => {
                 type="button"
                 disabled={workspace.isRecovering}
                 onClick={() => void workspace.finishRecovery('restore')}
-                className="flex items-center gap-1 rounded bg-[#3c3c3c] px-3 py-2 text-xs text-white hover:bg-[#4a4a4a]"
+                className="flex items-center gap-1 rounded bg-[var(--vs-bg-hover)] px-3 py-2 text-xs text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-active)]"
               >
                 <RotateCcw className="h-3 w-3" />
                 {workspace.isRecovering
@@ -487,7 +487,7 @@ export const App: React.FC = () => {
                 type="button"
                 disabled={workspace.isRecovering}
                 onClick={() => void workspace.finishRecovery('reinitialize')}
-                className="rounded bg-[#9e3a3a] px-3 py-2 text-xs text-white hover:bg-[#b54444]"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-active)] hover:opacity-90"
               >
                 {workspace.isRecovering
                   ? 'Working…'

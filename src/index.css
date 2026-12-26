@@ -72,8 +72,8 @@
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--vs-bg-workbench, #181818);
-  color: var(--vs-fg-primary, #cccccc);
+  background-color: var(--vs-bg-workbench);
+  color: var(--vs-fg-primary);
   font-family: var(--vs-font-ui, var(--litsift-global-font-family));
   overflow: hidden;
   height: 100vh;
@@ -86,7 +86,7 @@ body {
 
 ::selection {
   background-color: #264f78;
-  color: var(--vs-fg-active, #ffffff);
+  color: var(--vs-fg-active);
 }
 
 /* Tab state helpers forwarded to @discoveraniket/workbench-ui TabBarItem.className */
@@ -97,14 +97,14 @@ body {
 .litsift-tab-deleted {
   text-decoration: line-through;
   opacity: 0.6;
-  color: var(--vs-fg-danger, #f87171);
+  color: var(--vs-fg-danger);
 }
 
 .litsift-tab-deleted-suffix {
   margin-left: 4px;
   font-size: 10px;
   text-decoration: none;
-  color: var(--vs-fg-danger, #f87171);
+  color: var(--vs-fg-danger);
 }
 
 /* Unified Document Provenance Overlay Styles (PDF & Markdown) */

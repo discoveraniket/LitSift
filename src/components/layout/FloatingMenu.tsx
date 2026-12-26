@@ -22,7 +22,7 @@ export const MENU_WIDTH_CLASS =
 export const POPOVER_BOUNDS_CLASS =
   'max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain';
 
-export const POPOVER_SURFACE_CLASS = `${POPOVER_BOUNDS_CLASS} rounded-md border border-[var(--vs-border-menu,#454545)] bg-[var(--vs-bg-menu,#252526)] shadow-[var(--vs-shadow-popover,0_8px_24px_rgba(0,0,0,0.5))] text-xs text-[var(--vs-fg-primary,#cccccc)] font-sans`;
+export const POPOVER_SURFACE_CLASS = `${POPOVER_BOUNDS_CLASS} rounded-md border border-[var(--vs-border-menu)] bg-[var(--vs-bg-menu)] shadow-[var(--vs-shadow-popover,0_8px_24px_rgba(0,0,0,0.5))] text-xs text-[var(--vs-fg-primary)] font-sans`;
 
 export type LegacyMenuAlign = 'start' | 'end' | 'right-start';
 
