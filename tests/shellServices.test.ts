@@ -9,10 +9,8 @@ import {
   openWorkbenchSettings,
   subscribeWorkbenchCommands,
 } from '../src/services/workbenchCommandService';
-import {
-  buildEditorTabViewModels,
-  normalizeMaximizedPane,
-} from '../src/utils/shellViewModels';
+import { buildEditorTabViewModels } from '../src/shell/tabs';
+import { normalizeMaximizedPane } from '../src/utils/sessionManager';
 
 describe('statusService', () => {
   it('delivers typed notifications and supports numeric duration shorthand', () => {
@@ -97,21 +95,43 @@ describe('shellViewModels', () => {
     );
 
     expect(items).toMatchObject([
-      { id: 'welcome', label: 'Welcome', kind: 'welcome', italic: true },
-      { id: 'search-import', label: 'Search & Import', kind: 'search' },
-      { id: 'settings', label: 'Settings', kind: 'settings' },
-      { id: 'data-grid', label: 'Systematic Review.csv', kind: 'grid' },
+      {
+        id: 'welcome',
+        label: 'Welcome',
+        icon: 'brand-logo',
+        italic: true,
+      },
+      {
+        id: 'search-import',
+        label: 'Search & Import',
+        icon: 'search',
+        iconTone: 'info',
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        icon: 'settings',
+        iconTone: 'info',
+      },
+      {
+        id: 'data-grid',
+        label: 'Systematic Review.csv',
+        icon: 'table',
+        iconTone: 'success',
+      },
       {
         id: 'p1',
         label: 'smith_2024.pdf',
-        kind: 'paper-pdf',
+        icon: 'file-text',
+        iconTone: 'danger',
         dirty: true,
         deleted: false,
       },
       {
         id: 'p2',
         label: 'jones_2023.md',
-        kind: 'paper-md',
+        icon: 'file',
+        iconTone: 'accent',
         deleted: true,
         tooltip: 'jones_2023.md (deleted from disk)',
       },

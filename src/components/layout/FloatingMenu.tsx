@@ -31,6 +31,9 @@ export const MENU_ITEM_CLASS =
 
 export const MENU_DIVIDER_CLASS = 'my-1 border-t border-[#333333]';
 
+export const MENU_HEADING_CLASS =
+  'px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#7d8590] font-mono select-none';
+
 export type LegacyMenuAlign = 'start' | 'end' | 'right-start';
 
 function resolvePlacement(

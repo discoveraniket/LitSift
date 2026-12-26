@@ -6,19 +6,12 @@ import {
   MoreHorizontal,
   FileCode,
   File,
-  X,
-  Pencil,
-  RefreshCw,
   FileText,
   Table,
   Check,
   FileSearch,
   Folder,
-  FolderOpen,
-  Plus,
-  History,
   RotateCw,
-  Trash2,
 } from 'lucide-react';
 import type { WorkspaceRecord } from '../../services/db';
 import type {
@@ -46,7 +39,11 @@ import { TriageBatchBar } from './triage/TriageBatchBar';
 import { TriageUndoToast } from './triage/TriageUndoToast';
 import { DataGridSideBarPanel } from './DataGridSideBarPanel';
 import { PdfConversionSideBarPanel } from './PdfConversionSideBarPanel';
-import { FloatingMenu, MENU_ITEM_CLASS } from './FloatingMenu';
+import { buildWorkspaceHeaderMenuEntries } from '../../shell/menus';
+import { getSideBarHeaderConfig } from '../../shell/navigation';
+import { FloatingMenu } from './FloatingMenu';
+import { MenuList } from './MenuList';
+import { ShellIcon } from './ShellIcon';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -292,20 +289,35 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     setIsEditingName(false);
   };
 
-  const getHeaderTitle = () => {
-    switch (activeView) {
-      case 'explorer':
-        return workspaceFolder ? workspaceFolder.name : 'Explorer';
-      case 'paper-search':
-        return 'Paper Search';
-      case 'data-grid':
-        return workspaceFolder ? workspaceFolder.name : 'Tables';
-      case 'pdf-sync':
-        return 'PDF Sync';
-      default:
-        return 'Side Bar';
-    }
-  };
+  const sideBarHeader = getSideBarHeaderConfig({
+    activeView,
+    workspaceName: workspaceFolder?.name,
+    hasWorkspace: Boolean(workspaceFolder),
+    onCreateMatrix: () => {
+      window.dispatchEvent(new CustomEvent('litsift-create-new-matrix'));
+    },
+    onPickPdfSync: () => {
+      window.dispatchEvent(new CustomEvent('litsift-pdf-sync-pick'));
+    },
+    onScanPdfSync: () => {
+      window.dispatchEvent(new CustomEvent('litsift-pdf-sync-scan'));
+    },
+    onRefreshExplorer: onRefreshFolder ? () => onRefreshFolder() : undefined,
+  });
+
+  const headerMenuEntries = buildWorkspaceHeaderMenuEntries({
+    hasWorkspace: Boolean(workspaceFolder),
+    onOpenFolder: onOpenFolderClick,
+    onOpenWorkspacePicker,
+    onRenameWorkspace: onRenameWorkspace
+      ? () => handleStartRename()
+      : undefined,
+    onRevealInExplorer: handleRevealInExplorer,
+    onCloseWorkspace: onCloseFolder,
+    onDeleteWorkspace,
+  });
+
+  const getHeaderTitle = () => sideBarHeader.title;
 
   const handleOpenAction = () => {
     if (onOpenFolderClick) {
@@ -392,60 +404,17 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         )}
 
         <div className="flex items-center space-x-0.5 relative">
-          {activeView === 'data-grid' && (
+          {sideBarHeader.actions.map((action) => (
             <button
+              key={action.id}
               type="button"
-              onClick={() => {
-                window.dispatchEvent(
-                  new CustomEvent('litsift-create-new-matrix'),
-                );
-              }}
-              title="Create new matrix"
+              onClick={action.onClick}
+              title={action.label}
               className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <ShellIcon name={action.icon} className="w-3.5 h-3.5" />
             </button>
-          )}
-
-          {activeView === 'pdf-sync' && workspaceFolder && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-pdf-sync-pick'),
-                  );
-                }}
-                title="Import MinerU .zip or .md"
-                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-pdf-sync-scan'),
-                  );
-                }}
-                title="Rescan workspace .zip bundles"
-                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-              </button>
-            </>
-          )}
-
-          {activeView === 'explorer' && workspaceFolder && onRefreshFolder && (
-            <button
-              type="button"
-              onClick={() => onRefreshFolder()}
-              title="Refresh Explorer"
-              className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-          )}
+          ))}
 
           {activeView === 'explorer' && workspaceFolder ? (
             <>
@@ -468,93 +437,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 align="start"
                 ariaLabel="Workspace Actions"
               >
-                {onOpenFolderClick && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      onOpenFolderClick();
-                    }}
-                    className={MENU_ITEM_CLASS}
-                  >
-                    <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-                    <span>Open Folder…</span>
-                  </button>
-                )}
-                {onOpenWorkspacePicker && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      onOpenWorkspacePicker();
-                    }}
-                    className={MENU_ITEM_CLASS}
-                  >
-                    <History className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-                    <span>Switch Workspace…</span>
-                  </button>
-                )}
-                {(onOpenFolderClick || onOpenWorkspacePicker) && (
-                  <div className="my-1 border-t border-[#333333]" />
-                )}
-                {onRenameWorkspace && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(e) => {
-                      setIsHeaderMenuOpen(false);
-                      handleStartRename(e);
-                    }}
-                    className={MENU_ITEM_CLASS}
-                  >
-                    <Pencil className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-                    <span>Rename</span>
-                  </button>
-                )}
-                {workspaceFolder && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      handleRevealInExplorer();
-                    }}
-                    className={MENU_ITEM_CLASS}
-                  >
-                    <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#e5c07b]" />
-                    <span>Reveal in File Explorer</span>
-                  </button>
-                )}
-                {onCloseFolder && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      onCloseFolder();
-                    }}
-                    className={MENU_ITEM_CLASS}
-                  >
-                    <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-                    <span>Close Workspace</span>
-                  </button>
-                )}
-                {onDeleteWorkspace && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      onDeleteWorkspace();
-                    }}
-                    className={`${MENU_ITEM_CLASS} text-[#f87171]`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#f87171]" />
-                    <span>Delete Workspace…</span>
-                  </button>
-                )}
+                <MenuList
+                  entries={headerMenuEntries}
+                  onClose={() => setIsHeaderMenuOpen(false)}
+                />
               </FloatingMenu>
             </>
           ) : (

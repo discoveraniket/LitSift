@@ -1,21 +1,9 @@
 import type React from 'react';
-import {
-  File,
-  FileCode,
-  FileText,
-  Search,
-  Settings,
-  Table,
-  X,
-} from 'lucide-react';
-import { LitSiftLogo } from '../brand/LitSiftLogo';
+import { buildEditorTabViewModels } from '../../shell/tabs';
 import type { EditorTab } from '../../types/layout';
 import type { ReaderViewFormat } from '../../utils/paperReaderUtils';
 import { loadPreferredReaderFormat } from '../../utils/sessionManager';
-import {
-  buildEditorTabViewModels,
-  type ShellTabKind,
-} from '../../utils/shellViewModels';
+import { ShellIcon } from './ShellIcon';
 
 interface EditorTabBarProps {
   openTabs: EditorTab[];
@@ -26,39 +14,9 @@ interface EditorTabBarProps {
   onCloseTab: (id: string, event: React.MouseEvent) => void;
 }
 
-function renderTabIcon(kind: ShellTabKind): React.ReactNode {
-  switch (kind) {
-    case 'welcome':
-      return <LitSiftLogo size={15} className="mr-2 flex-shrink-0" />;
-    case 'search':
-      return (
-        <Search className="w-3.5 h-3.5 mr-2 text-[#38bdf8] flex-shrink-0" />
-      );
-    case 'settings':
-      return (
-        <Settings className="w-3.5 h-3.5 mr-2 text-[#58a6ff] flex-shrink-0" />
-      );
-    case 'grid':
-      return (
-        <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
-      );
-    case 'paper-pdf':
-      return (
-        <FileText className="w-3.5 h-3.5 mr-2 text-[#f87171] flex-shrink-0" />
-      );
-    case 'paper-md':
-    case 'markdown':
-      return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
-    default:
-      return (
-        <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
-      );
-  }
-}
-
 /**
  * Pure presentation EditorTabBar shaped 1:1 to `vs-ui`'s `TabBarItem[]` contract.
- * Tab label/format derivation lives in `buildEditorTabViewModels`.
+ * Tab label, icon, and tooltip derivation live in `src/shell/tabs.ts`.
  */
 export const EditorTabBar: React.FC<EditorTabBarProps> = ({
   openTabs,
@@ -106,7 +64,18 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
                 : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
             }`}
           >
-            {renderTabIcon(item.kind)}
+            {item.icon && (
+              <ShellIcon
+                name={item.icon}
+                tone={item.iconTone}
+                size={15}
+                className={
+                  item.icon === 'brand-logo'
+                    ? 'mr-2 flex-shrink-0'
+                    : 'w-3.5 h-3.5 mr-2 flex-shrink-0'
+                }
+              />
+            )}
 
             <span
               className={`truncate max-w-[160px] mr-2.5 font-normal ${item.italic ? 'italic' : ''} ${
@@ -136,7 +105,7 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
                 item.dirty ? 'hidden group-hover:block' : ''
               }`}
             >
-              <X className="w-3.5 h-3.5" />
+              <ShellIcon name="x" className="w-3.5 h-3.5" />
             </button>
 
             {isActive && (

@@ -163,7 +163,7 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
   await expect(bottomGridTab).toHaveAttribute('aria-selected', 'true');
 
   await page.getByRole('button', { name: 'More Actions...' }).click();
-  await page.getByRole('button', { name: 'Open Full Data Grid' }).click();
+  await page.getByRole('menuitem', { name: 'Open Full Data Grid' }).click();
   await expect(
     page.getByRole('tab', { name: /Grid|Untitled|\.csv/i }).first(),
   ).toBeVisible();

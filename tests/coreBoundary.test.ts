@@ -113,4 +113,51 @@ describe('core & shell architecture boundaries', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('keeps src/shell pure (no react, lucide-react, components, or hex color classes)', () => {
+    const shellDir = path.join(SRC_DIR, 'shell');
+    const componentsDir = path.join(SRC_DIR, 'components');
+    const violations: string[] = [];
+
+    for (const file of collectSourceFiles(shellDir)) {
+      const content = fs.readFileSync(file, 'utf8');
+      const rel = path.relative(ROOT_DIR, file);
+      for (const specifier of extractModuleSpecifiers(content)) {
+        if (specifier === 'react' || specifier === 'lucide-react') {
+          violations.push(`${rel} imports ${specifier}`);
+        }
+        if (resolvesInside(file, specifier, componentsDir)) {
+          violations.push(`${rel} -> ${specifier}`);
+        }
+      }
+      if (/(?:bg|text|border)-\[#/.test(content)) {
+        violations.push(`${rel} contains Tailwind hex color class`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('routes all migrated menus through MenuList (no hardcoded role="menuitem")', () => {
+    const migratedMenus = [
+      'src/components/layout/ActivityBar.tsx',
+      'src/components/layout/PrimarySideBar.tsx',
+      'src/components/chat/ChatHeader.tsx',
+      'src/components/layout/BottomPanel.tsx',
+      'src/components/layout/EditorArea.tsx',
+      'src/components/layout/ExplorerContextMenu.tsx',
+      'src/components/layout/DataGridSideBarContextMenu.tsx',
+      'src/components/grid/GridCanvasContextMenu.tsx',
+    ];
+    const violations: string[] = [];
+
+    for (const relPath of migratedMenus) {
+      const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+      if (content.includes('role="menuitem"')) {
+        violations.push(`${relPath} contains raw role="menuitem"`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });

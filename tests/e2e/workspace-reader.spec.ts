@@ -76,6 +76,6 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
   await expect(paperHeading).toBeVisible();
 
   await page.getByRole('button', { name: 'More Actions & Formats' }).click();
-  await page.getByRole('button', { name: 'Raw Markdown (.md)' }).click();
+  await page.getByRole('menuitem', { name: 'Raw Markdown (.md)' }).click();
   await expect(page.locator('pre')).toContainText('# Browser Smoke Paper');
 });

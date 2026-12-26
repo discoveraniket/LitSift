@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { Plus, History, MoreHorizontal, X, Pencil, Check } from 'lucide-react';
-import { FloatingMenu, MENU_ITEM_CLASS } from '../layout/FloatingMenu';
+import { buildChatHeaderMenuEntries } from '../../shell/menus';
+import { FloatingMenu } from '../layout/FloatingMenu';
+import { MenuList } from '../layout/MenuList';
 
 interface ChatHeaderProps {
   sessionTitle?: string;
@@ -166,44 +168,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           onClose={() => setIsMenuOpen(false)}
           ariaLabel="Chat Actions"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsEditing(true);
-              setIsMenuOpen(false);
-            }}
-            className={MENU_ITEM_CLASS}
-          >
-            <Pencil className="w-3 h-3 mr-2 flex-shrink-0 text-[#888888]" />
-            <span>Rename Thread</span>
-          </button>
-          {onExportMarkdown && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onExportMarkdown();
-                setIsMenuOpen(false);
-              }}
-              className={MENU_ITEM_CLASS}
-            >
-              <span>Export as Markdown</span>
-            </button>
-          )}
-          {onClearThread && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onClearThread();
-                setIsMenuOpen(false);
-              }}
-              className={`${MENU_ITEM_CLASS} text-rose-400 hover:bg-rose-950/60 hover:text-rose-200 border-t border-[#333333] mt-1 pt-1.5`}
-            >
-              <span>Clear Messages</span>
-            </button>
-          )}
+          <MenuList
+            entries={buildChatHeaderMenuEntries({
+              onRenameThread: () => setIsEditing(true),
+              onExportMarkdown,
+              onClearThread,
+            })}
+            onClose={() => setIsMenuOpen(false)}
+          />
         </FloatingMenu>
 
         {onToggleMaximize && (

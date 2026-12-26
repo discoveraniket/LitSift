@@ -1,38 +1,25 @@
 /**
- * Pure shell view-model builders shaped 1:1 to `vs-ui`'s contracts
- * (`TabBarItem`, `WorkbenchMaximizedPane`, etc.) with zero dependency on `vs-ui`.
+ * Pure tab contribution builders for Editor Area and Bottom Panel.
+ * Zero React, JSX, Lucide, or CSS imports.
  */
 
-import type { EditorTab, MaximizedPane } from '../types/layout';
-import { getPaperFileBase, type ReaderViewFormat } from './paperReaderUtils';
-
-export type ShellTabKind =
-  | 'welcome'
-  | 'search'
-  | 'settings'
-  | 'grid'
-  | 'paper-pdf'
-  | 'paper-md'
-  | 'markdown'
-  | 'file';
-
-export interface ShellTabViewModel {
-  id: string;
-  label: string;
-  kind: ShellTabKind;
-  closable: boolean;
-  dirty: boolean;
-  deleted: boolean;
-  italic: boolean;
-  tooltip: string;
-}
+import type {
+  ShellIconName,
+  ShellTabItem,
+  ShellTone,
+} from '../types/contributions';
+import type { EditorTab } from '../types/layout';
+import {
+  getPaperFileBase,
+  type ReaderViewFormat,
+} from '../utils/paperReaderUtils';
 
 export function buildEditorTabViewModels(
   openTabs: EditorTab[],
   paperFormatMap: Record<string, ReaderViewFormat>,
   gridTitle: string,
   preferredReaderFormat: ReaderViewFormat = 'reading',
-): ShellTabViewModel[] {
+): ShellTabItem[] {
   return openTabs.map((tab) => {
     const isWelcome = tab.id === 'welcome';
     const isSearch = tab.id === 'search-import';
@@ -63,19 +50,35 @@ export function buildEditorTabViewModels(
         ? gridTitle || 'Untitled Grid.csv'
         : tab.title;
 
-    let kind: ShellTabKind = 'file';
-    if (isWelcome) kind = 'welcome';
-    else if (isSearch) kind = 'search';
-    else if (isSettings) kind = 'settings';
-    else if (isGrid) kind = 'grid';
-    else if (isPaper) kind = paperFormat === 'pdf' ? 'paper-pdf' : 'paper-md';
-    else if (tab.title.toLowerCase().endsWith('.md')) kind = 'markdown';
+    let icon: ShellIconName = 'file-code';
+    let iconTone: ShellTone = 'info';
+
+    if (isWelcome) {
+      icon = 'brand-logo';
+      iconTone = 'default';
+    } else if (isSearch) {
+      icon = 'search';
+      iconTone = 'info';
+    } else if (isSettings) {
+      icon = 'settings';
+      iconTone = 'info';
+    } else if (isGrid) {
+      icon = 'table';
+      iconTone = 'success';
+    } else if (isPaper && paperFormat === 'pdf') {
+      icon = 'file-text';
+      iconTone = 'danger';
+    } else if (isPaper || tab.title.toLowerCase().endsWith('.md')) {
+      icon = 'file';
+      iconTone = 'accent';
+    }
 
     const deleted = Boolean(tab.isDeletedOnDisk);
     return {
       id: tab.id,
       label,
-      kind,
+      icon,
+      iconTone,
       closable: true,
       dirty: Boolean(tab.isDirty),
       deleted,
@@ -85,6 +88,11 @@ export function buildEditorTabViewModels(
   });
 }
 
-export function normalizeMaximizedPane(value: unknown): MaximizedPane {
-  return value === 'bottomPanel' || value === 'secondarySideBar' ? value : null;
+export function buildBottomPanelTabs(): Array<
+  ShellTabItem & { id: 'output' | 'grid' }
+> {
+  return [
+    { id: 'output', label: 'Output', activeSurface: 'panel' },
+    { id: 'grid', label: 'Data Grid', activeSurface: 'editor' },
+  ];
 }

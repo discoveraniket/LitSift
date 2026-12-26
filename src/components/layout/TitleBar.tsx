@@ -1,14 +1,8 @@
 import type React from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  PanelLeft,
-  PanelBottom,
-  PanelRight,
-  Search,
-} from 'lucide-react';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
+import { buildTitleBarControls } from '../../shell/navigation';
 import { getOpenRecentShortcutLabel } from '../../utils/workspaceShortcuts';
+import { ShellIcon } from './ShellIcon';
 
 export interface TitleBarProps {
   folderName?: string;
@@ -22,8 +16,8 @@ export interface TitleBarProps {
 }
 
 /**
- * Pure presentation TitleBar shaped 1:1 to `vs-ui`'s `TitleBarControlsProps`
- * and `left` / `center` / `controls` structure.
+ * Pure presentation TitleBar consuming `buildTitleBarControls` descriptors
+ * and shaped 1:1 to `vs-ui`'s `TitleBarControlsProps` contract.
  */
 export const TitleBar: React.FC<TitleBarProps> = ({
   folderName,
@@ -36,6 +30,14 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenWorkspacePicker,
 }) => {
   const shortcutLabel = getOpenRecentShortcutLabel();
+  const { history, toggles } = buildTitleBarControls({
+    showPrimarySideBar,
+    showBottomPanel,
+    showSecondarySideBar,
+    onTogglePrimarySideBar,
+    onToggleBottomPanel,
+    onToggleSecondarySideBar,
+  });
 
   const left = (
     <div className="flex items-center">
@@ -45,34 +47,31 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   const center = (
     <div className="flex-1 max-w-[560px] mx-4 flex items-center justify-center space-x-2">
-      {/* Navigation History: ← and → buttons */}
       <div className="flex items-center space-x-1 text-[#858585]">
-        <button
-          type="button"
-          title="Go Back (Alt+LeftArrow)"
-          disabled
-          className="p-1 text-[#555555] cursor-not-allowed rounded"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          title="Go Forward (Alt+RightArrow)"
-          disabled
-          className="p-1 text-[#555555] cursor-not-allowed rounded"
-        >
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        {history.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            title={item.label}
+            disabled={item.disabled}
+            onClick={item.onClick}
+            className="p-1 text-[#555555] cursor-not-allowed rounded"
+          >
+            <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
+          </button>
+        ))}
       </div>
 
-      {/* Command Center / Switch Workspace Bar */}
       <button
         type="button"
         onClick={onOpenWorkspacePicker}
         title={`Switch Workspace / Open Recent (${shortcutLabel})`}
         className="flex-1 max-w-[460px] flex items-center justify-center bg-[#2b2b2b] hover:bg-[#333333] border border-[#3c3c3c] rounded px-3 py-1 cursor-pointer transition-colors group"
       >
-        <Search className="w-3.5 h-3.5 text-[#858585] group-hover:text-[#cccccc] mr-2 flex-shrink-0" />
+        <ShellIcon
+          name="search"
+          className="w-3.5 h-3.5 text-[#858585] group-hover:text-[#cccccc] mr-2 flex-shrink-0"
+        />
         <span className="text-[11px] text-[#9d9d9d] group-hover:text-[#cccccc] truncate">
           {folderName
             ? `${folderName} (${shortcutLabel})`
@@ -84,42 +83,21 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   const controls = (
     <div className="flex items-center space-x-0.5 text-[#858585]">
-      <button
-        type="button"
-        onClick={onTogglePrimarySideBar}
-        title="Toggle Primary Side Bar (Ctrl+B)"
-        className={`p-1 rounded transition-colors ${
-          showPrimarySideBar
-            ? 'text-white bg-[#333333]'
-            : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
-        }`}
-      >
-        <PanelLeft className="w-3.5 h-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={onToggleBottomPanel}
-        title="Toggle Bottom Panel (Ctrl+J)"
-        className={`p-1 rounded transition-colors ${
-          showBottomPanel
-            ? 'text-white bg-[#333333]'
-            : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
-        }`}
-      >
-        <PanelBottom className="w-3.5 h-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={onToggleSecondarySideBar}
-        title="Toggle Secondary Side Bar (Ctrl+Alt+B)"
-        className={`p-1 rounded transition-colors ${
-          showSecondarySideBar
-            ? 'text-white bg-[#333333]'
-            : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
-        }`}
-      >
-        <PanelRight className="w-3.5 h-3.5" />
-      </button>
+      {toggles.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={item.onClick}
+          title={item.label}
+          className={`p-1 rounded transition-colors ${
+            item.active
+              ? 'text-white bg-[#333333]'
+              : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
+          }`}
+        >
+          <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
+        </button>
+      ))}
     </div>
   );
 

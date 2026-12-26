@@ -1,21 +1,12 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
-import {
-  Menu,
-  Files,
-  FileSearch,
-  Table2,
-  ArrowLeftRight,
-  User,
-  Settings,
-  FolderOpen,
-  History,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { buildAppMenuEntries } from '../../shell/menus';
+import { buildActivityBarItems } from '../../shell/navigation';
 import type { ActivityBarItem } from '../../types/layout';
 import { getOpenRecentShortcutLabel } from '../../utils/workspaceShortcuts';
-import { FloatingMenu, MENU_ITEM_CLASS } from './FloatingMenu';
+import { FloatingMenu } from './FloatingMenu';
+import { MenuList } from './MenuList';
+import { ShellIcon } from './ShellIcon';
 
 interface ActivityBarProps {
   activeItem: ActivityBarItem;
@@ -28,16 +19,9 @@ interface ActivityBarProps {
   onDeleteWorkspace?: () => void;
 }
 
-export interface ActivityBarEntry {
-  id: string;
-  label: string;
-  icon: React.ReactNode;
-  active?: boolean;
-  onClick?: () => void;
-}
-
 /**
- * Pure presentation ActivityBar shaped 1:1 to `vs-ui`'s `top` / `bottom` slot contract.
+ * Pure presentation ActivityBar consuming `buildActivityBarItems` and
+ * `buildAppMenuEntries`, shaped 1:1 to `vs-ui`'s `top` / `bottom` slot contract.
  */
 export const ActivityBar: React.FC<ActivityBarProps> = ({
   activeItem,
@@ -53,54 +37,23 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const shortcutLabel = getOpenRecentShortcutLabel();
 
-  const topItems: ActivityBarEntry[] = [
-    {
-      id: 'explorer',
-      label: 'Explorer (Ctrl+Shift+E)',
-      icon: <Files className="w-5 h-5" />,
-      active: activeItem === 'explorer',
-      onClick: () => onSelectItem('explorer'),
-    },
-    {
-      id: 'paper-search',
-      label: 'Paper Search (Open Access)',
-      icon: <FileSearch className="w-5 h-5" />,
-      active: activeItem === 'paper-search',
-      onClick: () => onSelectItem('paper-search'),
-    },
-    {
-      id: 'data-grid',
-      label: 'Data Grid (Experimental Matrix)',
-      icon: <Table2 className="w-5 h-5" />,
-      active: activeItem === 'data-grid',
-      onClick: () => onSelectItem('data-grid'),
-    },
-    {
-      id: 'pdf-sync',
-      label: 'PDF Sync (Markdown & JSON)',
-      icon: <ArrowLeftRight className="w-5 h-5" />,
-      active: activeItem === 'pdf-sync',
-      onClick: () => onSelectItem('pdf-sync'),
-    },
-  ];
+  const { top: topItems, bottom: bottomItems } = buildActivityBarItems({
+    activeItem,
+    onSelectItem,
+    onOpenSettings,
+  });
 
-  const bottomItems: ActivityBarEntry[] = [
-    {
-      id: 'accounts',
-      label: 'Accounts',
-      icon: <User className="w-5 h-5" />,
-    },
-    {
-      id: 'settings',
-      label: 'Settings (Workbench Preferences)',
-      icon: <Settings className="w-5 h-5" />,
-      onClick: onOpenSettings,
-    },
-  ];
+  const appMenuEntries = buildAppMenuEntries({
+    hasWorkspace,
+    shortcutLabel,
+    onOpenFolder,
+    onOpenWorkspacePicker,
+    onCloseWorkspace,
+    onDeleteWorkspace,
+  });
 
   const top = (
     <div className="flex flex-col items-center space-y-1 w-full">
-      {/* Application Menu Button (Hamburger) */}
       <button
         ref={menuButtonRef}
         type="button"
@@ -114,7 +67,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
             : 'text-[#858585] hover:text-white hover:bg-[#383838]/60'
         }`}
       >
-        <Menu className="w-4 h-4" />
+        <ShellIcon name="menu" className="w-4 h-4" />
       </button>
 
       <FloatingMenu
@@ -124,71 +77,10 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
         align="right-start"
         ariaLabel="Application Menu"
       >
-        <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#858585]">
-          File
-        </div>
-        {onOpenFolder && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsMenuOpen(false);
-              onOpenFolder();
-            }}
-            className={MENU_ITEM_CLASS}
-          >
-            <FolderOpen className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-            <span>Open Folder…</span>
-          </button>
-        )}
-        {onOpenWorkspacePicker && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsMenuOpen(false);
-              onOpenWorkspacePicker();
-            }}
-            className={MENU_ITEM_CLASS}
-          >
-            <History className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-            <span>Open Recent…</span>
-            <span className="ml-auto pl-4 text-[10px] opacity-70">
-              {shortcutLabel}
-            </span>
-          </button>
-        )}
-        <div className="my-1 border-t border-[#333333]" />
-        {onCloseWorkspace && (
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!hasWorkspace}
-            onClick={() => {
-              setIsMenuOpen(false);
-              onCloseWorkspace();
-            }}
-            className={MENU_ITEM_CLASS}
-          >
-            <X className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#858585]" />
-            <span>Close Workspace</span>
-          </button>
-        )}
-        {onDeleteWorkspace && (
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!hasWorkspace}
-            onClick={() => {
-              setIsMenuOpen(false);
-              onDeleteWorkspace();
-            }}
-            className={`${MENU_ITEM_CLASS} text-[#f87171]`}
-          >
-            <Trash2 className="w-3.5 h-3.5 mr-2 flex-shrink-0 text-[#f87171]" />
-            <span>Delete Workspace…</span>
-          </button>
-        )}
+        <MenuList
+          entries={appMenuEntries}
+          onClose={() => setIsMenuOpen(false)}
+        />
       </FloatingMenu>
 
       {topItems.map((item) => (
@@ -196,14 +88,20 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           type="button"
           key={item.id}
           onClick={item.onClick}
+          disabled={item.disabled}
           title={item.label}
-          className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-9 h-9 rounded-md flex items-center justify-center transition-colors cursor-pointer relative ${
             item.active
               ? 'bg-[#383838] text-white shadow-sm'
               : 'text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50'
           }`}
         >
-          {item.icon}
+          <ShellIcon name={item.icon} className="w-5 h-5" />
+          {item.badge !== undefined && item.badge !== '' && (
+            <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#007acc] text-[9px] leading-[14px] text-white text-center font-medium">
+              {item.badge}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -216,12 +114,13 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           type="button"
           key={item.id}
           onClick={item.onClick}
+          disabled={item.disabled}
           title={item.label}
           className={`w-9 h-9 rounded-md flex items-center justify-center text-[#858585] hover:text-[#cccccc] hover:bg-[#383838]/50 transition-colors ${
             item.onClick ? 'cursor-pointer' : ''
           }`}
         >
-          {item.icon}
+          <ShellIcon name={item.icon} className="w-5 h-5" />
         </button>
       ))}
     </div>

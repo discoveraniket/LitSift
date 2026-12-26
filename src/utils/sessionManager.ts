@@ -7,7 +7,10 @@
 import type { ActivityBarItem, MaximizedPane } from '../types/layout';
 import type { ReaderViewFormat } from './paperReaderUtils';
 import { savePortableSection } from '../services/workspaceStateService';
-import { normalizeMaximizedPane } from './shellViewModels';
+
+export function normalizeMaximizedPane(value: unknown): MaximizedPane {
+  return value === 'bottomPanel' || value === 'secondarySideBar' ? value : null;
+}
 
 export interface PersistedTab {
   id: string;

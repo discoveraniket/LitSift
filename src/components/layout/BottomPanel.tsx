@@ -1,6 +1,9 @@
 import type React from 'react';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { buildBottomPanelMenuEntries } from '../../shell/menus';
+import { buildBottomPanelTabs } from '../../shell/tabs';
 import { FloatingMenu } from './FloatingMenu';
+import { MenuList } from './MenuList';
 import {
   Maximize2,
   Minimize2,
@@ -9,13 +12,6 @@ import {
   Check,
   Trash2,
   MoreHorizontal,
-  Sparkles,
-  Plus,
-  Undo2,
-  Redo2,
-  Table2,
-  X,
-  RefreshCw,
 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, type LogLevel } from '../../agent/telemetry/logger';
@@ -113,14 +109,33 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     agentLogger.clear();
   };
 
-  const panelTabs: Array<{
-    id: 'output' | 'grid';
-    label: string;
-    activeBgClass: string;
-  }> = [
-    { id: 'output', label: 'Output', activeBgClass: 'bg-[#181818]' },
-    { id: 'grid', label: 'Data Grid', activeBgClass: 'bg-[#1f1f1f]' },
-  ];
+  const panelTabs = buildBottomPanelTabs();
+  const bottomPanelMenuEntries = buildBottomPanelMenuEntries({
+    activeTab,
+    filterLevel,
+    copied,
+    gridActionState,
+    canUndo,
+    canRedo,
+    undoDescription,
+    redoDescription,
+    onExtractOrStop: () => {
+      if (gridActionState.isExtracting) {
+        cancelDirectPaperExtraction();
+      } else {
+        void gridRef.current?.extractPaperData();
+      }
+    },
+    onBackfillMetadata: () => void gridRef.current?.backfillMetadata(),
+    onAddRow: () => gridRef.current?.addRow(),
+    onAddColumn: () => gridRef.current?.addColumn(),
+    onUndo: undo,
+    onRedo: redo,
+    onOpenFullDataGrid: () => navigateWorkbench('full_data_grid'),
+    onSetFilterLevel: setFilterLevel,
+    onCopyAllLogs: handleCopyAll,
+    onClearLogs: handleClear,
+  });
 
   return (
     <div
@@ -141,6 +156,10 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           >
             {panelTabs.map((tab, index) => {
               const isSelected = activeTab === tab.id;
+              const activeBgClass =
+                tab.activeSurface === 'editor'
+                  ? 'bg-[#1f1f1f]'
+                  : 'bg-[#181818]';
               return (
                 <button
                   key={tab.id}
@@ -160,7 +179,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   }}
                   className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
                     isSelected
-                      ? `h-[28px] my-auto ${tab.activeBgClass} text-white z-10 rounded-[10px]`
+                      ? `h-[28px] my-auto ${activeBgClass} text-white z-10 rounded-[10px]`
                       : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
                   }`}
                 >
@@ -252,223 +271,10 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           onClose={() => setIsMenuOpen(false)}
           ariaLabel="Panel Actions"
         >
-          {activeTab === 'grid' ? (
-            <>
-              <button
-                type="button"
-                disabled={
-                  !gridActionState.isExtracting && !gridActionState.canExtract
-                }
-                title={
-                  gridActionState.isExtracting
-                    ? 'Stop running extraction'
-                    : gridActionState.canExtract
-                      ? 'Extract structured rows from the active paper'
-                      : gridActionState.disabledReason
-                }
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  if (gridActionState.isExtracting) {
-                    cancelDirectPaperExtraction();
-                  } else {
-                    void gridRef.current?.extractPaperData();
-                  }
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                  gridActionState.isExtracting
-                    ? 'hover:bg-[#2a2d2e] text-rose-300 cursor-pointer'
-                    : gridActionState.canExtract
-                      ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                      : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                {gridActionState.isExtracting ? (
-                  <>
-                    <X className="w-3.5 h-3.5 text-rose-400" />
-                    <span>Stop Extraction</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5 text-[#4ec9b0]" />
-                    <span>Extract Paper Data</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={!gridActionState.canBackfill}
-                title={
-                  gridActionState.canBackfill
-                    ? 'Fill missing author/journal metadata on existing rows'
-                    : 'Open a workspace with grid rows first'
-                }
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  void gridRef.current?.backfillMetadata();
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                  gridActionState.canBackfill
-                    ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                    : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5 text-[#58a6ff]" />
-                <span>Backfill Missing Metadata</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!gridActionState.hasColumns}
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  gridRef.current?.addRow();
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                  gridActionState.hasColumns
-                    ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                    : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5 text-[#888888]" />
-                <span>Add Row</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!gridActionState.hasColumns}
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  gridRef.current?.addColumn();
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
-                  gridActionState.hasColumns
-                    ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                    : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5 text-[#888888]" />
-                <span>Add Column</span>
-              </button>
-
-              <div className="h-[1px] bg-[#2b2b2b] my-1" />
-
-              <button
-                type="button"
-                disabled={!canUndo}
-                title={
-                  canUndo
-                    ? `Undo: ${undoDescription || 'action'}`
-                    : 'Nothing to undo'
-                }
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  undo();
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
-                  canUndo
-                    ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                    : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <span className="flex items-center space-x-2">
-                  <Undo2 className="w-3.5 h-3.5" />
-                  <span>Undo</span>
-                </span>
-                <span className="text-[10px] text-[#6e7681]">Ctrl+Z</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!canRedo}
-                title={
-                  canRedo
-                    ? `Redo: ${redoDescription || 'action'}`
-                    : 'Nothing to redo'
-                }
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  redo();
-                }}
-                className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
-                  canRedo
-                    ? 'hover:bg-[#2a2d2e] text-[#cccccc] cursor-pointer'
-                    : 'text-[#666666] opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <span className="flex items-center space-x-2">
-                  <Redo2 className="w-3.5 h-3.5" />
-                  <span>Redo</span>
-                </span>
-                <span className="text-[10px] text-[#6e7681]">Ctrl+Y</span>
-              </button>
-
-              <div className="h-[1px] bg-[#2b2b2b] my-1" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  navigateWorkbench('full_data_grid');
-                }}
-                className="w-full text-left px-3 py-1.5 hover:bg-[#2a2d2e] flex items-center space-x-2 text-[#cccccc] cursor-pointer"
-              >
-                <Table2 className="w-3.5 h-3.5 text-[#888888]" />
-                <span>Open Full Data Grid</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="px-2.5 py-1 text-[10px] font-semibold text-[#666666] uppercase tracking-wider">
-                Filter Level
-              </div>
-              {(['ALL', 'INFO', 'API', 'TOOL', 'WARN', 'ERROR'] as const).map(
-                (lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => {
-                      setFilterLevel(lvl);
-                      setIsMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-1 hover:bg-[#2a2d2e] flex items-center justify-between cursor-pointer ${
-                      filterLevel === lvl
-                        ? 'text-[#38bdf8] font-medium'
-                        : 'text-[#cccccc]'
-                    }`}
-                  >
-                    <span>{lvl}</span>
-                    {filterLevel === lvl && (
-                      <Check className="w-3 h-3 text-[#38bdf8]" />
-                    )}
-                  </button>
-                ),
-              )}
-              <div className="h-[1px] bg-[#2b2b2b] my-1" />
-              <button
-                type="button"
-                onClick={() => {
-                  handleCopyAll();
-                  setIsMenuOpen(false);
-                }}
-                className="w-full text-left px-3 py-1 hover:bg-[#2a2d2e] flex items-center space-x-2 text-[#cccccc] cursor-pointer"
-              >
-                <Copy className="w-3 h-3 text-[#888888]" />
-                <span>{copied ? 'Copied' : 'Copy All Logs'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleClear();
-                  setIsMenuOpen(false);
-                }}
-                className="w-full text-left px-3 py-1 hover:bg-[#2a2d2e] flex items-center space-x-2 text-rose-400 cursor-pointer"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Clear Logs</span>
-              </button>
-            </>
-          )}
+          <MenuList
+            entries={bottomPanelMenuEntries}
+            onClose={() => setIsMenuOpen(false)}
+          />
         </FloatingMenu>
 
         {/* Panel Body: Output Telemetry or Contextual Filtered Data Grid */}
