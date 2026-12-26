@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { ActionButton, EditorWatermark } from '@discoveraniket/workbench-ui';
 import { ChevronRight, Columns3 } from 'lucide-react';
-import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
+import { SCIENTIFIC_TEMPLATES } from '../grid/scientificTemplates';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
 import type { EditorTab } from '../../types/layout';
 import { WelcomePage } from './WelcomePage';
@@ -694,6 +694,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           <DataGridWorkspace
             workspaceDirHandle={workspaceDirHandle}
             onRefreshWorkspace={onRefreshFolder}
+            onOpenFolder={onOpenFolder}
+            onDirtyChange={(isDirty) => onTabDirtyChange?.('data-grid', isDirty)}
           />
         ) : isPaperDoc && activeTab ? (
           <PaperReaderContainer

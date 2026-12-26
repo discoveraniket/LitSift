@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { DataGridLaunchpad } from './DataGridLaunchpad';
 import {
-  DataGridLaunchpad,
   type ScientificTemplate,
   SCIENTIFIC_TEMPLATES,
-} from './DataGridLaunchpad';
+} from './scientificTemplates';
 import { DataGridTable } from './DataGridTable';
 import {
   parseTabularText,
@@ -51,11 +51,15 @@ export type { GridColumn, GridRow };
 interface DataGridWorkspaceProps {
   workspaceDirHandle?: FileSystemDirectoryHandle;
   onRefreshWorkspace?: () => void;
+  onOpenFolder?: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   workspaceDirHandle,
   onRefreshWorkspace: _onRefreshWorkspace,
+  onOpenFolder,
+  onDirtyChange,
 }) => {
   const [gridTitle, setGridTitle] = useState<string>(
     () => loadActiveGridState().title,
@@ -500,6 +504,26 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     setRows([{ id: 'row_1', col_1: '', col_2: '' }]);
   };
 
+  const handleSaveDraftSchema = (
+    draftColumns: GridColumn[],
+    draftRows: GridRow[],
+  ): boolean => {
+    if (!workspaceDirHandle) {
+      onOpenFolder?.();
+      return false;
+    }
+    setColumns(draftColumns);
+    setRows(draftRows);
+    saveActiveGridState({
+      title: gridTitle,
+      filePath: activeFilePath,
+      columns: draftColumns,
+      rows: draftRows,
+    });
+    onDirtyChange?.(false);
+    return true;
+  };
+
   const handlePickCorpusFields = () => {
     const defaultCorpusCols: GridColumn[] = [
       {
@@ -881,6 +905,8 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             onStartBlank={handleStartBlank}
             onPickCorpusFields={handlePickCorpusFields}
             onSelectTemplate={handleSelectTemplate}
+            onDirtyChange={onDirtyChange}
+            onSaveDraftSchema={handleSaveDraftSchema}
           />
         ) : (
           <DataGridTable

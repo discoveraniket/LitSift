@@ -1,7 +1,6 @@
 import type React from 'react';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FileSpreadsheet,
   FileCode,
   Plus,
   Layers,
@@ -10,73 +9,22 @@ import {
   Cpu,
   BookmarkCheck,
 } from 'lucide-react';
-import type { GridColumn } from '../../services/gridStateService';
+import type { GridColumn, GridRow } from '../../services/gridStateService';
+import { DataGridTable } from './DataGridTable';
+import {
+  SCIENTIFIC_TEMPLATES,
+  type ScientificTemplate,
+} from './scientificTemplates';
 
-export interface ScientificTemplate {
-  id: string;
-  name: string;
-  description: string;
-  columns: GridColumn[];
-}
+const DEFAULT_DRAFT_COLUMNS: GridColumn[] = [
+  { id: 'col_1', name: 'Column 1', type: 'text' },
+  { id: 'col_2', name: 'Column 2', type: 'text' },
+  { id: 'col_3', name: 'Column 3', type: 'text' },
+];
 
-export const SCIENTIFIC_TEMPLATES: ScientificTemplate[] = [
-  {
-    id: 'pico_review',
-    name: 'Systematic Review (PICO)',
-    description:
-      'Population, Intervention, Comparison, Outcome, and Bias scoring',
-    columns: [
-      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
-      { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
-      { id: 'population', name: 'Population / Sample', type: 'text' },
-      { id: 'intervention', name: 'Intervention / Exposure', type: 'text' },
-      { id: 'comparison', name: 'Comparison / Control', type: 'text' },
-      { id: 'outcome', name: 'Primary Outcome', type: 'text' },
-      { id: 'design', name: 'Study Design', type: 'text' },
-      { id: 'bias', name: 'Risk of Bias', type: 'select' },
-    ],
-  },
-  {
-    id: 'benchmark_eval',
-    name: 'Benchmark & Model Evaluation',
-    description:
-      'Task domain, datasets, baseline vs proposed method, and accuracy/F1 metrics',
-    columns: [
-      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
-      { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
-      { id: 'domain', name: 'Task / Domain', type: 'text' },
-      { id: 'dataset', name: 'Dataset / Benchmark', type: 'text' },
-      { id: 'baseline', name: 'Baseline Method', type: 'text' },
-      { id: 'proposed', name: 'Proposed Method', type: 'text' },
-      { id: 'metric', name: 'Primary Metric', type: 'text' },
-      { id: 'result', name: 'Score / Value', type: 'number' },
-    ],
-  },
-  {
-    id: 'corpus_meta',
-    name: 'Corpus Metadata Matrix',
-    description:
-      'DOI, Clean Title, Corresponding Author, Affiliation, Journal, and Year',
-    columns: [
-      { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
-      { id: 'title', name: 'Paper Title', type: 'text', isMetadata: true },
-      {
-        id: 'author',
-        name: 'Corresponding Author',
-        type: 'text',
-        isMetadata: true,
-      },
-      {
-        id: 'institution',
-        name: 'Author Institution',
-        type: 'text',
-        isMetadata: true,
-      },
-      { id: 'journal', name: 'Journal', type: 'text', isMetadata: true },
-      { id: 'year', name: 'Publication Year', type: 'text', isMetadata: true },
-      { id: 'notes', name: 'Screening Notes', type: 'text' },
-    ],
-  },
+const DEFAULT_DRAFT_ROWS: GridRow[] = [
+  { id: 'row_1', col_1: '', col_2: '', col_3: '' },
+  { id: 'row_2', col_1: '', col_2: '', col_3: '' },
 ];
 
 interface DataGridLaunchpadProps {
@@ -85,6 +33,11 @@ interface DataGridLaunchpadProps {
   onStartBlank: () => void;
   onPickCorpusFields: () => void;
   onSelectTemplate?: (template: ScientificTemplate) => void;
+  onDirtyChange?: (isDirty: boolean) => void;
+  onSaveDraftSchema?: (
+    columns: GridColumn[],
+    rows: GridRow[],
+  ) => boolean | undefined;
 }
 
 export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
@@ -93,24 +46,156 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
   onStartBlank,
   onPickCorpusFields,
   onSelectTemplate,
+  onDirtyChange,
+  onSaveDraftSchema,
 }) => {
   const csvInputRef = useRef<HTMLInputElement>(null);
   const schemaInputRef = useRef<HTMLInputElement>(null);
+  const [draftColumns, setDraftColumns] = useState<GridColumn[]>(
+    DEFAULT_DRAFT_COLUMNS,
+  );
+  const [draftRows, setDraftRows] = useState<GridRow[]>(DEFAULT_DRAFT_ROWS);
+  const [isDirty, setIsDirty] = useState(false);
+
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+
+  const updateDirty = useCallback((next: boolean) => {
+    setIsDirty((prev) => {
+      if (prev !== next) {
+        onDirtyChangeRef.current?.(next);
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isDirty || !onSaveDraftSchema) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        const saved = onSaveDraftSchema(draftColumns, draftRows);
+        if (saved !== false) {
+          updateDirty(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDirty, draftColumns, draftRows, onSaveDraftSchema, updateDirty]);
+
+  const confirmDiscardIfDirty = () => {
+    if (!isDirty) return true;
+    return window.confirm('Discard unsaved schema changes?');
+  };
+
+  const handleUpdateCell = (rowId: string, colId: string, value: string) => {
+    setDraftRows((prev) =>
+      prev.map((row) => (row.id === rowId ? { ...row, [colId]: value } : row)),
+    );
+    updateDirty(true);
+  };
+
+  const handleAddDraftRow = () => {
+    const newRow: GridRow = { id: `row_${Date.now()}` };
+    for (const col of draftColumns) {
+      newRow[col.id] = '';
+    }
+    setDraftRows((prev) => [...prev, newRow]);
+    updateDirty(true);
+  };
+
+  const handleDeleteDraftRow = (rowId: string) => {
+    setDraftRows((prev) => prev.filter((row) => row.id !== rowId));
+    updateDirty(true);
+  };
+
+  const handleAddDraftColumn = () => {
+    const nextIndex = draftColumns.length + 1;
+    const newCol: GridColumn = {
+      id: `col_${Date.now()}_${nextIndex}`,
+      name: `Column ${nextIndex}`,
+      type: 'text',
+    };
+    setDraftColumns((prev) => [...prev, newCol]);
+    setDraftRows((prev) =>
+      prev.map((row) => ({ ...row, [newCol.id]: '' })),
+    );
+    updateDirty(true);
+  };
+
+  const handleDeleteDraftColumn = (colId: string) => {
+    setDraftColumns((prev) => prev.filter((col) => col.id !== colId));
+    setDraftRows((prev) =>
+      prev.map((row) => {
+        const next = { ...row };
+        delete next[colId];
+        return next;
+      }),
+    );
+    updateDirty(true);
+  };
+
+  const handleRenameDraftColumn = (colId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setDraftColumns((prev) =>
+      prev.map((col) => {
+        if (col.id !== colId || col.name === trimmed) return col;
+        updateDirty(true);
+        return { ...col, name: trimmed };
+      }),
+    );
+  };
+
+  const handleMoveDraftColumn = (colId: string, delta: -1 | 1) => {
+    setDraftColumns((prev) => {
+      const idx = prev.findIndex((col) => col.id === colId);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+    updateDirty(true);
+  };
+
+  const handleReorderDraftColumns = (fromIndex: number, toIndex: number) => {
+    setDraftColumns((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+    updateDirty(true);
+  };
 
   const handleCsvChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (file && confirmDiscardIfDirty()) {
+      updateDirty(false);
       onImportCsv(file);
-      e.target.value = '';
     }
+    e.target.value = '';
   };
 
   const handleSchemaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (file && confirmDiscardIfDirty()) {
+      updateDirty(false);
       onImportSchema(file);
-      e.target.value = '';
     }
+    e.target.value = '';
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -119,9 +204,13 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
 
+    if (!confirmDiscardIfDirty()) return;
+
     if (file.name.toLowerCase().endsWith('.csv')) {
+      updateDirty(false);
       onImportCsv(file);
     } else if (file.name.toLowerCase().endsWith('.json')) {
+      updateDirty(false);
       onImportSchema(file);
     }
   };
@@ -135,7 +224,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
     <div
       onDrop={handleDrop}
       onDragOver={handleDragOver}
-      className="h-full w-full flex items-center justify-center p-6 bg-[#1f1f1f] select-none overflow-y-auto"
+      className="h-full w-full flex flex-col bg-[#1f1f1f] select-none overflow-y-auto"
     >
       <input
         ref={csvInputRef}
@@ -152,134 +241,115 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
         onChange={handleSchemaChange}
       />
 
-      <div className="max-w-2xl w-full bg-[#181818] border border-[#2b2b2b] rounded-lg p-6 shadow-xl flex flex-col items-center text-center my-auto">
-        <div className="w-10 h-10 rounded-md bg-[#242424] border border-[#333333] flex items-center justify-center mb-3">
-          <FileSpreadsheet className="w-5 h-5 text-[#858585]" />
+      {/* Full-panel built-in DataGridTable initialized with empty 2-row × 3-col schema */}
+      <div className="w-full">
+        <DataGridTable
+          columns={draftColumns}
+          rows={draftRows}
+          onUpdateCell={handleUpdateCell}
+          onAddRow={handleAddDraftRow}
+          onDeleteRow={handleDeleteDraftRow}
+          onAddColumn={handleAddDraftColumn}
+          onDeleteColumn={handleDeleteDraftColumn}
+          onRenameColumn={handleRenameDraftColumn}
+          onMoveColumnLeft={(colId) => handleMoveDraftColumn(colId, -1)}
+          onMoveColumnRight={(colId) => handleMoveDraftColumn(colId, 1)}
+          onReorderColumns={handleReorderDraftColumns}
+        />
+      </div>
+
+      {/* Heading + VS Code–style single-line clickable links below the grid */}
+      <div className="max-w-2xl w-full flex flex-col gap-5 px-8 py-6">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-lg font-medium text-[#e0e0e0]">Data Grid</h2>
+          {isDirty && (
+            <span className="text-[11px] text-[#cca700] font-mono">
+              Unsaved schema · Ctrl+S to save
+            </span>
+          )}
         </div>
 
-        <h2 className="text-base font-medium text-white mb-1">
-          Data Grid Workspace
-        </h2>
-        <p className="text-xs text-[#858585] mb-5 max-w-md">
-          Synthesize structured experimental records, parameters, and literature
-          measurements.
-        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-left">
+          <div className="flex flex-col gap-1">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[#858585] mb-1">
+              Start
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDiscardIfDirty()) return;
+                updateDirty(false);
+                onStartBlank();
+              }}
+              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>New Blank Grid</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => csvInputRef.current?.click()}
+              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>Import CSV…</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => schemaInputRef.current?.click()}
+              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+            >
+              <FileCode className="w-3.5 h-3.5 shrink-0" />
+              <span>Import Schema…</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDiscardIfDirty()) return;
+                updateDirty(false);
+                onPickCorpusFields();
+              }}
+              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span>Corpus Fields…</span>
+            </button>
+          </div>
 
-        {/* 4 Action Cards Grid */}
-        <div className="grid grid-cols-2 gap-2.5 w-full mb-4 text-left">
-          <button
-            type="button"
-            onClick={() => csvInputRef.current?.click()}
-            className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
-          >
-            <div className="p-2 rounded bg-[#272727] text-[#cccccc] group-hover:text-white">
-              <Upload className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-[#e0e0e0] group-hover:text-white">
-                Import CSV
+          {onSelectTemplate && (
+            <div className="flex flex-col gap-1">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[#858585] mb-1">
+                Templates
               </div>
-              <div className="text-[11px] text-[#777777] leading-tight mt-0.5">
-                Load records & infer columns
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => schemaInputRef.current?.click()}
-            className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
-          >
-            <div className="p-2 rounded bg-[#272727] text-[#cccccc] group-hover:text-white">
-              <FileCode className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-[#e0e0e0] group-hover:text-white">
-                Import Schema
-              </div>
-              <div className="text-[11px] text-[#777777] leading-tight mt-0.5">
-                Apply column definitions
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onStartBlank}
-            className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
-          >
-            <div className="p-2 rounded bg-[#272727] text-[#cccccc] group-hover:text-white">
-              <Plus className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-[#e0e0e0] group-hover:text-white">
-                Blank Matrix
-              </div>
-              <div className="text-[11px] text-[#777777] leading-tight mt-0.5">
-                Build custom columns from scratch
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onPickCorpusFields}
-            className="flex items-start space-x-3 p-3 rounded-md bg-[#202020] hover:bg-[#282828] border border-[#2d2d2d] hover:border-[#3c3c3c] transition-all cursor-pointer group"
-          >
-            <div className="p-2 rounded bg-[#272727] text-[#4ec9b0] group-hover:text-[#5eead4]">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-[#e0e0e0] group-hover:text-white">
-                Corpus Fields
-              </div>
-              <div className="text-[11px] text-[#777777] leading-tight mt-0.5">
-                Auto-link PMC & DOI metadata
-              </div>
-            </div>
-          </button>
-        </div>
-
-        {/* Scientific Synthesis Templates Section */}
-        {onSelectTemplate && (
-          <div className="w-full text-left mb-4 pt-3 border-t border-[#2b2b2b]">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6e7681] mb-2 px-0.5">
-              General Research Templates
-            </div>
-            <div className="grid grid-cols-3 gap-2 w-full">
               {SCIENTIFIC_TEMPLATES.map((tmpl) => (
                 <button
                   type="button"
                   key={tmpl.id}
-                  onClick={() => onSelectTemplate(tmpl)}
-                  className="flex flex-col items-start p-2.5 rounded-md bg-[#1e1e1e] hover:bg-[#262626] border border-[#2b2b2b] hover:border-[#383838] transition-all cursor-pointer text-left group"
+                  onClick={() => {
+                    if (!confirmDiscardIfDirty()) return;
+                    updateDirty(false);
+                    onSelectTemplate(tmpl);
+                  }}
+                  className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
                 >
-                  <div className="flex items-center space-x-1.5 mb-1 text-[#38bdf8]">
-                    {tmpl.id === 'pico_review' && (
-                      <BookOpen className="w-3.5 h-3.5" />
-                    )}
-                    {tmpl.id === 'benchmark_eval' && (
-                      <Cpu className="w-3.5 h-3.5 text-[#e5c07b]" />
-                    )}
-                    {tmpl.id === 'corpus_meta' && (
-                      <BookmarkCheck className="w-3.5 h-3.5 text-[#4ec9b0]" />
-                    )}
-                    <span className="text-xs font-medium text-white group-hover:text-[#38bdf8] truncate">
-                      {tmpl.name}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-[#777777] line-clamp-2 leading-relaxed">
-                    {tmpl.description}
-                  </p>
+                  {tmpl.id === 'pico_review' && (
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  {tmpl.id === 'benchmark_eval' && (
+                    <Cpu className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  {tmpl.id === 'corpus_meta' && (
+                    <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{tmpl.name}</span>
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        <div className="text-[11px] text-[#666666] flex items-center space-x-1.5 font-mono">
-          <span>Tip:</span>
-          <span>Drag and drop any .csv or .schema.json directly here</span>
+        <div className="text-[11px] text-[#666666] font-mono">
+          Drop a .csv or .json file here
         </div>
       </div>
     </div>
