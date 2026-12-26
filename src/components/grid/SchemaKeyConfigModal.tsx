@@ -198,7 +198,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('per_combination')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'per_combination'
-                      ? 'bg-[#26323d] border-[#38bdf8]/60 text-[var(--vs-fg-active)]'
+                      ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[#2e2e2e] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
@@ -212,7 +212,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('one_per_primary')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'one_per_primary'
-                      ? 'bg-[#26323d] border-[#38bdf8]/60 text-[var(--vs-fg-active)]'
+                      ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[#2e2e2e] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >

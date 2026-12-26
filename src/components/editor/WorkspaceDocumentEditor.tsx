@@ -331,7 +331,7 @@ export const WorkspaceDocumentEditor: React.FC<
             {/* Line Number Gutter */}
             <div
               ref={lineNumbersRef}
-              className="w-12 py-3 bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)] font-mono text-xs select-none text-right pr-3 overflow-hidden border-r border-[#2d2d2d]/40 flex-shrink-0"
+              className="w-12 py-3 bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)] font-mono text-xs select-none text-right pr-3 overflow-hidden border-r border-[var(--vs-border-subtle)]/40 flex-shrink-0"
               style={{ lineHeight: '1.6rem' }}
             >
               {Array.from({ length: lineCount }, (_, i) => i + 1).map(

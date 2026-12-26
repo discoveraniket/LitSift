@@ -47,7 +47,7 @@ export const ContextAttachmentChipBar: React.FC<
             key={item.id}
             className={`inline-flex h-6 max-w-[230px] min-w-0 flex-none items-center gap-1.5 rounded border px-1.5 text-[10.5px] transition-colors ${
               isFull
-                ? 'bg-[#1c2632] border-[#38bdf8]/40 text-[#d8e6f3]'
+                ? 'bg-[#1c2632] border-[var(--vs-fg-info)]/40 text-[#d8e6f3]'
                 : 'bg-[#1b1b1b] border-[#343434] text-[#9aa0a6]'
             }`}
           >

@@ -894,7 +894,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   }
                   className={`group transition-colors ${
                     isRowSelected
-                      ? 'bg-[#2a2d2e]/60 hover:bg-[var(--vs-bg-hover)]'
+                      ? 'bg-[var(--vs-bg-hover)]/60 hover:bg-[var(--vs-bg-hover)]'
                       : 'hover:bg-[#232323]'
                   }`}
                 >
@@ -968,7 +968,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                               : ''
                         } ${isInsertedRow ? 'border-l-2 border-l-[#4ec9b0]' : ''} ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
-                        } ${isCellActive ? 'ring-1 ring-[var(--vs-accent)] ring-inset bg-[#007acc]/10 z-10' : ''}`}
+                        } ${isCellActive ? 'ring-1 ring-[var(--vs-accent)] ring-inset bg-[var(--vs-accent)]/10 z-10' : ''}`}
                       >
                         {flexRender(
                           cell.column.columnDef.cell,
@@ -1013,7 +1013,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     );
                   })}
                   {onAddColumn && (
-                    <td className="border-r border-[#242424] p-0 bg-[#1f1f1f]/40" />
+                    <td className="border-r border-[#242424] p-0 bg-[var(--vs-bg-editor)]/40" />
                   )}
                 </tr>
               );

@@ -194,7 +194,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                     <div className="font-semibold text-[#f85149]">
                       Direct download restricted
                     </div>
-                    <div className="text-[11px] text-[#e6edf3]/80 mt-0.5 line-clamp-2">
+                    <div className="text-[11px] text-[var(--vs-fg-active)]/80 mt-0.5 line-clamp-2">
                       {downloadError}
                     </div>
                     {publisherUrl && (
@@ -230,7 +230,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                 className={`border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all ${
                   isDragOver
                     ? 'border-[var(--vs-fg-info)] bg-[#1f2937]/50'
-                    : 'border-[#3a3a3c] bg-[var(--vs-bg-surface)] hover:border-[#58a6ff]/60 hover:bg-[#1e1e1e]/80'
+                    : 'border-[#3a3a3c] bg-[var(--vs-bg-surface)] hover:border-[var(--vs-fg-info)]/60 hover:bg-[var(--vs-bg-surface)]/80'
                 }`}
               >
                 <input

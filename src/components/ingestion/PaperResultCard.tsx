@@ -91,7 +91,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-[var(--vs-fg-muted)]">
             {paper.year && (
-              <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-muted)] font-mono text-[10px] font-medium border border-[#30363d]/60">
+              <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-muted)] font-mono text-[10px] font-medium border border-[var(--vs-border-subtle)]/60">
                 {paper.year}
               </span>
             )}
@@ -245,7 +245,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
               )}
 
               {paper.hasFullTextXml && (
-                <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-[#238636]/20 border border-[#238636]/40 text-[#3fb950] text-[11px] font-medium">
+                <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-[#238636]/20 border border-[var(--vs-fg-success)]/40 text-[#3fb950] text-[11px] font-medium">
                   <Check className="w-3 h-3" />
                   <span>JATS XML Available</span>
                 </span>

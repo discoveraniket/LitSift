@@ -98,7 +98,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             <label
               className={`flex items-start space-x-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                 mode === 'data_only'
-                  ? 'border-[var(--vs-accent)] bg-[#007acc]/10'
+                  ? 'border-[var(--vs-accent)] bg-[var(--vs-accent)]/10'
                   : 'border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)] hover:border-[var(--vs-border-separator)]'
               }`}
             >

@@ -84,7 +84,7 @@ function createMarkdownComponents(
         <h2
           id={slug}
           data-section-slug={slug}
-          className="text-lg font-semibold text-[#ffffff] mt-6 mb-2.5 scroll-mt-4"
+          className="text-lg font-semibold text-[var(--vs-fg-active)] mt-6 mb-2.5 scroll-mt-4"
         >
           {children}
         </h2>
@@ -125,7 +125,7 @@ function createMarkdownComponents(
         return <CodeBlockView language={language} code={rawCode} />;
       }
       return (
-        <pre className="p-3 my-2.5 rounded-lg bg-[#141414] border border-[#262626] text-[11.5px] font-mono leading-relaxed text-[#d4d4d4] overflow-x-auto whitespace-pre">
+        <pre className="p-3 my-2.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[#262626] text-[11.5px] font-mono leading-relaxed text-[var(--vs-fg-primary)] overflow-x-auto whitespace-pre">
           {children}
         </pre>
       );
@@ -133,7 +133,7 @@ function createMarkdownComponents(
     code({ className, children, ...props }) {
       return (
         <code
-          className={`bg-[#222222] text-[#79c0ff] px-1.5 py-0.5 rounded font-mono text-[0.875em] border border-[#2d2d2d] ${className ?? ''}`.trim()}
+          className={`bg-[#222222] text-[#79c0ff] px-1.5 py-0.5 rounded font-mono text-[0.875em] border border-[var(--vs-border-subtle)] ${className ?? ''}`.trim()}
           {...props}
         >
           {children}
@@ -146,7 +146,7 @@ function createMarkdownComponents(
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#58a6ff] hover:underline break-words"
+          className="text-[var(--vs-fg-info)] hover:underline break-words"
         >
           {children}
         </a>
@@ -160,7 +160,7 @@ function createMarkdownComponents(
         : undefined;
       if (!resolvedSrc) {
         return (
-          <span className="inline-block px-2 py-1 my-2 rounded bg-[#222222] border border-[#333333] text-xs text-[#858585]">
+          <span className="inline-block px-2 py-1 my-2 rounded bg-[#222222] border border-[var(--vs-border-separator)] text-xs text-[var(--vs-fg-muted)]">
             [Image: {alt || src || 'missing'}]
           </span>
         );
@@ -170,7 +170,7 @@ function createMarkdownComponents(
           <img
             src={resolvedSrc}
             alt={alt || ''}
-            className="max-w-full h-auto max-h-[540px] object-contain mx-auto rounded border border-[#2e2e2e] bg-[#141414]/60 p-1"
+            className="max-w-full h-auto max-h-[540px] object-contain mx-auto rounded border border-[#2e2e2e] bg-[var(--vs-bg-surface)]/60 p-1"
             loading="lazy"
           />
           {alt && (
@@ -183,7 +183,7 @@ function createMarkdownComponents(
     },
     blockquote({ children }) {
       return (
-        <blockquote className="border-l-2 border-[#38bdf8] pl-3 py-0.5 text-[#a1a1aa] italic my-3">
+        <blockquote className="border-l-2 border-[var(--vs-fg-info)] pl-3 py-0.5 text-[#a1a1aa] italic my-3">
           {children}
         </blockquote>
       );
@@ -217,7 +217,7 @@ function createMarkdownComponents(
       );
     },
     thead({ children }) {
-      return <thead className="bg-[#252526]">{children}</thead>;
+      return <thead className="bg-[var(--vs-bg-menu)]">{children}</thead>;
     },
     th({ children, colSpan, rowSpan, style }) {
       return (
@@ -225,7 +225,7 @@ function createMarkdownComponents(
           colSpan={colSpan}
           rowSpan={rowSpan}
           style={style}
-          className="border-b border-r border-[#3c3c3c] last:border-r-0 px-3 py-2 font-semibold text-[#e4e4e7] align-top"
+          className="border-b border-r border-[var(--vs-border-separator)] last:border-r-0 px-3 py-2 font-semibold text-[#e4e4e7] align-top"
         >
           {children}
         </th>
@@ -237,7 +237,7 @@ function createMarkdownComponents(
           colSpan={colSpan}
           rowSpan={rowSpan}
           style={style}
-          className="border-b border-r border-[#2e2e2e] last:border-r-0 px-3 py-2 text-[#cccccc] align-top"
+          className="border-b border-r border-[#2e2e2e] last:border-r-0 px-3 py-2 text-[var(--vs-fg-primary)] align-top"
         >
           {children}
         </td>
@@ -255,7 +255,7 @@ function createMarkdownComponents(
     },
     summary({ children }) {
       return (
-        <summary className="cursor-pointer select-none font-mono text-[11px] text-[#858585] hover:text-[#cccccc] outline-none">
+        <summary className="cursor-pointer select-none font-mono text-[11px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] outline-none">
           {children}
         </summary>
       );

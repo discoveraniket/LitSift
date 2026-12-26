@@ -376,26 +376,26 @@ export const App: React.FC = () => {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-switch-confirm-title"
-            className="w-full max-w-md rounded-lg border border-[#4a4a4a] bg-[#252526] shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-[#4a4a4a] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
-            <header className="flex items-center gap-2 border-b border-[#3c3c3c] px-4 py-3 text-sm font-semibold text-white">
+            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
               <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
               <h2 id="workspace-switch-confirm-title">
                 {confirmVerb} workspace?
               </h2>
             </header>
-            <p className="p-4 text-xs leading-5 text-[#cccccc]">
+            <p className="p-4 text-xs leading-5 text-[var(--vs-fg-primary)]">
               {hasDirtyTabs && isAgentBusy
                 ? 'You have unsaved editor changes and an active agent run. Continuing will discard unsaved changes and leave the current run.'
                 : hasDirtyTabs
                   ? 'You have unsaved changes in open editor tabs. Continuing will discard those unsaved changes.'
                   : 'An agent task is currently running in this workspace. Continuing will leave the current run.'}
             </p>
-            <div className="flex justify-end gap-2 border-t border-[#3c3c3c] p-3">
+            <div className="flex justify-end gap-2 border-t border-[var(--vs-border-separator)] p-3">
               <button
                 type="button"
                 onClick={() => setPendingConfirmAction(null)}
-                className="rounded px-3 py-2 text-xs text-[#cccccc] hover:bg-[#333] cursor-pointer"
+                className="rounded px-3 py-2 text-xs text-[var(--vs-fg-primary)] hover:bg-[#333] cursor-pointer"
               >
                 Cancel
               </button>
@@ -439,9 +439,9 @@ export const App: React.FC = () => {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-recovery-title"
-            className="w-full max-w-lg rounded-lg border border-[#4a4a4a] bg-[#252526] shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-[#4a4a4a] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
-            <header className="flex items-center gap-2 border-b border-[#3c3c3c] px-4 py-3 text-sm font-semibold text-white">
+            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
               <TriangleAlert className="h-4 w-4 text-[#e0af68]" />
               <h2 id="workspace-recovery-title">
                 {workspace.recoveryRequest.reason === 'missing_manifest'
@@ -449,7 +449,7 @@ export const App: React.FC = () => {
                   : 'LitSift workspace data needs recovery'}
               </h2>
             </header>
-            <p className="p-4 text-xs leading-5 text-[#cccccc]">
+            <p className="p-4 text-xs leading-5 text-[var(--vs-fg-primary)]">
               {workspace.recoveryRequest.reason === 'missing_manifest'
                 ? `${workspace.recoveryRequest.error} Choose whether to restore that previous state under a new litsift.json, or start fresh (your previous .litsift/state.json is backed up first).`
                 : `${workspace.recoveryRequest.error} Choose a valid backup to restore, or reinitialize LitSift data from this browser. Reinitializing replaces the current managed state.`}
@@ -462,11 +462,11 @@ export const App: React.FC = () => {
                 Recovery failed: {workspace.recoveryError}
               </p>
             )}
-            <div className="flex justify-end gap-2 border-t border-[#3c3c3c] p-3">
+            <div className="flex justify-end gap-2 border-t border-[var(--vs-border-separator)] p-3">
               <button
                 type="button"
                 onClick={workspace.dismissRecovery}
-                className="rounded px-3 py-2 text-xs text-[#cccccc] hover:bg-[#333]"
+                className="rounded px-3 py-2 text-xs text-[var(--vs-fg-primary)] hover:bg-[#333]"
               >
                 Cancel
               </button>

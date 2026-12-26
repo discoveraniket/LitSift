@@ -364,7 +364,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                 }}
                 className={`flex items-center justify-between rounded transition-colors group ${
                   isCurrent
-                    ? 'bg-[#007acc]/20 text-[var(--vs-fg-info)] font-medium'
+                    ? 'bg-[var(--vs-accent)]/20 text-[var(--vs-fg-info)] font-medium'
                     : 'hover:bg-[var(--vs-bg-menu)] text-[var(--vs-fg-primary)]'
                 }`}
                 title={`Click to open "${file.name}" (Right-click for options)`}

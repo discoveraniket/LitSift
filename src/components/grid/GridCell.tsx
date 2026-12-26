@@ -313,7 +313,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             e.stopPropagation();
             provenanceService.dispatchNavigateToProvenance(provenance);
           }}
-          className="absolute right-1 bottom-1 p-0.5 rounded text-[var(--vs-fg-success)] bg-[#181818]/90 border border-[#4ec9b0]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[var(--vs-fg-success)] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
+          className="absolute right-1 bottom-1 p-0.5 rounded text-[var(--vs-fg-success)] bg-[var(--vs-bg-surface)]/90 border border-[var(--vs-fg-success)]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[var(--vs-fg-success)] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
           title="Jump to verbatim evidence quote"
         >
           <Compass className="w-3 h-3" />
@@ -343,7 +343,7 @@ export const GridCell: React.FC<GridCellProps> = ({
               setTimeout(() => textareaRef.current?.focus(), 10);
             }
           }}
-          className="w-full min-h-[28px] px-1.5 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[#252525]/40 transition-colors overflow-hidden"
+          className="w-full min-h-[28px] px-1.5 py-1 flex flex-col justify-center cursor-text select-text space-y-0.5 hover:bg-[var(--vs-bg-surface)]/40 transition-colors overflow-hidden"
           title={value}
         >
           {bulletItems.map((item, idx) => (
@@ -472,7 +472,7 @@ export const GridCell: React.FC<GridCellProps> = ({
                   commitValue(suggestion.doi);
                   setIsFocused(false);
                 }}
-                className="w-full text-left px-2.5 py-1.5 hover:bg-[#007acc]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
+                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-white transition-colors cursor-pointer border-b border-[#2e2e2e]/50 last:border-0"
               >
                 <div className="text-white truncate font-medium text-[11px]">
                   {suggestion.title}

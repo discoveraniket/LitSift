@@ -612,7 +612,7 @@ export const BottomPanelDataGrid = forwardRef<
               isExtracting
                 ? 'text-[var(--vs-fg-info)] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
                 : canExtract
-                  ? 'text-[var(--vs-fg-success)] hover:text-white hover:bg-[var(--vs-bg-hover)] hover:border-[#4ec9b0]/60 cursor-pointer'
+                  ? 'text-[var(--vs-fg-success)] hover:text-white hover:bg-[var(--vs-bg-hover)] hover:border-[var(--vs-fg-success)]/60 cursor-pointer'
                   : 'text-[var(--vs-fg-muted)] opacity-55 cursor-not-allowed'
             }`}
           >

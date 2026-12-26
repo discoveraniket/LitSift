@@ -76,7 +76,7 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
                 </span>
               )}
               {isCurrent && (
-                <span className="ml-1 rounded bg-[#007acc]/30 px-1.5 py-0.5 text-[10px] text-[#7dd3fc] flex-shrink-0">
+                <span className="ml-1 rounded bg-[var(--vs-accent)]/30 px-1.5 py-0.5 text-[10px] text-[#7dd3fc] flex-shrink-0">
                   Current
                 </span>
               )}

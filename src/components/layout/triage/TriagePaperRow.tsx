@@ -57,9 +57,9 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       onContextMenu={onContextMenu}
       className={`flex items-center justify-between px-2 py-1 text-xs rounded cursor-pointer group transition-colors select-none ${
         isSelected
-          ? 'bg-[#007acc]/30 text-white border-l-2 border-[var(--vs-accent)]'
+          ? 'bg-[var(--vs-accent)]/30 text-white border-l-2 border-[var(--vs-accent)]'
           : isExpanded
-            ? 'bg-[#252526]/80 text-white'
+            ? 'bg-[var(--vs-bg-menu)]/80 text-white'
             : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)]'
       } ${status === 'done' ? 'opacity-80' : ''}`}
     >
