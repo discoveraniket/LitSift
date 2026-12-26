@@ -17,14 +17,14 @@ import {
 } from './scientificTemplates';
 
 const DEFAULT_DRAFT_COLUMNS: GridColumn[] = [
-  { id: 'col_1', name: 'Column 1', type: 'text' },
+  { id: 'doi', name: 'Article DOI', type: 'doi', isMetadata: true },
   { id: 'col_2', name: 'Column 2', type: 'text' },
   { id: 'col_3', name: 'Column 3', type: 'text' },
 ];
 
 const DEFAULT_DRAFT_ROWS: GridRow[] = [
-  { id: 'row_1', col_1: '', col_2: '', col_3: '' },
-  { id: 'row_2', col_1: '', col_2: '', col_3: '' },
+  { id: 'row_1', doi: '', col_2: '', col_3: '' },
+  { id: 'row_2', doi: '', col_2: '', col_3: '' },
 ];
 
 interface DataGridLaunchpadProps {
