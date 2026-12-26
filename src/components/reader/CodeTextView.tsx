@@ -33,8 +33,8 @@ export const CodeTextView: React.FC<CodeTextViewProps> = ({
       {/* Utility Bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-[var(--vs-bg-editor)] border-b border-[var(--vs-border-subtle)] shrink-0 text-[11px] text-[var(--vs-fg-muted)]">
         <div className="flex items-center space-x-3">
-          {label && <span className="font-medium text-[#c9d1d9]">{label}</span>}
-          <span className="uppercase px-1.5 py-0.5 rounded bg-[#2a2a2a] text-[10px] text-[var(--vs-fg-muted)]">
+          {label && <span className="font-medium text-[var(--vs-fg-primary)]">{label}</span>}
+          <span className="uppercase px-1.5 py-0.5 rounded bg-[var(--vs-bg-surface)] text-[10px] text-[var(--vs-fg-muted)]">
             {language}
           </span>
           <span>{lines.length.toLocaleString()} lines</span>
@@ -44,13 +44,13 @@ export const CodeTextView: React.FC<CodeTextViewProps> = ({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#2d2d2d] hover:bg-[#383838] text-white hover:text-[var(--vs-fg-info)] transition-colors cursor-pointer text-xs"
+          className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-active)] hover:text-[var(--vs-fg-info)] transition-colors cursor-pointer text-xs"
           title="Copy content to clipboard"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-[#3fb950]" />
-              <span className="text-[#3fb950]">Copied</span>
+              <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
+              <span className="text-[var(--vs-fg-success)]">Copied</span>
             </>
           ) : (
             <>

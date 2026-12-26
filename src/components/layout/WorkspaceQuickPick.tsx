@@ -98,7 +98,7 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-black/40 flex items-start justify-center pt-10 px-4"
+      className="fixed inset-0 z-[90] bg-[var(--vs-bg-backdrop)]/40 flex items-start justify-center pt-10 px-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -121,7 +121,7 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
             }}
             placeholder="Select a recent workspace to open (type to filter)"
             aria-label="Filter recent workspaces"
-            className="w-full bg-[#3c3c3c] border border-[var(--vs-border-separator)] focus:border-[var(--vs-accent)] rounded px-2.5 py-1.5 text-xs text-white placeholder-[#9d9d9d] focus:outline-none"
+            className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-accent)] rounded px-2.5 py-1.5 text-xs text-[var(--vs-fg-active)] placeholder-[var(--vs-fg-muted)] focus:outline-none"
           />
         </div>
 
@@ -147,7 +147,7 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
             onClick={handleOpenFolder}
             className={`w-full px-3 py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
               activeIndex === 0
-                ? 'bg-[#04395e] text-white'
+                ? 'bg-[var(--vs-accent)]/30 text-[var(--vs-fg-active)]'
                 : 'hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)]'
             }`}
           >

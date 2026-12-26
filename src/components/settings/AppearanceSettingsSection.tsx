@@ -94,7 +94,7 @@ export const AppearanceSettingsSection: React.FC<
     <div className="space-y-4">
       <div className="flex items-center space-x-2 pb-1 border-b border-[var(--vs-border-subtle)]">
         <Type className="w-4 h-4 text-[var(--vs-fg-info)]" />
-        <h2 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
+        <h2 className="text-xs font-semibold text-[var(--vs-fg-active)] uppercase tracking-wider font-mono">
           Interface & Reading Appearance
         </h2>
       </div>
@@ -103,7 +103,7 @@ export const AppearanceSettingsSection: React.FC<
         {/* Font Size Scale */}
         <div className="p-3.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-white">
+            <span className="text-xs font-medium text-[var(--vs-fg-active)]">
               Global Font Size
             </span>
             <span className="text-[10px] font-mono text-[var(--vs-fg-muted)]">
@@ -119,7 +119,7 @@ export const AppearanceSettingsSection: React.FC<
                 onClick={() => updateGlobalTypography('fontSizeScale', scale)}
                 className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer capitalize ${
                   globalTypography.fontSizeScale === scale
-                    ? 'bg-[#2b2b2b] text-white font-medium'
+                    ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                     : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
@@ -137,7 +137,7 @@ export const AppearanceSettingsSection: React.FC<
 
         {/* Font Family */}
         <div className="p-3.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-2">
-          <span className="text-xs font-medium text-white block">
+          <span className="text-xs font-medium text-[var(--vs-fg-active)] block">
             Font Family
           </span>
           <div className="grid grid-cols-4 gap-1 p-0.5 bg-[var(--vs-bg-surface)] rounded-md border border-[var(--vs-border-subtle)]">
@@ -155,7 +155,7 @@ export const AppearanceSettingsSection: React.FC<
                 onClick={() => updateGlobalTypography('fontFamily', family)}
                 className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer ${
                   globalTypography.fontFamily === family
-                    ? 'bg-[#2b2b2b] text-white font-medium'
+                    ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                     : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
@@ -170,7 +170,7 @@ export const AppearanceSettingsSection: React.FC<
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <Columns className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
-              <span className="text-xs font-medium text-white">
+              <span className="text-xs font-medium text-[var(--vs-fg-active)]">
                 Reader Column Width
               </span>
             </div>
@@ -184,7 +184,7 @@ export const AppearanceSettingsSection: React.FC<
               onClick={() => updateReaderPref('columnWidth', 'normal')}
               className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
                 readerPrefs.columnWidth === 'normal'
-                  ? 'bg-[#2b2b2b] text-white font-medium'
+                  ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                   : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >
@@ -195,7 +195,7 @@ export const AppearanceSettingsSection: React.FC<
               onClick={() => updateReaderPref('columnWidth', 'wide')}
               className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
                 readerPrefs.columnWidth === 'wide'
-                  ? 'bg-[#2b2b2b] text-white font-medium'
+                  ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                   : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >

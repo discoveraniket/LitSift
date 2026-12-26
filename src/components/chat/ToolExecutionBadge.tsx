@@ -47,11 +47,11 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
       case 'terminal':
         return <Terminal className="w-3.5 h-3.5 text-[var(--vs-fg-info)] shrink-0" />;
       case 'search':
-        return <Search className="w-3.5 h-3.5 text-[#a78bfa] shrink-0" />;
+        return <Search className="w-3.5 h-3.5 text-[var(--vs-fg-reasoning)] shrink-0" />;
       case 'code':
-        return <Code className="w-3.5 h-3.5 text-[#34d399] shrink-0" />;
+        return <Code className="w-3.5 h-3.5 text-[var(--vs-fg-success)] shrink-0" />;
       case 'bolt':
-        return <Zap className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />;
+        return <Zap className="w-3.5 h-3.5 text-[var(--vs-fg-warning)] shrink-0" />;
       default:
         return <Wrench className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] shrink-0" />;
     }
@@ -68,19 +68,19 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
         >
           {renderIcon()}
 
-          <span className="font-mono text-[11.5px] text-[#bbbbbb] group-hover:text-white transition-colors">
+          <span className="font-mono text-[11.5px] text-[var(--vs-fg-primary)] group-hover:text-[var(--vs-fg-active)] transition-colors">
             {tool.label}
           </span>
 
           {tool.durationText && (
             <>
-              <span className="text-[#444444] select-none">·</span>
+              <span className="text-[var(--vs-fg-muted)] select-none">·</span>
               <span className="text-[var(--vs-fg-muted)]">{tool.durationText}</span>
             </>
           )}
 
           {tool.status === 'completed' ? (
-            <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
+            <CheckCircle2 className="w-3 h-3 text-[var(--vs-fg-success)]/80 ml-0.5 shrink-0" />
           ) : tool.status === 'running' ? (
             <Loader2 className="w-3 h-3 animate-spin text-[var(--vs-fg-info)] ml-0.5 shrink-0" />
           ) : tool.status === 'error' ? (
@@ -88,9 +88,9 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
           ) : null}
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors shrink-0" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors shrink-0" />
           )}
         </button>
 
@@ -112,7 +112,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
 
       {/* 2. Expandable Command & Output Logs Drawer (Minimal Left-Rail) */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78] select-text">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11px] font-mono text-[var(--vs-fg-muted)] leading-relaxed max-w-full overflow-x-auto selection:bg-[var(--vs-accent)]/40 select-text">
           {tool.command && (
             <div className="text-[var(--vs-fg-info)] mb-1">
               <span className="text-[var(--vs-fg-muted)] select-none">$ </span>

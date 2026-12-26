@@ -450,7 +450,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         {/* Streamlined Restrained Academic Header */}
         <header className="space-y-2 pb-4 border-b border-[var(--vs-border-subtle)]">
           {metadata.title && (
-            <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight leading-snug">
+            <h1 className="text-xl md:text-2xl font-bold text-[var(--vs-fg-active)] tracking-tight leading-snug">
               {metadata.title}
             </h1>
           )}
@@ -465,7 +465,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 return (
                   <React.Fragment key={author}>
                     {idx > 0 && (
-                      <span className="mx-1.5 text-[#444444] select-none">
+                      <span className="mx-1.5 text-[var(--vs-fg-muted)] select-none">
                         •
                       </span>
                     )}
@@ -478,7 +478,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                           className={`inline-flex items-center ml-1 px-1 py-0.5 rounded transition-all cursor-pointer ${
                             isCopied
                               ? 'text-emerald-400 bg-emerald-500/15'
-                              : 'text-[var(--vs-fg-info)] hover:text-[#79c0ff] hover:bg-[#58a6ff]/10'
+                              : 'text-[var(--vs-fg-info)] hover:text-[var(--vs-fg-info)] hover:bg-[var(--vs-bg-surface)]/10'
                           }`}
                           title={
                             isCopied
@@ -501,7 +501,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                         </button>
                       </span>
                     ) : (
-                      <span className="text-[#a0a0a0] hover:text-[var(--vs-fg-primary)] transition-colors">
+                      <span className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors">
                         {author}
                       </span>
                     )}
@@ -514,13 +514,13 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
           {/* Minimal Badges Row: Journal/Year + OA + Re-fetch Article */}
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
             {metadata.journal && (
-              <span className="font-medium text-[#c9d1d9] italic mr-1">
+              <span className="font-medium text-[var(--vs-fg-primary)] italic mr-1">
                 {metadata.journal} {metadata.year ? `(${metadata.year})` : ''}
               </span>
             )}
 
             {metadata.isOpenAccess && (
-              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#1f6feb]/20 text-[var(--vs-fg-info)] border border-[#1f6feb]/40 text-[9px] font-semibold tracking-wider font-mono">
+              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[var(--vs-fg-info)]/20 text-[var(--vs-fg-info)] border border-[var(--vs-fg-info)]/40 text-[9px] font-semibold tracking-wider font-mono">
                 <BookOpen className="w-2.5 h-2.5" />
                 <span>OPEN ACCESS</span>
               </span>
@@ -531,7 +531,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 type="button"
                 onClick={handleRefetchClick}
                 disabled={isRefetching}
-                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[var(--vs-bg-menu)] hover:bg-[#2e2e30] border border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[var(--vs-bg-menu)] hover:bg-[var(--vs-bg-hover)] border border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
                 title="Re-fetch and synchronize article from Open Access repositories"
               >
                 <RefreshCw
@@ -554,7 +554,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         {/* Pure Distraction-Free Reading Canvas */}
         <div
           ref={contentRef}
-          className="relative leading-[1.75] text-[#d4d4d8] text-base"
+          className="relative leading-[1.75] text-[var(--vs-fg-primary)] text-base"
         >
           {activeHighlight &&
             overlayState.highlightId === activeHighlight.id && (

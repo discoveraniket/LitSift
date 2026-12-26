@@ -37,7 +37,7 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
         const isCurrent = isPicker && record.id === activeWorkspaceId;
         const rowClass = isPicker
           ? isSelected
-            ? 'bg-[#04395e] text-white px-3 py-1.5'
+            ? 'bg-[var(--vs-accent)]/30 text-[var(--vs-fg-active)] px-3 py-1.5'
             : 'hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)] px-3 py-1.5'
           : 'rounded px-2 py-1.5 hover:bg-[var(--vs-bg-hover)]';
 
@@ -61,7 +61,7 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
                 className={
                   isPicker
                     ? 'font-medium truncate'
-                    : 'text-xs text-[var(--vs-fg-info)] group-hover:text-[#7dd3fc] font-medium truncate'
+                    : 'text-xs text-[var(--vs-fg-info)] group-hover:text-[var(--vs-fg-info)] font-medium truncate'
                 }
               >
                 {record.name}
@@ -69,20 +69,20 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
               {record.folderName && record.folderName !== record.name && (
                 <span
                   className={`text-[11px] truncate ${
-                    isSelected ? 'text-white/70' : 'text-[var(--vs-fg-muted)]'
+                    isSelected ? 'text-[var(--vs-fg-active)]/70' : 'text-[var(--vs-fg-muted)]'
                   }`}
                 >
                   {record.folderName}
                 </span>
               )}
               {isCurrent && (
-                <span className="ml-1 rounded bg-[var(--vs-accent)]/30 px-1.5 py-0.5 text-[10px] text-[#7dd3fc] flex-shrink-0">
+                <span className="ml-1 rounded bg-[var(--vs-accent)]/30 px-1.5 py-0.5 text-[10px] text-[var(--vs-fg-info)] flex-shrink-0">
                   Current
                 </span>
               )}
               <span
                 className={`ml-auto text-[10px] flex-shrink-0 ${
-                  isSelected ? 'text-white/60' : 'text-[var(--vs-fg-muted)]'
+                  isSelected ? 'text-[var(--vs-fg-active)]/60' : 'text-[var(--vs-fg-muted)]'
                 }`}
               >
                 {formatRelativeWorkspaceTime(record.updatedAt)}
@@ -99,8 +99,8 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
                 aria-label={`Remove ${record.name} from recently opened`}
                 className={`p-0.5 rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer ${
                   isSelected
-                    ? 'text-white/70 hover:text-white hover:bg-white/10'
-                    : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#3c3c3c]'
+                    ? 'text-[var(--vs-fg-active)]/70 hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
+                    : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
                 }`}
               >
                 <X className="w-3.5 h-3.5" />

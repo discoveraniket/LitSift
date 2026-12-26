@@ -110,7 +110,7 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({
     >
       {items.map((item, index) => (
         <React.Fragment key={item.id}>
-          {index > 0 && <span className="text-[#444444] select-none">·</span>}
+          {index > 0 && <span className="text-[var(--vs-fg-muted)] select-none">·</span>}
           <span title={item.tooltip}>{item.label}</span>
         </React.Fragment>
       ))}

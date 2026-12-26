@@ -15,7 +15,7 @@
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
-  caret-color: #58a6ff;
+  caret-color: var(--vs-fg-info);
   z-index: 2;
   user-select: text;
   -webkit-user-select: text;

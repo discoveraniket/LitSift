@@ -202,7 +202,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
             placeholder={placeholder}
             rows={1}
             disabled={disabled || isLoading}
-            className="w-full bg-transparent text-xs text-[var(--vs-fg-primary)] placeholder-[#777777] focus:outline-none resize-none font-sans block leading-relaxed min-h-[36px] max-h-[200px]"
+            className="w-full bg-transparent text-xs text-[var(--vs-fg-primary)] placeholder-[var(--vs-fg-muted)] focus:outline-none resize-none font-sans block leading-relaxed min-h-[36px] max-h-[200px]"
           />
 
           {/* Bottom actions row */}
@@ -217,8 +217,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   title="Attach Paper or Workspace File to Context"
                   className={`transition-colors cursor-pointer p-1 rounded flex items-center justify-center ${
                     isAddContextOpen
-                      ? 'bg-[#2b2b2b] text-white'
-                      : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b]'
+                      ? 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-active)]'
+                      : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-surface)]'
                   }`}
                 >
                   <Plus className="w-4 h-4" />
@@ -245,8 +245,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   title="Select Model"
                   className={`text-xs transition-colors cursor-pointer font-normal rounded px-1.5 py-0.5 ${
                     isModelPopoverOpen
-                      ? 'bg-[#2b2b2b] text-white'
-                      : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b]'
+                      ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)]'
+                      : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
                   }`}
                 >
                   {selectedModelName}
@@ -279,8 +279,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                     reasoningCapability.mode === 'none'
                       ? 'text-[var(--vs-fg-muted)] cursor-default'
                       : isThinkingPopoverOpen
-                        ? 'bg-[#2b2b2b] text-white cursor-pointer'
-                        : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b] cursor-pointer'
+                        ? 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-active)] cursor-pointer'
+                        : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-surface)] cursor-pointer'
                   }`}
                 >
                   <Brain
@@ -310,7 +310,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 type="button"
                 onClick={onStop}
                 title="Stop generation (Esc)"
-                className="transition-all p-1.5 rounded flex items-center justify-center bg-[#ffffff] text-[#181818] hover:bg-[#e0e0e0] cursor-pointer shadow-sm animate-in fade-in zoom-in-90 duration-100"
+                className="transition-all p-1.5 rounded flex items-center justify-center bg-[var(--vs-fg-active)] text-[var(--vs-bg-workbench)] hover:opacity-90 cursor-pointer shadow-sm animate-in fade-in zoom-in-90 duration-100"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
               </button>
@@ -322,7 +322,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 title="Send Prompt (Enter)"
                 className={`transition-colors p-1.5 rounded flex items-center justify-center ${
                   value.trim() && !disabled
-                    ? 'text-white hover:text-[var(--vs-fg-info)] hover:bg-[#2b2b2b] cursor-pointer'
+                    ? 'text-[var(--vs-fg-active)] hover:text-[var(--vs-fg-info)] hover:bg-[var(--vs-bg-surface)] cursor-pointer'
                     : 'text-[var(--vs-fg-muted)] cursor-not-allowed'
                 }`}
               >

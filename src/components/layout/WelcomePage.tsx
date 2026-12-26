@@ -112,7 +112,7 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
               <button
                 type="button"
                 onClick={onReconnectWorkspace}
-                className="flex items-center gap-1.5 rounded bg-[var(--vs-accent)] hover:opacity-90 px-3 py-1.5 text-xs font-medium text-white flex-shrink-0 cursor-pointer transition-opacity"
+                className="flex items-center gap-1.5 rounded bg-[var(--vs-accent)] hover:opacity-90 px-3 py-1.5 text-xs font-medium text-[var(--vs-fg-active)] flex-shrink-0 cursor-pointer transition-opacity"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>Reconnect</span>

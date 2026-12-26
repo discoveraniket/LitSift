@@ -96,7 +96,7 @@ export const PaperReaderCanvas: React.FC<PaperReaderCanvasProps> = ({
           <button
             type="button"
             onClick={onAcquireMarkdown}
-            className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--vs-accent)] hover:opacity-90 text-white transition-opacity cursor-pointer"
+            className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--vs-accent)] hover:opacity-90 text-[var(--vs-fg-active)] transition-opacity cursor-pointer"
           >
             Acquire or Convert Markdown
           </button>

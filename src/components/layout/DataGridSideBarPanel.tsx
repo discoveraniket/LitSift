@@ -316,13 +316,13 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           placeholder="Filter rows..."
           value={filterQuery}
           onChange={(e) => handleFilterChange(e.target.value)}
-          className="bg-transparent text-xs text-white placeholder-[#6e7681] outline-none flex-1 min-w-0"
+          className="bg-transparent text-xs text-[var(--vs-fg-active)] placeholder-[var(--vs-fg-muted)] outline-none flex-1 min-w-0"
         />
         {filterQuery && (
           <button
             type="button"
             onClick={() => handleFilterChange('')}
-            className="text-[var(--vs-fg-muted)] hover:text-white"
+            className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)]"
             title="Clear filter"
             aria-label="Clear filter"
           >
@@ -341,7 +341,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
             <button
               type="button"
               onClick={handleCreateNewMatrix}
-              className="px-2.5 py-1 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
+              className="px-2.5 py-1 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
               + Create Matrix
             </button>
@@ -375,7 +375,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                   onClick={() => handleLoadWorkspaceCsv(file)}
                   className="flex items-center space-x-2 truncate min-w-0 flex-1 px-2 py-1.5 text-left"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#98c379] flex-shrink-0" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--vs-fg-success)] flex-shrink-0" />
                   <span className="truncate text-xs">{file.name}</span>
                 </button>
 

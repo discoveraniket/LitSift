@@ -371,14 +371,14 @@ export const App: React.FC = () => {
 
       {/* 7. CONFIRM WORKSPACE SWITCH / CLOSE WHEN DIRTY OR AGENT RUNNING */}
       {pendingConfirmAction && (
-        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-[var(--vs-bg-backdrop)]/70 flex items-center justify-center p-4">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-switch-confirm-title"
             className="w-full max-w-md rounded-lg border border-[var(--vs-border-menu)] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
-            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
+            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-[var(--vs-fg-active)]">
               <TriangleAlert className="h-4 w-4 text-[var(--vs-fg-warning)]" />
               <h2 id="workspace-switch-confirm-title">
                 {confirmVerb} workspace?
@@ -434,14 +434,14 @@ export const App: React.FC = () => {
         />
       )}
       {workspace.recoveryRequest && (
-        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-[var(--vs-bg-backdrop)]/70 flex items-center justify-center p-4">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="workspace-recovery-title"
             className="w-full max-w-lg rounded-lg border border-[var(--vs-border-menu)] bg-[var(--vs-bg-menu)] shadow-2xl"
           >
-            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-white">
+            <header className="flex items-center gap-2 border-b border-[var(--vs-border-separator)] px-4 py-3 text-sm font-semibold text-[var(--vs-fg-active)]">
               <TriangleAlert className="h-4 w-4 text-[var(--vs-fg-warning)]" />
               <h2 id="workspace-recovery-title">
                 {workspace.recoveryRequest.reason === 'missing_manifest'

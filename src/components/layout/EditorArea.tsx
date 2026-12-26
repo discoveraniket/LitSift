@@ -411,7 +411,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               onClick={badge.onClick}
               disabled={badge.disabled}
               title={badge.tooltip}
-              className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#333333] disabled:opacity-60"
+              className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-surface)] disabled:opacity-60"
             >
               {badge.icon ? (
                 <ShellIcon
@@ -475,7 +475,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               type="button"
               onClick={formatAction.onClick}
               title={formatAction.tooltip}
-              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
+              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-surface)]"
             >
               {formatAction.label}
             </button>
@@ -502,7 +502,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               type="button"
               onClick={viewAction.onClick}
               title={viewAction.tooltip}
-              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[var(--vs-fg-primary)]"
+              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-surface)]"
             >
               <ShellIcon
                 name={viewAction.icon}
@@ -529,8 +529,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             title="Hidden Columns & Metadata"
             className={`p-1 rounded transition-colors cursor-pointer ${
               isColumnsMenuOpen
-                ? 'text-white bg-[#383838]'
-                : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#333333]'
+                ? 'text-[var(--vs-fg-active)] bg-[var(--vs-bg-surface)]'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-surface)]'
             }`}
           >
             <Columns3 className="w-3.5 h-3.5" />
@@ -623,7 +623,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               // biome-ignore lint/a11y/useSemanticElements: breadcrumb text is a compact inline navigation control
               role="button"
               tabIndex={0}
-              className="hover:text-white hover:underline cursor-pointer transition-colors"
+              className="hover:text-[var(--vs-fg-active)] hover:underline cursor-pointer transition-colors"
               title="Reveal workspace folder in Explorer"
             >
               workspace

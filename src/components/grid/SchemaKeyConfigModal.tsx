@@ -96,7 +96,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--vs-bg-backdrop)]/60 backdrop-blur-[1px] p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -111,7 +111,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
             <span
               className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
                 contract.isUserConfigured
-                  ? 'bg-[#1b3a4b] text-[var(--vs-fg-info)]'
+                  ? 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-info)]'
                   : 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)]'
               }`}
             >
@@ -133,7 +133,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded text-[var(--vs-fg-muted)] hover:text-white hover:bg-[var(--vs-bg-hover)] cursor-pointer"
+              className="p-1 rounded text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] cursor-pointer"
               title="Close"
             >
               <X className="w-4 h-4" />
@@ -141,7 +141,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
           </div>
         </div>
 
-        <div className="text-[11px] text-[var(--vs-fg-muted)] bg-[#161616] border border-[#282828] rounded px-2.5 py-2 leading-relaxed">
+        <div className="text-[11px] text-[var(--vs-fg-muted)] bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded px-2.5 py-2 leading-relaxed">
           <span className="text-[var(--vs-fg-muted)] font-mono mr-1.5">Active rule:</span>
           <span className="text-[var(--vs-fg-primary)]">{describeContract(contract)}</span>
         </div>
@@ -168,7 +168,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                       onClick={() => toggleKeyColumn(col.id)}
                       className={`w-full text-left px-2.5 py-1.5 rounded flex items-center justify-between transition-colors ${
                         checked
-                          ? 'bg-[#26323d] text-[var(--vs-fg-active)]'
+                          ? 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-active)]'
                           : 'hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)]'
                       } ${isOnlyOne ? 'cursor-default opacity-85' : 'cursor-pointer'}`}
                     >
@@ -176,7 +176,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                       <span
                         className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
                           checked
-                            ? 'bg-[#38bdf8]/20 border-[var(--vs-fg-info)] text-[var(--vs-fg-info)]'
+                            ? 'bg-[var(--vs-fg-info)]/20 border-[var(--vs-fg-info)] text-[var(--vs-fg-info)]'
                             : 'border-[var(--vs-border-separator)] bg-transparent'
                         }`}
                       >
@@ -198,7 +198,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('per_combination')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'per_combination'
-                      ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
+                        ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
@@ -212,7 +212,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('one_per_primary')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'one_per_primary'
-                      ? 'bg-[#26323d] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
+                        ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
@@ -232,7 +232,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded bg-[#2d2d2d] hover:bg-[#3a3a3a] text-[var(--vs-fg-primary)] text-xs cursor-pointer"
+            className="px-3 py-1.5 rounded bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)] text-xs cursor-pointer"
           >
             Done
           </button>

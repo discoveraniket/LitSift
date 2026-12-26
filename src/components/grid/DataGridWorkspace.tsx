@@ -899,21 +899,21 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => void handleSaveToWorkspace()}
-              className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-medium cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-[var(--vs-fg-active)] text-[11px] font-medium cursor-pointer transition-colors"
             >
               Save to Recreate
             </button>
             <button
               type="button"
               onClick={() => void handleSaveAsWorkspace()}
-              className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-bg-active)] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
             >
               Save As...
             </button>
             <button
               type="button"
               onClick={handleDiscardDeletedGrid}
-              className="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-700/80 border border-rose-500/40 text-rose-200 hover:text-white text-[11px] cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-700/80 border border-rose-500/40 text-rose-200 hover:text-[var(--vs-fg-active)] text-[11px] cursor-pointer transition-colors"
               title="Discard preserved rows and clear the Data Grid"
             >
               Discard

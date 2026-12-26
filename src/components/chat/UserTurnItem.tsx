@@ -33,18 +33,18 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({
       case 'paper':
         return <BookOpen className="w-3 h-3 text-[var(--vs-fg-info)]" />;
       case 'grid':
-        return <Table2 className="w-3 h-3 text-[#34d399]" />;
+        return <Table2 className="w-3 h-3 text-[var(--vs-fg-success)]" />;
       case 'claim':
-        return <Tag className="w-3 h-3 text-[#a78bfa]" />;
+        return <Tag className="w-3 h-3 text-[var(--vs-fg-reasoning)]" />;
       default:
-        return <FileText className="w-3 h-3 text-[#34d399]" />;
+        return <FileText className="w-3 h-3 text-[var(--vs-fg-success)]" />;
     }
   };
 
   const textContent = turn.prompt || turn.content || '';
 
   return (
-    <div className="group/turn flex flex-col py-2.5 transition-colors relative font-sans text-xs leading-relaxed border-b border-[#242424]/60 pb-3">
+    <div className="group/turn flex flex-col py-2.5 transition-colors relative font-sans text-xs leading-relaxed border-b border-[var(--vs-border-subtle)] pb-3">
       {/* 1. Header: User Tag on Left, Actions on Right */}
       <div className="flex items-center justify-between text-[var(--vs-fg-muted)] select-none text-[11px] pb-1">
         <div className="flex items-center space-x-1.5 font-medium">
@@ -57,7 +57,7 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({
             type="button"
             onClick={handleCopy}
             title="Copy prompt"
-            className="p-1 text-[var(--vs-fg-muted)] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            className="p-1 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] rounded hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="w-3 h-3 text-green-400" />
@@ -71,7 +71,7 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({
               type="button"
               onClick={() => onDelete(turn.id)}
               title="Delete prompt"
-              className="p-1 text-[var(--vs-fg-muted)] hover:text-red-400 rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+              className="p-1 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-danger)] rounded hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -80,7 +80,7 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({
       </div>
 
       {/* 2. Prompt Text */}
-      <div className="text-[#e2e2e2] text-xs font-normal leading-relaxed whitespace-pre-wrap selection:bg-[#264f78] selection:text-white select-text">
+      <div className="text-[var(--vs-fg-primary)] text-xs font-normal leading-relaxed whitespace-pre-wrap selection:bg-[var(--vs-accent)]/40 selection:text-[var(--vs-fg-active)] select-text">
         {textContent}
       </div>
 

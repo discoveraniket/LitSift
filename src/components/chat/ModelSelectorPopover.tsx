@@ -66,12 +66,12 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         }}
         className={`w-full flex items-center justify-between px-2 py-1.5 rounded text-left transition-colors cursor-pointer text-xs ${
           isSelected
-            ? 'bg-[var(--vs-bg-hover)] text-white font-medium'
-            : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] hover:text-white'
+            ? 'bg-[var(--vs-bg-hover)] text-[var(--vs-fg-active)] font-medium'
+            : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] hover:text-[var(--vs-fg-active)]'
         }`}
       >
         <div className="flex items-center min-w-0 flex-1 mr-2">
-          <span className="w-4 flex items-center justify-center flex-shrink-0 mr-1 text-white">
+          <span className="w-4 flex items-center justify-center flex-shrink-0 mr-1 text-[var(--vs-fg-active)]">
             {isSelected && <Check className="w-3.5 h-3.5" />}
           </span>
           <span className="truncate">{model.name}</span>
@@ -100,12 +100,12 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search models..."
-          className="w-full bg-[#1b1b1b] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-2.5 py-1 text-xs text-[var(--vs-fg-primary)] placeholder-[#777777] outline-none"
+          className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-2.5 py-1 text-xs text-[var(--vs-fg-primary)] placeholder-[var(--vs-fg-muted)] outline-none"
         />
       </div>
 
       {/* Model List Grouped by Tier */}
-      <div className="space-y-1.5 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-[#383838]">
+      <div className="space-y-1.5 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-[var(--vs-border-separator)]">
         {/* Frontier Cloud Group */}
         {frontierModels.length > 0 && (
           <div className="space-y-0.5">
@@ -143,7 +143,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           openWorkbenchSettings();
           onClose();
         }}
-        className="w-full px-2 py-1.5 text-left rounded text-xs text-[var(--vs-fg-muted)] hover:text-white hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex items-center space-x-2"
+        className="w-full px-2 py-1.5 text-left rounded text-xs text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex items-center space-x-2"
       >
         <Settings className="w-3.5 h-3.5" />
         <span>Configure Models...</span>

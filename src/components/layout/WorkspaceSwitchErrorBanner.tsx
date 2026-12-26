@@ -21,7 +21,7 @@ export const WorkspaceSwitchErrorBanner: React.FC<
   return (
     <div
       role="alert"
-      className={`flex items-start gap-2 rounded-md border border-[#8b3a3a] bg-[#3a2020] p-2.5 text-left text-[11px] text-[#ffb4a9] ${className}`}
+      className={`flex items-start gap-2 rounded-md border border-[var(--vs-fg-danger)]/50 bg-[var(--vs-fg-danger)]/10 p-2.5 text-left text-[11px] text-[var(--vs-fg-danger)] ${className}`}
     >
       <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
       <div className="flex-1 min-w-0">
@@ -32,7 +32,7 @@ export const WorkspaceSwitchErrorBanner: React.FC<
               <button
                 type="button"
                 onClick={() => onRemoveRecent(errorWorkspaceId)}
-                className="rounded bg-[#5a2828] px-2 py-0.5 text-[11px] text-white hover:bg-[#703333] cursor-pointer"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-2 py-0.5 text-[11px] text-[var(--vs-fg-active)] hover:opacity-90 cursor-pointer"
               >
                 Remove from Recent
               </button>
@@ -41,7 +41,7 @@ export const WorkspaceSwitchErrorBanner: React.FC<
               <button
                 type="button"
                 onClick={onOpenFolder}
-                className="rounded bg-[#3c3c3c] px-2 py-0.5 text-[11px] text-white hover:bg-[#4a4a4a] cursor-pointer"
+                className="rounded bg-[var(--vs-bg-hover)] px-2 py-0.5 text-[11px] text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-active)] cursor-pointer"
               >
                 Open Folder…
               </button>
@@ -54,7 +54,7 @@ export const WorkspaceSwitchErrorBanner: React.FC<
           type="button"
           onClick={onDismiss}
           title="Dismiss"
-          className="text-[#ffb4a9]/70 hover:text-white p-0.5 cursor-pointer"
+          className="text-[var(--vs-fg-danger)]/70 hover:text-[var(--vs-fg-active)] p-0.5 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

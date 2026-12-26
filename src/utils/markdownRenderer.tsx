@@ -72,7 +72,7 @@ function createMarkdownComponents(
         <h1
           id={slug}
           data-section-slug={slug}
-          className="text-2xl font-bold tracking-tight text-white mt-6 mb-3 scroll-mt-4"
+          className="text-2xl font-bold tracking-tight text-[var(--vs-fg-active)] mt-6 mb-3 scroll-mt-4"
         >
           {children}
         </h1>
@@ -96,7 +96,7 @@ function createMarkdownComponents(
         <h3
           id={slug}
           data-section-slug={slug}
-          className="text-base font-semibold text-[#e4e4e7] mt-4 mb-2 scroll-mt-4"
+          className="text-base font-semibold text-[var(--vs-fg-primary)] mt-4 mb-2 scroll-mt-4"
         >
           {children}
         </h3>
@@ -108,7 +108,7 @@ function createMarkdownComponents(
         <h4
           id={slug}
           data-section-slug={slug}
-          className="text-sm font-semibold text-[#d4d4d8] mt-3 mb-1.5 scroll-mt-4"
+          className="text-sm font-semibold text-[var(--vs-fg-muted)] mt-3 mb-1.5 scroll-mt-4"
         >
           {children}
         </h4>
@@ -125,7 +125,7 @@ function createMarkdownComponents(
         return <CodeBlockView language={language} code={rawCode} />;
       }
       return (
-        <pre className="p-3 my-2.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[#262626] text-[11.5px] font-mono leading-relaxed text-[var(--vs-fg-primary)] overflow-x-auto whitespace-pre">
+        <pre className="p-3 my-2.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] text-[11.5px] font-mono leading-relaxed text-[var(--vs-fg-primary)] overflow-x-auto whitespace-pre">
           {children}
         </pre>
       );
@@ -133,7 +133,7 @@ function createMarkdownComponents(
     code({ className, children, ...props }) {
       return (
         <code
-          className={`bg-[#222222] text-[#79c0ff] px-1.5 py-0.5 rounded font-mono text-[0.875em] border border-[var(--vs-border-subtle)] ${className ?? ''}`.trim()}
+          className={`bg-[var(--vs-bg-surface)] text-[var(--vs-fg-info)] px-1.5 py-0.5 rounded font-mono text-[0.875em] border border-[var(--vs-border-subtle)] ${className ?? ''}`.trim()}
           {...props}
         >
           {children}
@@ -160,7 +160,7 @@ function createMarkdownComponents(
         : undefined;
       if (!resolvedSrc) {
         return (
-          <span className="inline-block px-2 py-1 my-2 rounded bg-[#222222] border border-[var(--vs-border-separator)] text-xs text-[var(--vs-fg-muted)]">
+          <span className="inline-block px-2 py-1 my-2 rounded bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] text-xs text-[var(--vs-fg-muted)]">
             [Image: {alt || src || 'missing'}]
           </span>
         );
@@ -174,7 +174,7 @@ function createMarkdownComponents(
             loading="lazy"
           />
           {alt && (
-            <span className="block mt-1.5 text-center text-xs text-[#8e8e93] italic">
+            <span className="block mt-1.5 text-center text-xs text-[var(--vs-fg-muted)] italic">
               {alt}
             </span>
           )}
@@ -183,7 +183,7 @@ function createMarkdownComponents(
     },
     blockquote({ children }) {
       return (
-        <blockquote className="border-l-2 border-[var(--vs-fg-info)] pl-3 py-0.5 text-[#a1a1aa] italic my-3">
+        <blockquote className="border-l-2 border-[var(--vs-fg-info)] pl-3 py-0.5 text-[var(--vs-fg-info)] italic my-3">
           {children}
         </blockquote>
       );
@@ -225,7 +225,7 @@ function createMarkdownComponents(
           colSpan={colSpan}
           rowSpan={rowSpan}
           style={style}
-          className="border-b border-r border-[var(--vs-border-separator)] last:border-r-0 px-3 py-2 font-semibold text-[#e4e4e7] align-top"
+          className="border-b border-r border-[var(--vs-border-subtle)] last:border-r-0 px-3 py-2 font-semibold text-[var(--vs-fg-primary)] align-top"
         >
           {children}
         </th>
@@ -247,7 +247,7 @@ function createMarkdownComponents(
       return (
         <details
           open={open}
-          className="my-2.5 rounded border border-[#2c2c2e] bg-[#1a1a1d]/70 px-3 py-1.5 text-xs text-[#9ca3af] [&_p]:mt-1.5 [&_p]:mb-0.5"
+          className="my-2.5 rounded border border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)]/70 px-3 py-1.5 text-xs text-[var(--vs-fg-muted)] [&_p]:mt-1.5 [&_p]:mb-0.5"
         >
           {children}
         </details>
@@ -262,7 +262,7 @@ function createMarkdownComponents(
     },
     small({ children }) {
       return (
-        <small className="text-[0.85em] text-[#9ca3af] leading-relaxed">
+        <small className="text-[0.85em] text-[var(--vs-fg-muted)] leading-relaxed">
           {children}
         </small>
       );
@@ -272,7 +272,7 @@ function createMarkdownComponents(
     },
     figcaption({ children }) {
       return (
-        <figcaption className="mt-1.5 text-center text-xs text-[#9ca3af] italic">
+        <figcaption className="mt-1.5 text-center text-xs text-[var(--vs-fg-muted)] italic">
           {children}
         </figcaption>
       );
@@ -285,7 +285,7 @@ function createMarkdownComponents(
             checked={Boolean(checked)}
             disabled={disabled ?? true}
             readOnly
-            className="mr-2 align-middle accent-[#38bdf8]"
+            className="mr-2 align-middle accent-[var(--vs-fg-info)]"
           />
         );
       }

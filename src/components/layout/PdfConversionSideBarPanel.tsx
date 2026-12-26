@@ -312,7 +312,7 @@ export const PdfConversionSideBarPanel: React.FC<
         }
       }}
       className={`flex-1 flex flex-col h-full bg-[var(--vs-bg-surface)] overflow-hidden text-xs text-[var(--vs-fg-primary)] select-none p-2 space-y-2 transition-colors ${
-        isDragging ? 'ring-1 ring-inset ring-[var(--vs-accent)] bg-[#1c222b]' : ''
+        isDragging ? 'ring-1 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-accent)]/15' : ''
       }`}
     >
       <input
@@ -337,13 +337,13 @@ export const PdfConversionSideBarPanel: React.FC<
           placeholder="Filter papers..."
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
-          className="bg-transparent text-xs text-white placeholder-[#6e7681] outline-none flex-1 min-w-0"
+          className="bg-transparent text-xs text-[var(--vs-fg-active)] placeholder-[var(--vs-fg-muted)] outline-none flex-1 min-w-0"
         />
         {filterQuery && (
           <button
             type="button"
             onClick={() => setFilterQuery('')}
-            className="text-[var(--vs-fg-muted)] hover:text-white cursor-pointer"
+            className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] cursor-pointer"
           >
             <X className="w-3 h-3" />
           </button>
@@ -385,7 +385,7 @@ export const PdfConversionSideBarPanel: React.FC<
                   type="button"
                   disabled={isBusy}
                   onClick={() => void handleLinkAllMatched()}
-                  className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
                   title="Link all matched bundles"
                 >
                   Link All ({matchedPendingCount})
@@ -429,7 +429,7 @@ export const PdfConversionSideBarPanel: React.FC<
                       <button
                         type="button"
                         onClick={() => setEditingBundleId(bundle.id)}
-                        className="opacity-0 group-hover:opacity-100 text-[var(--vs-fg-muted)] hover:text-white p-0.5 cursor-pointer transition-opacity"
+                        className="opacity-0 group-hover:opacity-100 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] p-0.5 cursor-pointer transition-opacity"
                         title="Change target paper"
                       >
                         <Pencil className="w-3 h-3" />
@@ -438,7 +438,7 @@ export const PdfConversionSideBarPanel: React.FC<
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleConfirmLink(bundle)}
-                        className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                        className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {bundle.hasExistingMd ? 'Overwrite' : 'Link'}
                       </button>
@@ -462,7 +462,7 @@ export const PdfConversionSideBarPanel: React.FC<
               return (
                 <div
                   key={bundle.id}
-                  className="px-1.5 py-1 rounded bg-[#202021] border border-[var(--vs-border-subtle)] space-y-1"
+                  className="px-1.5 py-1 rounded bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span
@@ -514,7 +514,7 @@ export const PdfConversionSideBarPanel: React.FC<
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleConfirmLink(bundle)}
-                      className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[11px] text-[var(--vs-fg-primary)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[11px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {bundle.hasExistingMd && selectedTarget
                         ? 'Overwrite'
@@ -568,7 +568,7 @@ export const PdfConversionSideBarPanel: React.FC<
                       fileInputRef.current?.click();
                     }}
                     title={`Link .zip or .md to ${item.fileBase}`}
-                    className="opacity-0 group-hover:opacity-100 text-[var(--vs-fg-muted)] hover:text-white transition-opacity cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] transition-opacity cursor-pointer"
                   >
                     <Link2 className="w-3.5 h-3.5" />
                   </button>

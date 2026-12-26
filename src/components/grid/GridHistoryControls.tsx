@@ -31,7 +31,7 @@ export const GridHistoryControls: React.FC<GridHistoryControlsProps> = ({
         title={undoTitle}
         className={`p-1 rounded transition-colors flex items-center justify-center cursor-pointer ${
           canUndo
-            ? 'text-[var(--vs-fg-primary)] hover:text-white hover:bg-[var(--vs-bg-hover)] active:bg-[#333333]'
+            ? 'text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] active:bg-[var(--vs-bg-active)]'
             : 'text-[var(--vs-fg-muted)] cursor-not-allowed opacity-50'
         }`}
       >
@@ -45,7 +45,7 @@ export const GridHistoryControls: React.FC<GridHistoryControlsProps> = ({
         title={redoTitle}
         className={`p-1 rounded transition-colors flex items-center justify-center cursor-pointer ${
           canRedo
-            ? 'text-[var(--vs-fg-primary)] hover:text-white hover:bg-[var(--vs-bg-hover)] active:bg-[#333333]'
+            ? 'text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] active:bg-[var(--vs-bg-active)]'
             : 'text-[var(--vs-fg-muted)] cursor-not-allowed opacity-50'
         }`}
       >

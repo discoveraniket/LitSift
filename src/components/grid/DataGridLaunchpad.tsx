@@ -263,7 +263,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-lg font-medium text-[var(--vs-fg-primary)]">Data Grid</h2>
           {isDirty && (
-            <span className="text-[11px] text-[#cca700] font-mono">
+            <span className="text-[11px] text-[var(--vs-fg-warning)] font-mono">
               Unsaved schema · Ctrl+S to save
             </span>
           )}
@@ -281,7 +281,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
                 updateDirty(false);
                 onStartBlank();
               }}
-              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+              className="flex items-center gap-2 py-1 text-xs text-[var(--vs-fg-info)] hover:opacity-80 hover:underline cursor-pointer text-left w-fit"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>New Blank Grid</span>
@@ -289,7 +289,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
             <button
               type="button"
               onClick={() => csvInputRef.current?.click()}
-              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+              className="flex items-center gap-2 py-1 text-xs text-[var(--vs-fg-info)] hover:opacity-80 hover:underline cursor-pointer text-left w-fit"
             >
               <Upload className="w-3.5 h-3.5 shrink-0" />
               <span>Import CSV…</span>
@@ -297,7 +297,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
             <button
               type="button"
               onClick={() => schemaInputRef.current?.click()}
-              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+              className="flex items-center gap-2 py-1 text-xs text-[var(--vs-fg-info)] hover:opacity-80 hover:underline cursor-pointer text-left w-fit"
             >
               <FileCode className="w-3.5 h-3.5 shrink-0" />
               <span>Import Schema…</span>
@@ -309,7 +309,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
                 updateDirty(false);
                 onPickCorpusFields();
               }}
-              className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+              className="flex items-center gap-2 py-1 text-xs text-[var(--vs-fg-info)] hover:opacity-80 hover:underline cursor-pointer text-left w-fit"
             >
               <Layers className="w-3.5 h-3.5 shrink-0" />
               <span>Corpus Fields…</span>
@@ -330,7 +330,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
                     updateDirty(false);
                     onSelectTemplate(tmpl);
                   }}
-                  className="flex items-center gap-2 py-1 text-xs text-[#3794ff] hover:text-[#5caaff] hover:underline cursor-pointer text-left w-fit"
+                  className="flex items-center gap-2 py-1 text-xs text-[var(--vs-fg-info)] hover:opacity-80 hover:underline cursor-pointer text-left w-fit"
                 >
                   {tmpl.id === 'pico_review' && (
                     <BookOpen className="w-3.5 h-3.5 shrink-0" />

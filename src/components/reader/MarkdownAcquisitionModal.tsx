@@ -288,7 +288,7 @@ export const MarkdownAcquisitionModal: React.FC<
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--vs-bg-backdrop)]/60 backdrop-blur-xs select-none">
       <dialog
         open
         aria-modal="true"
@@ -298,7 +298,7 @@ export const MarkdownAcquisitionModal: React.FC<
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-[var(--vs-bg-surface)] border-b border-[var(--vs-border-separator)]">
           <div className="flex items-center space-x-2">
-            <FileText className="w-4 h-4 text-[#4d9375]" />
+            <FileText className="w-4 h-4 text-[var(--vs-fg-success)]" />
             <span className="text-xs font-semibold text-[var(--vs-fg-primary)] tracking-wide uppercase">
               Markdown Acquisition
             </span>
@@ -307,7 +307,7 @@ export const MarkdownAcquisitionModal: React.FC<
             <button
               type="button"
               onClick={onClose}
-              className="text-[var(--vs-fg-muted)] hover:text-white rounded p-0.5 transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] rounded p-0.5 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -321,7 +321,7 @@ export const MarkdownAcquisitionModal: React.FC<
               Target Paper
             </span>
             <h3
-              className="text-sm font-semibold text-white truncate mt-0.5"
+              className="text-sm font-semibold text-[var(--vs-fg-active)] truncate mt-0.5"
               title={fileBase}
             >
               {fileBase}
@@ -347,7 +347,7 @@ export const MarkdownAcquisitionModal: React.FC<
                 {statusMessage}
               </p>
               {detectedDoi && (
-                <div className="flex items-center space-x-1.5 text-[11px] text-[#7ee787] font-mono pt-1">
+                <div className="flex items-center space-x-1.5 text-[11px] text-[var(--vs-fg-success)] font-mono pt-1">
                   <Check className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">DOI: {detectedDoi}</span>
                 </div>
@@ -358,10 +358,10 @@ export const MarkdownAcquisitionModal: React.FC<
           {stage === 'unavailable' && (
             <div className="space-y-4">
               <div className="p-3.5 rounded-md bg-[var(--vs-bg-editor)] border border-[var(--vs-border-separator)] space-y-2">
-                <div className="flex items-start space-x-2 text-[#d29922]">
+                <div className="flex items-start space-x-2 text-[var(--vs-fg-warning)]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <span className="font-semibold text-xs text-[#f0883e]">
+                    <span className="font-semibold text-xs text-[var(--vs-fg-warning)]">
                       Open Access Full Text Not Available
                     </span>
                     <p className="text-[11.5px] text-[var(--vs-fg-muted)] leading-relaxed">
@@ -374,7 +374,7 @@ export const MarkdownAcquisitionModal: React.FC<
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[var(--vs-bg-tabbar)] hover:bg-[#30363d] text-[var(--vs-fg-primary)] border border-[#363b42] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded text-xs font-medium bg-[var(--vs-bg-tabbar)] hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)] border border-[var(--vs-border-subtle)] transition-colors cursor-pointer"
                 >
                   Keep PDF Only
                 </button>

@@ -178,7 +178,7 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
     >
       <div className="flex items-center space-x-1.5 px-2 py-1.5 border-b border-[var(--vs-border-subtle)] mb-1">
         <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
-        <span className="text-[11px] font-semibold text-white tracking-wide">
+        <span className="text-[11px] font-semibold text-[var(--vs-fg-active)] tracking-wide">
           Thinking Effort & Budget
         </span>
       </div>
@@ -201,22 +201,22 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
               }}
               className={`w-full flex items-start justify-between px-2.5 py-2 rounded text-left transition-colors cursor-pointer text-xs group ${
                 isSelected
-                  ? 'bg-[var(--vs-bg-hover)] text-white font-medium'
-                  : 'text-[var(--vs-fg-primary)] hover:bg-[#262829] hover:text-white'
+                  ? 'bg-[var(--vs-bg-hover)] text-[var(--vs-fg-active)] font-medium'
+                  : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] hover:text-[var(--vs-fg-active)]'
               }`}
             >
               <div className="flex items-start space-x-2 min-w-0 flex-1">
                 <div className="pt-0.5 flex-shrink-0">{opt.icon}</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-white">
+                    <span className="text-xs font-medium text-[var(--vs-fg-active)]">
                       {opt.label}
                     </span>
-                    <span className="text-[10px] font-mono text-[var(--vs-fg-muted)] bg-[#161616] px-1 py-0.5 rounded">
+                    <span className="text-[10px] font-mono text-[var(--vs-fg-muted)] bg-[var(--vs-bg-workbench)] px-1 py-0.5 rounded">
                       {opt.budget}
                     </span>
                   </div>
-                  <p className="text-[10.5px] text-[var(--vs-fg-muted)] group-hover:text-[#aaaaaa] leading-tight mt-0.5">
+                  <p className="text-[10.5px] text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-primary)] leading-tight mt-0.5">
                     {opt.description}
                   </p>
                 </div>

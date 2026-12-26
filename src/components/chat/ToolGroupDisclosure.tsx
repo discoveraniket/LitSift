@@ -101,7 +101,7 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
               className={`w-3.5 h-3.5 shrink-0 transition-colors ${
                 hasError
                   ? 'text-amber-400 group-hover:text-amber-300'
-                  : 'text-[var(--vs-fg-muted)] group-hover:text-white'
+                  : 'text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)]'
               }`}
             />
           )}
@@ -117,9 +117,9 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
           </span>
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors shrink-0" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors shrink-0" />
           )}
         </button>
 

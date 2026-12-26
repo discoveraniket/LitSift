@@ -63,7 +63,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         : 'Fit to Width';
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#1e1e20]/85 hover:bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/80 shadow-[0_8px_30px_rgb(0,0,0,0.5)] text-[var(--vs-fg-primary)] text-xs transition-all duration-200 select-none">
+    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[var(--vs-bg-surface)]/85 hover:bg-[var(--vs-bg-surface)]/95 backdrop-blur-md border border-[var(--vs-bg-surface)]/80 shadow-[0_8px_30px_rgb(0,0,0,0.5)] text-[var(--vs-fg-primary)] text-xs transition-all duration-200 select-none">
       {/* Page Navigation */}
       <div className="flex items-center space-x-1">
         <button
@@ -88,7 +88,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
               onBlur={handlePageSubmit}
-              className="w-8 text-center bg-[#2d2d30] border border-[var(--vs-fg-info)] rounded px-0.5 text-[11px] font-mono text-[var(--vs-fg-active)] focus:outline-none"
+              className="w-8 text-center bg-[var(--vs-bg-surface)] border border-[var(--vs-fg-info)] rounded px-0.5 text-[11px] font-mono text-[var(--vs-fg-active)] focus:outline-none"
             />
           ) : (
             <span
@@ -102,7 +102,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
               // biome-ignore lint/a11y/useSemanticElements: page indicator is an inline control inside a form
               role="button"
               tabIndex={0}
-              className="cursor-pointer hover:text-[var(--vs-fg-info)] text-[11px] font-mono px-1 rounded hover:bg-[#2d2d30] transition-colors"
+              className="cursor-pointer hover:text-[var(--vs-fg-info)] text-[11px] font-mono px-1 rounded hover:bg-[var(--vs-bg-surface)] transition-colors"
               title="Click to jump to page"
             >
               {currentPage}
@@ -125,7 +125,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
       </div>
 
       {/* Divider */}
-      <div className="h-3.5 w-[1px] bg-[#38383a] mx-0.5" />
+      <div className="h-3.5 w-[1px] bg-[var(--vs-bg-surface)] mx-0.5" />
 
       {/* Zoom Controls */}
       <div className="flex items-center space-x-1">
@@ -158,7 +158,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
       </div>
 
       {/* Divider */}
-      <div className="h-3.5 w-[1px] bg-[#38383a] mx-0.5" />
+      <div className="h-3.5 w-[1px] bg-[var(--vs-bg-surface)] mx-0.5" />
 
       {/* Unified Responsive Fit Toggle Button */}
       <button

@@ -12,13 +12,13 @@ interface TriageBatchBarProps {
 }
 
 const HOVER_BG_CLASS: Record<ShellTone, string> = {
-  default: 'hover:bg-[#333333]',
-  muted: 'hover:bg-[#333333]',
+  default: 'hover:bg-[var(--vs-bg-surface)]',
+  muted: 'hover:bg-[var(--vs-bg-surface)]',
   accent: 'hover:bg-[var(--vs-bg-hover)]',
-  success: 'hover:bg-[#2e7d32]/40',
-  warning: 'hover:bg-[#f59e0b]/30',
-  danger: 'hover:bg-[#ef4444]/30',
-  info: 'hover:bg-[#0284c7]/30',
+  success: 'hover:bg-[var(--vs-fg-success)]/40',
+  warning: 'hover:bg-[var(--vs-fg-warning)]/30',
+  danger: 'hover:bg-[var(--vs-fg-danger)]/30',
+  info: 'hover:bg-[var(--vs-fg-info)]/30',
 };
 
 export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
@@ -45,20 +45,20 @@ export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
             type="button"
             onClick={action.onClick}
             title={action.label}
-            className={`p-1 rounded ${HOVER_BG_CLASS[tone]} ${SHELL_TONE_TEXT_CLASS[tone]} hover:text-white transition-colors cursor-pointer`}
+            className={`p-1 rounded ${HOVER_BG_CLASS[tone]} ${SHELL_TONE_TEXT_CLASS[tone]} hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer`}
           >
             <ShellIcon name={action.icon} className="w-3.5 h-3.5" />
           </button>
         );
       })}
 
-      <div className="w-[1px] h-3 bg-[#333333] mx-0.5" />
+      <div className="w-[1px] h-3 bg-[var(--vs-border-separator)] mx-0.5" />
 
       <button
         type="button"
         onClick={onClear}
         title="Clear Selection"
-        className="p-1 rounded hover:bg-[#333333] text-[var(--vs-fg-muted)] hover:text-white transition-colors cursor-pointer"
+        className="p-1 rounded hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer"
       >
         <ShellIcon name="x" className="w-3.5 h-3.5" />
       </button>

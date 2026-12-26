@@ -282,7 +282,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       onMouseLeave={() => setIsHovered(false)}
       className={`relative w-full h-full min-h-[28px] select-text transition-colors flex items-stretch ${
         diff && !isFocused
-          ? 'border-l-2 border-l-[#4ec9b0]/80 bg-[#4ec9b0]/[0.05]'
+          ? 'border-l-2 border-l-[var(--vs-fg-success)]/80 bg-[var(--vs-fg-success)]/[0.05]'
           : ''
       }`}
     >
@@ -299,7 +299,7 @@ export const GridCell: React.FC<GridCellProps> = ({
       {/* Tiny subtle corner dot when modified */}
       {diff && !isFocused && (
         <span
-          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#4ec9b0]/80 pointer-events-none"
+          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[var(--vs-fg-success)]/80 pointer-events-none"
           title={`Previous: ${diff.oldValue || '(empty)'}`}
         />
       )}
@@ -313,7 +313,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             e.stopPropagation();
             provenanceService.dispatchNavigateToProvenance(provenance);
           }}
-          className="absolute right-1 bottom-1 p-0.5 rounded text-[var(--vs-fg-success)] bg-[var(--vs-bg-surface)]/90 border border-[var(--vs-fg-success)]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[var(--vs-fg-success)] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
+          className="absolute right-1 bottom-1 p-0.5 rounded text-[var(--vs-fg-success)] bg-[var(--vs-bg-surface)]/90 border border-[var(--vs-fg-success)]/40 shadow-md hover:bg-[var(--vs-fg-success)]/25 hover:border-[var(--vs-fg-success)] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
           title="Jump to verbatim evidence quote"
         >
           <Compass className="w-3 h-3" />
@@ -472,9 +472,9 @@ export const GridCell: React.FC<GridCellProps> = ({
                   commitValue(suggestion.doi);
                   setIsFocused(false);
                 }}
-                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-white transition-colors cursor-pointer border-b border-[var(--vs-border-subtle)]/50 last:border-0"
+                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer border-b border-[var(--vs-border-subtle)]/50 last:border-0"
               >
-                <div className="text-white truncate font-medium text-[11px]">
+                <div className="text-[var(--vs-fg-active)] truncate font-medium text-[11px]">
                   {suggestion.title}
                 </div>
                 <div className="flex items-center space-x-1.5 mt-0.5">

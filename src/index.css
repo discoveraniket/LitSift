@@ -4,6 +4,10 @@
 :root {
   --litsift-global-font-family: system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* TODO(upstream): move these tokens into @discoveraniket/workbench-ui/theme.css */
+  --vs-bg-backdrop: #000000;
+  --vs-fg-reasoning: #a78bfa;
 }
 
 /* Custom VS Code scrollbar styling */
@@ -32,7 +36,7 @@
 /* Dedicated thin scrollbar utility for compact pills and toolbars */
 .thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #3e3e42 transparent;
+  scrollbar-color: var(--vs-bg-surface) transparent;
 }
 .thin-scrollbar::-webkit-scrollbar {
   width: 4px;
@@ -42,11 +46,11 @@
   background: transparent;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb {
-  background: #3e3e42;
+  background: var(--vs-bg-surface);
   border-radius: 9999px;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #555555;
+  background: var(--vs-fg-muted);
 }
 
 .tab-strip-scrollbar {
@@ -85,7 +89,7 @@ body {
 }
 
 ::selection {
-  background-color: #264f78;
+  background-color: color-mix(in srgb, var(--vs-accent) 45%, transparent);
   color: var(--vs-fg-active);
 }
 
@@ -111,7 +115,7 @@ body {
 @keyframes doubleFlashGlowFade {
   0% {
     background-color: rgba(78, 201, 176, 0.52);
-    outline: 2px solid #4ec9b0;
+    outline: 2px solid var(--vs-fg-success);
     box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
     opacity: 1;
   }
@@ -123,7 +127,7 @@ body {
   }
   32% {
     background-color: rgba(78, 201, 176, 0.52);
-    outline: 2px solid #4ec9b0;
+    outline: 2px solid var(--vs-fg-success);
     box-shadow: 0 0 16px rgba(78, 201, 176, 0.9);
     opacity: 1;
   }

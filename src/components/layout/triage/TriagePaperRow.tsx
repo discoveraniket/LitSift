@@ -57,9 +57,9 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       onContextMenu={onContextMenu}
       className={`flex items-center justify-between px-2 py-1 text-xs rounded cursor-pointer group transition-colors select-none ${
         isSelected
-          ? 'bg-[var(--vs-accent)]/30 text-white border-l-2 border-[var(--vs-accent)]'
+          ? 'bg-[var(--vs-accent)]/30 text-[var(--vs-fg-active)] border-l-2 border-[var(--vs-accent)]'
           : isExpanded
-            ? 'bg-[var(--vs-bg-menu)]/80 text-white'
+            ? 'bg-[var(--vs-bg-menu)]/80 text-[var(--vs-fg-active)]'
             : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)]'
       } ${status === 'done' ? 'opacity-80' : ''}`}
     >
@@ -68,7 +68,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
           <button
             type="button"
             onClick={onToggleExpandChevron}
-            className="w-3.5 h-3.5 mr-1.5 flex items-center justify-center text-[var(--vs-fg-muted)] hover:text-white rounded transition-colors shrink-0"
+            className="w-3.5 h-3.5 mr-1.5 flex items-center justify-center text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] rounded transition-colors shrink-0"
             title={isExpanded ? 'Collapse sections' : 'Expand sections'}
             aria-label={isExpanded ? 'Collapse sections' : 'Expand sections'}
           >
@@ -92,12 +92,12 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
                 if (e.key === 'Escape') onCancelRename();
               }}
               onBlur={onSaveRename}
-              className="bg-[var(--vs-bg-surface)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
+              className="bg-[var(--vs-bg-surface)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-[var(--vs-fg-active)] focus:outline-none flex-1 min-w-0"
             />
             <button
               type="button"
               onClick={onSaveRename}
-              className="text-[var(--vs-fg-info)] hover:text-white p-0.5"
+              className="text-[var(--vs-fg-info)] hover:text-[var(--vs-fg-active)] p-0.5"
             >
               <Check className="w-3.5 h-3.5" />
             </button>
@@ -114,8 +114,8 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
             <span
               className={`truncate font-normal ${
                 status === 'done'
-                  ? 'text-[#a0a0a0]'
-                  : 'text-[var(--vs-fg-primary)] group-hover:text-white'
+                  ? 'text-[var(--vs-fg-muted)]'
+                  : 'text-[var(--vs-fg-primary)] group-hover:text-[var(--vs-fg-active)]'
               }`}
             >
               {item.title}
@@ -132,7 +132,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               type="button"
               onClick={() => onMoveToStatus('done')}
               title="Mark as Done (D)"
-              className="text-[var(--vs-fg-muted)] hover:text-[#4caf50] p-0.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-success)] p-0.5 rounded transition-colors cursor-pointer"
             >
               <Check className="w-3 h-3" />
             </button>
@@ -143,7 +143,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               type="button"
               onClick={() => onMoveToStatus('review')}
               title="Mark for Review (R)"
-              className="text-[var(--vs-fg-muted)] hover:text-[#f59e0b] p-0.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-warning)] p-0.5 rounded transition-colors cursor-pointer"
             >
               <Clock className="w-3 h-3" />
             </button>

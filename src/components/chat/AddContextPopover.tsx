@@ -57,7 +57,7 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Attach paper or workspace file..."
-          className="w-full bg-transparent text-[11px] text-[var(--vs-fg-primary)] placeholder-[#666666] focus:outline-none"
+          className="w-full bg-transparent text-[11px] text-[var(--vs-fg-primary)] placeholder-[var(--vs-fg-muted)] focus:outline-none"
         />
       </div>
 

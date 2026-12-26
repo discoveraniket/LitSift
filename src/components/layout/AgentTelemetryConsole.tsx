@@ -48,7 +48,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
       case 'API':
         return 'bg-purple-950/60 text-purple-300 border-purple-800';
       default:
-        return 'bg-[var(--vs-bg-surface)] text-[#aaaaaa] border-[var(--vs-border-separator)]';
+        return 'bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)] border-[var(--vs-border-separator)]';
     }
   };
 
@@ -57,7 +57,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
       {/* Log Output Stream - Takes full height without redundant utility bar */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto p-2.5 space-y-1 font-mono text-[11px] leading-relaxed scrollbar-thin scrollbar-thumb-[#333333]"
+        className="flex-1 overflow-y-auto p-2.5 space-y-1 font-mono text-[11px] leading-relaxed scrollbar-thin scrollbar-thumb-[var(--vs-border-separator)]"
       >
         {filteredLogs.length === 0 ? (
           <div className="h-full flex items-center justify-center text-[var(--vs-fg-muted)]">
@@ -75,7 +75,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
             return (
               <div
                 key={log.id}
-                className="group border border-transparent hover:border-[var(--vs-border-subtle)] rounded px-1.5 py-0.5 hover:bg-[#1a1a1a] transition-colors"
+                className="group border border-transparent hover:border-[var(--vs-border-subtle)] rounded px-1.5 py-0.5 hover:bg-[var(--vs-bg-hover)] transition-colors"
               >
                 <div className="flex items-start space-x-2">
                   <span className="text-[var(--vs-fg-muted)] flex-shrink-0">
@@ -127,7 +127,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
 
                 {/* Expanded Details / JSON Inspector */}
                 {isExpanded && hasDetails && (
-                  <div className="mt-1 ml-6 p-2 rounded bg-[#0e0e0e] border border-[#262626] text-[#9cdcfe] overflow-x-auto">
+                  <div className="mt-1 ml-6 p-2 rounded bg-[var(--vs-bg-workbench)] border border-[var(--vs-border-subtle)] text-[var(--vs-fg-info)] overflow-x-auto">
                     <pre className="text-[10px] leading-tight">
                       {typeof log.details === 'string'
                         ? log.details

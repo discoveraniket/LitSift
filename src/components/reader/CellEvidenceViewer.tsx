@@ -87,7 +87,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
     >
       <div
         ref={pillRef}
-        className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[#1e1e20]/95 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[var(--vs-fg-primary)] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
+        className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[var(--vs-bg-surface)]/95 hover:bg-[var(--vs-bg-menu)] backdrop-blur-md border border-[var(--vs-border-separator)]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[var(--vs-fg-success)]/25 px-3.5 py-1.5 text-xs text-[var(--vs-fg-primary)] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
       >
         {/* Verbatim quote text */}
         {expanded ? (

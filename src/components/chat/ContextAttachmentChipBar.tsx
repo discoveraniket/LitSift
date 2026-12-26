@@ -38,7 +38,7 @@ export const ContextAttachmentChipBar: React.FC<
   };
 
   return (
-    <div className="thin-scrollbar flex h-8 flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-[#323232]/70">
+    <div className="thin-scrollbar flex h-8 flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-[var(--vs-border-subtle)]">
       {visibleItems.map((item) => {
         const isFull = item.mode === 'full';
         const nextMode: ContextAttachmentMode = isFull ? 'reference' : 'full';
@@ -47,8 +47,8 @@ export const ContextAttachmentChipBar: React.FC<
             key={item.id}
             className={`inline-flex h-6 max-w-[230px] min-w-0 flex-none items-center gap-1.5 rounded border px-1.5 text-[10.5px] transition-colors ${
               isFull
-                ? 'bg-[#1c2632] border-[var(--vs-fg-info)]/40 text-[#d8e6f3]'
-                : 'bg-[#1b1b1b] border-[#343434] text-[var(--vs-fg-muted)]'
+                ? 'bg-[var(--vs-fg-info)]/15 border-[var(--vs-fg-info)]/40 text-[var(--vs-fg-active)]'
+                : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)]'
             }`}
           >
             {renderIcon(item.kind)}
@@ -61,8 +61,8 @@ export const ContextAttachmentChipBar: React.FC<
               title={`Click to switch to ${nextMode === 'full' ? 'Full content' : 'Reference pointer only'}`}
               className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded px-1 text-[9.5px] font-mono leading-none cursor-pointer transition-colors ${
                 isFull
-                  ? 'bg-[#38bdf8]/20 text-[#7dd3fc] hover:bg-[#38bdf8]/30'
-                  : 'bg-[#2a2a2a] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+                  ? 'bg-[var(--vs-fg-info)]/20 text-[var(--vs-fg-info)] hover:bg-[var(--vs-fg-info)]/30'
+                  : 'bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >
               {isFull
@@ -76,7 +76,7 @@ export const ContextAttachmentChipBar: React.FC<
               onClick={() => onExcludeItem(item.id)}
               title="Exclude from prompt context"
               aria-label={`Remove ${item.label} from prompt context`}
-              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--vs-fg-muted)] hover:bg-white/10 hover:text-[#e5e7eb] cursor-pointer"
+              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--vs-fg-muted)] hover:bg-[var(--vs-bg-hover)] hover:text-[var(--vs-fg-active)] cursor-pointer"
             >
               <X className="w-2.5 h-2.5" />
             </button>
@@ -89,7 +89,7 @@ export const ContextAttachmentChipBar: React.FC<
           type="button"
           onClick={onResetOverrides}
           title="Restore default model-tier context staging"
-          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[#2b2b2b] cursor-pointer"
+          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] cursor-pointer"
         >
           <RotateCcw className="w-2.5 h-2.5" />
           <span>Reset</span>

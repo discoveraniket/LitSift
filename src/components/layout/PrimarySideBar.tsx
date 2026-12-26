@@ -328,19 +328,19 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     const lower = fileName.toLowerCase();
     if (lower.endsWith('.pdf')) {
       return (
-        <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />
+        <FileText className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-danger)] flex-shrink-0" />
       );
     }
     if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
       return (
-        <Table className="w-3.5 h-3.5 mr-2 text-[#98c379] flex-shrink-0" />
+        <Table className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />
       );
     }
     if (lower.endsWith('.md') || lower.endsWith('.txt')) {
-      return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
+      return <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-primary)] flex-shrink-0" />;
     }
     return (
-      <FileCode className="w-3.5 h-3.5 mr-2 text-[#61afef] flex-shrink-0" />
+      <FileCode className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-info)] flex-shrink-0" />
     );
   };
 
@@ -350,10 +350,10 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
     }
     if (item.hasPdf) {
       return (
-        <FileText className="w-3.5 h-3.5 mr-2 text-[#e06c75] flex-shrink-0" />
+        <FileText className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-danger)] flex-shrink-0" />
       );
     }
-    return <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />;
+    return <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />;
   };
 
   return (
@@ -467,7 +467,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       <button
                         type="button"
                         onClick={handleOpenAction}
-                        className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:opacity-90 text-white rounded text-xs font-semibold cursor-pointer transition-opacity shadow-sm"
+                        className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:opacity-90 text-[var(--vs-fg-active)] rounded text-xs font-semibold cursor-pointer transition-opacity shadow-sm"
                       >
                         Open Workspace
                       </button>
@@ -485,7 +485,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 {creatingItem && (
                   <div className="flex items-center px-2 py-1 mx-2 bg-[var(--vs-bg-hover)] rounded mb-1 border border-[var(--vs-accent)] animate-in fade-in duration-100">
                     {creatingItem.type === 'file' ? (
-                      <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
+                      <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />
                     ) : (
                       <Folder className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-warning)] flex-shrink-0" />
                     )}
@@ -514,12 +514,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                           setNewItemDraft('');
                         }
                       }}
-                      className="bg-transparent border-0 text-xs text-white focus:outline-none flex-1 min-w-0"
+                      className="bg-transparent border-0 text-xs text-[var(--vs-fg-active)] focus:outline-none flex-1 min-w-0"
                     />
                     <button
                       type="button"
                       onClick={handleSaveCreate}
-                      className="text-[var(--vs-fg-info)] hover:text-white p-0.5"
+                      className="text-[var(--vs-fg-info)] hover:text-[var(--vs-fg-active)] p-0.5"
                       title="Create"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -529,7 +529,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
                 {/* Mass-disappearance circuit breaker warning banner */}
                 {reconciliationWarning && (
-                  <div className="mx-2 my-1.5 p-2 rounded border border-amber-500/40 bg-amber-950/40 text-[11px] text-amber-100 space-y-1.5 shrink-0">
+                  <div className="mx-2 my-1.5 p-2 rounded border border-[var(--vs-fg-warning)]/40 bg-[var(--vs-bg-surface)]/40 text-[11px] text-[var(--vs-fg-warning)] space-y-1.5 shrink-0">
                     <div className="leading-snug">
                       All {reconciliationWarning.missingCount} indexed paper(s)
                       appear missing from disk. Internal data was kept safe.
@@ -538,14 +538,14 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       <button
                         type="button"
                         onClick={onConfirmEmptyPrune}
-                        className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-white text-[10px] font-medium cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-amber-600/80 hover:bg-amber-500 text-[var(--vs-fg-active)] text-[10px] font-medium cursor-pointer"
                       >
                         Prune Data
                       </button>
                       <button
                         type="button"
                         onClick={onDismissReconciliationWarning}
-                        className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[10px] cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)] text-[10px] cursor-pointer"
                       >
                         Keep for Now
                       </button>
@@ -703,7 +703,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
             <button
               type="button"
               onClick={() => onOpenTab('search-import', 'Search & Import')}
-              className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
+              className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
             >
               <FileSearch className="w-3.5 h-3.5" />
               <span>Open Search Canvas</span>
@@ -716,15 +716,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 <li>• Free-text keywords & queries</li>
                 <li>
                   • DOIs (
-                  <span className="font-mono text-[#a5d6ff]">10.1016/...</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">10.1016/...</span>)
                 </li>
                 <li>
                   • PubMed IDs (
-                  <span className="font-mono text-[#a5d6ff]">38189543</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">38189543</span>)
                 </li>
                 <li>
                   • PMC IDs (
-                  <span className="font-mono text-[#a5d6ff]">PMC10772984</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">PMC10772984</span>)
                 </li>
                 <li>• Batch multi-line identifiers</li>
                 <li>• Direct PDF / CSV drag & drop</li>

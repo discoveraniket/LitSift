@@ -55,7 +55,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[100] bg-[var(--vs-bg-backdrop)]/70 backdrop-blur-[2px] flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
       <section
         role="alertdialog"
         aria-modal="true"
@@ -64,14 +64,14 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <header className="flex items-center justify-between px-5 py-4 border-b border-[var(--vs-border-subtle)] bg-[#1c1c1c]">
+        <header className="flex items-center justify-between px-5 py-4 border-b border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)]">
           <div className="flex items-center space-x-2.5">
             <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400">
               <AlertTriangle className="w-5 h-5 text-rose-500" />
             </div>
             <h2
               id="delete-workspace-title"
-              className="text-sm font-semibold text-white"
+              className="text-sm font-semibold text-[var(--vs-fg-active)]"
             >
               Delete Workspace
             </h2>
@@ -80,16 +80,16 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="p-1 text-[var(--vs-fg-muted)] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            className="p-1 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] rounded hover:bg-[var(--vs-bg-surface)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </header>
 
         <div className="p-5 space-y-4 text-xs text-[var(--vs-fg-primary)]">
-          <p className="text-[#a0a0a0] leading-relaxed">
+          <p className="text-[var(--vs-fg-muted)] leading-relaxed">
             Choose what to delete for{' '}
-            <span className="text-white font-medium">{workspaceName}</span> (
+            <span className="text-[var(--vs-fg-active)] font-medium">{workspaceName}</span> (
             <span className="font-mono text-[var(--vs-fg-primary)]">{folderName}</span>).
             This action cannot be undone.
           </p>
@@ -115,10 +115,10 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
                 className="mt-0.5 cursor-pointer"
               />
               <div className="space-y-1">
-                <div className="text-white font-medium">
+                <div className="text-[var(--vs-fg-active)] font-medium">
                   Remove LitSift Data Only (Recommended)
                 </div>
-                <div className="text-[11px] text-[#999999] leading-relaxed">
+                <div className="text-[11px] text-[var(--vs-fg-muted)] leading-relaxed">
                   Deletes <span className="font-mono">litsift.json</span>, the
                   hidden <span className="font-mono">.litsift/</span> folder
                   (chat, triage, backups, caches), browser records, and removes
@@ -153,7 +153,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
                 <div className="text-rose-300 font-medium">
                   Permanently Delete All Contents
                 </div>
-                <div className="text-[11px] text-[#999999] leading-relaxed">
+                <div className="text-[11px] text-[var(--vs-fg-muted)] leading-relaxed">
                   Permanently deletes{' '}
                   <strong className="text-rose-300">
                     every file and subfolder
@@ -170,10 +170,10 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             <div className="space-y-1.5 pt-1">
               <label
                 htmlFor="delete-workspace-confirm-input"
-                className="block text-[11px] text-[#b0b0b0]"
+                className="block text-[11px] text-[var(--vs-fg-primary)]"
               >
                 Type{' '}
-                <span className="font-mono text-white select-text">
+                <span className="font-mono text-[var(--vs-fg-active)] select-text">
                   {expectedName}
                 </span>{' '}
                 to confirm permanent deletion:
@@ -185,7 +185,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
                 onChange={(e) => setConfirmName(e.target.value)}
                 disabled={isDeleting}
                 placeholder={expectedName}
-                className="w-full rounded bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-rose-500 px-2.5 py-1.5 text-xs text-white outline-none"
+                className="w-full rounded bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-rose-500 px-2.5 py-1.5 text-xs text-[var(--vs-fg-active)] outline-none"
               />
             </div>
           )}
@@ -200,12 +200,12 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
           )}
         </div>
 
-        <footer className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[var(--vs-border-subtle)] bg-[#1a1a1a]">
+        <footer className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)]">
           <button
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="px-3.5 py-1.5 text-xs text-[#b0b0b0] hover:text-white hover:bg-[#2b2b2b] rounded transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 text-xs text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] rounded transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -213,7 +213,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={!canConfirm}
-            className={`flex items-center space-x-1.5 px-4 py-1.5 text-xs font-medium text-white rounded transition-colors shadow-sm ${
+            className={`flex items-center space-x-1.5 px-4 py-1.5 text-xs font-medium text-[var(--vs-fg-active)] rounded transition-colors shadow-sm ${
               canConfirm
                 ? 'bg-rose-600 hover:bg-rose-500 active:bg-rose-700 cursor-pointer'
                 : 'bg-rose-900/50 opacity-50 cursor-not-allowed'

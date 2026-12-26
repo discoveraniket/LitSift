@@ -58,7 +58,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-2 space-y-2 scrollbar-thin scrollbar-thumb-[#333333] font-sans selection:bg-[#264f78] selection:text-white select-text"
+        className="flex-1 overflow-y-auto px-4 py-2 space-y-2 scrollbar-thin scrollbar-thumb-[var(--vs-bg-hover)] font-sans selection:bg-[var(--vs-accent)] selection:text-[var(--vs-fg-active)] select-text"
       >
         {turns.map((turn) => {
           const isUser =
@@ -103,7 +103,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
           type="button"
           onClick={scrollToBottom}
           title="Scroll to bottom"
-          className="absolute bottom-2 right-4 p-1.5 bg-[var(--vs-bg-surface)] hover:bg-[#333333] border border-[var(--vs-border-separator)] rounded-full text-[var(--vs-fg-primary)] hover:text-white shadow-lg transition-all animate-in fade-in zoom-in-90 cursor-pointer z-30"
+          className="absolute bottom-2 right-4 p-1.5 bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-hover)] border border-[var(--vs-border-separator)] rounded-full text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] shadow-lg transition-all animate-in fade-in zoom-in-90 cursor-pointer z-30"
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </button>

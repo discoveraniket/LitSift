@@ -205,7 +205,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
       className={`h-full w-full overflow-y-auto bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] flex flex-col font-sans transition-colors ${
-        isDragOver ? 'ring-2 ring-inset ring-[var(--vs-accent)] bg-[#22272e]' : ''
+        isDragOver ? 'ring-2 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-bg-surface)]' : ''
       }`}
     >
       <div className="max-w-4xl w-full mx-auto p-6 space-y-6">
@@ -262,7 +262,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                           onChange={() =>
                             toggleSelectAll(batchResult.successful)
                           }
-                          className="w-4 h-4 rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] text-[var(--vs-fg-success)] focus:ring-1 focus:ring-[#238636] focus:ring-offset-0 cursor-pointer"
+                          className="w-4 h-4 rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] text-[var(--vs-fg-success)] focus:ring-1 focus:ring-[var(--vs-fg-success)] focus:ring-offset-0 cursor-pointer"
                         />
                         <Check className="w-4 h-4" />
                         <span>Success ({batchResult.successful.length})</span>
@@ -279,7 +279,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                             handleImportSelected(batchResult.successful)
                           }
                           disabled={selected.length === 0 || isBatchImporting}
-                          className="px-3 py-1.5 bg-[#238636] hover:bg-[#2ea043] disabled:opacity-40 disabled:hover:bg-[#238636] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                          className="px-3 py-1.5 bg-[var(--vs-fg-success)] hover:bg-[var(--vs-fg-success)] disabled:opacity-40 disabled:hover:bg-[var(--vs-fg-success)] text-[var(--vs-fg-active)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                         >
                           {isBatchImporting ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -312,13 +312,13 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                         Failed / Not Found ({batchResult.failed.length})
                       </span>
                     </div>
-                    <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[var(--vs-bg-surface)] divide-y divide-[#252525]">
+                    <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[var(--vs-bg-surface)] divide-y divide-[var(--vs-bg-surface)]">
                       {batchResult.failed.map((f) => (
                         <div
                           key={`${f.identifier}-${f.error || 'failed'}`}
                           className="p-2.5 flex items-center justify-between text-xs"
                         >
-                          <span className="font-mono text-white/90">
+                          <span className="font-mono text-[var(--vs-fg-active)]/90">
                             {f.identifier}
                           </span>
                           <span className="text-[var(--vs-fg-muted)] text-[11px]">
@@ -363,7 +363,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       type="button"
                       onClick={() => handleImportSelected(results)}
                       disabled={selected.length === 0 || isBatchImporting}
-                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isBatchImporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

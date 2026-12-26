@@ -36,7 +36,7 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold text-white">
+        <h3 className="text-sm font-semibold text-[var(--vs-fg-active)]">
           LitSift Research Assistant
         </h3>
         <p className="text-xs text-[var(--vs-fg-muted)] mt-1">
@@ -45,7 +45,7 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({
         <button
           type="button"
           onClick={onActionClick}
-          className="text-xs text-[#3794ff] hover:underline cursor-pointer mt-2 leading-relaxed block max-w-[260px] mx-auto"
+          className="text-xs text-[var(--vs-fg-info)] hover:underline cursor-pointer mt-2 leading-relaxed block max-w-[260px] mx-auto"
         >
           Ask questions about papers, methodology, or data extraction.
         </button>

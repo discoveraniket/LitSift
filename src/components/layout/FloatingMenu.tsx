@@ -209,7 +209,7 @@ export const FloatingSurface: React.FC<FloatingSurfaceProps> = ({
           type="button"
           tabIndex={-1}
           aria-label={ariaLabel ? `Close ${ariaLabel}` : 'Close menu'}
-          className={`fixed inset-0 ${FLOATING_Z_BACKDROP} cursor-default border-0 bg-black/10 p-0`}
+          className={`fixed inset-0 ${FLOATING_Z_BACKDROP} cursor-default border-0 bg-[var(--vs-bg-backdrop)]/10 p-0`}
           onClick={onClose}
           onContextMenu={(e) => {
             e.preventDefault();

@@ -553,7 +553,7 @@ export const BottomPanelDataGrid = forwardRef<
         <button
           type="button"
           onClick={handleAddRowForPaper}
-          className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-[var(--vs-bg-menu)] hover:bg-[#2d2d2d] text-[var(--vs-fg-primary)] hover:text-white border border-[#3e3e42] rounded transition-colors cursor-pointer"
+          className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-[var(--vs-bg-menu)] hover:bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] border border-[var(--vs-border-subtle)] rounded transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
           <span>Initialize Grid with Paper Data</span>
@@ -608,11 +608,11 @@ export const BottomPanelDataGrid = forwardRef<
                   : disabledReason
             }
             aria-label={isExtracting ? 'Stop extraction' : 'Extract Paper Data'}
-            className={`group pointer-events-auto flex items-center justify-center rounded-full bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_24px_rgb(0,0,0,0.55),0_0_14px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 p-2.5 transition-all ${
+            className={`group pointer-events-auto flex items-center justify-center rounded-full bg-[var(--vs-bg-surface)]/95 backdrop-blur-md border border-[var(--vs-border-separator)]/90 shadow-[0_8px_24px_rgb(0,0,0,0.55),0_0_14px_rgba(78,201,176,0.12)] ring-1 ring-[var(--vs-fg-success)]/25 p-2.5 transition-all ${
               isExtracting
-                ? 'text-[var(--vs-fg-info)] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
+                ? 'text-[var(--vs-fg-info)] hover:text-[var(--vs-fg-danger)] hover:bg-[var(--vs-bg-surface)] hover:border-[var(--vs-border-subtle)]/50 hover:ring-[var(--vs-border-subtle)]/30 cursor-pointer'
                 : canExtract
-                  ? 'text-[var(--vs-fg-success)] hover:text-white hover:bg-[var(--vs-bg-hover)] hover:border-[var(--vs-fg-success)]/60 cursor-pointer'
+                  ? 'text-[var(--vs-fg-success)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)] hover:border-[var(--vs-fg-success)]/60 cursor-pointer'
                   : 'text-[var(--vs-fg-muted)] opacity-55 cursor-not-allowed'
             }`}
           >
@@ -630,7 +630,7 @@ export const BottomPanelDataGrid = forwardRef<
 
       {/* Compact Error Banner with Retry & Ask Agent handoff */}
       {extractError && (
-        <div className="absolute bottom-3 right-3 z-30 flex items-center space-x-2 max-w-md px-2.5 py-1.5 rounded-md bg-[#2a1719]/95 border border-rose-500/40 text-[11px] text-rose-200 shadow-xl backdrop-blur-sm">
+        <div className="absolute bottom-3 right-3 z-30 flex items-center space-x-2 max-w-md px-2.5 py-1.5 rounded-md bg-[var(--vs-bg-surface)]/95 border border-[var(--vs-fg-danger)]/40 text-[11px] text-[var(--vs-fg-danger)] shadow-xl backdrop-blur-sm">
           <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
           <span className="truncate" title={extractError}>
             {extractError}
@@ -639,7 +639,7 @@ export const BottomPanelDataGrid = forwardRef<
             type="button"
             onClick={() => void handleExtractPaperData()}
             disabled={!canExtract}
-            className="px-1.5 py-0.5 rounded bg-[#332022] hover:bg-[#44282b] text-white cursor-pointer shrink-0"
+            className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-active)] cursor-pointer shrink-0"
           >
             Retry
           </button>
@@ -650,14 +650,14 @@ export const BottomPanelDataGrid = forwardRef<
               clearQuickExtractError();
               handoffExtractionErrorToAgent(paperContext, err);
             }}
-            className="px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-white cursor-pointer shrink-0"
+            className="px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] cursor-pointer shrink-0"
           >
             Ask Agent
           </button>
           <button
             type="button"
             onClick={() => clearQuickExtractError()}
-            className="text-rose-300/70 hover:text-white cursor-pointer shrink-0"
+            className="text-rose-300/70 hover:text-[var(--vs-fg-active)] cursor-pointer shrink-0"
             title="Dismiss"
           >
             <X className="w-3 h-3" />

@@ -34,13 +34,13 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
             }
           }}
           placeholder="Search Open Access papers, or paste DOI, PMID, PMC ID (one or multiple lines)..."
-          className="w-full bg-transparent text-xs text-white placeholder-[#6e7681] focus:outline-none resize-none leading-5"
+          className="w-full bg-transparent text-xs text-[var(--vs-fg-active)] placeholder-[var(--vs-fg-muted)] focus:outline-none resize-none leading-5"
         />
         {query && (
           <button
             type="button"
             onClick={onClear}
-            className="p-1 hover:text-white text-[var(--vs-fg-muted)] transition-colors cursor-pointer"
+            className="p-1 hover:text-[var(--vs-fg-active)] text-[var(--vs-fg-muted)] transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -48,7 +48,7 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
         <button
           type="submit"
           disabled={!query.trim() || isLoading}
-          className="ml-2 px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
+          className="ml-2 px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 text-[var(--vs-fg-active)] rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
         >
           {isLoading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

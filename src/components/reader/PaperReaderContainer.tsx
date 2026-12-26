@@ -801,7 +801,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
           <div className="text-sm font-semibold text-rose-400">
             This file was deleted from disk
           </div>
-          <div className="text-xs text-[#999999] leading-relaxed">
+          <div className="text-xs text-[var(--vs-fg-muted)] leading-relaxed">
             <span className="font-mono text-[var(--vs-fg-primary)]">{filePath}</span> is no
             longer in the workspace folder. Extracted rows in the Data Grid are
             preserved.
@@ -810,7 +810,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
             <button
               type="button"
               onClick={onCloseTab}
-              className="mt-2 px-3.5 py-1.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-xs text-white cursor-pointer transition-colors"
+              className="mt-2 px-3.5 py-1.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-bg-active)] text-xs text-[var(--vs-fg-active)] cursor-pointer transition-colors"
             >
               Close Tab
             </button>

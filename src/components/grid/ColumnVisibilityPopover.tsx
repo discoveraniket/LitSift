@@ -80,7 +80,7 @@ export const ColumnVisibilityPopover: React.FC<
                 onAddBibliographicColumn(field.key);
                 onClose();
               }}
-              className="w-full flex items-center px-3 py-1.5 hover:bg-[#094771] hover:text-white transition-colors cursor-pointer text-[var(--vs-fg-primary)]"
+              className="w-full flex items-center px-3 py-1.5 hover:bg-[var(--vs-accent)]/30 hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer text-[var(--vs-fg-primary)]"
             >
               <Plus className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />
               <span className="truncate">{field.name}</span>
@@ -94,7 +94,7 @@ export const ColumnVisibilityPopover: React.FC<
         )}
       </div>
 
-      <div className="h-[1px] bg-[#333333] my-1.5" />
+      <div className="h-[1px] bg-[var(--vs-border-separator)] my-1.5" />
 
       {/* Hidden Columns Section */}
       <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono flex items-center justify-between">
@@ -131,7 +131,7 @@ export const ColumnVisibilityPopover: React.FC<
             >
               <span className="flex items-center space-x-2 truncate mr-2">
                 <Eye className="w-3.5 h-3.5 text-[var(--vs-fg-success)] opacity-80 group-hover:opacity-100 flex-shrink-0" />
-                <span className="truncate text-[var(--vs-fg-primary)] group-hover:text-white">
+                <span className="truncate text-[var(--vs-fg-primary)] group-hover:text-[var(--vs-fg-active)]">
                   {col.name}
                 </span>
               </span>

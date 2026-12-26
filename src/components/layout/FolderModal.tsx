@@ -31,10 +31,10 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   const isCreate = mode === 'create';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-[var(--vs-bg-backdrop)]/60 flex items-center justify-center p-4">
       <div className="bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] rounded-lg shadow-2xl max-w-md w-full overflow-hidden select-none">
         {/* Modal Header */}
-        <div className="h-10 px-4 bg-[var(--vs-bg-surface)] border-b border-[var(--vs-border-separator)] flex items-center justify-between text-xs font-semibold text-white">
+        <div className="h-10 px-4 bg-[var(--vs-bg-surface)] border-b border-[var(--vs-border-separator)] flex items-center justify-between text-xs font-semibold text-[var(--vs-fg-active)]">
           <div className="flex items-center space-x-2">
             {isCreate ? (
               <FolderPlus className="w-4 h-4 text-[var(--vs-fg-success)]" />
@@ -46,7 +46,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-[var(--vs-fg-muted)] hover:text-white p-1 rounded"
+            className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] p-1 rounded"
           >
             <X className="w-4 h-4" />
           </button>
@@ -70,7 +70,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   ? 'e.g. my-research-project'
                   : 'e.g. literature-review-2025'
               }
-              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-accent)] rounded px-3 py-2 text-xs text-white placeholder-[#6e7681] focus:outline-none"
+              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-accent)] rounded px-3 py-2 text-xs text-[var(--vs-fg-active)] placeholder-[var(--vs-fg-muted)] focus:outline-none"
             />
           </div>
 
@@ -78,16 +78,16 @@ export const FolderModal: React.FC<FolderModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 text-xs text-[var(--vs-fg-primary)] hover:bg-[#333333] rounded transition-colors"
+              className="px-3 py-1.5 text-xs text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] rounded transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!folderName.trim()}
-              className={`px-4 py-1.5 text-xs font-semibold text-white rounded transition-colors ${
+              className={`px-4 py-1.5 text-xs font-semibold text-[var(--vs-fg-active)] rounded transition-colors ${
                 isCreate
-                  ? 'bg-[#238636] hover:bg-[#2ea043] disabled:opacity-50'
+                  ? 'bg-[var(--vs-fg-success)] hover:opacity-90 disabled:opacity-50'
                   : 'bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-50'
               }`}
             >

@@ -97,7 +97,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
           {isStreaming ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)]" />
           ) : (
-            <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)] group-hover:text-white transition-colors" />
+            <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)] group-hover:text-[var(--vs-fg-active)] transition-colors" />
           )}
 
           <span className="font-normal text-[11px]">
@@ -109,9 +109,9 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
           </span>
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-active)] transition-colors" />
           )}
         </button>
 
@@ -133,18 +133,18 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
 
       {/* Expandable Thinking Drawer */}
       {isOpen && (
-        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11.5px] leading-relaxed font-sans selection:bg-[#264f78] select-text space-y-2.5">
+        <div className="mt-1.5 mb-2 pl-3.5 border-l border-[var(--vs-border-subtle)] text-[11.5px] leading-relaxed font-sans selection:bg-[var(--vs-accent)]/40 select-text space-y-2.5">
           {segments.map((seg) => (
             <div
               key={`${seg.source}-${seg.label || 'segment'}-${seg.text.slice(0, 32)}`}
               className={
                 seg.source === 'subagent'
-                  ? 'text-[#a899cf] text-[11.5px] space-y-1.5 [&_*]:!text-[#a899cf] [&_p]:leading-relaxed [&_strong]:!text-[#d4c8f0] [&_code]:!text-[#d4c8f0] [&_em]:!text-[#c4b5e8] [&_span]:!text-[#a899cf] [&_li]:!text-[#a899cf] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
-                  : 'text-[#8e8e93] text-[11.5px] space-y-1.5 [&_*]:!text-[#8e8e93] [&_p]:leading-relaxed [&_strong]:!text-[#cccccc] [&_code]:!text-[#bbbbbb] [&_em]:!text-[#a8a8ad] [&_span]:!text-[#8e8e93] [&_li]:!text-[#8e8e93] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
+                  ? 'text-[var(--vs-fg-reasoning)] text-[11.5px] space-y-1.5 [&_*]:!text-[var(--vs-fg-reasoning)] [&_p]:leading-relaxed [&_strong]:!text-[var(--vs-fg-reasoning)] [&_code]:!text-[var(--vs-fg-reasoning)] [&_em]:!text-[var(--vs-fg-reasoning)] [&_span]:!text-[var(--vs-fg-reasoning)] [&_li]:!text-[var(--vs-fg-reasoning)] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
+                  : 'text-[var(--vs-fg-muted)] text-[11.5px] space-y-1.5 [&_*]:!text-[var(--vs-fg-muted)] [&_p]:leading-relaxed [&_strong]:!text-[var(--vs-fg-primary)] [&_code]:!text-[var(--vs-fg-primary)] [&_em]:!text-[var(--vs-fg-muted)] [&_span]:!text-[var(--vs-fg-muted)] [&_li]:!text-[var(--vs-fg-muted)] [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5'
               }
             >
               {seg.source === 'subagent' && (
-                <div className="text-[10px] font-medium uppercase tracking-wider text-[#b794f4] opacity-80">
+                <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--vs-fg-reasoning)] opacity-80">
                   {seg.label || 'Sub-agent'}
                 </div>
               )}
@@ -158,7 +158,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
             </div>
           ))}
           {isStreaming && (
-            <span className="inline-block w-1.5 h-3 ml-1 bg-[#38bdf8] animate-pulse align-middle" />
+            <span className="inline-block w-1.5 h-3 ml-1 bg-[var(--vs-fg-info)] animate-pulse align-middle" />
           )}
         </div>
       )}

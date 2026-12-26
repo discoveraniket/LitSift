@@ -304,7 +304,7 @@ export const WorkspaceDocumentEditor: React.FC<
             <button
               type="button"
               onClick={() => void saveDocument(content, true)}
-              className="px-2 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-white text-[11px] font-medium cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-[var(--vs-fg-active)] text-[11px] font-medium cursor-pointer transition-colors"
             >
               Save to Recreate
             </button>
@@ -312,7 +312,7 @@ export const WorkspaceDocumentEditor: React.FC<
               <button
                 type="button"
                 onClick={() => onCloseTab(tabId)}
-                className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-bg-active)] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
               >
                 Close Tab
               </button>
@@ -354,7 +354,7 @@ export const WorkspaceDocumentEditor: React.FC<
                 spellCheck={false}
                 placeholder="Type your notes, markdown, or code here..."
                 style={{ lineHeight: '1.6rem' }}
-                className="w-full h-full bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] font-mono text-xs p-3 pt-3 pl-3 outline-none resize-none border-0 selection:bg-[#264f78] selection:text-white overflow-y-auto leading-relaxed"
+                className="w-full h-full bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] font-mono text-xs p-3 pt-3 pl-3 outline-none resize-none border-0 selection:bg-[var(--vs-accent)]/40 selection:text-[var(--vs-fg-active)] overflow-y-auto leading-relaxed"
               />
             </div>
           </div>
@@ -363,7 +363,7 @@ export const WorkspaceDocumentEditor: React.FC<
         {/* Rendered Preview Mode / Right Split Pane */}
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
-            className={`h-full overflow-y-auto p-6 bg-[var(--vs-bg-editor)] selection:bg-[#264f78] ${
+            className={`h-full overflow-y-auto p-6 bg-[var(--vs-bg-editor)] selection:bg-[var(--vs-accent)]/40 ${
               viewMode === 'split' ? 'w-1/2' : 'w-full'
             }`}
           >
