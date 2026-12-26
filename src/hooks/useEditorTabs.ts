@@ -93,8 +93,8 @@ export function useEditorTabs({
     } else {
       layout.setIsPrimarySidebarOpen(true);
       layout.setActiveActivityItem('explorer');
-      setOpenTabs([{ id: 'search-import', title: 'Search & Import' }]);
-      setActiveTabId('search-import');
+      setOpenTabs([]);
+      setActiveTabId('');
     }
   };
 
