@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TabBar } from '@discoveraniket/workbench-ui';
 import { Check, Copy, Filter, Trash2 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
@@ -90,7 +90,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     agentLogger.clear();
   };
 
-  const panelTabs = buildBottomPanelTabs();
+  const panelTabItems = useMemo(
+    () =>
+      buildBottomPanelTabs().map((tab) => ({ id: tab.id, label: tab.label })),
+    [],
+  );
   const bottomPanelMenuEntries = buildBottomPanelMenuEntries({
     activeTab,
     filterLevel,
@@ -167,7 +171,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       <TabBar
         variant={activeTab === 'grid' ? 'editor' : 'panel'}
         ariaLabel="Bottom panel tabs"
-        items={panelTabs.map((tab) => ({ id: tab.id, label: tab.label }))}
+        items={panelTabItems}
         activeId={activeTab}
         onSelect={(id) => setActiveTab(id as 'output' | 'grid')}
         actions={outputActions}

@@ -75,10 +75,12 @@ export const WorkspaceDocumentEditor: React.FC<
 
   const isDirty = content !== savedContent;
 
-  // Sync dirty status up to parent
+  // Sync dirty status up to parent via ref so inline callbacks cannot re-render loop
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
   useEffect(() => {
-    onDirtyChange?.(tabId, isDirty);
-  }, [isDirty, tabId, onDirtyChange]);
+    onDirtyChangeRef.current?.(tabId, isDirty);
+  }, [isDirty, tabId]);
 
   // Synchronize when initialContent changes externally (if editor not dirty)
   useEffect(() => {

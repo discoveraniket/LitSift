@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useMemo } from 'react';
 import {
   TabBar,
   type MenuEntry as WbMenuEntry,
@@ -37,18 +38,24 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
   menuLabel = 'More Actions & Formats',
 }) => {
   const preferredFormat = loadPreferredReaderFormat() || 'reading';
-  const items = buildEditorTabViewModels(
-    openTabs,
-    paperFormatMap,
-    gridTitle,
-    preferredFormat,
+  const workbenchItems = useMemo(
+    () =>
+      toWorkbenchTabItems(
+        buildEditorTabViewModels(
+          openTabs,
+          paperFormatMap,
+          gridTitle,
+          preferredFormat,
+        ),
+      ),
+    [openTabs, paperFormatMap, gridTitle, preferredFormat],
   );
 
   return (
     <TabBar
       variant="editor"
       ariaLabel="Open editor tabs"
-      items={toWorkbenchTabItems(items)}
+      items={workbenchItems}
       activeId={activeTabId}
       onSelect={onSelectTab}
       onCloseTab={onCloseTab}

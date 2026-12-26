@@ -327,7 +327,12 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           current.availableFormats.hasPdf === info.availableFormats.hasPdf &&
           current.availableFormats.hasMarkdown ===
             info.availableFormats.hasMarkdown &&
-          current.metadata === info.metadata
+          current.availableFormats.hasLlm === info.availableFormats.hasLlm &&
+          current.availableFormats.hasJson === info.availableFormats.hasJson &&
+          current.metadata.doi === info.metadata.doi &&
+          current.metadata.title === info.metadata.title &&
+          current.metadata.journal === info.metadata.journal &&
+          current.metadata.year === info.metadata.year
         )
           return prev;
         return {
@@ -339,15 +344,16 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     [],
   );
 
+  const currentActiveTabId = activeTab?.id;
   const handleActivePaperInfoLoaded = useCallback(
     (info: {
       availableFormats: AvailableFormats;
       metadata: PaperMetadata;
       title: string;
     }) => {
-      if (activeTab) handlePaperInfoLoaded(activeTab.id, info);
+      if (currentActiveTabId) handlePaperInfoLoaded(currentActiveTabId, info);
     },
-    [activeTab, handlePaperInfoLoaded],
+    [currentActiveTabId, handlePaperInfoLoaded],
   );
 
   const editorMenuItems = toWorkbenchMenuEntries(

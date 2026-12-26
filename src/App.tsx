@@ -111,6 +111,38 @@ export const App: React.FC = () => {
   });
   tabsRef.current = tabs;
 
+  const setOpenTabs = tabs.setOpenTabs;
+  const handleTabDirtyChange = useCallback(
+    (tabId: string, isDirty: boolean) => {
+      setOpenTabs((prev) => {
+        let changed = false;
+        const next = prev.map((t) => {
+          if (t.id !== tabId || Boolean(t.isDirty) === isDirty) return t;
+          changed = true;
+          return { ...t, isDirty };
+        });
+        return changed ? next : prev;
+      });
+    },
+    [setOpenTabs],
+  );
+
+  const handleTabContentSave = useCallback(
+    (tabId: string, newContent: string) => {
+      setOpenTabs((prev) => {
+        let changed = false;
+        const next = prev.map((t) => {
+          if (t.id !== tabId) return t;
+          if (t.content === newContent && !t.isDirty) return t;
+          changed = true;
+          return { ...t, content: newContent, isDirty: false };
+        });
+        return changed ? next : prev;
+      });
+    },
+    [setOpenTabs],
+  );
+
   const hasDirtyTabs = tabs.openTabs.some((tab) => tab.isDirty);
 
   const executeWorkspaceAction = useCallback(
@@ -292,20 +324,8 @@ export const App: React.FC = () => {
                 onActivePaperChange={tabs.setActivePaperContext}
                 onCloseTabsForPaper={tabs.closeTabsForPaper}
                 onTabDeletedStateChange={tabs.setTabDeletedOnDisk}
-                onTabDirtyChange={(tabId, isDirty) => {
-                  tabs.setOpenTabs((prev) =>
-                    prev.map((t) => (t.id === tabId ? { ...t, isDirty } : t)),
-                  );
-                }}
-                onTabContentSave={(tabId, newContent) => {
-                  tabs.setOpenTabs((prev) =>
-                    prev.map((t) =>
-                      t.id === tabId
-                        ? { ...t, content: newContent, isDirty: false }
-                        : t,
-                    ),
-                  );
-                }}
+                onTabDirtyChange={handleTabDirtyChange}
+                onTabContentSave={handleTabContentSave}
               />
             </div>
 
