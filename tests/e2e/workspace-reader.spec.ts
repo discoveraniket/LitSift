@@ -55,7 +55,10 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
     .click();
 
   await expect(
-    page.getByRole('button', { name: 'E2E Workspace', exact: true }),
+    page.getByRole('button', {
+      name: 'Workspace Folder: E2E Workspace',
+      exact: true,
+    }),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Select Browser Smoke Paper' })
@@ -76,6 +79,8 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
   await expect(paperHeading).toBeVisible();
 
   await page.getByRole('button', { name: 'More Actions & Formats' }).click();
-  await page.getByRole('menuitem', { name: 'Raw Markdown (.md)' }).click();
+  await page
+    .getByRole('menuitemcheckbox', { name: 'Raw Markdown (.md)' })
+    .click();
   await expect(page.locator('pre')).toContainText('# Browser Smoke Paper');
 });

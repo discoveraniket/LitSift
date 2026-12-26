@@ -1,9 +1,9 @@
 import type React from 'react';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { OverflowMenu } from '@discoveraniket/workbench-ui';
 import {
   ChevronRight,
   ChevronDown,
-  MoreHorizontal,
   FileCode,
   File,
   FileText,
@@ -41,9 +41,8 @@ import { DataGridSideBarPanel } from './DataGridSideBarPanel';
 import { PdfConversionSideBarPanel } from './PdfConversionSideBarPanel';
 import { buildWorkspaceHeaderMenuEntries } from '../../shell/menus';
 import { getSideBarHeaderConfig } from '../../shell/navigation';
-import { FloatingMenu } from './FloatingMenu';
-import { MenuList } from './MenuList';
 import { ShellIcon } from './ShellIcon';
+import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
@@ -92,8 +91,6 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   onRenameFile,
 }) => {
   const [isNoFolderOpen, setIsNoFolderOpen] = useState(true);
-  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
-  const headerMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Workspace header inline rename state
   const [isEditingName, setIsEditingName] = useState(false);
@@ -417,40 +414,12 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           ))}
 
           {activeView === 'explorer' && workspaceFolder ? (
-            <>
-              <button
-                ref={headerMenuButtonRef}
-                type="button"
-                onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
-                title="More Actions"
-                aria-expanded={isHeaderMenuOpen}
-                aria-haspopup="menu"
-                className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-
-              <FloatingMenu
-                isOpen={isHeaderMenuOpen}
-                anchorRef={headerMenuButtonRef}
-                onClose={() => setIsHeaderMenuOpen(false)}
-                align="start"
-                ariaLabel="Workspace Actions"
-              >
-                <MenuList
-                  entries={headerMenuEntries}
-                  onClose={() => setIsHeaderMenuOpen(false)}
-                />
-              </FloatingMenu>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="text-[#858585] hover:text-white p-1 rounded"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-          )}
+            <OverflowMenu
+              items={toWorkbenchMenuEntries(headerMenuEntries)}
+              label="More Actions"
+              placement="bottom-start"
+            />
+          ) : null}
         </div>
       </div>
 

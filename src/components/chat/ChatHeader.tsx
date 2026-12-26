@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
-import { Plus, History, MoreHorizontal, X, Pencil, Check } from 'lucide-react';
+import { OverflowMenu } from '@discoveraniket/workbench-ui';
+import { Plus, History, X, Pencil, Check } from 'lucide-react';
 import { buildChatHeaderMenuEntries } from '../../shell/menus';
-import { FloatingMenu } from '../layout/FloatingMenu';
-import { MenuList } from '../layout/MenuList';
+import { toWorkbenchMenuEntries } from '../layout/workbenchUiAdapters';
 
 interface ChatHeaderProps {
   sessionTitle?: string;
@@ -37,9 +37,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(sessionTitle);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setEditTitle(sessionTitle);
@@ -144,39 +142,17 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </button>
         {historyDrawer}
 
-        {/* More Actions Menu Button & Dropdown */}
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={() => setIsMenuOpen((prev) => !prev)}
-          title="More Actions"
-          aria-expanded={isMenuOpen}
-          aria-haspopup="menu"
-          className={`p-1 rounded transition-colors cursor-pointer ${
-            isMenuOpen
-              ? 'text-white bg-[#2a2d2e]'
-              : 'hover:text-white hover:bg-[#2a2d2e]'
-          }`}
-        >
-          <MoreHorizontal className="w-3.5 h-3.5" />
-        </button>
-
-        <FloatingMenu
-          isOpen={isMenuOpen}
-          anchorRef={menuButtonRef}
-          placement="bottom-end"
-          onClose={() => setIsMenuOpen(false)}
-          ariaLabel="Chat Actions"
-        >
-          <MenuList
-            entries={buildChatHeaderMenuEntries({
+        <OverflowMenu
+          items={toWorkbenchMenuEntries(
+            buildChatHeaderMenuEntries({
               onRenameThread: () => setIsEditing(true),
               onExportMarkdown,
               onClearThread,
-            })}
-            onClose={() => setIsMenuOpen(false)}
-          />
-        </FloatingMenu>
+            }),
+          )}
+          label="More Actions"
+          placement="bottom-end"
+        />
 
         {onToggleMaximize && (
           <button

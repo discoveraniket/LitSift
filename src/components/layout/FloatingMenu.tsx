@@ -22,17 +22,7 @@ export const MENU_WIDTH_CLASS =
 export const POPOVER_BOUNDS_CLASS =
   'max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain';
 
-export const POPOVER_SURFACE_CLASS = `${POPOVER_BOUNDS_CLASS} rounded-md border border-[#454545] bg-[#252526] shadow-2xl text-xs text-[#cccccc] font-sans`;
-
-export const MENU_SURFACE_CLASS = `${MENU_WIDTH_CLASS} ${POPOVER_SURFACE_CLASS} py-1 select-none`;
-
-export const MENU_ITEM_CLASS =
-  'w-full flex items-center whitespace-nowrap px-3 py-1.5 hover:bg-[#007acc] hover:text-white text-left transition-colors cursor-pointer disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#cccccc] disabled:cursor-not-allowed';
-
-export const MENU_DIVIDER_CLASS = 'my-1 border-t border-[#333333]';
-
-export const MENU_HEADING_CLASS =
-  'px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#7d8590] font-mono select-none';
+export const POPOVER_SURFACE_CLASS = `${POPOVER_BOUNDS_CLASS} rounded-md border border-[var(--vs-border-menu,#454545)] bg-[var(--vs-bg-menu,#252526)] shadow-[var(--vs-shadow-popover,0_8px_24px_rgba(0,0,0,0.5))] text-xs text-[var(--vs-fg-primary,#cccccc)] font-sans`;
 
 export type LegacyMenuAlign = 'start' | 'end' | 'right-start';
 
@@ -253,19 +243,3 @@ export const FloatingSurface: React.FC<FloatingSurfaceProps> = ({
     document.body,
   );
 };
-
-export type FloatingMenuProps = Omit<FloatingSurfaceProps, 'surfaceClassName'>;
-
-/**
- * Standardized action dropdown/context menu built on FloatingSurface.
- */
-export const FloatingMenu: React.FC<FloatingMenuProps> = ({
-  role = 'menu',
-  ...props
-}) => (
-  <FloatingSurface
-    role={role}
-    surfaceClassName={MENU_SURFACE_CLASS}
-    {...props}
-  />
-);

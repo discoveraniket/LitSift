@@ -72,53 +72,39 @@
 body {
   margin: 0;
   padding: 0;
-  background-color: #181818;
-  color: #cccccc;
-  font-family: var(--litsift-global-font-family);
+  background-color: var(--vs-bg-workbench, #181818);
+  color: var(--vs-fg-primary, #cccccc);
+  font-family: var(--vs-font-ui, var(--litsift-global-font-family));
   overflow: hidden;
   height: 100vh;
   width: 100vw;
 }
 
 .font-sans {
-  font-family: var(--litsift-global-font-family) !important;
+  font-family: var(--vs-font-ui, var(--litsift-global-font-family)) !important;
 }
 
 ::selection {
   background-color: #264f78;
-  color: #ffffff;
+  color: var(--vs-fg-active, #ffffff);
 }
 
-/* VS Code Monaco Sash (Splitter Dividers) */
-.monaco-sash-vertical {
-  width: 4px;
-  height: 100%;
-  cursor: col-resize;
-  position: absolute;
-  top: 0;
-  z-index: 40;
-  transition: background-color 0.1s ease;
+/* Tab state helpers forwarded to @discoveraniket/workbench-ui TabBarItem.className */
+.litsift-tab-italic {
+  font-style: italic;
 }
 
-.monaco-sash-vertical:hover,
-.monaco-sash-vertical.active {
-  background-color: #0078d4;
+.litsift-tab-deleted {
+  text-decoration: line-through;
+  opacity: 0.6;
+  color: var(--vs-fg-danger, #f87171);
 }
 
-.monaco-sash-horizontal {
-  width: 100%;
-  height: 4px;
-  cursor: row-resize;
-  position: absolute;
-  top: -2px;
-  left: 0;
-  z-index: 40;
-  transition: background-color 0.1s ease;
-}
-
-.monaco-sash-horizontal:hover,
-.monaco-sash-horizontal.active {
-  background-color: #0078d4;
+.litsift-tab-deleted-suffix {
+  margin-left: 4px;
+  font-size: 10px;
+  text-decoration: none;
+  color: var(--vs-fg-danger, #f87171);
 }
 
 /* Unified Document Provenance Overlay Styles (PDF & Markdown) */

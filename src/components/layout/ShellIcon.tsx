@@ -141,23 +141,23 @@ const ICON_MAP: Record<Exclude<ShellIconName, 'brand-logo'>, LucideIcon> = {
 };
 
 export const SHELL_TONE_TEXT_CLASS: Record<ShellTone, string> = {
-  default: 'text-[#cccccc]',
-  muted: 'text-[#858585]',
-  accent: 'text-[#4ec9b0]',
-  success: 'text-[#98c379]',
-  warning: 'text-[#e5c07b]',
-  danger: 'text-[#f87171]',
-  info: 'text-[#58a6ff]',
+  default: 'text-[var(--vs-fg-primary,#cccccc)]',
+  muted: 'text-[var(--vs-fg-muted,#9d9d9d)]',
+  accent: 'text-[var(--vs-fg-success,#4ec9b0)]',
+  success: 'text-[var(--vs-fg-success,#4ec9b0)]',
+  warning: 'text-[var(--vs-fg-warning,#e5c07b)]',
+  danger: 'text-[var(--vs-fg-danger,#f87171)]',
+  info: 'text-[var(--vs-fg-info,#58a6ff)]',
 };
 
 export const SHELL_TONE_DOT_CLASS: Record<ShellTone, string> = {
-  default: 'bg-[#cccccc]',
-  muted: 'bg-[#666666]',
-  accent: 'bg-[#4ec9b0]',
-  success: 'bg-emerald-400',
-  warning: 'bg-amber-400/80',
-  danger: 'bg-rose-400',
-  info: 'bg-[#38bdf8]',
+  default: 'bg-[var(--vs-fg-primary,#cccccc)]',
+  muted: 'bg-[var(--vs-fg-muted,#9d9d9d)]',
+  accent: 'bg-[var(--vs-fg-success,#4ec9b0)]',
+  success: 'bg-[var(--vs-fg-success,#4ec9b0)]',
+  warning: 'bg-[var(--vs-fg-warning,#e5c07b)]',
+  danger: 'bg-[var(--vs-fg-danger,#f87171)]',
+  info: 'bg-[var(--vs-fg-info,#58a6ff)]',
 };
 
 export interface ShellIconProps {

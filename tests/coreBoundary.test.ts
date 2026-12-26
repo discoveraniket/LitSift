@@ -114,7 +114,7 @@ describe('core & shell architecture boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps src/shell pure (no react, lucide-react, components, or hex color classes)', () => {
+  it('keeps src/shell pure (no react, lucide-react, workbench-ui, components, or hex color classes)', () => {
     const shellDir = path.join(SRC_DIR, 'shell');
     const componentsDir = path.join(SRC_DIR, 'components');
     const violations: string[] = [];
@@ -123,7 +123,11 @@ describe('core & shell architecture boundaries', () => {
       const content = fs.readFileSync(file, 'utf8');
       const rel = path.relative(ROOT_DIR, file);
       for (const specifier of extractModuleSpecifiers(content)) {
-        if (specifier === 'react' || specifier === 'lucide-react') {
+        if (
+          specifier === 'react' ||
+          specifier === 'lucide-react' ||
+          specifier === '@discoveraniket/workbench-ui'
+        ) {
           violations.push(`${rel} imports ${specifier}`);
         }
         if (resolvesInside(file, specifier, componentsDir)) {
@@ -138,7 +142,7 @@ describe('core & shell architecture boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('routes all migrated menus through MenuList (no hardcoded role="menuitem")', () => {
+  it('routes all migrated menus through @discoveraniket/workbench-ui (no hardcoded menuitem roles)', () => {
     const migratedMenus = [
       'src/components/layout/ActivityBar.tsx',
       'src/components/layout/PrimarySideBar.tsx',
@@ -153,8 +157,11 @@ describe('core & shell architecture boundaries', () => {
 
     for (const relPath of migratedMenus) {
       const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
-      if (content.includes('role="menuitem"')) {
-        violations.push(`${relPath} contains raw role="menuitem"`);
+      if (
+        content.includes('role="menuitem"') ||
+        content.includes('role="menuitemcheckbox"')
+      ) {
+        violations.push(`${relPath} contains raw menuitem role`);
       }
     }
 

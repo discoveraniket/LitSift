@@ -1,34 +1,24 @@
 import type React from 'react';
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { buildBottomPanelMenuEntries } from '../../shell/menus';
-import { buildBottomPanelTabs } from '../../shell/tabs';
-import { FloatingMenu } from './FloatingMenu';
-import { MenuList } from './MenuList';
-import {
-  Maximize2,
-  Minimize2,
-  Filter,
-  Copy,
-  Check,
-  Trash2,
-  MoreHorizontal,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TabBar } from '@discoveraniket/workbench-ui';
+import { Check, Copy, Filter, Trash2 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, type LogLevel } from '../../agent/telemetry/logger';
+import { useGridHistory } from '../../hooks/useGridHistory';
+import { cancelDirectPaperExtraction } from '../../services/quickExtractService';
 import { navigateWorkbench } from '../../services/workbenchCommandService';
+import { buildBottomPanelMenuEntries } from '../../shell/menus';
+import { buildBottomPanelTabs } from '../../shell/tabs';
 import type { ActivePaperContext } from '../../types/layout';
 import {
   BottomPanelDataGrid,
   type BottomPanelDataGridHandle,
   type BottomPanelGridActionState,
 } from './BottomPanelDataGrid';
-import { useGridHistory } from '../../hooks/useGridHistory';
-import { cancelDirectPaperExtraction } from '../../services/quickExtractService';
+import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 interface BottomPanelProps {
-  height: number;
-  onResizeStart?: (e: React.MouseEvent) => void;
-  onClose: () => void;
+  onClose?: () => void;
   isMaximized: boolean;
   onToggleMaximize: () => void;
   activePaperContext?: ActivePaperContext | null;
@@ -38,8 +28,6 @@ interface BottomPanelProps {
 }
 
 export const BottomPanel: React.FC<BottomPanelProps> = ({
-  height,
-  onResizeStart: _onResizeStart,
   onClose: _onClose,
   isMaximized,
   onToggleMaximize,
@@ -61,16 +49,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     [onTabChange],
   );
 
-  // Synchronize external prop changes
   useEffect(() => {
     if (propActiveTab !== undefined) {
       setInternalTab(propActiveTab);
     }
   }, [propActiveTab]);
+
   const [filterLevel, setFilterLevel] = useState<LogLevel | 'ALL'>('ALL');
   const [logCount, setLogCount] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [gridActionState, setGridActionState] =
     useState<BottomPanelGridActionState>({
       hasColumns: false,
@@ -81,22 +68,16 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       isExtracting: false,
     });
 
-  const moreBtnRef = useRef<HTMLButtonElement>(null);
   const gridRef = useRef<BottomPanelDataGridHandle>(null);
 
   const { canUndo, canRedo, undoDescription, redoDescription, undo, redo } =
     useGridHistory({ enableShortcuts: activeTab === 'grid' });
 
   useEffect(() => {
-    const unsubscribe = agentLogger.subscribe((logs) => {
+    return agentLogger.subscribe((logs) => {
       setLogCount(logs.length);
     });
-    return unsubscribe;
   }, []);
-
-  const toggleMoreMenu = () => {
-    setIsMenuOpen((prev) => !prev);
-  };
 
   const handleCopyAll = () => {
     const text = agentLogger.exportAsText();
@@ -137,159 +118,76 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     onClearLogs: handleClear,
   });
 
-  return (
-    <div
-      style={{ height: isMaximized ? '100%' : `${height}px` }}
-      className={`w-full px-1 pb-1 flex flex-col select-none relative z-20 ${
-        isMaximized ? 'flex-1 min-h-0' : 'flex-shrink-0'
-      }`}
-    >
-      <div className="w-full h-full rounded-lg border border-[#2b2b2b] bg-[#181818] overflow-hidden flex flex-col relative min-w-0">
-        {/* Unified Compact Header Bar */}
-        <div className="h-[35px] flex items-center justify-between text-xs bg-[#2b2b2b]">
-          {/* Left: Panel tabs (shaped to vs-ui TabBar variant="panel") */}
-          <div
-            role="tablist"
-            className={`flex items-center h-full overflow-x-auto overflow-y-hidden ${
-              activeTab === 'output' ? 'pl-0 pr-1' : 'px-1'
-            }`}
+  const outputActions =
+    activeTab === 'output' ? (
+      <div className="hidden sm:flex items-center space-x-1.5 mr-0.5">
+        <div className="flex items-center space-x-1 text-[var(--vs-fg-muted)]">
+          <Filter className="w-3 h-3 opacity-70" />
+          <select
+            value={filterLevel}
+            onChange={(e) => setFilterLevel(e.target.value as LogLevel | 'ALL')}
+            className="bg-[var(--vs-bg-tabbar)] text-[var(--vs-fg-primary)] border border-[var(--vs-border-separator)] rounded px-1.5 py-0.5 text-[10px] focus:outline-none cursor-pointer"
+            title="Filter log levels"
           >
-            {panelTabs.map((tab, index) => {
-              const isSelected = activeTab === tab.id;
-              const activeBgClass =
-                tab.activeSurface === 'editor'
-                  ? 'bg-[#1f1f1f]'
-                  : 'bg-[#181818]';
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    marginRight: isSelected ? 8 : 2,
-                    marginLeft: isSelected
-                      ? index === 0
-                        ? 0
-                        : 8
-                      : index === 0
-                        ? 4
-                        : 2,
-                  }}
-                  className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
-                    isSelected
-                      ? `h-[28px] my-auto ${activeBgClass} text-white z-10 rounded-[10px]`
-                      : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Right: Contextual Controls & Window Actions */}
-          <div className="flex items-center space-x-1 relative pr-2.5">
-            {/* Quick Action Tools for Output tab */}
-            {activeTab === 'output' && (
-              <div className="hidden sm:flex items-center space-x-1.5 mr-0.5">
-                <div className="flex items-center space-x-1 text-[#888888]">
-                  <Filter className="w-3 h-3 text-[#666666]" />
-                  <select
-                    value={filterLevel}
-                    onChange={(e) =>
-                      setFilterLevel(e.target.value as LogLevel | 'ALL')
-                    }
-                    className="bg-[#242424] text-[#cccccc] border border-[#333333] rounded px-1.5 py-0.5 text-[10px] focus:outline-none cursor-pointer"
-                    title="Filter log levels"
-                  >
-                    <option value="ALL">ALL ({logCount})</option>
-                    <option value="INFO">INFO</option>
-                    <option value="API">API</option>
-                    <option value="TOOL">TOOL</option>
-                    <option value="WARN">WARN</option>
-                    <option value="ERROR">ERROR</option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCopyAll}
-                  title="Copy all interaction logs"
-                  className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-[#cccccc] transition-colors cursor-pointer"
-                >
-                  {copied ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  title="Clear interaction logs"
-                  className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-rose-400 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Window Control Buttons: Maximize + Unified More Actions (...) */}
-            <button
-              type="button"
-              onClick={onToggleMaximize}
-              title={isMaximized ? 'Restore Panel Size' : 'Maximize Panel'}
-              className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-[#cccccc] transition-colors cursor-pointer"
-            >
-              {isMaximized ? (
-                <Minimize2 className="w-3.5 h-3.5" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" />
-              )}
-            </button>
-
-            <button
-              ref={moreBtnRef}
-              type="button"
-              onClick={toggleMoreMenu}
-              title="More Actions..."
-              className="p-1 rounded hover:bg-[#2a2d2e] text-[#888888] hover:text-[#cccccc] transition-colors cursor-pointer"
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
-          </div>
+            <option value="ALL">ALL ({logCount})</option>
+            <option value="INFO">INFO</option>
+            <option value="API">API</option>
+            <option value="TOOL">TOOL</option>
+            <option value="WARN">WARN</option>
+            <option value="ERROR">ERROR</option>
+          </select>
         </div>
 
-        {/* Portal Dropdown Menu (prevents clipping inside short panel) */}
-        <FloatingMenu
-          isOpen={isMenuOpen}
-          anchorRef={moreBtnRef}
-          placement="top-end"
-          onClose={() => setIsMenuOpen(false)}
-          ariaLabel="Panel Actions"
+        <button
+          type="button"
+          onClick={handleCopyAll}
+          title="Copy all interaction logs"
+          className="p-1 rounded hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors cursor-pointer"
         >
-          <MenuList
-            entries={bottomPanelMenuEntries}
-            onClose={() => setIsMenuOpen(false)}
-          />
-        </FloatingMenu>
-
-        {/* Panel Body: Output Telemetry or Contextual Filtered Data Grid */}
-        <div className="flex-1 overflow-hidden min-h-0 bg-[#181818]">
-          {activeTab === 'grid' ? (
-            <BottomPanelDataGrid
-              ref={gridRef}
-              paperContext={activePaperContext}
-              workspaceDirHandle={workspaceDirHandle}
-              onActionStateChange={setGridActionState}
-            />
+          {copied ? (
+            <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
           ) : (
-            <AgentTelemetryConsole filterLevel={filterLevel} />
+            <Copy className="w-3.5 h-3.5" />
           )}
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleClear}
+          title="Clear interaction logs"
+          className="p-1 rounded hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-danger)] transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    ) : undefined;
+
+  return (
+    <div className="w-full h-full flex flex-col overflow-hidden min-h-0 select-none bg-[var(--vs-bg-surface)]">
+      <TabBar
+        variant={activeTab === 'grid' ? 'editor' : 'panel'}
+        ariaLabel="Bottom panel tabs"
+        items={panelTabs.map((tab) => ({ id: tab.id, label: tab.label }))}
+        activeId={activeTab}
+        onSelect={(id) => setActiveTab(id as 'output' | 'grid')}
+        actions={outputActions}
+        menuItems={toWorkbenchMenuEntries(bottomPanelMenuEntries)}
+        menuLabel="More Actions..."
+        isMaximized={isMaximized}
+        onToggleMaximize={onToggleMaximize}
+      />
+
+      <div className="flex-1 overflow-hidden min-h-0 bg-[var(--vs-bg-surface)]">
+        {activeTab === 'grid' ? (
+          <BottomPanelDataGrid
+            ref={gridRef}
+            paperContext={activePaperContext}
+            workspaceDirHandle={workspaceDirHandle}
+            onActionStateChange={setGridActionState}
+          />
+        ) : (
+          <AgentTelemetryConsole filterLevel={filterLevel} />
+        )}
       </div>
     </div>
   );

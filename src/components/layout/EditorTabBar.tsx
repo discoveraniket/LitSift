@@ -1,9 +1,13 @@
 import type React from 'react';
+import {
+  TabBar,
+  type MenuEntry as WbMenuEntry,
+} from '@discoveraniket/workbench-ui';
 import { buildEditorTabViewModels } from '../../shell/tabs';
 import type { EditorTab } from '../../types/layout';
 import type { ReaderViewFormat } from '../../utils/paperReaderUtils';
 import { loadPreferredReaderFormat } from '../../utils/sessionManager';
-import { ShellIcon } from './ShellIcon';
+import { toWorkbenchTabItems } from './workbenchUiAdapters';
 
 interface EditorTabBarProps {
   openTabs: EditorTab[];
@@ -11,12 +15,15 @@ interface EditorTabBarProps {
   paperFormatMap: Record<string, ReaderViewFormat>;
   gridTitle: string;
   onSelectTab: (id: string) => void;
-  onCloseTab: (id: string, event: React.MouseEvent) => void;
+  onCloseTab: (id: string) => void;
+  actions?: React.ReactNode;
+  menuItems?: WbMenuEntry[];
+  menuLabel?: string;
 }
 
 /**
- * Pure presentation EditorTabBar shaped 1:1 to `vs-ui`'s `TabBarItem[]` contract.
- * Tab label, icon, and tooltip derivation live in `src/shell/tabs.ts`.
+ * EditorTabBar backed by `@discoveraniket/workbench-ui`'s `TabBar` (`variant="editor"`).
+ * Tab labels, icons, tooltips, and suffixes come from `src/shell/tabs.ts`.
  */
 export const EditorTabBar: React.FC<EditorTabBarProps> = ({
   openTabs,
@@ -25,6 +32,9 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
   gridTitle,
   onSelectTab,
   onCloseTab,
+  actions,
+  menuItems,
+  menuLabel = 'More Actions & Formats',
 }) => {
   const preferredFormat = loadPreferredReaderFormat() || 'reading';
   const items = buildEditorTabViewModels(
@@ -35,119 +45,16 @@ export const EditorTabBar: React.FC<EditorTabBarProps> = ({
   );
 
   return (
-    <div
-      className={`tab-strip-scrollbar flex items-center h-full overflow-x-auto overflow-y-hidden ${items[0]?.id === activeTabId ? 'pl-0 pr-1' : 'px-1'}`}
-    >
-      {items.map((item, index) => {
-        const isActive = item.id === activeTabId;
-        const isFirst = index === 0;
-
-        return (
-          <div
-            key={item.id}
-            onClick={() => onSelectTab(item.id)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onSelectTab(item.id);
-              }
-            }}
-            role="tab"
-            tabIndex={0}
-            style={{
-              marginRight: isActive ? 8 : 2,
-              marginLeft: isActive ? (isFirst ? 0 : 8) : isFirst ? 4 : 2,
-            }}
-            className={`flex items-center px-3 cursor-pointer group text-xs transition-all relative flex-shrink-0 ${
-              isActive
-                ? `h-full bg-[#1f1f1f] text-white z-10 rounded-tr-[10px] ${isFirst ? 'rounded-tl-none' : 'rounded-tl-[10px]'}`
-                : 'h-[28px] my-auto rounded-[6px] bg-transparent text-[#969696] hover:text-[#e0e0e0] hover:bg-white/[0.08]'
-            }`}
-          >
-            {item.icon && (
-              <ShellIcon
-                name={item.icon}
-                tone={item.iconTone}
-                size={15}
-                className={
-                  item.icon === 'brand-logo'
-                    ? 'mr-2 flex-shrink-0'
-                    : 'w-3.5 h-3.5 mr-2 flex-shrink-0'
-                }
-              />
-            )}
-
-            <span
-              className={`truncate max-w-[160px] mr-2.5 font-normal ${item.italic ? 'italic' : ''} ${
-                item.deleted ? 'line-through opacity-60 text-[#f87171]' : ''
-              }`}
-              title={item.tooltip}
-            >
-              {item.label}
-              {item.deleted && (
-                <span className="no-underline ml-1 text-[10px] text-[#f87171]/90">
-                  (deleted)
-                </span>
-              )}
-            </span>
-
-            {item.dirty && (
-              <span
-                className="w-2 h-2 rounded-full bg-white/75 mr-1 flex-shrink-0 group-hover:hidden"
-                title="Unsaved changes"
-              />
-            )}
-
-            <button
-              type="button"
-              onClick={(event) => onCloseTab(item.id, event)}
-              className={`opacity-70 group-hover:opacity-100 hover:bg-white/15 hover:text-white rounded p-0.5 transition-all ml-0.5 ${
-                item.dirty ? 'hidden group-hover:block' : ''
-              }`}
-            >
-              <ShellIcon name="x" className="w-3.5 h-3.5" />
-            </button>
-
-            {isActive && (
-              <svg
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  right: -8,
-                  bottom: 0,
-                  width: 8,
-                  height: 8,
-                  fill: '#1f1f1f',
-                  pointerEvents: 'none',
-                  zIndex: 10,
-                }}
-                viewBox="0 0 8 8"
-              >
-                <path d="M 0 0 A 8 8 0 0 0 8 8 L 0 8 Z" />
-              </svg>
-            )}
-
-            {isActive && !isFirst && (
-              <svg
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  left: -8,
-                  bottom: 0,
-                  width: 8,
-                  height: 8,
-                  fill: '#1f1f1f',
-                  pointerEvents: 'none',
-                  zIndex: 10,
-                }}
-                viewBox="0 0 8 8"
-              >
-                <path d="M 8 0 A 8 8 0 0 1 0 8 L 8 8 Z" />
-              </svg>
-            )}
-          </div>
-        );
-      })}
-    </div>
+    <TabBar
+      variant="editor"
+      ariaLabel="Open editor tabs"
+      items={toWorkbenchTabItems(items)}
+      activeId={activeTabId}
+      onSelect={onSelectTab}
+      onCloseTab={onCloseTab}
+      actions={actions}
+      menuItems={menuItems}
+      menuLabel={menuLabel}
+    />
   );
 };

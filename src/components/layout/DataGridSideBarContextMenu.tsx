@@ -1,8 +1,8 @@
 import type React from 'react';
+import { ContextMenu } from '@discoveraniket/workbench-ui';
 import { buildDataGridSideBarContextMenuEntries } from '../../shell/menus';
 import type { WorkspaceFile } from '../../types/layout';
-import { FloatingMenu } from './FloatingMenu';
-import { MenuList } from './MenuList';
+import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 export interface DataGridSideBarContextMenuPosition {
   x: number;
@@ -67,16 +67,12 @@ export const DataGridSideBarContextMenu: React.FC<
   });
 
   return (
-    <FloatingMenu
+    <ContextMenu
       isOpen
       anchorPoint={{ x, y }}
-      backdrop
-      autoFocusFirst
-      onClose={onClose}
-      onClick={(e) => e.stopPropagation()}
+      items={toWorkbenchMenuEntries(entries)}
       ariaLabel="table context menu"
-    >
-      <MenuList entries={entries} onClose={onClose} />
-    </FloatingMenu>
+      onClose={onClose}
+    />
   );
 };

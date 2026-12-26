@@ -1,10 +1,10 @@
 import type React from 'react';
+import { ContextMenu } from '@discoveraniket/workbench-ui';
 import type { PaperTriageStatus } from '../../services/paperTriageService';
 import { buildExplorerContextMenuEntries } from '../../shell/menus';
 import type { WorkspaceFile } from '../../types/layout';
 import type { UnifiedPaperItem } from '../../utils/paperReaderUtils';
-import { FloatingMenu } from './FloatingMenu';
-import { MenuList } from './MenuList';
+import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 export interface ContextMenuPosition {
   x: number;
@@ -97,16 +97,12 @@ export const ExplorerContextMenu: React.FC<ExplorerContextMenuProps> = ({
   });
 
   return (
-    <FloatingMenu
+    <ContextMenu
       isOpen
       anchorPoint={{ x, y }}
-      backdrop
-      autoFocusFirst
-      onClose={onClose}
-      onClick={(e) => e.stopPropagation()}
+      items={toWorkbenchMenuEntries(entries)}
       ariaLabel="file context menu"
-    >
-      <MenuList entries={entries} onClose={onClose} />
-    </FloatingMenu>
+      onClose={onClose}
+    />
   );
 };

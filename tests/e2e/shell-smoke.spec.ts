@@ -35,7 +35,7 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'No Folder Open', exact: true }),
+    page.getByRole('button', { name: 'No Workspace Folder Open', exact: true }),
   ).toBeVisible();
 
   // 2. Title Bar toggles
@@ -121,7 +121,7 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
 
   // 4. Maximized pane exclusivity
   const maxBottomBtn = page.getByRole('button', {
-    name: 'Maximize Panel',
+    name: 'Maximize panel',
     exact: true,
   });
   await expect(maxBottomBtn).toBeVisible();
@@ -130,9 +130,11 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
     page.getByRole('tab', { name: 'Settings', exact: true }),
   ).toBeHidden();
   await expect(
-    page.getByRole('button', { name: 'Restore Panel Size' }),
+    page.getByRole('button', { name: 'Restore panel size', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Restore Panel Size' }).click();
+  await page
+    .getByRole('button', { name: 'Restore panel size', exact: true })
+    .click();
   await expect(
     page.getByRole('tab', { name: 'Settings', exact: true }),
   ).toBeVisible();
@@ -181,7 +183,9 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
 
   // 7. Editor Tab Bar close button
   const settingsTab = page.getByRole('tab', { name: 'Settings', exact: true });
-  await settingsTab.locator('button').click();
+  await page
+    .getByRole('button', { name: 'Close Settings', exact: true })
+    .click();
   await expect(settingsTab).toBeHidden();
 
   // 8. Keyboard shortcuts (Ctrl+B cycles Full->Slim->Hidden->Full, Ctrl+J toggles Bottom Panel)

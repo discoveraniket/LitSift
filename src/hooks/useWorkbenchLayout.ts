@@ -64,10 +64,6 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     [],
   );
 
-  // Dragging states
-  const isDraggingPrimary = useRef(false);
-  const isDraggingSecondary = useRef(false);
-  const isDraggingPanel = useRef(false);
   const skipNextPersistRef = useRef(false);
 
   useEffect(() => {
@@ -187,57 +183,6 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     panelHeight,
   ]);
 
-  // Mouse drag resize event listeners
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (isDraggingPrimary.current) {
-        const newWidth = Math.max(170, Math.min(600, e.clientX - 48));
-        setPrimaryWidth(newWidth);
-      }
-      if (isDraggingSecondary.current) {
-        const leftTileWidth = isActivityBarVisible
-          ? isPrimarySidebarOpen
-            ? 48 + primaryWidth
-            : 48
-          : 0;
-        const maxAllowed = Math.max(
-          260,
-          window.innerWidth - leftTileWidth - 30,
-        );
-        const newWidth = Math.max(
-          220,
-          Math.min(maxAllowed, window.innerWidth - e.clientX),
-        );
-        setSecondaryWidth(newWidth);
-      }
-      if (isDraggingPanel.current) {
-        const newHeight = Math.max(
-          80,
-          Math.min(
-            window.innerHeight - 150,
-            window.innerHeight - e.clientY - 22,
-          ),
-        );
-        setPanelHeight(newHeight);
-      }
-    };
-
-    const handleMouseUp = () => {
-      isDraggingPrimary.current = false;
-      isDraggingSecondary.current = false;
-      isDraggingPanel.current = false;
-      document.body.classList.remove('cursor-col-resize', 'cursor-row-resize');
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isActivityBarVisible, isPrimarySidebarOpen, primaryWidth]);
-
   // Keyboard Shortcuts (standard VS Code keybindings)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -329,9 +274,6 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     setSecondaryWidth,
     panelHeight,
     setPanelHeight,
-    isDraggingPrimary,
-    isDraggingSecondary,
-    isDraggingPanel,
     handleTogglePrimarySidebar,
     handleSelectActivityItem,
   };

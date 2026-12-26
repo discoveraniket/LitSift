@@ -19,6 +19,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@discoveraniket/workbench-ui": "^0.2.0",
     "@tanstack/react-table": "^8.21.3",
     "@types/katex": "^0.16.8",
     "@types/papaparse": "^5.5.2",

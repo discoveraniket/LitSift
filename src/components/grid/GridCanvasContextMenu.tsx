@@ -1,7 +1,7 @@
 import type React from 'react';
+import { ContextMenu } from '@discoveraniket/workbench-ui';
 import { buildGridCanvasContextMenuEntries } from '../../shell/menus';
-import { FloatingMenu } from '../layout/FloatingMenu';
-import { MenuList } from '../layout/MenuList';
+import { toWorkbenchMenuEntries } from '../layout/workbenchUiAdapters';
 import type { GridColumn, GridRow } from './DataGridWorkspace';
 
 export interface GridCanvasContextMenuPosition {
@@ -169,16 +169,12 @@ export const GridCanvasContextMenu: React.FC<GridCanvasContextMenuProps> = ({
   });
 
   return (
-    <FloatingMenu
+    <ContextMenu
       isOpen
       anchorPoint={{ x, y }}
-      backdrop
-      autoFocusFirst
-      onClose={onClose}
-      onClick={(e) => e.stopPropagation()}
+      items={toWorkbenchMenuEntries(entries)}
       ariaLabel="grid context menu"
-    >
-      <MenuList entries={entries} onClose={onClose} />
-    </FloatingMenu>
+      onClose={onClose}
+    />
   );
 };

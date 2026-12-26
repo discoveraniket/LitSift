@@ -1,7 +1,8 @@
 import type React from 'react';
-import { LitSiftLogo } from '../brand/LitSiftLogo';
+import { TitleBarControls } from '@discoveraniket/workbench-ui';
 import { buildTitleBarControls } from '../../shell/navigation';
 import { getOpenRecentShortcutLabel } from '../../utils/workspaceShortcuts';
+import { LitSiftLogo } from '../brand/LitSiftLogo';
 import { ShellIcon } from './ShellIcon';
 
 export interface TitleBarProps {
@@ -16,8 +17,8 @@ export interface TitleBarProps {
 }
 
 /**
- * Pure presentation TitleBar consuming `buildTitleBarControls` descriptors
- * and shaped 1:1 to `vs-ui`'s `TitleBarControlsProps` contract.
+ * TitleBar powered by `@discoveraniket/workbench-ui`'s `TitleBarControls`
+ * and pure `buildTitleBarControls` descriptors.
  */
 export const TitleBar: React.FC<TitleBarProps> = ({
   folderName,
@@ -30,7 +31,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenWorkspacePicker,
 }) => {
   const shortcutLabel = getOpenRecentShortcutLabel();
-  const { history, toggles } = buildTitleBarControls({
+  const { history } = buildTitleBarControls({
     showPrimarySideBar,
     showBottomPanel,
     showSecondarySideBar,
@@ -39,74 +40,58 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     onToggleSecondarySideBar,
   });
 
-  const left = (
-    <div className="flex items-center">
-      <LitSiftLogo size={18} showText={false} />
-    </div>
-  );
-
-  const center = (
-    <div className="flex-1 max-w-[560px] mx-4 flex items-center justify-center space-x-2">
-      <div className="flex items-center space-x-1 text-[#858585]">
-        {history.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            title={item.label}
-            disabled={item.disabled}
-            onClick={item.onClick}
-            className="p-1 text-[#555555] cursor-not-allowed rounded"
-          >
-            <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
-          </button>
-        ))}
+  return (
+    <div className="w-full h-full flex items-center justify-between px-3 text-xs text-[var(--vs-fg-primary)] select-none font-sans">
+      <div className="flex items-center">
+        <LitSiftLogo size={18} showText={false} />
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenWorkspacePicker}
-        title={`Switch Workspace / Open Recent (${shortcutLabel})`}
-        className="flex-1 max-w-[460px] flex items-center justify-center bg-[#2b2b2b] hover:bg-[#333333] border border-[#3c3c3c] rounded px-3 py-1 cursor-pointer transition-colors group"
-      >
-        <ShellIcon
-          name="search"
-          className="w-3.5 h-3.5 text-[#858585] group-hover:text-[#cccccc] mr-2 flex-shrink-0"
-        />
-        <span className="text-[11px] text-[#9d9d9d] group-hover:text-[#cccccc] truncate">
-          {folderName
-            ? `${folderName} (${shortcutLabel})`
-            : `Open Recent Workspace (${shortcutLabel})`}
-        </span>
-      </button>
-    </div>
-  );
+      <div className="flex-1 max-w-[560px] mx-4 flex items-center justify-center space-x-2">
+        <div className="flex items-center space-x-1 text-[var(--vs-fg-muted)]">
+          {history.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              title={item.label}
+              disabled={item.disabled}
+              onClick={item.onClick}
+              className="p-1 opacity-40 cursor-not-allowed rounded"
+            >
+              <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
 
-  const controls = (
-    <div className="flex items-center space-x-0.5 text-[#858585]">
-      {toggles.map((item) => (
         <button
-          key={item.id}
           type="button"
-          onClick={item.onClick}
-          title={item.label}
-          className={`p-1 rounded transition-colors ${
-            item.active
-              ? 'text-white bg-[#333333]'
-              : 'hover:text-[#cccccc] hover:bg-[#2a2d2e]'
-          }`}
+          onClick={onOpenWorkspacePicker}
+          title={`Switch Workspace / Open Recent (${shortcutLabel})`}
+          className="flex-1 max-w-[460px] flex items-center justify-center bg-[var(--vs-bg-tabbar)] hover:bg-[var(--vs-bg-hover)] border border-[var(--vs-border-subtle)] rounded-[var(--vs-radius-md)] px-3 py-1 cursor-pointer transition-colors group"
         >
-          <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
+          <ShellIcon
+            name="search"
+            className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-primary)] mr-2 flex-shrink-0"
+          />
+          <span className="text-[11px] text-[var(--vs-fg-muted)] group-hover:text-[var(--vs-fg-primary)] truncate">
+            {folderName
+              ? `${folderName} (${shortcutLabel})`
+              : `Open Recent Workspace (${shortcutLabel})`}
+          </span>
         </button>
-      ))}
-    </div>
-  );
+      </div>
 
-  return (
-    <header className="h-[35px] bg-[#1f1f1f] flex items-center justify-between px-3 text-xs text-[#cccccc] select-none z-30 flex-shrink-0 font-sans">
-      {left}
-      {center}
-      {controls}
-    </header>
+      <TitleBarControls
+        showPrimarySideBar={showPrimarySideBar}
+        primaryToggleLabel="Toggle Primary Side Bar (Ctrl+B)"
+        onTogglePrimarySideBar={onTogglePrimarySideBar}
+        showBottomPanel={showBottomPanel}
+        bottomToggleLabel="Toggle Bottom Panel (Ctrl+J)"
+        onToggleBottomPanel={onToggleBottomPanel}
+        showSecondarySideBar={showSecondarySideBar}
+        secondaryToggleLabel="Toggle Secondary Side Bar (Ctrl+Alt+B)"
+        onToggleSecondarySideBar={onToggleSecondarySideBar}
+      />
+    </div>
   );
 };
 

@@ -180,36 +180,6 @@ export const App: React.FC = () => {
       activeTab?.path?.toLowerCase().endsWith('.pdf'),
   );
 
-  const startPrimaryResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    layout.isDraggingPrimary.current = true;
-    document.body.classList.add('cursor-col-resize');
-  };
-
-  const startSecondaryResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    layout.isDraggingSecondary.current = true;
-    document.body.classList.add('cursor-col-resize');
-  };
-
-  const startPanelResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    layout.isDraggingPanel.current = true;
-    document.body.classList.add('cursor-row-resize');
-  };
-
-  const toggleSecondaryHalfWidth = () => {
-    const leftTileWidth = layout.isActivityBarVisible
-      ? layout.isPrimarySidebarOpen
-        ? 48 + layout.primaryWidth
-        : 48
-      : 0;
-    const halfWidth = Math.round((window.innerWidth - leftTileWidth) * 0.5);
-    layout.setSecondaryWidth((prev) =>
-      prev > 380 ? 320 : Math.max(480, halfWidth),
-    );
-  };
-
   return (
     <>
       <WorkbenchTiles
@@ -218,12 +188,15 @@ export const App: React.FC = () => {
         showBottomPanel={layout.isBottomPanelOpen}
         showSecondarySideBar={layout.isSecondarySidebarOpen}
         maximizedPane={layout.maximizedPane}
-        primaryWidth={layout.primaryWidth}
-        secondaryWidth={layout.secondaryWidth}
-        onStartPrimaryResize={startPrimaryResize}
-        onStartSecondaryResize={startSecondaryResize}
-        onToggleSecondaryHalfWidth={toggleSecondaryHalfWidth}
-        onStartPanelResize={startPanelResize}
+        onPrimarySideBarCollapseChange={(collapsed) => {
+          if (collapsed) layout.setIsPrimarySidebarOpen(false);
+        }}
+        onBottomPanelCollapseChange={(collapsed) => {
+          if (collapsed) layout.setIsBottomPanelOpen(false);
+        }}
+        onSecondarySideBarCollapseChange={(collapsed) => {
+          if (collapsed) layout.setIsSecondarySidebarOpen(false);
+        }}
         titleBar={
           <TitleBar
             folderName={workspace.workspaceFolder?.name}
@@ -282,7 +255,6 @@ export const App: React.FC = () => {
             onRefreshFolder={workspace.handleRefreshFolder}
             onOpenFile={tabs.handleOpenFile}
             onRenameFile={workspace.handleRenameFile}
-            onResizeStart={startPrimaryResize}
           />
         }
         editorArea={
@@ -348,7 +320,6 @@ export const App: React.FC = () => {
         }
         bottomPanel={
           <BottomPanel
-            height={layout.panelHeight}
             isMaximized={layout.maximizedPane === 'bottomPanel'}
             onToggleMaximize={() => layout.toggleMaximizePane('bottomPanel')}
             onClose={() => layout.setIsBottomPanelOpen(false)}
@@ -356,7 +327,6 @@ export const App: React.FC = () => {
             workspaceDirHandle={workspace.workspaceFolder?.handle}
             activeTab={layout.bottomPanelTab}
             onTabChange={layout.setBottomPanelTab}
-            onResizeStart={startPanelResize}
           />
         }
         secondarySideBar={
@@ -372,7 +342,6 @@ export const App: React.FC = () => {
             activePaperContext={tabs.activePaperContext}
             onRefreshFolder={workspace.handleRefreshFolder}
             onAgentBusyChange={setIsAgentBusy}
-            onResizeStart={startSecondaryResize}
           />
         }
         statusBar={

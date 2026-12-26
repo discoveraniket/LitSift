@@ -113,6 +113,7 @@ export function applyGlobalTypography(
       '--litsift-global-font-family',
       fontStack,
     );
+    document.documentElement.style.setProperty('--vs-font-ui', fontStack);
     document.documentElement.style.setProperty(
       '--litsift-font-scale',
       String(scale.scaleFactor),

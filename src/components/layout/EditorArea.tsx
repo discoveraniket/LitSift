@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ChevronRight, Columns3, MoreHorizontal } from 'lucide-react';
+import { ChevronRight, Columns3 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
 import type { EditorTab } from '../../types/layout';
@@ -34,8 +34,7 @@ import {
 } from '../../services/gridStateService';
 import { GridHistoryControls } from '../grid/GridHistoryControls';
 import { ColumnVisibilityPopover } from '../grid/ColumnVisibilityPopover';
-import { FloatingMenu } from './FloatingMenu';
-import { MenuList } from './MenuList';
+import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 import { SHELL_TONE_DOT_CLASS, ShellIcon } from './ShellIcon';
 import {
   buildDocumentViewModeAction,
@@ -146,9 +145,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   >(() => loadActiveGridState().columnVisibility || {});
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const columnsButtonRef = useRef<HTMLButtonElement>(null);
-  const moreMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [isSchemaKeyModalOpen, setIsSchemaKeyModalOpen] = useState(false);
-  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -173,7 +170,6 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
           },
         }),
       );
-      setIsMoreMenuOpen(false);
     },
     [activeTab],
   );
@@ -348,255 +344,221 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
     [activeTab, handlePaperInfoLoaded],
   );
 
-  return (
-    <div className="flex-1 flex flex-col h-full bg-[#1f1f1f] overflow-hidden font-sans">
-      {/* Editor Tab Bar */}
-      <div className="h-[35px] bg-[#2b2b2b] flex items-center justify-between select-none flex-shrink-0">
-        <EditorTabBar
-          openTabs={openTabs}
-          activeTabId={activeTabId}
-          paperFormatMap={paperFormatMap}
-          gridTitle={gridTitle}
-          onSelectTab={onSelectTab}
-          onCloseTab={onCloseTab}
-        />
+  const editorMenuItems = toWorkbenchMenuEntries(
+    buildEditorMenuEntries({
+      isDataGridActive,
+      isDocumentEditorTab: Boolean(isDocumentEditorTab && activeTab),
+      isPaperDoc: Boolean(isPaperDoc && activeTab),
+      currentDocViewMode,
+      currentFormat,
+      metadata,
+      templates: SCIENTIFIC_TEMPLATES,
+      onGridAction: (action, templateId) => {
+        window.dispatchEvent(
+          new CustomEvent('litsift-grid-action', {
+            detail: templateId ? { action, templateId } : { action },
+          }),
+        );
+      },
+      onConfigureSchemaKey: () => setIsSchemaKeyModalOpen(true),
+      onToggleSplitView: () => {
+        if (!activeTab) return;
+        setDocViewModeMap((prev) => ({
+          ...prev,
+          [activeTab.id]: currentDocViewMode === 'split' ? 'edit' : 'split',
+        }));
+      },
+      onSetFormat: handleSetFormat,
+      onToggleNativePdf: () => {
+        window.dispatchEvent(new CustomEvent('litsift-toggle-native-pdf'));
+      },
+      onOpenPdfWindow: () => {
+        window.dispatchEvent(new CustomEvent('litsift-open-pdf-window'));
+      },
+      onOpenPdfModal: () => {
+        window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+      },
+      onOpenSettings: () => onOpenSettings?.(),
+      onDeletePaper: () => setIsDeleteModalOpen(true),
+    }),
+  );
 
-        {/* Tab actions on right */}
-        <div className="flex items-center space-x-1.5 px-2 text-[#858585] relative">
-          {isPaperDoc &&
-            activeTab &&
-            workspaceDirHandle &&
-            (() => {
-              const badge = buildPmcStatusBadge({
-                onlineCheckStatus: activePaperManifest?.onlineCheckStatus,
-                isOpenAccess: activePaperManifest?.isOpenAccess,
-                onlineCheckedAt: activePaperManifest?.onlineCheckedAt,
-                lastError: pmcErrorMap[activeFileBase],
-                isRefetching: isRefetchingPmc,
-                onRefetch: () => void handleRefetchPmcStatus(),
-              });
-              const dotClass = SHELL_TONE_DOT_CLASS[badge.dotTone || 'muted'];
+  const editorTabActions = (
+    <div className="flex items-center space-x-1.5 text-[var(--vs-fg-muted)] relative">
+      {isPaperDoc &&
+        activeTab &&
+        workspaceDirHandle &&
+        (() => {
+          const badge = buildPmcStatusBadge({
+            onlineCheckStatus: activePaperManifest?.onlineCheckStatus,
+            isOpenAccess: activePaperManifest?.isOpenAccess,
+            onlineCheckedAt: activePaperManifest?.onlineCheckedAt,
+            lastError: pmcErrorMap[activeFileBase],
+            isRefetching: isRefetchingPmc,
+            onRefetch: () => void handleRefetchPmcStatus(),
+          });
+          const dotClass = SHELL_TONE_DOT_CLASS[badge.dotTone || 'muted'];
 
-              return (
-                <button
-                  type="button"
-                  onClick={badge.onClick}
-                  disabled={badge.disabled}
-                  title={badge.tooltip}
-                  className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
-                >
-                  {badge.icon ? (
-                    <ShellIcon
-                      name={badge.icon}
-                      spinning={badge.spinning}
-                      className="w-3 h-3"
-                    />
-                  ) : (
-                    <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
-                  )}
-                  <span>{badge.label}</span>
-                </button>
-              );
-            })()}
+          return (
+            <button
+              type="button"
+              onClick={badge.onClick}
+              disabled={badge.disabled}
+              title={badge.tooltip}
+              className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
+            >
+              {badge.icon ? (
+                <ShellIcon
+                  name={badge.icon}
+                  spinning={badge.spinning}
+                  className="w-3 h-3"
+                />
+              ) : (
+                <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
+              )}
+              <span>{badge.label}</span>
+            </button>
+          );
+        })()}
 
-          {isPaperDoc &&
-            activeTab &&
-            (() => {
-              const formatAction = buildPaperFormatAction({
-                currentFormat,
-                availableFormats,
-                onAcquirePdf: () => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-open-pdf-modal'),
-                  );
-                },
-                onAcquireMd: () => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-open-md-modal'),
-                  );
-                },
-                onSwitchFormat: handleSetFormat,
-              });
+      {isPaperDoc &&
+        activeTab &&
+        (() => {
+          const formatAction = buildPaperFormatAction({
+            currentFormat,
+            availableFormats,
+            onAcquirePdf: () => {
+              window.dispatchEvent(new CustomEvent('litsift-open-pdf-modal'));
+            },
+            onAcquireMd: () => {
+              window.dispatchEvent(new CustomEvent('litsift-open-md-modal'));
+            },
+            onSwitchFormat: handleSetFormat,
+          });
 
-              return (
-                <button
-                  type="button"
-                  onClick={formatAction.onClick}
-                  title={formatAction.tooltip}
-                  className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
-                >
-                  {formatAction.label}
-                </button>
-              );
-            })()}
+          return (
+            <button
+              type="button"
+              onClick={formatAction.onClick}
+              title={formatAction.tooltip}
+              className="px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer hover:text-white hover:bg-[#333333]"
+            >
+              {formatAction.label}
+            </button>
+          );
+        })()}
 
-          {/* Single button to switch between Live Edit and Rendered Preview (document editor tabs only) */}
-          {isDocumentEditorTab &&
-            activeTab &&
-            (() => {
-              const viewAction = buildDocumentViewModeAction({
-                viewMode: currentDocViewMode,
-                onToggle: () => {
-                  setDocViewModeMap((prev) => ({
-                    ...prev,
-                    [activeTab.id]:
-                      currentDocViewMode === 'preview' ? 'edit' : 'preview',
-                  }));
-                },
-              });
+      {/* Single button to switch between Live Edit and Rendered Preview (document editor tabs only) */}
+      {isDocumentEditorTab &&
+        activeTab &&
+        (() => {
+          const viewAction = buildDocumentViewModeAction({
+            viewMode: currentDocViewMode,
+            onToggle: () => {
+              setDocViewModeMap((prev) => ({
+                ...prev,
+                [activeTab.id]:
+                  currentDocViewMode === 'preview' ? 'edit' : 'preview',
+              }));
+            },
+          });
 
-              return (
-                <button
-                  type="button"
-                  onClick={viewAction.onClick}
-                  title={viewAction.tooltip}
-                  className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[#cccccc]"
-                >
-                  <ShellIcon
-                    name={viewAction.icon}
-                    tone={viewAction.tone}
-                    className="w-3.5 h-3.5"
-                  />
-                  <span className="text-[11px] font-medium">
-                    {viewAction.label}
-                  </span>
-                </button>
-              );
-            })()}
-
-          {/* Undo / Redo controls when viewing Data Grid */}
-          {isDataGridActive && <GridHistoryControls className="mr-1" />}
-
-          {/* Columns & Visibility Popover when viewing Data Grid (P4 & P3) */}
-          {isDataGridActive && gridColumns.length > 0 && (
-            <div className="relative mr-1">
-              <button
-                ref={columnsButtonRef}
-                type="button"
-                onClick={() => setIsColumnsMenuOpen((prev) => !prev)}
-                title="Hidden Columns & Metadata"
-                className={`p-1 rounded transition-colors cursor-pointer ${
-                  isColumnsMenuOpen
-                    ? 'text-white bg-[#383838]'
-                    : 'text-[#858585] hover:text-white hover:bg-[#333333]'
-                }`}
-              >
-                <Columns3 className="w-3.5 h-3.5" />
-              </button>
-
-              <ColumnVisibilityPopover
-                isOpen={isColumnsMenuOpen}
-                anchorRef={columnsButtonRef}
-                columns={gridColumns}
-                columnVisibility={gridColumnVisibility}
-                onToggleColumnVisibility={(colId) => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-grid-column-action', {
-                      detail: { type: 'toggle_visibility', colId },
-                    }),
-                  );
-                }}
-                onShowAllColumns={() => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-grid-column-action', {
-                      detail: { type: 'show_all' },
-                    }),
-                  );
-                }}
-                onAddBibliographicColumn={(fieldKey) => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-grid-column-action', {
-                      detail: { type: 'add_metadata_column', fieldKey },
-                    }),
-                  );
-                }}
-                onClose={() => setIsColumnsMenuOpen(false)}
+          return (
+            <button
+              type="button"
+              onClick={viewAction.onClick}
+              title={viewAction.tooltip}
+              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[#cccccc]"
+            >
+              <ShellIcon
+                name={viewAction.icon}
+                tone={viewAction.tone}
+                className="w-3.5 h-3.5"
               />
-            </div>
-          )}
+              <span className="text-[11px] font-medium">
+                {viewAction.label}
+              </span>
+            </button>
+          );
+        })()}
 
+      {/* Undo / Redo controls when viewing Data Grid */}
+      {isDataGridActive && <GridHistoryControls className="mr-1" />}
+
+      {/* Columns & Visibility Popover when viewing Data Grid (P4 & P3) */}
+      {isDataGridActive && gridColumns.length > 0 && (
+        <div className="relative mr-1">
           <button
-            ref={moreMenuButtonRef}
+            ref={columnsButtonRef}
             type="button"
-            onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-            title="More Actions & Formats"
-            aria-expanded={isMoreMenuOpen}
-            aria-haspopup="menu"
+            onClick={() => setIsColumnsMenuOpen((prev) => !prev)}
+            title="Hidden Columns & Metadata"
             className={`p-1 rounded transition-colors cursor-pointer ${
-              isMoreMenuOpen
+              isColumnsMenuOpen
                 ? 'text-white bg-[#383838]'
-                : 'hover:text-white hover:bg-[#333333]'
+                : 'text-[#858585] hover:text-white hover:bg-[#333333]'
             }`}
           >
-            <MoreHorizontal className="w-3.5 h-3.5" />
+            <Columns3 className="w-3.5 h-3.5" />
           </button>
 
-          {/* Dropdown Menu for More Actions */}
-          <FloatingMenu
-            isOpen={isMoreMenuOpen}
-            anchorRef={moreMenuButtonRef}
-            placement="bottom-end"
-            onClose={() => setIsMoreMenuOpen(false)}
-            ariaLabel="Editor Actions and Formats"
-          >
-            <MenuList
-              entries={buildEditorMenuEntries({
-                isDataGridActive,
-                isDocumentEditorTab: Boolean(isDocumentEditorTab && activeTab),
-                isPaperDoc: Boolean(isPaperDoc && activeTab),
-                currentDocViewMode,
-                currentFormat,
-                metadata,
-                templates: SCIENTIFIC_TEMPLATES,
-                onGridAction: (action, templateId) => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-grid-action', {
-                      detail: templateId ? { action, templateId } : { action },
-                    }),
-                  );
-                },
-                onConfigureSchemaKey: () => setIsSchemaKeyModalOpen(true),
-                onToggleSplitView: () => {
-                  if (!activeTab) return;
-                  setDocViewModeMap((prev) => ({
-                    ...prev,
-                    [activeTab.id]:
-                      currentDocViewMode === 'split' ? 'edit' : 'split',
-                  }));
-                },
-                onSetFormat: handleSetFormat,
-                onToggleNativePdf: () => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-toggle-native-pdf'),
-                  );
-                },
-                onOpenPdfWindow: () => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-open-pdf-window'),
-                  );
-                },
-                onOpenPdfModal: () => {
-                  window.dispatchEvent(
-                    new CustomEvent('litsift-open-pdf-modal'),
-                  );
-                },
-                onOpenSettings: () => onOpenSettings?.(),
-                onDeletePaper: () => setIsDeleteModalOpen(true),
-              })}
-              onClose={() => setIsMoreMenuOpen(false)}
-            />
-          </FloatingMenu>
-
-          {/* Hidden file input for attaching local PDF */}
-          <input
-            ref={pdfFileInputRef}
-            type="file"
-            accept="application/pdf"
-            className="hidden"
-            onChange={handlePdfFileSelected}
+          <ColumnVisibilityPopover
+            isOpen={isColumnsMenuOpen}
+            anchorRef={columnsButtonRef}
+            columns={gridColumns}
+            columnVisibility={gridColumnVisibility}
+            onToggleColumnVisibility={(colId) => {
+              window.dispatchEvent(
+                new CustomEvent('litsift-grid-column-action', {
+                  detail: { type: 'toggle_visibility', colId },
+                }),
+              );
+            }}
+            onShowAllColumns={() => {
+              window.dispatchEvent(
+                new CustomEvent('litsift-grid-column-action', {
+                  detail: { type: 'show_all' },
+                }),
+              );
+            }}
+            onAddBibliographicColumn={(fieldKey) => {
+              window.dispatchEvent(
+                new CustomEvent('litsift-grid-column-action', {
+                  detail: { type: 'add_metadata_column', fieldKey },
+                }),
+              );
+            }}
+            onClose={() => setIsColumnsMenuOpen(false)}
           />
         </div>
-      </div>
+      )}
+
+      {/* Hidden file input for attaching local PDF */}
+      <input
+        ref={pdfFileInputRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={handlePdfFileSelected}
+      />
+    </div>
+  );
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-[var(--vs-bg-editor)] overflow-hidden font-sans">
+      <EditorTabBar
+        openTabs={openTabs}
+        activeTabId={activeTabId}
+        paperFormatMap={paperFormatMap}
+        gridTitle={gridTitle}
+        onSelectTab={onSelectTab}
+        onCloseTab={(id) =>
+          onCloseTab(id, { stopPropagation: () => {} } as React.MouseEvent)
+        }
+        actions={editorTabActions}
+        menuItems={editorMenuItems}
+        menuLabel="More Actions & Formats"
+      />
 
       {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
       {!isWelcomeActive &&
