@@ -41,7 +41,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[#181818] text-[#cccccc] font-sans select-none">
+    <div className="min-h-full bg-[#181818] text-[#cccccc] font-sans select-none">
       <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
         {/* Header Bar */}
         <div className="flex items-center justify-between pb-4 border-b border-[#2b2b2b]">
