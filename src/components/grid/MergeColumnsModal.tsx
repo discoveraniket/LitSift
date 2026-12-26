@@ -246,7 +246,7 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded text-xs font-medium bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded text-xs font-medium bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] text-[var(--vs-fg-on-accent)] flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
             >
               <Columns className="w-3.5 h-3.5" />
               <span>Merge Columns</span>

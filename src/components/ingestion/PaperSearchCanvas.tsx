@@ -279,7 +279,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                             handleImportSelected(batchResult.successful)
                           }
                           disabled={selected.length === 0 || isBatchImporting}
-                          className="px-3 py-1.5 bg-[var(--vs-fg-success)] hover:bg-[var(--vs-fg-success)] disabled:opacity-40 disabled:hover:bg-[var(--vs-fg-success)] text-[var(--vs-fg-active)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                          className="px-3 py-1.5 bg-[var(--vs-fg-success)] hover:bg-[var(--vs-fg-success)] disabled:opacity-40 disabled:hover:bg-[var(--vs-fg-success)] text-[var(--vs-fg-on-accent)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                         >
                           {isBatchImporting ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -363,7 +363,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       type="button"
                       onClick={() => handleImportSelected(results)}
                       disabled={selected.length === 0 || isBatchImporting}
-                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-[var(--vs-fg-active)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[var(--vs-accent)] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-[var(--vs-fg-on-accent)] rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isBatchImporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

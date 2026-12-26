@@ -598,7 +598,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             <button
               type="button"
               onClick={() => setUseNativeViewer(true)}
-              className="px-3 py-1.5 rounded bg-[var(--vs-fg-success)] text-[var(--vs-fg-active)] text-xs font-medium hover:opacity-90"
+              className="px-3 py-1.5 rounded bg-[var(--vs-fg-success)] text-[var(--vs-fg-on-accent)] text-xs font-medium hover:opacity-90"
             >
               Open in Native PDF Viewer
             </button>

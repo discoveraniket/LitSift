@@ -58,7 +58,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-2 space-y-2 scrollbar-thin scrollbar-thumb-[var(--vs-bg-hover)] font-sans selection:bg-[var(--vs-accent)] selection:text-[var(--vs-fg-active)] select-text"
+        className="flex-1 overflow-y-auto px-4 py-2 space-y-2 scrollbar-thin scrollbar-thumb-[var(--vs-bg-hover)] font-sans selection:bg-[var(--vs-accent)] selection:text-[var(--vs-fg-on-accent)] select-text"
       >
         {turns.map((turn) => {
           const isUser =

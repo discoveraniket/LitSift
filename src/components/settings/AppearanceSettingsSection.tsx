@@ -1,6 +1,12 @@
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import { Type, Columns } from 'lucide-react';
+import { Type, Columns, Sun, Moon } from 'lucide-react';
+import {
+  type AppTheme,
+  getStoredTheme,
+  saveStoredTheme,
+  THEME_CHANGE_EVENT,
+} from '../../utils/themeManager';
 import {
   getStoredGlobalTypography,
   saveStoredGlobalTypography,
@@ -58,17 +64,27 @@ export const AppearanceSettingsSection: React.FC<
   const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(
     getStoredReaderPreferences,
   );
+  const [theme, setTheme] = useState<AppTheme>(getStoredTheme);
 
   useEffect(() => {
     const handleTypo = () => setGlobalTypography(getStoredGlobalTypography());
     const handleReader = () => setReaderPrefs(getStoredReaderPreferences());
+    const handleTheme = () => setTheme(getStoredTheme());
     window.addEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
     window.addEventListener(SETTINGS_CHANGE_EVENT, handleReader);
+    window.addEventListener(THEME_CHANGE_EVENT, handleTheme);
     return () => {
       window.removeEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
       window.removeEventListener(SETTINGS_CHANGE_EVENT, handleReader);
+      window.removeEventListener(THEME_CHANGE_EVENT, handleTheme);
     };
   }, []);
+
+  const handleSelectTheme = (next: AppTheme) => {
+    setTheme(next);
+    saveStoredTheme(next);
+    onFeedback(`Switched to ${next === 'light' ? 'Light' : 'Dark'} theme`);
+  };
 
   const updateGlobalTypography = <K extends keyof GlobalTypographyPreferences>(
     key: K,
@@ -97,6 +113,44 @@ export const AppearanceSettingsSection: React.FC<
         <h2 className="text-xs font-semibold text-[var(--vs-fg-active)] uppercase tracking-wider font-mono">
           Interface & Reading Appearance
         </h2>
+      </div>
+
+      {/* Color Theme Toggle */}
+      <div className="bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded-md p-4 flex items-center justify-between gap-4">
+        <div>
+          <div className="text-xs font-medium text-[var(--vs-fg-active)]">
+            Color Theme
+          </div>
+          <div className="text-[11px] text-[var(--vs-fg-muted)] mt-0.5">
+            Switch between the Dark and Light workbench themes.
+          </div>
+        </div>
+        <div className="flex items-center gap-1 p-1 rounded-md bg-[var(--vs-bg-editor)] border border-[var(--vs-border-subtle)]">
+          <button
+            type="button"
+            onClick={() => handleSelectTheme('dark')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs cursor-pointer transition-colors ${
+              theme === 'dark'
+                ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+            }`}
+          >
+            <Moon className="w-3.5 h-3.5" />
+            <span>Dark</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectTheme('light')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs cursor-pointer transition-colors ${
+              theme === 'light'
+                ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+            }`}
+          >
+            <Sun className="w-3.5 h-3.5" />
+            <span>Light</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

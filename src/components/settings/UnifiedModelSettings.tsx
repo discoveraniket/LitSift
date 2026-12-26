@@ -625,7 +625,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
 
           <button
             type="submit"
-            className="w-full py-2 px-3 rounded bg-[var(--vs-fg-success)] hover:text-[var(--vs-fg-active)] text-[var(--vs-fg-active)] text-sm font-medium transition-colors cursor-pointer"
+            className="w-full py-2 px-3 rounded bg-[var(--vs-fg-success)] hover:text-[var(--vs-fg-on-accent)] text-[var(--vs-fg-on-accent)] text-sm font-medium transition-colors cursor-pointer"
           >
             Save Model
           </button>

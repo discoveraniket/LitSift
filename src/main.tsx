@@ -6,8 +6,10 @@ import '@discoveraniket/workbench-ui/style.css';
 import './index.css';
 import 'katex/dist/katex.min.css';
 import { applyGlobalTypography } from './utils/typographyManager';
+import { applyTheme } from './utils/themeManager';
 
-// Synchronously initialize stored global typography before first paint to prevent layout flicker
+// Synchronously initialize stored theme and typography before first paint to prevent flicker
+applyTheme();
 applyGlobalTypography();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

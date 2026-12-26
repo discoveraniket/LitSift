@@ -385,7 +385,7 @@ export const PdfConversionSideBarPanel: React.FC<
                   type="button"
                   disabled={isBusy}
                   onClick={() => void handleLinkAllMatched()}
-                  className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-on-accent)] transition-colors cursor-pointer disabled:opacity-50"
                   title="Link all matched bundles"
                 >
                   Link All ({matchedPendingCount})
@@ -438,7 +438,7 @@ export const PdfConversionSideBarPanel: React.FC<
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleConfirmLink(bundle)}
-                        className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
+                        className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-on-accent)] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {bundle.hasExistingMd ? 'Overwrite' : 'Link'}
                       </button>
@@ -514,7 +514,7 @@ export const PdfConversionSideBarPanel: React.FC<
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleConfirmLink(bundle)}
-                      className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[11px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-2 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[11px] text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-on-accent)] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {bundle.hasExistingMd && selectedTarget
                         ? 'Overwrite'

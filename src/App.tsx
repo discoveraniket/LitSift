@@ -406,7 +406,7 @@ export const App: React.FC = () => {
                   setPendingConfirmAction(null);
                   void executeWorkspaceAction(action);
                 }}
-                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-active)] hover:opacity-90 cursor-pointer"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-on-accent)] hover:opacity-90 cursor-pointer"
               >
                 {confirmVerb} & Discard
               </button>
@@ -487,7 +487,7 @@ export const App: React.FC = () => {
                 type="button"
                 disabled={workspace.isRecovering}
                 onClick={() => void workspace.finishRecovery('reinitialize')}
-                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-active)] hover:opacity-90"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-3 py-2 text-xs text-[var(--vs-fg-on-accent)] hover:opacity-90"
               >
                 {workspace.isRecovering
                   ? 'Working…'

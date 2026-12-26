@@ -32,7 +32,7 @@ export const WorkspaceSwitchErrorBanner: React.FC<
               <button
                 type="button"
                 onClick={() => onRemoveRecent(errorWorkspaceId)}
-                className="rounded bg-[var(--vs-bg-danger-hover)] px-2 py-0.5 text-[11px] text-[var(--vs-fg-active)] hover:opacity-90 cursor-pointer"
+                className="rounded bg-[var(--vs-bg-danger-hover)] px-2 py-0.5 text-[11px] text-[var(--vs-fg-on-accent)] hover:opacity-90 cursor-pointer"
               >
                 Remove from Recent
               </button>
