@@ -504,14 +504,24 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     setRows([{ id: 'row_1', col_1: '', col_2: '' }]);
   };
 
+  const pendingDraftSaveRef = useRef<{
+    columns: GridColumn[];
+    rows: GridRow[];
+  } | null>(null);
+
   const handleSaveDraftSchema = (
     draftColumns: GridColumn[],
     draftRows: GridRow[],
   ): boolean => {
     if (!workspaceDirHandle) {
+      pendingDraftSaveRef.current = {
+        columns: draftColumns,
+        rows: draftRows,
+      };
       onOpenFolder?.();
       return false;
     }
+    pendingDraftSaveRef.current = null;
     setColumns(draftColumns);
     setRows(draftRows);
     saveActiveGridState({
@@ -523,6 +533,22 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
     onDirtyChange?.(false);
     return true;
   };
+
+  useEffect(() => {
+    if (!workspaceDirHandle || !pendingDraftSaveRef.current) return;
+    const { columns: draftColumns, rows: draftRows } =
+      pendingDraftSaveRef.current;
+    pendingDraftSaveRef.current = null;
+    setColumns(draftColumns);
+    setRows(draftRows);
+    saveActiveGridState({
+      title: gridTitle,
+      filePath: activeFilePath,
+      columns: draftColumns,
+      rows: draftRows,
+    });
+    onDirtyChange?.(false);
+  }, [workspaceDirHandle, gridTitle, activeFilePath, onDirtyChange]);
 
   const handlePickCorpusFields = () => {
     const defaultCorpusCols: GridColumn[] = [

@@ -62,6 +62,12 @@ export function useEditorTabs({
 
   // Helper to open default content when no prior user tabs are open
   const openDefaultWorkspaceContent = (files: WorkspaceFile[]) => {
+    setOpenTabs((prev) => prev.filter((t) => t.id !== 'welcome'));
+
+    if (activeTabId && activeTabId !== 'welcome') {
+      return;
+    }
+
     const firstPdf = findFirstWorkspacePdf(files);
     if (firstPdf?.handle && firstPdf.handle.kind === 'file') {
       const tabId = firstPdf.path || firstPdf.name;
@@ -91,10 +97,15 @@ export function useEditorTabs({
         );
       }, 50);
     } else {
-      layout.setIsPrimarySidebarOpen(true);
-      layout.setActiveActivityItem('explorer');
-      setOpenTabs([]);
-      setActiveTabId('');
+      setActiveTabId((current) => {
+        if (!current || current === 'welcome') {
+          layout.setIsPrimarySidebarOpen(true);
+          layout.setActiveActivityItem('explorer');
+          setOpenTabs([]);
+          return '';
+        }
+        return current;
+      });
     }
   };
 
