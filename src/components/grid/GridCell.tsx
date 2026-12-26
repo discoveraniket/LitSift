@@ -288,9 +288,9 @@ export const GridCell: React.FC<GridCellProps> = ({
     >
       {/* Minimalist Hover Tooltip showing only Previous value */}
       {isHovered && !isFocused && diff && (
-        <div className="absolute left-1 bottom-[calc(100%+4px)] z-50 pointer-events-none whitespace-nowrap bg-[#181818] border border-[#3c3c3c] text-[#888888] px-2 py-0.5 text-[11px] rounded shadow-xl flex items-center space-x-1.5 animate-in fade-in duration-100 select-none">
+        <div className="absolute left-1 bottom-[calc(100%+4px)] z-50 pointer-events-none whitespace-nowrap bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] px-2 py-0.5 text-[11px] rounded shadow-xl flex items-center space-x-1.5 animate-in fade-in duration-100 select-none">
           <span>Previous:</span>
-          <span className="text-[#4ec9b0] font-mono font-medium max-w-[200px] overflow-hidden whitespace-nowrap">
+          <span className="text-[var(--vs-fg-success)] font-mono font-medium max-w-[200px] overflow-hidden whitespace-nowrap">
             {diff.oldValue ? `"${diff.oldValue}"` : '(empty)'}
           </span>
         </div>
@@ -313,7 +313,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             e.stopPropagation();
             provenanceService.dispatchNavigateToProvenance(provenance);
           }}
-          className="absolute right-1 bottom-1 p-0.5 rounded text-[#4ec9b0] bg-[#181818]/90 border border-[#4ec9b0]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[#4ec9b0] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
+          className="absolute right-1 bottom-1 p-0.5 rounded text-[var(--vs-fg-success)] bg-[#181818]/90 border border-[#4ec9b0]/40 shadow-md hover:bg-[#4ec9b0]/25 hover:border-[var(--vs-fg-success)] transition-all z-20 cursor-pointer animate-in fade-in duration-100"
           title="Jump to verbatim evidence quote"
         >
           <Compass className="w-3 h-3" />
@@ -349,9 +349,9 @@ export const GridCell: React.FC<GridCellProps> = ({
           {bulletItems.map((item, idx) => (
             <div
               key={`${item}-${bulletItems.slice(0, idx).join('\n')}`}
-              className="flex items-start space-x-1.5 text-xs text-[#d4d4d4] leading-snug overflow-hidden whitespace-nowrap"
+              className="flex items-start space-x-1.5 text-xs text-[var(--vs-fg-primary)] leading-snug overflow-hidden whitespace-nowrap"
             >
-              <span className="text-[#4ec9b0] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
+              <span className="text-[var(--vs-fg-success)] select-none font-bold text-[11px] leading-tight mt-[1px] shrink-0">
                 •
               </span>
               <span className="leading-tight overflow-hidden whitespace-nowrap">
@@ -388,7 +388,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             onBlur={handleBlur}
             onChange={handleChange}
             onKeyDown={handleTextareaKeyDown}
-            className="w-full bg-[#252525] px-1.5 py-1 text-xs text-[#d4d4d4] outline-none ring-1 ring-[#007acc] rounded-sm resize-none leading-snug font-sans"
+            className="w-full bg-[var(--vs-bg-surface)] px-1.5 py-1 text-xs text-[var(--vs-fg-primary)] outline-none ring-1 ring-[var(--vs-accent)] rounded-sm resize-none leading-snug font-sans"
           />
         </div>
       )}
@@ -443,7 +443,7 @@ export const GridCell: React.FC<GridCellProps> = ({
                 ? 'Enter DOI or pick...'
                 : ''
             }
-            className={`w-full h-full min-h-[28px] bg-transparent px-1.5 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[#d4d4d4] outline-none focus:bg-[#252525] focus:ring-1 focus:ring-[#007acc] select-text overflow-hidden whitespace-nowrap`}
+            className={`w-full h-full min-h-[28px] bg-transparent px-1.5 ${provenance && isHovered ? 'pr-6' : ''} text-xs text-[var(--vs-fg-primary)] outline-none focus:bg-[var(--vs-bg-surface)] focus:ring-1 focus:ring-[var(--vs-accent)] select-text overflow-hidden whitespace-nowrap`}
             title={value}
           />
 
@@ -460,7 +460,7 @@ export const GridCell: React.FC<GridCellProps> = ({
             ariaLabel="Workspace Paper Suggestions"
             surfaceClassName={`w-72 ${POPOVER_SURFACE_CLASS} max-h-48 py-1 select-none`}
           >
-            <div className="px-2 py-1 text-[10px] text-[#858585] uppercase tracking-wider font-semibold border-b border-[#333333]">
+            <div className="px-2 py-1 text-[10px] text-[var(--vs-fg-muted)] uppercase tracking-wider font-semibold border-b border-[var(--vs-border-separator)]">
               Workspace Papers ({filteredSuggestions.length})
             </div>
             {filteredSuggestions.map((suggestion) => (
@@ -478,11 +478,11 @@ export const GridCell: React.FC<GridCellProps> = ({
                   {suggestion.title}
                 </div>
                 <div className="flex items-center space-x-1.5 mt-0.5">
-                  <span className="text-[10px] text-[#4ec9b0] font-mono">
+                  <span className="text-[10px] text-[var(--vs-fg-success)] font-mono">
                     {suggestion.doi}
                   </span>
                   {suggestion.authors?.[0] && (
-                    <span className="text-[10px] text-[#888888] truncate">
+                    <span className="text-[10px] text-[var(--vs-fg-muted)] truncate">
                       · {suggestion.authors[0]}
                     </span>
                   )}

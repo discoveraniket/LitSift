@@ -40,7 +40,7 @@ export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
   );
 
   return (
-    <div className="w-full h-full bg-[#181818] flex flex-col relative z-10 font-sans">
+    <div className="w-full h-full bg-[var(--vs-bg-surface)] flex flex-col relative z-10 font-sans">
       <ChatContainer
         isMaximized={isMaximized}
         onToggleMaximize={onToggleMaximize}

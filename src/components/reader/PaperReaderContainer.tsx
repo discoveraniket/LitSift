@@ -796,13 +796,13 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
 
   if (isDeletedOnDisk) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#1f1f1f] text-[#cccccc] px-6 text-center select-none">
-        <div className="max-w-md space-y-3 p-6 rounded-xl bg-[#181818] border border-[#2d2d2d]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] px-6 text-center select-none">
+        <div className="max-w-md space-y-3 p-6 rounded-xl bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)]">
           <div className="text-sm font-semibold text-rose-400">
             This file was deleted from disk
           </div>
           <div className="text-xs text-[#999999] leading-relaxed">
-            <span className="font-mono text-[#d4d4d4]">{filePath}</span> is no
+            <span className="font-mono text-[var(--vs-fg-primary)]">{filePath}</span> is no
             longer in the workspace folder. Extracted rows in the Data Grid are
             preserved.
           </div>
@@ -821,7 +821,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">
+    <div className="flex flex-col h-full bg-[var(--vs-bg-editor)] overflow-hidden select-text relative">
       <PaperReaderCanvas
         activeFormat={activeFormat}
         isSplitView={isSplitView}

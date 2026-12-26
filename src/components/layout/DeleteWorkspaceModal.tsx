@@ -60,11 +60,11 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="delete-workspace-title"
-        className="w-full max-w-lg rounded-xl border border-[#2b2b2b] bg-[#181818] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-lg rounded-xl border border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <header className="flex items-center justify-between px-5 py-4 border-b border-[#2b2b2b] bg-[#1c1c1c]">
+        <header className="flex items-center justify-between px-5 py-4 border-b border-[var(--vs-border-subtle)] bg-[#1c1c1c]">
           <div className="flex items-center space-x-2.5">
             <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400">
               <AlertTriangle className="w-5 h-5 text-rose-500" />
@@ -80,17 +80,17 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="p-1 text-[#858585] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            className="p-1 text-[var(--vs-fg-muted)] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </header>
 
-        <div className="p-5 space-y-4 text-xs text-[#cccccc]">
+        <div className="p-5 space-y-4 text-xs text-[var(--vs-fg-primary)]">
           <p className="text-[#a0a0a0] leading-relaxed">
             Choose what to delete for{' '}
             <span className="text-white font-medium">{workspaceName}</span> (
-            <span className="font-mono text-[#d4d4d4]">{folderName}</span>).
+            <span className="font-mono text-[var(--vs-fg-primary)]">{folderName}</span>).
             This action cannot be undone.
           </p>
 
@@ -98,8 +98,8 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
             <label
               className={`flex items-start space-x-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                 mode === 'data_only'
-                  ? 'border-[#007acc] bg-[#007acc]/10'
-                  : 'border-[#2d2d2d] bg-[#202020] hover:border-[#3c3c3c]'
+                  ? 'border-[var(--vs-accent)] bg-[#007acc]/10'
+                  : 'border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)] hover:border-[var(--vs-border-separator)]'
               }`}
             >
               <input
@@ -134,7 +134,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
               className={`flex items-start space-x-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                 mode === 'all_contents'
                   ? 'border-rose-500/80 bg-rose-950/30'
-                  : 'border-[#2d2d2d] bg-[#202020] hover:border-[#3c3c3c]'
+                  : 'border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)] hover:border-[var(--vs-border-separator)]'
               }`}
             >
               <input
@@ -185,7 +185,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
                 onChange={(e) => setConfirmName(e.target.value)}
                 disabled={isDeleting}
                 placeholder={expectedName}
-                className="w-full rounded bg-[#1e1e1e] border border-[#3c3c3c] focus:border-rose-500 px-2.5 py-1.5 text-xs text-white outline-none"
+                className="w-full rounded bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-rose-500 px-2.5 py-1.5 text-xs text-white outline-none"
               />
             </div>
           )}
@@ -200,7 +200,7 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
           )}
         </div>
 
-        <footer className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[#2b2b2b] bg-[#1a1a1a]">
+        <footer className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[var(--vs-border-subtle)] bg-[#1a1a1a]">
           <button
             type="button"
             onClick={onClose}

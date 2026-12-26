@@ -107,10 +107,10 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
         open
         aria-label="Open Recent Workspace"
         onKeyDown={handleKeyDown}
-        className="static m-0 p-0 w-full max-w-[580px] rounded-md border border-[#3c3c3c] bg-[#252526] shadow-2xl overflow-hidden text-xs text-[#cccccc] select-none font-sans"
+        className="static m-0 p-0 w-full max-w-[580px] rounded-md border border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] shadow-2xl overflow-hidden text-xs text-[var(--vs-fg-primary)] select-none font-sans"
       >
         {/* Command Input */}
-        <div className="p-2 border-b border-[#333333] bg-[#252526]">
+        <div className="p-2 border-b border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)]">
           <input
             ref={inputRef}
             type="text"
@@ -121,7 +121,7 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
             }}
             placeholder="Select a recent workspace to open (type to filter)"
             aria-label="Filter recent workspaces"
-            className="w-full bg-[#3c3c3c] border border-[#3c3c3c] focus:border-[#007acc] rounded px-2.5 py-1.5 text-xs text-white placeholder-[#9d9d9d] focus:outline-none"
+            className="w-full bg-[#3c3c3c] border border-[var(--vs-border-separator)] focus:border-[var(--vs-accent)] rounded px-2.5 py-1.5 text-xs text-white placeholder-[#9d9d9d] focus:outline-none"
           />
         </div>
 
@@ -148,19 +148,19 @@ export const WorkspaceQuickPick: React.FC<WorkspaceQuickPickProps> = ({
             className={`w-full px-3 py-1.5 flex items-center gap-2 text-left transition-colors cursor-pointer ${
               activeIndex === 0
                 ? 'bg-[#04395e] text-white'
-                : 'hover:bg-[#2a2d2e] text-[#cccccc]'
+                : 'hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-primary)]'
             }`}
           >
-            <FolderOpen className="w-3.5 h-3.5 text-[#38bdf8] flex-shrink-0" />
+            <FolderOpen className="w-3.5 h-3.5 text-[var(--vs-fg-info)] flex-shrink-0" />
             <span className="font-medium">Open Folder…</span>
           </button>
 
-          <div className="mt-1 border-t border-[#333333] pt-1">
-            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#858585]">
+          <div className="mt-1 border-t border-[var(--vs-border-separator)] pt-1">
+            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--vs-fg-muted)]">
               Recently Opened
             </div>
             {filteredRecent.length === 0 ? (
-              <div className="px-3 py-3 text-[11px] text-[#858585]">
+              <div className="px-3 py-3 text-[11px] text-[var(--vs-fg-muted)]">
                 {recentWorkspaces.length === 0
                   ? 'No recent workspaces yet.'
                   : 'No matching recent workspaces.'}

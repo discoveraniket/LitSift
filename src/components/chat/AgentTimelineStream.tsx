@@ -88,8 +88,8 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
         {isLoading &&
           (turns[turns.length - 1]?.role === 'user' ||
             turns[turns.length - 1]?.kind === 'user') && (
-            <div className="flex items-center space-x-2 text-[#858585] text-xs py-2">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+            <div className="flex items-center space-x-2 text-[var(--vs-fg-muted)] text-xs py-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)]" />
               <span>Agent is working...</span>
             </div>
           )}
@@ -103,7 +103,7 @@ export const AgentTimelineStream: React.FC<AgentTimelineStreamProps> = ({
           type="button"
           onClick={scrollToBottom}
           title="Scroll to bottom"
-          className="absolute bottom-2 right-4 p-1.5 bg-[#252525] hover:bg-[#333333] border border-[#3c3c3c] rounded-full text-[#cccccc] hover:text-white shadow-lg transition-all animate-in fade-in zoom-in-90 cursor-pointer z-30"
+          className="absolute bottom-2 right-4 p-1.5 bg-[var(--vs-bg-surface)] hover:bg-[#333333] border border-[var(--vs-border-separator)] rounded-full text-[var(--vs-fg-primary)] hover:text-white shadow-lg transition-all animate-in fade-in zoom-in-90 cursor-pointer z-30"
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </button>

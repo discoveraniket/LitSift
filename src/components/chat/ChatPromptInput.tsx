@@ -177,8 +177,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
   };
 
   return (
-    <div className="p-3 bg-[#181818] flex-shrink-0 relative">
-      <div className="bg-[#252525] border border-[#383838] focus-within:border-[#58a6ff] rounded-lg transition-colors relative">
+    <div className="p-3 bg-[var(--vs-bg-surface)] flex-shrink-0 relative">
+      <div className="bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus-within:border-[var(--vs-fg-info)] rounded-lg transition-colors relative">
         <div className="p-2.5 space-y-2">
           {/* Interactive Context Chips Bar */}
           {onToggleContextMode &&
@@ -202,11 +202,11 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
             placeholder={placeholder}
             rows={1}
             disabled={disabled || isLoading}
-            className="w-full bg-transparent text-xs text-[#cccccc] placeholder-[#777777] focus:outline-none resize-none font-sans block leading-relaxed min-h-[36px] max-h-[200px]"
+            className="w-full bg-transparent text-xs text-[var(--vs-fg-primary)] placeholder-[#777777] focus:outline-none resize-none font-sans block leading-relaxed min-h-[36px] max-h-[200px]"
           />
 
           {/* Bottom actions row */}
-          <div className="flex items-center justify-between pt-1 text-[#858585] select-none">
+          <div className="flex items-center justify-between pt-1 text-[var(--vs-fg-muted)] select-none">
             <div className="flex items-center space-x-2">
               {/* 1. Add Context Button */}
               <div className="relative">
@@ -218,7 +218,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   className={`transition-colors cursor-pointer p-1 rounded flex items-center justify-center ${
                     isAddContextOpen
                       ? 'bg-[#2b2b2b] text-white'
-                      : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b]'
+                      : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b]'
                   }`}
                 >
                   <Plus className="w-4 h-4" />
@@ -246,7 +246,7 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   className={`text-xs transition-colors cursor-pointer font-normal rounded px-1.5 py-0.5 ${
                     isModelPopoverOpen
                       ? 'bg-[#2b2b2b] text-white'
-                      : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b]'
+                      : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b]'
                   }`}
                 >
                   {selectedModelName}
@@ -277,14 +277,14 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                   }
                   className={`flex items-center space-x-1 text-xs transition-colors font-normal rounded px-1.5 py-0.5 ${
                     reasoningCapability.mode === 'none'
-                      ? 'text-[#555555] cursor-default'
+                      ? 'text-[var(--vs-fg-muted)] cursor-default'
                       : isThinkingPopoverOpen
                         ? 'bg-[#2b2b2b] text-white cursor-pointer'
-                        : 'text-[#858585] hover:text-white hover:bg-[#2b2b2b] cursor-pointer'
+                        : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#2b2b2b] cursor-pointer'
                   }`}
                 >
                   <Brain
-                    className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[#666666]' : 'text-[#58a6ff]'}`}
+                    className={`w-3 h-3 ${thinkingEffort === 'off' ? 'text-[var(--vs-fg-muted)]' : 'text-[var(--vs-fg-info)]'}`}
                   />
                   <span>{getEffortLabel(thinkingEffort)}</span>
                 </button>
@@ -322,8 +322,8 @@ export const ChatPromptInput: React.FC<ChatPromptInputProps> = ({
                 title="Send Prompt (Enter)"
                 className={`transition-colors p-1.5 rounded flex items-center justify-center ${
                   value.trim() && !disabled
-                    ? 'text-white hover:text-[#58a6ff] hover:bg-[#2b2b2b] cursor-pointer'
-                    : 'text-[#555555] cursor-not-allowed'
+                    ? 'text-white hover:text-[var(--vs-fg-info)] hover:bg-[#2b2b2b] cursor-pointer'
+                    : 'text-[var(--vs-fg-muted)] cursor-not-allowed'
                 }`}
               >
                 <ArrowUp className="w-4 h-4" />

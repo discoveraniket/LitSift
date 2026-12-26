@@ -87,7 +87,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
     >
       <div
         ref={pillRef}
-        className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[#1e1e20]/95 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[#cccccc] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
+        className={`group pointer-events-auto relative flex w-fit max-w-[min(88vw,36rem)] items-center gap-2.5 rounded-full bg-[#1e1e20]/95 hover:bg-[#1e1e20]/98 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_30px_rgb(0,0,0,0.6),0_0_16px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 px-3.5 py-1.5 text-xs text-[var(--vs-fg-primary)] transition-[width,border-radius] duration-200 select-none animate-in fade-in slide-in-from-bottom-2 cursor-pointer ${wide ? 'max-w-[min(90vw,48rem)]' : ''} ${expanded ? 'rounded-2xl' : ''}`}
       >
         {/* Verbatim quote text */}
         {expanded ? (
@@ -114,10 +114,10 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
           }}
           aria-label="Copy evidence quote"
           title="Copy quote"
-          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-all flex-shrink-0"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] hover:bg-[var(--vs-bg-hover)] transition-all flex-shrink-0"
         >
           {copied ? (
-            <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+            <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
           ) : (
             <Copy className="w-3.5 h-3.5" />
           )}
@@ -133,7 +133,7 @@ export const CellEvidenceViewer: React.FC<CellEvidenceViewerProps> = ({
             }}
             aria-label="Minimize evidence quote"
             title="Minimize"
-            className="p-1 rounded-full text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336] transition-colors cursor-pointer flex-shrink-0"
+            className="p-1 rounded-full text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex-shrink-0"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>

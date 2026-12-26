@@ -57,10 +57,10 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
       onContextMenu={onContextMenu}
       className={`flex items-center justify-between px-2 py-1 text-xs rounded cursor-pointer group transition-colors select-none ${
         isSelected
-          ? 'bg-[#007acc]/30 text-white border-l-2 border-[#007acc]'
+          ? 'bg-[#007acc]/30 text-white border-l-2 border-[var(--vs-accent)]'
           : isExpanded
             ? 'bg-[#252526]/80 text-white'
-            : 'text-[#cccccc] hover:bg-[#2a2d2e]'
+            : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)]'
       } ${status === 'done' ? 'opacity-80' : ''}`}
     >
       <div className="flex items-center flex-1 min-w-0 mr-1">
@@ -68,12 +68,12 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
           <button
             type="button"
             onClick={onToggleExpandChevron}
-            className="w-3.5 h-3.5 mr-1.5 flex items-center justify-center text-[#858585] hover:text-white rounded transition-colors shrink-0"
+            className="w-3.5 h-3.5 mr-1.5 flex items-center justify-center text-[var(--vs-fg-muted)] hover:text-white rounded transition-colors shrink-0"
             title={isExpanded ? 'Collapse sections' : 'Expand sections'}
             aria-label={isExpanded ? 'Collapse sections' : 'Expand sections'}
           >
             {isExpanded ? (
-              <ChevronDown className="w-3 h-3 text-[#58a6ff]" />
+              <ChevronDown className="w-3 h-3 text-[var(--vs-fg-info)]" />
             ) : (
               <ChevronRight className="w-3 h-3 opacity-60 group-hover:opacity-100" />
             )}
@@ -92,12 +92,12 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
                 if (e.key === 'Escape') onCancelRename();
               }}
               onBlur={onSaveRename}
-              className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
+              className="bg-[var(--vs-bg-surface)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
             />
             <button
               type="button"
               onClick={onSaveRename}
-              className="text-[#38bdf8] hover:text-white p-0.5"
+              className="text-[var(--vs-fg-info)] hover:text-white p-0.5"
             >
               <Check className="w-3.5 h-3.5" />
             </button>
@@ -115,7 +115,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               className={`truncate font-normal ${
                 status === 'done'
                   ? 'text-[#a0a0a0]'
-                  : 'text-[#cccccc] group-hover:text-white'
+                  : 'text-[var(--vs-fg-primary)] group-hover:text-white'
               }`}
             >
               {item.title}
@@ -132,7 +132,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               type="button"
               onClick={() => onMoveToStatus('done')}
               title="Mark as Done (D)"
-              className="text-[#858585] hover:text-[#4caf50] p-0.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[#4caf50] p-0.5 rounded transition-colors cursor-pointer"
             >
               <Check className="w-3 h-3" />
             </button>
@@ -143,7 +143,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               type="button"
               onClick={() => onMoveToStatus('review')}
               title="Mark for Review (R)"
-              className="text-[#858585] hover:text-[#f59e0b] p-0.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[#f59e0b] p-0.5 rounded transition-colors cursor-pointer"
             >
               <Clock className="w-3 h-3" />
             </button>
@@ -154,7 +154,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
               type="button"
               onClick={() => onMoveToStatus('pending')}
               title="Move to Pending"
-              className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-info)] p-0.5 rounded transition-colors cursor-pointer"
             >
               <Inbox className="w-3 h-3" />
             </button>
@@ -166,7 +166,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
                 type="button"
                 onClick={() => onMoveToStatus('pending')}
                 title="Restore to Pending"
-                className="text-[#858585] hover:text-[#38bdf8] p-0.5 rounded transition-colors cursor-pointer"
+                className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-info)] p-0.5 rounded transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
               </button>
@@ -175,7 +175,7 @@ export const TriagePaperRow: React.FC<TriagePaperRowProps> = ({
                   type="button"
                   onClick={onPermanentDelete}
                   title="Permanently delete from disk"
-                  className="text-[#858585] hover:text-[#f87171] p-0.5 rounded transition-colors cursor-pointer"
+                  className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-danger)] p-0.5 rounded transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>

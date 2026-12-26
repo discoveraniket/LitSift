@@ -224,7 +224,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
     <div
       onDrop={handleDrop}
       onDragOver={handleDragOver}
-      className="h-full w-full flex flex-col bg-[#1f1f1f] select-none overflow-y-auto"
+      className="h-full w-full flex flex-col bg-[var(--vs-bg-editor)] select-none overflow-y-auto"
     >
       <input
         ref={csvInputRef}
@@ -271,7 +271,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-left">
           <div className="flex flex-col gap-1">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#858585] mb-1">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--vs-fg-muted)] mb-1">
               Start
             </div>
             <button
@@ -318,7 +318,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
 
           {onSelectTemplate && (
             <div className="flex flex-col gap-1">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-[#858585] mb-1">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--vs-fg-muted)] mb-1">
                 Templates
               </div>
               {SCIENTIFIC_TEMPLATES.map((tmpl) => (
@@ -348,7 +348,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
           )}
         </div>
 
-        <div className="text-[11px] text-[#666666] font-mono">
+        <div className="text-[11px] text-[var(--vs-fg-muted)] font-mono">
           Drop a .csv or .json file here
         </div>
       </div>

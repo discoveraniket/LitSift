@@ -64,7 +64,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
       )}
 
       {/* 3. Structured Content Canvas (Markdown, LaTeX, Code Blocks) */}
-      <div className="text-[#cccccc] select-text">
+      <div className="text-[var(--vs-fg-primary)] select-text">
         <MarkdownAndLatexRenderer content={turn.content} />
         {turn.status === 'streaming' &&
           (Boolean(turn.content) ||
@@ -105,7 +105,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                       ? 'Provider Rate Limit'
                       : 'Provider API Alert'}
                   </div>
-                  <p className="text-[11px] text-[#cccccc] leading-relaxed">
+                  <p className="text-[11px] text-[var(--vs-fg-primary)] leading-relaxed">
                     {turn.error}
                   </p>
                 </div>
@@ -119,7 +119,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
                   className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-[#2b2b2b] hover:bg-[#383838] text-white text-[10.5px] border border-[#444444] transition-colors cursor-pointer"
                   title="Switch to Google Gemini Flash Lite"
                 >
-                  <Sparkles className="w-3 h-3 text-[#58a6ff]" />
+                  <Sparkles className="w-3 h-3 text-[var(--vs-fg-info)]" />
                   <span>Switch to Gemini 3.1 Flash Lite</span>
                   <ArrowRight className="w-2.5 h-2.5 opacity-60" />
                 </button>
@@ -167,7 +167,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
             type="button"
             onClick={handleCopy}
             title="Copy response"
-            className="p-1 text-[#777777] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            className="p-1 text-[var(--vs-fg-muted)] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -180,7 +180,7 @@ export const AgentTurnItem: React.FC<AgentTurnItemProps> = ({
               type="button"
               onClick={() => onDelete(turn.id)}
               title="Delete response"
-              className="p-1 text-[#777777] hover:text-red-400 rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+              className="p-1 text-[var(--vs-fg-muted)] hover:text-red-400 rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

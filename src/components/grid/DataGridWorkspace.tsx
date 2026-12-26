@@ -861,7 +861,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#1f1f1f] text-[#cccccc] font-sans select-none overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] font-sans select-none overflow-hidden">
       {/* Hidden file inputs for header actions */}
       <input
         ref={headerCsvInputRef}
@@ -906,7 +906,7 @@ export const DataGridWorkspace: React.FC<DataGridWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => void handleSaveAsWorkspace()}
-              className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[11px] cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
             >
               Save As...
             </button>

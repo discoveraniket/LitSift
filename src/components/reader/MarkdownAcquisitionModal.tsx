@@ -293,13 +293,13 @@ export const MarkdownAcquisitionModal: React.FC<
         open
         aria-modal="true"
         aria-label="Markdown acquisition"
-        className="m-0 w-full max-w-md bg-[#252526] border border-[#3c3c3c] rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+        className="m-0 w-full max-w-md bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 bg-[#1e1e1e] border-b border-[#333333]">
+        <div className="flex items-center justify-between px-4 py-3 bg-[var(--vs-bg-surface)] border-b border-[var(--vs-border-separator)]">
           <div className="flex items-center space-x-2">
             <FileText className="w-4 h-4 text-[#4d9375]" />
-            <span className="text-xs font-semibold text-[#cccccc] tracking-wide uppercase">
+            <span className="text-xs font-semibold text-[var(--vs-fg-primary)] tracking-wide uppercase">
               Markdown Acquisition
             </span>
           </div>
@@ -307,7 +307,7 @@ export const MarkdownAcquisitionModal: React.FC<
             <button
               type="button"
               onClick={onClose}
-              className="text-[#858585] hover:text-white rounded p-0.5 transition-colors cursor-pointer"
+              className="text-[var(--vs-fg-muted)] hover:text-white rounded p-0.5 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -317,7 +317,7 @@ export const MarkdownAcquisitionModal: React.FC<
         {/* Content Body */}
         <div className="p-5 space-y-4 text-xs">
           <div>
-            <span className="text-[10.5px] uppercase font-mono text-[#8b949e]">
+            <span className="text-[10.5px] uppercase font-mono text-[var(--vs-fg-muted)]">
               Target Paper
             </span>
             <h3
@@ -332,10 +332,10 @@ export const MarkdownAcquisitionModal: React.FC<
           {(stage === 'scanning' ||
             stage === 'querying-online' ||
             stage === 'importing-online') && (
-            <div className="p-4 rounded-md bg-[#1f1f1f] border border-[#333333] space-y-3">
-              <div className="flex items-center space-x-2.5 text-[#58a6ff]">
+            <div className="p-4 rounded-md bg-[var(--vs-bg-editor)] border border-[var(--vs-border-separator)] space-y-3">
+              <div className="flex items-center space-x-2.5 text-[var(--vs-fg-info)]">
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                <span className="font-medium text-xs text-[#e6edf3]">
+                <span className="font-medium text-xs text-[var(--vs-fg-active)]">
                   {stage === 'scanning' && 'Scanning PDF Metadata...'}
                   {stage === 'querying-online' &&
                     'Connecting to Open Access Repositories...'}
@@ -343,7 +343,7 @@ export const MarkdownAcquisitionModal: React.FC<
                     'Importing Publisher Markdown...'}
                 </span>
               </div>
-              <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
+              <p className="text-[11.5px] text-[var(--vs-fg-muted)] leading-relaxed">
                 {statusMessage}
               </p>
               {detectedDoi && (
@@ -357,24 +357,24 @@ export const MarkdownAcquisitionModal: React.FC<
 
           {stage === 'unavailable' && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-md bg-[#1f1f1f] border border-[#383838] space-y-2">
+              <div className="p-3.5 rounded-md bg-[var(--vs-bg-editor)] border border-[var(--vs-border-separator)] space-y-2">
                 <div className="flex items-start space-x-2 text-[#d29922]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <span className="font-semibold text-xs text-[#f0883e]">
                       Open Access Full Text Not Available
                     </span>
-                    <p className="text-[11.5px] text-[#8b949e] leading-relaxed">
+                    <p className="text-[11.5px] text-[var(--vs-fg-muted)] leading-relaxed">
                       {statusMessage}
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-end pt-2 border-t border-[#333333]">
+              <div className="flex items-center justify-end pt-2 border-t border-[var(--vs-border-separator)]">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[#cccccc] border border-[#363b42] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#21262d] hover:bg-[#30363d] text-[var(--vs-fg-primary)] border border-[#363b42] transition-colors cursor-pointer"
                 >
                   Keep PDF Only
                 </button>

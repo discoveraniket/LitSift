@@ -21,8 +21,8 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
 }) => {
   return (
     <form onSubmit={onSubmit} className="w-full relative">
-      <div className="flex items-center bg-[#252526] border border-[#3c3c3c] focus-within:border-[#007acc] rounded-lg shadow-sm transition-all px-3.5 py-2.5">
-        <Search className="w-4 h-4 text-[#858585] flex-shrink-0 mr-3" />
+      <div className="flex items-center bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] focus-within:border-[var(--vs-accent)] rounded-lg shadow-sm transition-all px-3.5 py-2.5">
+        <Search className="w-4 h-4 text-[var(--vs-fg-muted)] flex-shrink-0 mr-3" />
         <textarea
           rows={inputKind === 'batch' ? 3 : 1}
           value={query}
@@ -40,7 +40,7 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
           <button
             type="button"
             onClick={onClear}
-            className="p-1 hover:text-white text-[#858585] transition-colors cursor-pointer"
+            className="p-1 hover:text-white text-[var(--vs-fg-muted)] transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -48,7 +48,7 @@ export const SearchOmnibox: React.FC<SearchOmniboxProps> = ({
         <button
           type="submit"
           disabled={!query.trim() || isLoading}
-          className="ml-2 px-3 py-1.5 bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
+          className="ml-2 px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[#0062a3] disabled:opacity-40 text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center space-x-1.5 flex-shrink-0"
         >
           {isLoading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

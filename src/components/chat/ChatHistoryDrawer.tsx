@@ -69,14 +69,14 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
       ariaLabel="Chat History"
       surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} overflow-hidden flex flex-col max-h-[min(340px,calc(100vh-20px))]`}
     >
-      <div className="px-3 py-2 flex items-center justify-between border-b border-[#2b2b2b] bg-[#1a1a1a]">
-        <span className="text-[11px] font-semibold text-[#cccccc] tracking-tight uppercase">
+      <div className="px-3 py-2 flex items-center justify-between border-b border-[var(--vs-border-subtle)] bg-[#1a1a1a]">
+        <span className="text-[11px] font-semibold text-[var(--vs-fg-primary)] tracking-tight uppercase">
           Chat History
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="text-[#888888] hover:text-white transition-colors cursor-pointer p-0.5"
+          className="text-[var(--vs-fg-muted)] hover:text-white transition-colors cursor-pointer p-0.5"
           title="Close"
         >
           <X className="w-3.5 h-3.5" />
@@ -110,11 +110,11 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
               className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors text-xs group ${
                 isActive
                   ? 'bg-[#2b2b2b] text-white'
-                  : 'text-[#cccccc] hover:bg-[#262626] hover:text-white'
+                  : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-tabbar)] hover:text-white'
               }`}
             >
               <div className="flex items-center space-x-2 min-w-0 pr-2 flex-1">
-                <MessageSquare className="w-3.5 h-3.5 text-[#007acc] flex-shrink-0" />
+                <MessageSquare className="w-3.5 h-3.5 text-[var(--vs-accent)] flex-shrink-0" />
                 {isEditing ? (
                   <input
                     type="text"
@@ -128,7 +128,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                     // biome-ignore lint/a11y/noAutofocus: rename begins from an explicit user action
                     autoFocus
                     onClick={(e) => e.stopPropagation()}
-                    className="bg-[#181818] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-full"
+                    className="bg-[var(--vs-bg-surface)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-full"
                   />
                 ) : (
                   <span className="truncate font-medium text-[11px]">
@@ -143,7 +143,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                     type="button"
                     onClick={(e) => handleStartRename(e, session)}
                     title="Rename thread"
-                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-[#888888] transition-opacity cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-[var(--vs-fg-muted)] transition-opacity cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                   </button>
@@ -157,7 +157,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                       onDeleteSession(session.id);
                     }}
                     title="Delete thread"
-                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-[#888888] transition-opacity cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-[var(--vs-fg-muted)] transition-opacity cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>

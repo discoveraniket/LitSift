@@ -27,7 +27,7 @@ export const TriageEmptyDropZone: React.FC<TriageEmptyDropZoneProps> = ({
     <div
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
-      className="mx-2 my-2 py-3 px-3 border border-dashed border-[#333333] hover:border-[#007acc] rounded text-center text-[11px] text-[#666666] transition-colors"
+      className="mx-2 my-2 py-3 px-3 border border-dashed border-[var(--vs-border-separator)] hover:border-[var(--vs-accent)] rounded text-center text-[11px] text-[var(--vs-fg-muted)] transition-colors"
     >
       {getLabel()}
     </div>

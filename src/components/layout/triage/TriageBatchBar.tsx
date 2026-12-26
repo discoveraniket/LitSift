@@ -14,7 +14,7 @@ interface TriageBatchBarProps {
 const HOVER_BG_CLASS: Record<ShellTone, string> = {
   default: 'hover:bg-[#333333]',
   muted: 'hover:bg-[#333333]',
-  accent: 'hover:bg-[#2a2d2e]',
+  accent: 'hover:bg-[var(--vs-bg-hover)]',
   success: 'hover:bg-[#2e7d32]/40',
   warning: 'hover:bg-[#f59e0b]/30',
   danger: 'hover:bg-[#ef4444]/30',
@@ -32,8 +32,8 @@ export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
   const actions = buildTriageBatchActions({ isDeletedView, onMoveToStatus });
 
   return (
-    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1 bg-[#1e1e1e] border border-[#3c3c3c] rounded-full shadow-2xl px-2.5 py-1 text-xs text-[#cccccc] animate-in fade-in slide-in-from-bottom-2 duration-150">
-      <span className="font-mono text-[11px] text-[#858585] pr-1 border-r border-[#333333]">
+    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded-full shadow-2xl px-2.5 py-1 text-xs text-[var(--vs-fg-primary)] animate-in fade-in slide-in-from-bottom-2 duration-150">
+      <span className="font-mono text-[11px] text-[var(--vs-fg-muted)] pr-1 border-r border-[var(--vs-border-separator)]">
         {selectedCount}
       </span>
 
@@ -58,7 +58,7 @@ export const TriageBatchBar: React.FC<TriageBatchBarProps> = ({
         type="button"
         onClick={onClear}
         title="Clear Selection"
-        className="p-1 rounded hover:bg-[#333333] text-[#858585] hover:text-white transition-colors cursor-pointer"
+        className="p-1 rounded hover:bg-[#333333] text-[var(--vs-fg-muted)] hover:text-white transition-colors cursor-pointer"
       >
         <ShellIcon name="x" className="w-3.5 h-3.5" />
       </button>

@@ -92,16 +92,16 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group"
+          className="flex items-center space-x-1.5 text-[11px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors cursor-pointer group"
         >
           {isRunning ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8] shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)] shrink-0" />
           ) : (
             <Wrench
               className={`w-3.5 h-3.5 shrink-0 transition-colors ${
                 hasError
                   ? 'text-amber-400 group-hover:text-amber-300'
-                  : 'text-[#888888] group-hover:text-white'
+                  : 'text-[var(--vs-fg-muted)] group-hover:text-white'
               }`}
             />
           )}
@@ -117,9 +117,9 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
           </span>
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors shrink-0" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors shrink-0" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
           )}
         </button>
 
@@ -127,7 +127,7 @@ export const ToolGroupDisclosure: React.FC<ToolGroupDisclosureProps> = ({
           type="button"
           onClick={handleCopy}
           title={copied ? 'Copied tool logs' : 'Copy all tool logs'}
-          className="opacity-0 group-hover/tools:opacity-100 p-0.5 text-[#666666] hover:text-[#cccccc] transition-opacity rounded hover:bg-[#252525] cursor-pointer ml-0.5"
+          className="opacity-0 group-hover/tools:opacity-100 p-0.5 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-opacity rounded hover:bg-[var(--vs-bg-surface)] cursor-pointer ml-0.5"
         >
           {copied ? (
             <Check className="w-3 h-3 text-emerald-400" />

@@ -469,10 +469,10 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               aria-label={
                 isAllSelected ? 'Deselect all rows' : 'Select all rows'
               }
-              className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[#777777] hover:text-[#cccccc] transition-colors"
+              className="w-full h-[26px] flex items-center justify-center cursor-pointer text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors"
             >
               {isAllSelected ? (
-                <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
               ) : (
                 <span className="font-mono text-[11px]">#</span>
               )}
@@ -502,12 +502,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               }
               className={`flex items-center justify-center w-full h-full font-mono text-[11px] select-none cursor-pointer transition-colors ${
                 isRowSelected
-                  ? 'bg-[#2a2d2e] text-[#4ec9b0] font-semibold'
-                  : 'text-[#666666] hover:text-[#cccccc] hover:bg-[#252525]'
+                  ? 'bg-[var(--vs-bg-hover)] text-[var(--vs-fg-success)] font-semibold'
+                  : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-surface)]'
               }`}
             >
               {isRowSelected ? (
-                <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
               ) : (
                 <span>{info.row.index + 1}</span>
               )}
@@ -541,7 +541,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     if (e.key === 'Escape') meta.setRenamingColId?.(null);
                   }}
                   onBlur={() => meta.handleSaveRename?.(col.id)}
-                  className="bg-[#2a2a2a] text-[11px] text-white border border-[#4ec9b0] rounded px-1 py-0.5 outline-none w-full"
+                  className="bg-[#2a2a2a] text-[11px] text-white border border-[var(--vs-fg-success)] rounded px-1 py-0.5 outline-none w-full"
                 />
               ) : (
                 <button
@@ -561,8 +561,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   }
                   className={`flex items-center w-full h-[26px] px-1.5 group/header text-left cursor-pointer transition-colors ${
                     isColSelected
-                      ? 'text-[#4ec9b0]'
-                      : 'hover:bg-[#252526] text-[#999999] hover:text-[#dddddd]'
+                      ? 'text-[var(--vs-fg-success)]'
+                      : 'hover:bg-[var(--vs-bg-menu)] text-[#999999] hover:text-[#dddddd]'
                   }`}
                 >
                   <span className="flex items-center space-x-1 overflow-hidden w-full min-w-0">
@@ -570,7 +570,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       {col.name}
                     </span>
                     {isPinned && (
-                      <Pin className="w-3 h-3 text-[#38bdf8] flex-shrink-0" />
+                      <Pin className="w-3 h-3 text-[var(--vs-fg-info)] flex-shrink-0" />
                     )}
                     {meta.diffState?.insertedColIds?.has(col.id) && (
                       <span
@@ -579,17 +579,17 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                       />
                     )}
                     {isSorted === 'asc' && (
-                      <ArrowUp className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+                      <ArrowUp className="w-3 h-3 text-[var(--vs-fg-success)] flex-shrink-0" />
                     )}
                     {isSorted === 'desc' && (
-                      <ArrowDown className="w-3 h-3 text-[#4ec9b0] flex-shrink-0" />
+                      <ArrowDown className="w-3 h-3 text-[var(--vs-fg-success)] flex-shrink-0" />
                     )}
                     {filterVal && (
                       <span
                         title={`Filtered by: "${filterVal}"`}
                         className="flex-shrink-0 flex items-center"
                       >
-                        <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                        <Filter className="w-3 h-3 text-[var(--vs-fg-success)]" />
                       </span>
                     )}
                   </span>
@@ -697,7 +697,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           setFocusedColId(null);
         }
       }}
-      className="h-full w-full flex flex-col bg-[#1f1f1f] overflow-hidden select-none font-sans"
+      className="h-full w-full flex flex-col bg-[var(--vs-bg-editor)] overflow-hidden select-none font-sans"
     >
       <div className="flex-1 overflow-auto">
         <table
@@ -711,7 +711,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           }}
           className="w-max min-w-full border-collapse text-left border-spacing-0 table-fixed"
         >
-          <thead className="sticky top-0 z-20 bg-[#1f1f1f] border-b border-[#2b2b2b] shadow-sm">
+          <thead className="sticky top-0 z-20 bg-[var(--vs-bg-editor)] border-b border-[var(--vs-border-subtle)] shadow-sm">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="h-[26px]">
                 {headerGroup.headers.map((header) => {
@@ -796,12 +796,12 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                             ? `${stickyLeft}px`
                             : undefined,
                       }}
-                      className={`relative border-r border-[#2b2b2b] font-normal text-xs text-[#858585] p-0 select-none h-[26px] ${
+                      className={`relative border-r border-[var(--vs-border-subtle)] font-normal text-xs text-[var(--vs-fg-muted)] p-0 select-none h-[26px] ${
                         isIndex
-                          ? 'text-center bg-[#1f1f1f] sticky z-30'
+                          ? 'text-center bg-[var(--vs-bg-editor)] sticky z-30'
                           : isPinned
-                            ? 'text-left bg-[#1f1f1f] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
-                            : 'text-left bg-[#1f1f1f]'
+                            ? 'text-left bg-[var(--vs-bg-editor)] sticky z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
+                            : 'text-left bg-[var(--vs-bg-editor)]'
                       } ${isDragTarget ? 'border-l-2 border-l-[#007acc] bg-[#232323]' : ''} ${
                         draggedColId === header.id ? 'opacity-40' : ''
                       }`}
@@ -853,13 +853,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 {onAddColumn && (
                   <th
                     style={{ width: 40, minWidth: 40 }}
-                    className="border-r border-[#2b2b2b] p-0 text-center bg-[#1f1f1f] select-none h-[26px]"
+                    className="border-r border-[var(--vs-border-subtle)] p-0 text-center bg-[var(--vs-bg-editor)] select-none h-[26px]"
                   >
                     <button
                       type="button"
                       onClick={onAddColumn}
                       title="Add a new column"
-                      className="w-full h-[26px] min-h-[26px] flex items-center justify-center text-[#6e7681] hover:text-[#38bdf8] hover:bg-[#252526] transition-colors cursor-pointer"
+                      className="w-full h-[26px] min-h-[26px] flex items-center justify-center text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-info)] hover:bg-[var(--vs-bg-menu)] transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -894,7 +894,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   }
                   className={`group transition-colors ${
                     isRowSelected
-                      ? 'bg-[#2a2d2e]/60 hover:bg-[#2a2d2e]'
+                      ? 'bg-[#2a2d2e]/60 hover:bg-[var(--vs-bg-hover)]'
                       : 'hover:bg-[#232323]'
                   }`}
                 >
@@ -962,13 +962,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                         }}
                         className={`relative border-r border-[#242424] p-0 align-top select-text ${
                           isIndex
-                            ? 'sticky z-10 bg-[#1f1f1f]'
+                            ? 'sticky z-10 bg-[var(--vs-bg-editor)]'
                             : isPinned
-                              ? 'sticky z-10 bg-[#1f1f1f] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
+                              ? 'sticky z-10 bg-[var(--vs-bg-editor)] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.5)]'
                               : ''
                         } ${isInsertedRow ? 'border-l-2 border-l-[#4ec9b0]' : ''} ${
                           isColSelected ? 'bg-[#ffffff]/[0.02]' : ''
-                        } ${isCellActive ? 'ring-1 ring-[#007acc] ring-inset bg-[#007acc]/10 z-10' : ''}`}
+                        } ${isCellActive ? 'ring-1 ring-[var(--vs-accent)] ring-inset bg-[#007acc]/10 z-10' : ''}`}
                       >
                         {flexRender(
                           cell.column.columnDef.cell,
@@ -1025,7 +1025,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
           <button
             type="button"
             onClick={onAddRow}
-            className="flex items-center space-x-1.5 px-2.5 py-1 text-xs text-[#858585] hover:text-white hover:bg-[#282828] border border-dashed border-[#333333] hover:border-[#555555] rounded transition-colors cursor-pointer"
+            className="flex items-center space-x-1.5 px-2.5 py-1 text-xs text-[var(--vs-fg-muted)] hover:text-white hover:bg-[var(--vs-bg-menu)] border border-dashed border-[var(--vs-border-separator)] hover:border-[#555555] rounded transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{addRowLabel || 'Add Row'}</span>
@@ -1111,13 +1111,13 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               }}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
-              className="w-48 bg-[#252526] border border-[#3c3c3c] rounded shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100"
+              className="w-48 bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] rounded shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100"
             >
               {/* Filter Input */}
-              <div className="px-3 py-2 border-b border-[#333333]">
-                <div className="flex items-center justify-between text-[11px] text-[#858585] mb-1">
+              <div className="px-3 py-2 border-b border-[var(--vs-border-separator)]">
+                <div className="flex items-center justify-between text-[11px] text-[var(--vs-fg-muted)] mb-1">
                   <span className="flex items-center space-x-1">
-                    <Filter className="w-3 h-3 text-[#4ec9b0]" />
+                    <Filter className="w-3 h-3 text-[var(--vs-fg-success)]" />
                     <span>Filter Column</span>
                   </span>
                   {filterVal && (
@@ -1139,23 +1139,23 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   onChange={(e) =>
                     targetColumnInstance?.setFilterValue(e.target.value)
                   }
-                  className="w-full bg-[#1e1e1e] border border-[#3c3c3c] rounded px-1.5 py-1 text-xs text-white outline-none focus:border-[#4ec9b0]"
+                  className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded px-1.5 py-1 text-xs text-white outline-none focus:border-[var(--vs-fg-success)]"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={() => handleTogglePinColumn(targetCol.id)}
-                className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
               >
                 {isPinned ? (
                   <>
-                    <PinOff className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    <PinOff className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
                     <span>Unpin from Left</span>
                   </>
                 ) : (
                   <>
-                    <Pin className="w-3.5 h-3.5 text-[#858585]" />
+                    <Pin className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                     <span>Pin to Left</span>
                   </>
                 )}
@@ -1168,9 +1168,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
               >
-                <Columns className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                <Columns className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
                 <span>
                   {isColSelected ? 'Deselect Column' : 'Select for Merge'}
                 </span>
@@ -1182,9 +1182,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   handleStartRename(targetCol);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
               >
-                <Edit2 className="w-3.5 h-3.5 text-[#858585]" />
+                <Edit2 className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Rename Column</span>
               </button>
 
@@ -1195,9 +1195,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
               >
-                <ArrowUp className="w-3.5 h-3.5 text-[#858585]" />
+                <ArrowUp className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Sort Ascending</span>
               </button>
 
@@ -1208,9 +1208,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                   setActiveMenuColId(null);
                   setColMenuPos(null);
                 }}
-                className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
               >
-                <ArrowDown className="w-3.5 h-3.5 text-[#858585]" />
+                <ArrowDown className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                 <span>Sort Descending</span>
               </button>
 
@@ -1226,8 +1226,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 }}
                 className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
                   isFirst
-                    ? 'text-[#555555] cursor-not-allowed'
-                    : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
+                    ? 'text-[var(--vs-fg-muted)] cursor-not-allowed'
+                    : 'text-[var(--vs-fg-primary)] hover:bg-[#323233] cursor-pointer'
                 }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1244,8 +1244,8 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                 }}
                 className={`w-full text-left px-3 py-1.5 flex items-center space-x-2 ${
                   isLast
-                    ? 'text-[#555555] cursor-not-allowed'
-                    : 'text-[#cccccc] hover:bg-[#323233] cursor-pointer'
+                    ? 'text-[var(--vs-fg-muted)] cursor-not-allowed'
+                    : 'text-[var(--vs-fg-primary)] hover:bg-[#323233] cursor-pointer'
                 }`}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1262,9 +1262,9 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
                     setActiveMenuColId(null);
                     setColMenuPos(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-[#cccccc] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
+                  className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-primary)] hover:bg-[#323233] flex items-center space-x-2 cursor-pointer"
                 >
-                  <EyeOff className="w-3.5 h-3.5 text-[#858585]" />
+                  <EyeOff className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
                   <span>Hide Column</span>
                 </button>
               )}
@@ -1274,7 +1274,7 @@ export const DataGridTable: React.FC<DataGridTableProps> = ({
               targetCol.id === 'doi' ? (
                 <div
                   title="Essential column cannot be deleted. Clear table to remove."
-                  className="w-full text-left px-3 py-1.5 text-[#777777] flex items-center justify-between cursor-not-allowed opacity-50 select-none"
+                  className="w-full text-left px-3 py-1.5 text-[var(--vs-fg-muted)] flex items-center justify-between cursor-not-allowed opacity-50 select-none"
                 >
                   <div className="flex items-center space-x-2">
                     <Trash2 className="w-3.5 h-3.5" />

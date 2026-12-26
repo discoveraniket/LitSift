@@ -29,9 +29,9 @@ export const ContextAttachmentChipBar: React.FC<
   const renderIcon = (kind: StagedContextItem['kind']) => {
     switch (kind) {
       case 'paper':
-        return <FileText className="w-3 h-3 text-[#58a6ff] shrink-0" />;
+        return <FileText className="w-3 h-3 text-[var(--vs-fg-info)] shrink-0" />;
       case 'grid':
-        return <Table2 className="w-3 h-3 text-[#4ec9b0] shrink-0" />;
+        return <Table2 className="w-3 h-3 text-[var(--vs-fg-success)] shrink-0" />;
       default:
         return <File className="w-3 h-3 text-[#9aa0a6] shrink-0" />;
     }
@@ -62,7 +62,7 @@ export const ContextAttachmentChipBar: React.FC<
               className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded px-1 text-[9.5px] font-mono leading-none cursor-pointer transition-colors ${
                 isFull
                   ? 'bg-[#38bdf8]/20 text-[#7dd3fc] hover:bg-[#38bdf8]/30'
-                  : 'bg-[#2a2a2a] text-[#888888] hover:text-[#cccccc]'
+                  : 'bg-[#2a2a2a] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >
               {isFull
@@ -76,7 +76,7 @@ export const ContextAttachmentChipBar: React.FC<
               onClick={() => onExcludeItem(item.id)}
               title="Exclude from prompt context"
               aria-label={`Remove ${item.label} from prompt context`}
-              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[#777777] hover:bg-white/10 hover:text-[#e5e7eb] cursor-pointer"
+              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--vs-fg-muted)] hover:bg-white/10 hover:text-[#e5e7eb] cursor-pointer"
             >
               <X className="w-2.5 h-2.5" />
             </button>
@@ -89,7 +89,7 @@ export const ContextAttachmentChipBar: React.FC<
           type="button"
           onClick={onResetOverrides}
           title="Restore default model-tier context staging"
-          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[#888888] hover:text-[#e0e0e0] hover:bg-[#2b2b2b] cursor-pointer"
+          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[10px] text-[var(--vs-fg-muted)] hover:text-[#e0e0e0] hover:bg-[#2b2b2b] cursor-pointer"
         >
           <RotateCcw className="w-2.5 h-2.5" />
           <span>Reset</span>

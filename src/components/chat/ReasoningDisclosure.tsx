@@ -92,12 +92,12 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group"
+          className="flex items-center space-x-1.5 text-[11px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors cursor-pointer group"
         >
           {isStreaming ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)]" />
           ) : (
-            <Brain className="w-3.5 h-3.5 text-[#38bdf8] group-hover:text-white transition-colors" />
+            <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)] group-hover:text-white transition-colors" />
           )}
 
           <span className="font-normal text-[11px]">
@@ -109,9 +109,9 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
           </span>
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[#777777] group-hover:text-white transition-colors" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors" />
           )}
         </button>
 
@@ -120,7 +120,7 @@ export const ReasoningDisclosure: React.FC<ReasoningDisclosureProps> = ({
             type="button"
             onClick={handleCopy}
             title={copied ? 'Copied thinking' : 'Copy thinking'}
-            className="opacity-0 group-hover/thinking:opacity-100 p-0.5 text-[#666666] hover:text-[#cccccc] transition-opacity rounded hover:bg-[#252525] cursor-pointer ml-0.5"
+            className="opacity-0 group-hover/thinking:opacity-100 p-0.5 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-opacity rounded hover:bg-[var(--vs-bg-surface)] cursor-pointer ml-0.5"
           >
             {copied ? (
               <Check className="w-3 h-3 text-emerald-400" />

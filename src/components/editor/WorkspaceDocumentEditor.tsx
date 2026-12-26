@@ -291,7 +291,7 @@ export const WorkspaceDocumentEditor: React.FC<
   const isMarkdown = fileName.toLowerCase().endsWith('.md');
 
   return (
-    <div className="flex flex-col h-full bg-[#1e1e1e] text-[#d4d4d4] select-none">
+    <div className="flex flex-col h-full bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] select-none">
       {isDeletedOnDisk && (
         <div className="px-3 py-1.5 bg-rose-950/50 border-b border-rose-500/30 flex items-center justify-between text-xs text-rose-200 flex-shrink-0">
           <div className="flex items-center space-x-2 min-w-0">
@@ -312,7 +312,7 @@ export const WorkspaceDocumentEditor: React.FC<
               <button
                 type="button"
                 onClick={() => onCloseTab(tabId)}
-                className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[11px] cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[11px] cursor-pointer transition-colors"
               >
                 Close Tab
               </button>
@@ -326,12 +326,12 @@ export const WorkspaceDocumentEditor: React.FC<
         {/* Live Edit Mode / Left Split Pane */}
         {(viewMode === 'edit' || viewMode === 'split') && (
           <div
-            className={`flex h-full ${viewMode === 'split' ? 'w-1/2 border-r border-[#2d2d2d]' : 'w-full'}`}
+            className={`flex h-full ${viewMode === 'split' ? 'w-1/2 border-r border-[var(--vs-border-subtle)]' : 'w-full'}`}
           >
             {/* Line Number Gutter */}
             <div
               ref={lineNumbersRef}
-              className="w-12 py-3 bg-[#1e1e1e] text-[#6e7681] font-mono text-xs select-none text-right pr-3 overflow-hidden border-r border-[#2d2d2d]/40 flex-shrink-0"
+              className="w-12 py-3 bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)] font-mono text-xs select-none text-right pr-3 overflow-hidden border-r border-[#2d2d2d]/40 flex-shrink-0"
               style={{ lineHeight: '1.6rem' }}
             >
               {Array.from({ length: lineCount }, (_, i) => i + 1).map(
@@ -354,7 +354,7 @@ export const WorkspaceDocumentEditor: React.FC<
                 spellCheck={false}
                 placeholder="Type your notes, markdown, or code here..."
                 style={{ lineHeight: '1.6rem' }}
-                className="w-full h-full bg-[#1e1e1e] text-[#d4d4d4] font-mono text-xs p-3 pt-3 pl-3 outline-none resize-none border-0 selection:bg-[#264f78] selection:text-white overflow-y-auto leading-relaxed"
+                className="w-full h-full bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] font-mono text-xs p-3 pt-3 pl-3 outline-none resize-none border-0 selection:bg-[#264f78] selection:text-white overflow-y-auto leading-relaxed"
               />
             </div>
           </div>
@@ -363,7 +363,7 @@ export const WorkspaceDocumentEditor: React.FC<
         {/* Rendered Preview Mode / Right Split Pane */}
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
-            className={`h-full overflow-y-auto p-6 bg-[#1f1f1f] selection:bg-[#264f78] ${
+            className={`h-full overflow-y-auto p-6 bg-[var(--vs-bg-editor)] selection:bg-[#264f78] ${
               viewMode === 'split' ? 'w-1/2' : 'w-full'
             }`}
           >
@@ -372,12 +372,12 @@ export const WorkspaceDocumentEditor: React.FC<
                 isMarkdown ? (
                   <MarkdownAndLatexRenderer content={content} />
                 ) : (
-                  <pre className="font-mono text-xs text-[#d4d4d4] whitespace-pre-wrap leading-relaxed">
+                  <pre className="font-mono text-xs text-[var(--vs-fg-primary)] whitespace-pre-wrap leading-relaxed">
                     {content}
                   </pre>
                 )
               ) : (
-                <div className="text-center py-20 text-[#6e7681] italic text-xs">
+                <div className="text-center py-20 text-[var(--vs-fg-muted)] italic text-xs">
                   Document is empty. Switch to Edit mode to start writing.
                 </div>
               )}
@@ -387,7 +387,7 @@ export const WorkspaceDocumentEditor: React.FC<
       </div>
 
       {/* Editor Status Bar */}
-      <div className="h-6 px-3 bg-[#181818] border-t border-[#2d2d2d] flex items-center justify-between text-[11px] text-[#858585] flex-shrink-0 select-none font-sans">
+      <div className="h-6 px-3 bg-[var(--vs-bg-surface)] border-t border-[var(--vs-border-subtle)] flex items-center justify-between text-[11px] text-[var(--vs-fg-muted)] flex-shrink-0 select-none font-sans">
         {/* Left: Position & Word Stats */}
         <div className="flex items-center space-x-4">
           <span>
@@ -429,7 +429,7 @@ export const WorkspaceDocumentEditor: React.FC<
             </div>
           )}
 
-          <span className="border-l border-[#333333] pl-2.5">UTF-8</span>
+          <span className="border-l border-[var(--vs-border-separator)] pl-2.5">UTF-8</span>
           <span className="capitalize">
             {isMarkdown ? 'Markdown' : fileName.split('.').pop() || 'Text'}
           </span>

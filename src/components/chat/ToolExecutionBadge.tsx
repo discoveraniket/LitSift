@@ -45,7 +45,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
   const renderIcon = () => {
     switch (tool.iconType) {
       case 'terminal':
-        return <Terminal className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />;
+        return <Terminal className="w-3.5 h-3.5 text-[var(--vs-fg-info)] shrink-0" />;
       case 'search':
         return <Search className="w-3.5 h-3.5 text-[#a78bfa] shrink-0" />;
       case 'code':
@@ -53,7 +53,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
       case 'bolt':
         return <Zap className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />;
       default:
-        return <Wrench className="w-3.5 h-3.5 text-[#888888] shrink-0" />;
+        return <Wrench className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] shrink-0" />;
     }
   };
 
@@ -64,7 +64,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center space-x-1.5 text-[11px] text-[#777777] hover:text-[#cccccc] transition-colors cursor-pointer group"
+          className="flex items-center space-x-1.5 text-[11px] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors cursor-pointer group"
         >
           {renderIcon()}
 
@@ -75,22 +75,22 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
           {tool.durationText && (
             <>
               <span className="text-[#444444] select-none">·</span>
-              <span className="text-[#777777]">{tool.durationText}</span>
+              <span className="text-[var(--vs-fg-muted)]">{tool.durationText}</span>
             </>
           )}
 
           {tool.status === 'completed' ? (
             <CheckCircle2 className="w-3 h-3 text-[#34d399]/80 ml-0.5 shrink-0" />
           ) : tool.status === 'running' ? (
-            <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8] ml-0.5 shrink-0" />
+            <Loader2 className="w-3 h-3 animate-spin text-[var(--vs-fg-info)] ml-0.5 shrink-0" />
           ) : tool.status === 'error' ? (
             <AlertCircle className="w-3 h-3 text-amber-400 ml-0.5 shrink-0" />
           ) : null}
 
           {isOpen ? (
-            <ChevronDown className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+            <ChevronDown className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-[#666666] group-hover:text-white transition-colors shrink-0" />
+            <ChevronRight className="w-3 h-3 text-[var(--vs-fg-muted)] group-hover:text-white transition-colors shrink-0" />
           )}
         </button>
 
@@ -99,7 +99,7 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
             type="button"
             onClick={handleCopy}
             title={copied ? 'Copied tool output' : 'Copy tool output'}
-            className="opacity-0 group-hover/tool:opacity-100 p-0.5 text-[#666666] hover:text-[#cccccc] transition-opacity rounded hover:bg-[#252525] cursor-pointer ml-0.5"
+            className="opacity-0 group-hover/tool:opacity-100 p-0.5 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-opacity rounded hover:bg-[var(--vs-bg-surface)] cursor-pointer ml-0.5"
           >
             {copied ? (
               <Check className="w-3 h-3 text-emerald-400" />
@@ -114,17 +114,17 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
       {isOpen && (
         <div className="mt-1.5 mb-2 pl-3.5 border-l border-[#2e2e2e] text-[11px] font-mono text-[#999999] leading-relaxed max-w-full overflow-x-auto selection:bg-[#264f78] select-text">
           {tool.command && (
-            <div className="text-[#38bdf8] mb-1">
-              <span className="text-[#666666] select-none">$ </span>
+            <div className="text-[var(--vs-fg-info)] mb-1">
+              <span className="text-[var(--vs-fg-muted)] select-none">$ </span>
               {tool.command}
             </div>
           )}
           {tool.output ? (
-            <div className="text-[#cccccc] whitespace-pre-wrap">
+            <div className="text-[var(--vs-fg-primary)] whitespace-pre-wrap">
               {tool.output}
             </div>
           ) : (
-            <div className="text-[#777777] italic">
+            <div className="text-[var(--vs-fg-muted)] italic">
               Tool execution completed successfully.
             </div>
           )}

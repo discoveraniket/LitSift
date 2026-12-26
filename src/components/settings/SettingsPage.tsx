@@ -41,19 +41,19 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-[#181818] text-[#cccccc] font-sans select-none">
+    <div className="min-h-full bg-[var(--vs-bg-surface)] text-[var(--vs-fg-primary)] font-sans select-none">
       <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
         {/* Header Bar */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#2b2b2b]">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--vs-border-subtle)]">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-lg bg-[#222222] border border-[#333333] flex items-center justify-center text-[#58a6ff]">
+            <div className="w-9 h-9 rounded-lg bg-[#222222] border border-[var(--vs-border-separator)] flex items-center justify-center text-[var(--vs-fg-info)]">
               <Settings className="w-5 h-5" />
             </div>
             <div>
               <h1 className="text-lg font-semibold text-white tracking-tight">
                 Workbench Settings
               </h1>
-              <p className="text-xs text-[#858585]">
+              <p className="text-xs text-[var(--vs-fg-muted)]">
                 Configure AI model providers, API credentials, and interface
                 preferences.
               </p>
@@ -63,7 +63,7 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-md text-xs text-[#888888] hover:text-white bg-[#202020] hover:bg-[#282828] border border-[#303030] transition-colors cursor-pointer"
+            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-md text-xs text-[var(--vs-fg-muted)] hover:text-white bg-[var(--vs-bg-surface)] hover:bg-[var(--vs-bg-menu)] border border-[var(--vs-border-subtle)] transition-colors cursor-pointer"
             title="Reset preferences to default"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -72,17 +72,17 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center space-x-1 border-b border-[#2b2b2b] pb-2">
+        <div className="flex items-center space-x-1 border-b border-[var(--vs-border-subtle)] pb-2">
           <button
             type="button"
             onClick={() => setActiveTab('models')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'models'
-                ? 'bg-[#282828] text-white border border-[#383838]'
-                : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#202020]'
+                ? 'bg-[var(--vs-bg-menu)] text-white border border-[var(--vs-border-separator)]'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-surface)]'
             }`}
           >
-            <Cpu className="w-3.5 h-3.5 text-[#58a6ff]" />
+            <Cpu className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
             <span>AI Models & Providers</span>
           </button>
 
@@ -91,11 +91,11 @@ export const SettingsPage: React.FC = () => {
             onClick={() => setActiveTab('appearance')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'appearance'
-                ? 'bg-[#282828] text-white border border-[#383838]'
-                : 'text-[#888888] hover:text-[#cccccc] hover:bg-[#202020]'
+                ? 'bg-[var(--vs-bg-menu)] text-white border border-[var(--vs-border-separator)]'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-surface)]'
             }`}
           >
-            <Type className="w-3.5 h-3.5 text-[#58a6ff]" />
+            <Type className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
             <span>Appearance & Reading</span>
           </button>
         </div>

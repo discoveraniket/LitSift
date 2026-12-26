@@ -66,8 +66,8 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         }}
         className={`w-full flex items-center justify-between px-2 py-1.5 rounded text-left transition-colors cursor-pointer text-xs ${
           isSelected
-            ? 'bg-[#2a2d2e] text-white font-medium'
-            : 'text-[#cccccc] hover:bg-[#2a2d2e] hover:text-white'
+            ? 'bg-[var(--vs-bg-hover)] text-white font-medium'
+            : 'text-[var(--vs-fg-primary)] hover:bg-[var(--vs-bg-hover)] hover:text-white'
         }`}
       >
         <div className="flex items-center min-w-0 flex-1 mr-2">
@@ -76,7 +76,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           </span>
           <span className="truncate">{model.name}</span>
         </div>
-        <span className="text-[10px] font-mono text-[#777777] flex-shrink-0">
+        <span className="text-[10px] font-mono text-[var(--vs-fg-muted)] flex-shrink-0">
           {providerTag}
         </span>
       </button>
@@ -100,7 +100,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search models..."
-          className="w-full bg-[#1b1b1b] border border-[#383838] focus:border-[#58a6ff] rounded px-2.5 py-1 text-xs text-[#cccccc] placeholder-[#777777] outline-none"
+          className="w-full bg-[#1b1b1b] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-2.5 py-1 text-xs text-[var(--vs-fg-primary)] placeholder-[#777777] outline-none"
         />
       </div>
 
@@ -109,7 +109,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         {/* Frontier Cloud Group */}
         {frontierModels.length > 0 && (
           <div className="space-y-0.5">
-            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[#858585] uppercase tracking-wider">
+            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[var(--vs-fg-muted)] uppercase tracking-wider">
               Frontier Cloud
             </div>
             {frontierModels.map(renderModelItem)}
@@ -118,8 +118,8 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
 
         {/* Local / Fast Group */}
         {localModels.length > 0 && (
-          <div className="space-y-0.5 pt-1 border-t border-[#333333]">
-            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[#858585] uppercase tracking-wider">
+          <div className="space-y-0.5 pt-1 border-t border-[var(--vs-border-separator)]">
+            <div className="px-2 py-1 text-[10px] font-mono font-semibold text-[var(--vs-fg-muted)] uppercase tracking-wider">
               Local / Fast
             </div>
             {localModels.map(renderModelItem)}
@@ -127,14 +127,14 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
         )}
 
         {filteredModels.length === 0 && (
-          <div className="p-2 text-center text-xs text-[#777777]">
+          <div className="p-2 text-center text-xs text-[var(--vs-fg-muted)]">
             No matching models
           </div>
         )}
       </div>
 
       {/* Divider */}
-      <div className="my-1 border-t border-[#333333]" />
+      <div className="my-1 border-t border-[var(--vs-border-separator)]" />
 
       {/* Configure Models Action */}
       <button
@@ -143,7 +143,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
           openWorkbenchSettings();
           onClose();
         }}
-        className="w-full px-2 py-1.5 text-left rounded text-xs text-[#858585] hover:text-white hover:bg-[#2a2d2e] transition-colors cursor-pointer flex items-center space-x-2"
+        className="w-full px-2 py-1.5 text-left rounded text-xs text-[var(--vs-fg-muted)] hover:text-white hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer flex items-center space-x-2"
       >
         <Settings className="w-3.5 h-3.5" />
         <span>Configure Models...</span>

@@ -105,7 +105,7 @@ export const PerformanceMetricsBar: React.FC<PerformanceMetricsBarProps> = ({
 
   return (
     <div
-      className={`font-mono text-[10.5px] text-[#666666] tracking-tight select-none flex items-center space-x-1.5 ${className}`}
+      className={`font-mono text-[10.5px] text-[var(--vs-fg-muted)] tracking-tight select-none flex items-center space-x-1.5 ${className}`}
       title={overallTooltip}
     >
       {items.map((item, index) => (

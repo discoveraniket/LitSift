@@ -46,12 +46,12 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150">
       <div
-        className="bg-[#181818] border border-[#2b2b2b] rounded-xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+        className="bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded-xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#2b2b2b] bg-[#1c1c1c]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--vs-border-subtle)] bg-[#1c1c1c]">
           <div className="flex items-center space-x-2.5">
             <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400">
               <AlertTriangle className="w-5 h-5 text-rose-500" />
@@ -64,21 +64,21 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="p-1 text-[#858585] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            className="p-1 text-[var(--vs-fg-muted)] hover:text-white rounded hover:bg-[#2b2b2b] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4 text-xs text-[#cccccc]">
+        <div className="p-5 space-y-4 text-xs text-[var(--vs-fg-primary)]">
           <p className="text-[#a0a0a0] leading-relaxed">
             Are you sure you want to completely remove this paper? This will
             delete the paper and its companion files from your workspace folder:
           </p>
 
           {/* Paper Details Card */}
-          <div className="p-3 bg-[#202020] border border-[#2d2d2d] rounded-lg space-y-2">
+          <div className="p-3 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded-lg space-y-2">
             <div
               className="font-medium text-white truncate text-sm"
               title={paperTitle}
@@ -86,7 +86,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
               {paperTitle}
             </div>
 
-            <div className="space-y-1 text-[11px] text-[#888888]">
+            <div className="space-y-1 text-[11px] text-[var(--vs-fg-muted)]">
               <div className="flex items-center space-x-2">
                 <FileText className="w-3.5 h-3.5 text-rose-400/80 flex-shrink-0" />
                 <span className="truncate font-mono">/{paperFileBase}.pdf</span>
@@ -107,7 +107,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
           </div>
 
           {/* Preservation Notice (VS Code strictly-scoped delete) */}
-          <p className="text-[11px] text-[#858585] leading-relaxed">
+          <p className="text-[11px] text-[var(--vs-fg-muted)] leading-relaxed">
             Extracted rows in the Data Grid are preserved. To delete extracted
             rows, remove them directly from the Data Grid.
           </p>
@@ -120,7 +120,7 @@ export const DeletePaperModal: React.FC<DeletePaperModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[#2b2b2b] bg-[#1a1a1a]">
+        <div className="flex items-center justify-end space-x-2 px-5 py-3.5 border-t border-[var(--vs-border-subtle)] bg-[#1a1a1a]">
           <button
             type="button"
             onClick={onClose}

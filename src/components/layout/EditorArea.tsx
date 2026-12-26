@@ -411,7 +411,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               onClick={badge.onClick}
               disabled={badge.disabled}
               title={badge.tooltip}
-              className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[#858585] hover:text-white hover:bg-[#333333] disabled:opacity-60"
+              className="inline-flex items-center space-x-1.5 px-1.5 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#333333] disabled:opacity-60"
             >
               {badge.icon ? (
                 <ShellIcon
@@ -502,7 +502,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               type="button"
               onClick={viewAction.onClick}
               title={viewAction.tooltip}
-              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[#cccccc]"
+              className="px-2 py-0.5 rounded text-xs flex items-center space-x-1.5 transition-colors cursor-pointer hover:text-white hover:bg-[#333333] text-[var(--vs-fg-primary)]"
             >
               <ShellIcon
                 name={viewAction.icon}
@@ -530,7 +530,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             className={`p-1 rounded transition-colors cursor-pointer ${
               isColumnsMenuOpen
                 ? 'text-white bg-[#383838]'
-                : 'text-[#858585] hover:text-white hover:bg-[#333333]'
+                : 'text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#333333]'
             }`}
           >
             <Columns3 className="w-3.5 h-3.5" />
@@ -603,7 +603,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         !isDataGridActive &&
         activeTab &&
         !isPaperDoc && (
-          <div className="h-[22px] px-3 bg-[#1f1f1f] border-b border-[#2b2b2b] flex items-center text-[11px] text-[#858585] flex-shrink-0">
+          <div className="h-[22px] px-3 bg-[var(--vs-bg-editor)] border-b border-[var(--vs-border-subtle)] flex items-center text-[11px] text-[var(--vs-fg-muted)] flex-shrink-0">
             <span
               onClick={() => {
                 navigateWorkbench('papers_sidebar');
@@ -628,8 +628,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             >
               workspace
             </span>
-            <ChevronRight className="w-3 h-3 mx-1 text-[#555555]" />
-            <span className="text-[#cccccc] font-medium">
+            <ChevronRight className="w-3 h-3 mx-1 text-[var(--vs-fg-muted)]" />
+            <span className="text-[var(--vs-fg-primary)] font-medium">
               {activeTab.title}
             </span>
           </div>

@@ -10,7 +10,7 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({
   return (
     <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center space-y-3 select-none">
       {/* Agent Speech Bubble with Sparkles Icon */}
-      <div className="flex items-center justify-center text-[#cccccc] mb-1">
+      <div className="flex items-center justify-center text-[var(--vs-fg-primary)] mb-1">
         <svg
           className="w-10 h-10"
           viewBox="0 0 32 32"
@@ -39,7 +39,7 @@ export const ChatEmptyState: React.FC<ChatEmptyStateProps> = ({
         <h3 className="text-sm font-semibold text-white">
           LitSift Research Assistant
         </h3>
-        <p className="text-xs text-[#858585] mt-1">
+        <p className="text-xs text-[var(--vs-fg-muted)] mt-1">
           AI responses may be inaccurate
         </p>
         <button

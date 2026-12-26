@@ -580,7 +580,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const pdfDocument = pdfDocRef.current;
 
   return (
-    <div className="relative flex flex-col h-full w-full bg-[#1f1f1f] text-[#cccccc] font-sans overflow-hidden select-text">
+    <div className="relative flex flex-col h-full w-full bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] font-sans overflow-hidden select-text">
       {/* Main Continuous PDF Scroll Area - starting right at the top */}
       <div
         ref={containerRef}
@@ -588,8 +588,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         className="flex-1 overflow-y-auto overflow-x-auto p-6 flex flex-col items-center"
       >
         {loading ? (
-          <div className="flex items-center space-x-2 text-sm text-[#8b949e] my-auto select-none">
-            <Loader2 className="w-5 h-5 animate-spin text-[#58a6ff]" />
+          <div className="flex items-center space-x-2 text-sm text-[var(--vs-fg-muted)] my-auto select-none">
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--vs-fg-info)]" />
             <span>Loading PDF document...</span>
           </div>
         ) : error && !useNativeViewer ? (
@@ -607,7 +607,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           <iframe
             src={blobUrl}
             title={fileName}
-            className="w-full h-full rounded border border-[#2d2d2d]"
+            className="w-full h-full rounded border border-[var(--vs-border-subtle)]"
           />
         ) : pdfDocument && numPages > 0 ? (
           <div className="flex flex-col items-center w-full pb-16">

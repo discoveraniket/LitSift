@@ -440,7 +440,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
   return (
     <article
       ref={articleRef}
-      className="relative h-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] font-sans"
+      className="relative h-full overflow-y-auto bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] font-sans"
     >
       <div
         className={`${
@@ -448,7 +448,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
         } mx-auto px-8 py-5 space-y-5 transition-all duration-150`}
       >
         {/* Streamlined Restrained Academic Header */}
-        <header className="space-y-2 pb-4 border-b border-[#2d2d2d]">
+        <header className="space-y-2 pb-4 border-b border-[var(--vs-border-subtle)]">
           {metadata.title && (
             <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight leading-snug">
               {metadata.title}
@@ -456,7 +456,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
           )}
 
           {metadata.authors && metadata.authors.length > 0 && (
-            <div className="flex flex-wrap items-center gap-y-1 text-xs text-[#8b949e] leading-relaxed">
+            <div className="flex flex-wrap items-center gap-y-1 text-xs text-[var(--vs-fg-muted)] leading-relaxed">
               {metadata.authors.map((author, idx) => {
                 const corresp = isCorresponding(author);
                 const email = corresp ? getAuthorEmail(author) : undefined;
@@ -470,7 +470,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                       </span>
                     )}
                     {corresp ? (
-                      <span className="text-[#58a6ff] font-medium inline-flex items-center">
+                      <span className="text-[var(--vs-fg-info)] font-medium inline-flex items-center">
                         <span>{author}</span>
                         <button
                           type="button"
@@ -478,7 +478,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                           className={`inline-flex items-center ml-1 px-1 py-0.5 rounded transition-all cursor-pointer ${
                             isCopied
                               ? 'text-emerald-400 bg-emerald-500/15'
-                              : 'text-[#58a6ff] hover:text-[#79c0ff] hover:bg-[#58a6ff]/10'
+                              : 'text-[var(--vs-fg-info)] hover:text-[#79c0ff] hover:bg-[#58a6ff]/10'
                           }`}
                           title={
                             isCopied
@@ -496,12 +496,12 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                               </span>
                             </>
                           ) : (
-                            <Mail className="w-2.5 h-2.5 text-[#58a6ff]" />
+                            <Mail className="w-2.5 h-2.5 text-[var(--vs-fg-info)]" />
                           )}
                         </button>
                       </span>
                     ) : (
-                      <span className="text-[#a0a0a0] hover:text-[#cccccc] transition-colors">
+                      <span className="text-[#a0a0a0] hover:text-[var(--vs-fg-primary)] transition-colors">
                         {author}
                       </span>
                     )}
@@ -520,7 +520,7 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
             )}
 
             {metadata.isOpenAccess && (
-              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40 text-[9px] font-semibold tracking-wider font-mono">
+              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[#1f6feb]/20 text-[var(--vs-fg-info)] border border-[#1f6feb]/40 text-[9px] font-semibold tracking-wider font-mono">
                 <BookOpen className="w-2.5 h-2.5" />
                 <span>OPEN ACCESS</span>
               </span>
@@ -531,11 +531,11 @@ export const MarkdownReaderView: React.FC<MarkdownReaderViewProps> = ({
                 type="button"
                 onClick={handleRefetchClick}
                 disabled={isRefetching}
-                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#252526] hover:bg-[#2e2e30] border border-[#3c3c3c] text-[#8b949e] hover:text-[#cccccc] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[var(--vs-bg-menu)] hover:bg-[#2e2e30] border border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] text-[10px] font-mono transition-colors cursor-pointer disabled:opacity-50"
                 title="Re-fetch and synchronize article from Open Access repositories"
               >
                 <RefreshCw
-                  className={`w-2.5 h-2.5 ${isRefetching ? 'animate-spin text-[#58a6ff]' : ''}`}
+                  className={`w-2.5 h-2.5 ${isRefetching ? 'animate-spin text-[var(--vs-fg-info)]' : ''}`}
                 />
                 <span>
                   {isRefetching

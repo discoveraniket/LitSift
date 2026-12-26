@@ -306,11 +306,11 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
         e.preventDefault();
         setContextMenuPos({ x: e.clientX, y: e.clientY, targetFile: null });
       }}
-      className="flex-1 flex flex-col h-full bg-[#181818] overflow-y-auto overflow-x-hidden text-xs text-[#cccccc] font-sans select-none p-2 space-y-2"
+      className="flex-1 flex flex-col h-full bg-[var(--vs-bg-surface)] overflow-y-auto overflow-x-hidden text-xs text-[var(--vs-fg-primary)] font-sans select-none p-2 space-y-2"
     >
       {/* Table Row Filter Input */}
-      <div className="flex items-center bg-[#252526] border border-[#333333] focus-within:border-[#007acc] rounded px-2 py-1 space-x-1.5 transition-all">
-        <Search className="w-3.5 h-3.5 text-[#858585] flex-shrink-0" />
+      <div className="flex items-center bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] focus-within:border-[var(--vs-accent)] rounded px-2 py-1 space-x-1.5 transition-all">
+        <Search className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] flex-shrink-0" />
         <input
           type="text"
           placeholder="Filter rows..."
@@ -322,7 +322,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
           <button
             type="button"
             onClick={() => handleFilterChange('')}
-            className="text-[#858585] hover:text-white"
+            className="text-[var(--vs-fg-muted)] hover:text-white"
             title="Clear filter"
             aria-label="Clear filter"
           >
@@ -335,13 +335,13 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
       <div className="space-y-0.5 flex-1 overflow-y-auto">
         {workspaceCsvFiles.length === 0 ? (
           <div className="px-2 py-4 text-center space-y-2">
-            <p className="text-[11px] text-[#666666] italic leading-relaxed">
+            <p className="text-[11px] text-[var(--vs-fg-muted)] italic leading-relaxed">
               No .csv or .tsv tables found in this workspace.
             </p>
             <button
               type="button"
               onClick={handleCreateNewMatrix}
-              className="px-2.5 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
+              className="px-2.5 py-1 bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white rounded text-xs transition-colors cursor-pointer shadow-sm"
             >
               + Create Matrix
             </button>
@@ -364,8 +364,8 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                 }}
                 className={`flex items-center justify-between rounded transition-colors group ${
                   isCurrent
-                    ? 'bg-[#007acc]/20 text-[#38bdf8] font-medium'
-                    : 'hover:bg-[#252526] text-[#cccccc]'
+                    ? 'bg-[#007acc]/20 text-[var(--vs-fg-info)] font-medium'
+                    : 'hover:bg-[var(--vs-bg-menu)] text-[var(--vs-fg-primary)]'
                 }`}
                 title={`Click to open "${file.name}" (Right-click for options)`}
               >
@@ -384,7 +384,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                   {isTarget ? (
                     <span
                       title="Active Extraction Target for AI Agent"
-                      className="p-0.5 text-[#4ec9b0] flex items-center justify-center cursor-default"
+                      className="p-0.5 text-[var(--vs-fg-success)] flex items-center justify-center cursor-default"
                     >
                       <Target className="w-3.5 h-3.5" />
                     </span>
@@ -396,7 +396,7 @@ export const DataGridSideBarPanel: React.FC<DataGridSideBarPanelProps> = ({
                         handleSetExtractionTarget(file);
                       }}
                       title="Set as AI Agent Extraction Target"
-                      className="opacity-0 group-hover:opacity-100 p-0.5 text-[#666666] hover:text-[#4ec9b0] transition-opacity cursor-pointer flex items-center justify-center"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-success)] transition-opacity cursor-pointer flex items-center justify-center"
                     >
                       <Target className="w-3.5 h-3.5" />
                     </button>

@@ -546,16 +546,16 @@ export const BottomPanelDataGrid = forwardRef<
 
   if (columns.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-center p-6 bg-[#1f1f1f] select-none">
-        <p className="text-xs text-[#858585] mb-3">
+      <div className="flex flex-col items-center justify-center h-full text-center p-6 bg-[var(--vs-bg-editor)] select-none">
+        <p className="text-xs text-[var(--vs-fg-muted)] mb-3">
           No active data grid in workspace.
         </p>
         <button
           type="button"
           onClick={handleAddRowForPaper}
-          className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-[#252526] hover:bg-[#2d2d2d] text-[#cccccc] hover:text-white border border-[#3e3e42] rounded transition-colors cursor-pointer"
+          className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-[var(--vs-bg-menu)] hover:bg-[#2d2d2d] text-[var(--vs-fg-primary)] hover:text-white border border-[#3e3e42] rounded transition-colors cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5 text-[#4ec9b0]" />
+          <Plus className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
           <span>Initialize Grid with Paper Data</span>
         </button>
       </div>
@@ -563,7 +563,7 @@ export const BottomPanelDataGrid = forwardRef<
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#1f1f1f]">
+    <div className="relative h-full w-full overflow-hidden bg-[var(--vs-bg-editor)]">
       <DataGridTable
         columns={columns}
         rows={filteredRows}
@@ -610,10 +610,10 @@ export const BottomPanelDataGrid = forwardRef<
             aria-label={isExtracting ? 'Stop extraction' : 'Extract Paper Data'}
             className={`group pointer-events-auto flex items-center justify-center rounded-full bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/90 shadow-[0_8px_24px_rgb(0,0,0,0.55),0_0_14px_rgba(78,201,176,0.12)] ring-1 ring-[#4ec9b0]/25 p-2.5 transition-all ${
               isExtracting
-                ? 'text-[#58a6ff] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
+                ? 'text-[var(--vs-fg-info)] hover:text-rose-400 hover:bg-[#2a2022] hover:border-rose-500/50 hover:ring-rose-500/30 cursor-pointer'
                 : canExtract
-                  ? 'text-[#4ec9b0] hover:text-white hover:bg-[#2a2d2e] hover:border-[#4ec9b0]/60 cursor-pointer'
-                  : 'text-[#666666] opacity-55 cursor-not-allowed'
+                  ? 'text-[var(--vs-fg-success)] hover:text-white hover:bg-[var(--vs-bg-hover)] hover:border-[#4ec9b0]/60 cursor-pointer'
+                  : 'text-[var(--vs-fg-muted)] opacity-55 cursor-not-allowed'
             }`}
           >
             {isExtracting ? (
@@ -650,7 +650,7 @@ export const BottomPanelDataGrid = forwardRef<
               clearQuickExtractError();
               handoffExtractionErrorToAgent(paperContext, err);
             }}
-            className="px-1.5 py-0.5 rounded bg-[#007acc] hover:bg-[#0062a3] text-white cursor-pointer shrink-0"
+            className="px-1.5 py-0.5 rounded bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white cursor-pointer shrink-0"
           >
             Ask Agent
           </button>

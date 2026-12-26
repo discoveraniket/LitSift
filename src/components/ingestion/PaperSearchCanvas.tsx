@@ -204,8 +204,8 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
       }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-      className={`h-full w-full overflow-y-auto bg-[#1f1f1f] text-[#cccccc] flex flex-col font-sans transition-colors ${
-        isDragOver ? 'ring-2 ring-inset ring-[#007acc] bg-[#22272e]' : ''
+      className={`h-full w-full overflow-y-auto bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] flex flex-col font-sans transition-colors ${
+        isDragOver ? 'ring-2 ring-inset ring-[var(--vs-accent)] bg-[#22272e]' : ''
       }`}
     >
       <div className="max-w-4xl w-full mx-auto p-6 space-y-6">
@@ -224,8 +224,8 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
         />
 
         {isLoading && (
-          <div className="flex items-center justify-center space-x-2 py-4 text-xs text-[#858585]">
-            <Loader2 className="w-4 h-4 animate-spin text-[#007acc]" />
+          <div className="flex items-center justify-center space-x-2 py-4 text-xs text-[var(--vs-fg-muted)]">
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--vs-accent)]" />
             <span>
               {batchProgress
                 ? `Resolving identifiers (${batchProgress.completed}/${batchProgress.total})...`
@@ -253,7 +253,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
             return (
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between pb-1.5 border-b border-[#2b2b2b]">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[var(--vs-border-subtle)]">
                     <div className="flex items-center space-x-3">
                       <label className="flex items-center space-x-2 text-xs font-semibold text-emerald-400 cursor-pointer select-none">
                         <input
@@ -262,12 +262,12 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                           onChange={() =>
                             toggleSelectAll(batchResult.successful)
                           }
-                          className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#238636] focus:ring-1 focus:ring-[#238636] focus:ring-offset-0 cursor-pointer"
+                          className="w-4 h-4 rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] text-[var(--vs-fg-success)] focus:ring-1 focus:ring-[#238636] focus:ring-offset-0 cursor-pointer"
                         />
                         <Check className="w-4 h-4" />
                         <span>Success ({batchResult.successful.length})</span>
                       </label>
-                      <span className="text-[11px] text-[#858585]">
+                      <span className="text-[11px] text-[var(--vs-fg-muted)]">
                         ({selected.length} selected)
                       </span>
                     </div>
@@ -292,11 +292,11 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                   </div>
 
                   {batchResult.successful.length === 0 ? (
-                    <div className="py-2 text-xs text-[#858585] italic">
+                    <div className="py-2 text-xs text-[var(--vs-fg-muted)] italic">
                       No papers resolved successfully.
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
+                    <div className="divide-y divide-[#2a2a2a] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
                       {batchResult.successful.map((paper) =>
                         renderPaperRow(paper),
                       )}
@@ -306,13 +306,13 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
 
                 {batchResult.failed.length > 0 && (
                   <div className="space-y-2">
-                    <div className="flex items-center space-x-2 text-xs font-semibold text-rose-400 pb-1 border-b border-[#2b2b2b]">
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-rose-400 pb-1 border-b border-[var(--vs-border-subtle)]">
                       <AlertCircle className="w-4 h-4" />
                       <span>
                         Failed / Not Found ({batchResult.failed.length})
                       </span>
                     </div>
-                    <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[#181818] divide-y divide-[#252525]">
+                    <div className="border border-rose-900/30 rounded-md overflow-hidden bg-[var(--vs-bg-surface)] divide-y divide-[#252525]">
                       {batchResult.failed.map((f) => (
                         <div
                           key={`${f.identifier}-${f.error || 'failed'}`}
@@ -321,7 +321,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                           <span className="font-mono text-white/90">
                             {f.identifier}
                           </span>
-                          <span className="text-[#858585] text-[11px]">
+                          <span className="text-[var(--vs-fg-muted)] text-[11px]">
                             {f.error}
                           </span>
                         </div>
@@ -343,18 +343,18 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
 
             return (
               <div className="space-y-2">
-                <div className="flex items-center justify-between pb-1.5 border-b border-[#2b2b2b]">
+                <div className="flex items-center justify-between pb-1.5 border-b border-[var(--vs-border-subtle)]">
                   <div className="flex items-center space-x-3">
-                    <label className="flex items-center space-x-2 text-xs font-semibold text-[#858585] uppercase tracking-wider cursor-pointer select-none">
+                    <label className="flex items-center space-x-2 text-xs font-semibold text-[var(--vs-fg-muted)] uppercase tracking-wider cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={allSelected}
                         onChange={() => toggleSelectAll(results)}
-                        className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#007acc] focus:ring-1 focus:ring-[#007acc] focus:ring-offset-0 cursor-pointer"
+                        className="w-4 h-4 rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] text-[var(--vs-accent)] focus:ring-1 focus:ring-[var(--vs-accent)] focus:ring-offset-0 cursor-pointer"
                       />
                       <span>Results ({results.length})</span>
                     </label>
-                    <span className="text-[11px] text-[#858585] normal-case">
+                    <span className="text-[11px] text-[var(--vs-fg-muted)] normal-case">
                       ({selected.length} selected)
                     </span>
                   </div>
@@ -363,7 +363,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                       type="button"
                       onClick={() => handleImportSelected(results)}
                       disabled={selected.length === 0 || isBatchImporting}
-                      className="px-3 py-1.5 bg-[#007acc] hover:bg-[#0062a3] disabled:opacity-40 disabled:hover:bg-[#007acc] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 bg-[var(--vs-accent)] hover:bg-[#0062a3] disabled:opacity-40 disabled:hover:bg-[var(--vs-accent)] text-white rounded text-[11px] font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isBatchImporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -374,7 +374,7 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="divide-y divide-[#2a2a2a] border border-[#2b2b2b] rounded-md overflow-hidden bg-[#181818]">
+                <div className="divide-y divide-[#2a2a2a] border border-[var(--vs-border-subtle)] rounded-md overflow-hidden bg-[var(--vs-bg-surface)]">
                   {results.map((paper) => renderPaperRow(paper))}
                 </div>
               </div>

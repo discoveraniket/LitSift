@@ -357,7 +357,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   };
 
   return (
-    <div className="w-full h-full bg-[#181818] flex flex-col select-none relative z-10 font-sans">
+    <div className="w-full h-full bg-[var(--vs-bg-surface)] flex flex-col select-none relative z-10 font-sans">
       {/* Side Bar Header (PaneHeader) */}
       <PaneHeader
         title={
@@ -483,11 +483,11 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
               >
                 {/* Inline Creation Input */}
                 {creatingItem && (
-                  <div className="flex items-center px-2 py-1 mx-2 bg-[#2a2d2e] rounded mb-1 border border-[#007acc] animate-in fade-in duration-100">
+                  <div className="flex items-center px-2 py-1 mx-2 bg-[var(--vs-bg-hover)] rounded mb-1 border border-[var(--vs-accent)] animate-in fade-in duration-100">
                     {creatingItem.type === 'file' ? (
                       <File className="w-3.5 h-3.5 mr-2 text-[#4d9375] flex-shrink-0" />
                     ) : (
-                      <Folder className="w-3.5 h-3.5 mr-2 text-[#e5c07b] flex-shrink-0" />
+                      <Folder className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-warning)] flex-shrink-0" />
                     )}
                     <input
                       type="text"
@@ -519,7 +519,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                     <button
                       type="button"
                       onClick={handleSaveCreate}
-                      className="text-[#38bdf8] hover:text-white p-0.5"
+                      className="text-[var(--vs-fg-info)] hover:text-white p-0.5"
                       title="Create"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -545,7 +545,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       <button
                         type="button"
                         onClick={onDismissReconciliationWarning}
-                        className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[#d4d4d4] text-[10px] cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-[#2d2d2d] hover:bg-[#3c3c3c] text-[var(--vs-fg-primary)] text-[10px] cursor-pointer"
                       >
                         Keep for Now
                       </button>
@@ -696,23 +696,23 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         {/* Paper Search View */}
         {activeView === 'paper-search' && (
           <div className="p-3 space-y-3 overflow-y-auto flex-1">
-            <div className="text-[11px] text-[#858585] leading-relaxed">
+            <div className="text-[11px] text-[var(--vs-fg-muted)] leading-relaxed">
               Query millions of open access biomedical and scientific papers via
               Europe PMC & OpenAlex.
             </div>
             <button
               type="button"
               onClick={() => onOpenTab('search-import', 'Search & Import')}
-              className="w-full py-1.5 px-3 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
+              className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white rounded text-xs font-medium cursor-pointer transition-colors flex items-center justify-center space-x-1.5 shadow-sm"
             >
               <FileSearch className="w-3.5 h-3.5" />
               <span>Open Search Canvas</span>
             </button>
-            <div className="pt-2 border-t border-[#2b2b2b] space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e7681]">
+            <div className="pt-2 border-t border-[var(--vs-border-subtle)] space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--vs-fg-muted)]">
                 Supported Inputs
               </div>
-              <ul className="text-[11px] text-[#858585] space-y-1">
+              <ul className="text-[11px] text-[var(--vs-fg-muted)] space-y-1">
                 <li>• Free-text keywords & queries</li>
                 <li>
                   • DOIs (

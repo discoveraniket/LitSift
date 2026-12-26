@@ -145,16 +145,16 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
         aria-label={
           isDownloading ? 'Downloading PDF' : 'Attach or download PDF'
         }
-        className="relative z-10 m-0 bg-[#252526] border border-[#3c3c3c] rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col text-xs text-[#cccccc]"
+        className="relative z-10 m-0 bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col text-xs text-[var(--vs-fg-primary)]"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#333333] bg-[#2a2a2b]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--vs-border-separator)] bg-[#2a2a2b]">
           <div className="flex flex-col min-w-0 pr-2">
-            <span className="font-semibold text-sm text-[#e6edf3]">
+            <span className="font-semibold text-sm text-[var(--vs-fg-active)]">
               {isDownloading ? 'Downloading PDF...' : 'Attach or Download PDF'}
             </span>
             <span
-              className="text-[11px] text-[#8b949e] truncate mt-0.5"
+              className="text-[11px] text-[var(--vs-fg-muted)] truncate mt-0.5"
               title={title}
             >
               {title}
@@ -163,7 +163,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-[#858585] hover:text-white hover:bg-[#383838] transition-colors flex-shrink-0"
+            className="p-1 rounded text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#383838] transition-colors flex-shrink-0"
             title="Close"
           >
             <X className="w-4 h-4" />
@@ -174,9 +174,9 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
         <div className="p-4 flex flex-col space-y-3.5">
           {/* State 1: In-flight auto-downloading */}
           {isDownloading ? (
-            <div className="bg-[#1e1e1e] border border-[#333333] rounded-lg p-5 flex flex-col items-center text-center space-y-2.5">
-              <Loader2 className="w-6 h-6 animate-spin text-[#58a6ff]" />
-              <div className="text-xs font-medium text-[#e6edf3]">
+            <div className="bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded-lg p-5 flex flex-col items-center text-center space-y-2.5">
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--vs-fg-info)]" />
+              <div className="text-xs font-medium text-[var(--vs-fg-active)]">
                 Searching Open Access Repositories...
               </div>
               <p className="text-[11px] text-[#7d8590] max-w-xs leading-relaxed">
@@ -205,7 +205,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                           rel="noopener noreferrer"
                           className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-[#3c1e24] hover:bg-[#4d262e] border border-[#f85149]/50 rounded text-xs text-white transition-colors"
                         >
-                          <Globe className="w-3.5 h-3.5 text-[#58a6ff]" />
+                          <Globe className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
                           <span>Open Publisher Webpage</span>
                           <ExternalLink className="w-3 h-3 opacity-70" />
                         </a>
@@ -229,8 +229,8 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                 onDrop={handleDrop}
                 className={`border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all ${
                   isDragOver
-                    ? 'border-[#58a6ff] bg-[#1f2937]/50'
-                    : 'border-[#3a3a3c] bg-[#1e1e1e] hover:border-[#58a6ff]/60 hover:bg-[#1e1e1e]/80'
+                    ? 'border-[var(--vs-fg-info)] bg-[#1f2937]/50'
+                    : 'border-[#3a3a3c] bg-[var(--vs-bg-surface)] hover:border-[#58a6ff]/60 hover:bg-[#1e1e1e]/80'
                 }`}
               >
                 <input
@@ -246,21 +246,21 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
                   disabled={isSavingLocal}
                   className="flex w-full flex-col items-center bg-transparent text-center disabled:cursor-wait"
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#2a2a2b] flex items-center justify-center text-[#58a6ff] mb-2">
+                  <div className="w-8 h-8 rounded-full bg-[#2a2a2b] flex items-center justify-center text-[var(--vs-fg-info)] mb-2">
                     {isSavingLocal ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <FileUp className="w-4 h-4" />
                     )}
                   </div>
-                  <div className="text-xs font-medium text-[#e6edf3] mb-0.5">
+                  <div className="text-xs font-medium text-[var(--vs-fg-active)] mb-0.5">
                     {isSavingLocal
                       ? 'Attaching PDF...'
                       : 'Drop local PDF here or click to browse'}
                   </div>
                   <div className="text-[11px] text-[#7d8590]">
                     Saves to{' '}
-                    <span className="font-mono text-[#8b949e]">
+                    <span className="font-mono text-[var(--vs-fg-muted)]">
                       papers/{fileBase}.pdf
                     </span>
                   </div>
@@ -271,15 +271,15 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-t border-[#333333] bg-[#222223]">
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-[var(--vs-border-separator)] bg-[#222223]">
           <div>
             {!isDownloading && (
               <button
                 type="button"
                 onClick={onRetryDownload}
-                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-medium bg-[#2d2d2e] hover:bg-[#383838] text-[#cccccc] hover:text-white border border-[#3c3c3c] transition-colors cursor-pointer"
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-medium bg-[#2d2d2e] hover:bg-[#383838] text-[var(--vs-fg-primary)] hover:text-white border border-[var(--vs-border-separator)] transition-colors cursor-pointer"
               >
-                <RefreshCw className="w-3 h-3 text-[#58a6ff]" />
+                <RefreshCw className="w-3 h-3 text-[var(--vs-fg-info)]" />
                 <span>Auto-Download OA</span>
               </button>
             )}
@@ -288,7 +288,7 @@ export const PdfAcquisitionModal: React.FC<PdfAcquisitionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1 rounded text-xs font-medium bg-transparent hover:bg-[#333333] text-[#8b949e] hover:text-white transition-colors cursor-pointer"
+            className="px-3 py-1 rounded text-xs font-medium bg-transparent hover:bg-[#333333] text-[var(--vs-fg-muted)] hover:text-white transition-colors cursor-pointer"
           >
             {isDownloading ? 'Dismiss' : 'Cancel'}
           </button>

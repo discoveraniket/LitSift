@@ -186,7 +186,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   };
 
   return (
-    <div className="w-full h-full bg-[#181818] flex flex-col relative z-10 font-sans overflow-hidden">
+    <div className="w-full h-full bg-[var(--vs-bg-surface)] flex flex-col relative z-10 font-sans overflow-hidden">
       {/* 1. Header with dynamic session title, rename, more actions & panel controls */}
       <ChatHeader
         sessionTitle={chatHook.sessionTitle}

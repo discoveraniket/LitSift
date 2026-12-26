@@ -99,22 +99,22 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-[#1e1e1e] border border-[#333333] rounded-lg shadow-2xl text-[#cccccc] font-sans overflow-hidden flex flex-col">
+      <div className="w-full max-w-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded-lg shadow-2xl text-[var(--vs-fg-primary)] font-sans overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#2b2b2b] bg-[#252526]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--vs-border-subtle)] bg-[var(--vs-bg-menu)]">
           <div className="flex items-center space-x-2">
-            <Columns className="w-4 h-4 text-[#4ec9b0]" />
+            <Columns className="w-4 h-4 text-[var(--vs-fg-success)]" />
             <h3 className="text-sm font-semibold text-white">
               Merge Selected Columns
             </h3>
-            <span className="text-xs bg-[#4ec9b0]/15 text-[#4ec9b0] px-1.5 py-0.5 rounded font-mono">
+            <span className="text-xs bg-[#4ec9b0]/15 text-[var(--vs-fg-success)] px-1.5 py-0.5 rounded font-mono">
               {selectedCols.length} columns
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#888888] hover:text-white p-1 rounded hover:bg-[#333333] transition-colors"
+            className="text-[var(--vs-fg-muted)] hover:text-white p-1 rounded hover:bg-[#333333] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -124,17 +124,17 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
         <form onSubmit={handleSubmit} className="p-4 space-y-4 text-xs">
           {/* Selected Columns Order */}
           <div>
-            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[var(--vs-fg-muted)] mb-1.5 uppercase tracking-wider">
               Columns to Merge (in sequence)
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#181818] border border-[#2b2b2b] rounded">
+            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded">
               {selectedCols.map((c, i) => (
                 <React.Fragment key={c.id}>
-                  <span className="px-2 py-0.5 bg-[#2a2a2a] text-[#ffffff] rounded border border-[#3c3c3c] font-medium">
+                  <span className="px-2 py-0.5 bg-[#2a2a2a] text-[var(--vs-fg-active)] rounded border border-[var(--vs-border-separator)] font-medium">
                     {c.name}
                   </span>
                   {i < selectedCols.length - 1 && (
-                    <ArrowRight className="w-3 h-3 text-[#666666] flex-shrink-0" />
+                    <ArrowRight className="w-3 h-3 text-[var(--vs-fg-muted)] flex-shrink-0" />
                   )}
                 </React.Fragment>
               ))}
@@ -145,7 +145,7 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
           <div>
             <label
               htmlFor="merge-column-name"
-              className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider"
+              className="block text-[11px] font-medium text-[var(--vs-fg-muted)] mb-1.5 uppercase tracking-wider"
             >
               New Column Name
             </label>
@@ -155,13 +155,13 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
               value={newColumnName}
               onChange={(e) => setNewColumnName(e.target.value)}
               placeholder="e.g. Combined Variables"
-              className="w-full bg-[#181818] border border-[#3c3c3c] rounded px-3 py-1.5 text-xs text-white outline-none focus:border-[#4ec9b0]"
+              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded px-3 py-1.5 text-xs text-white outline-none focus:border-[var(--vs-fg-success)]"
             />
           </div>
 
           {/* Delimiter Selection */}
           <div>
-            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[var(--vs-fg-muted)] mb-1.5 uppercase tracking-wider">
               Delimiter / Separator
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -172,13 +172,13 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
                   onClick={() => setSelectedPreset(preset.id)}
                   className={`flex items-center justify-between px-2.5 py-1.5 rounded border text-left cursor-pointer transition-colors ${
                     selectedPreset === preset.id
-                      ? 'border-[#4ec9b0] bg-[#4ec9b0]/10 text-white'
-                      : 'border-[#2b2b2b] bg-[#181818] text-[#aaaaaa] hover:bg-[#252526]'
+                      ? 'border-[var(--vs-fg-success)] bg-[#4ec9b0]/10 text-white'
+                      : 'border-[var(--vs-border-subtle)] bg-[var(--vs-bg-surface)] text-[#aaaaaa] hover:bg-[var(--vs-bg-menu)]'
                   }`}
                 >
                   <span>{preset.label}</span>
                   {selectedPreset === preset.id && (
-                    <Check className="w-3.5 h-3.5 text-[#4ec9b0]" />
+                    <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
                   )}
                 </button>
               ))}
@@ -192,7 +192,7 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
                   value={customDelimiter}
                   onChange={(e) => setCustomDelimiter(e.target.value)}
                   placeholder="Type custom delimiter (e.g. ' - ' or ' / ')"
-                  className="w-full bg-[#181818] border border-[#3c3c3c] rounded px-2.5 py-1 text-xs text-white outline-none focus:border-[#4ec9b0]"
+                  className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] rounded px-2.5 py-1 text-xs text-white outline-none focus:border-[var(--vs-fg-success)]"
                 />
               </div>
             )}
@@ -200,19 +200,19 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
 
           {/* Live Preview */}
           <div>
-            <div className="block text-[11px] font-medium text-[#888888] mb-1.5 uppercase tracking-wider">
+            <div className="block text-[11px] font-medium text-[var(--vs-fg-muted)] mb-1.5 uppercase tracking-wider">
               Live Preview (First {previewRows.length} rows)
             </div>
-            <div className="bg-[#181818] border border-[#2b2b2b] rounded p-2 space-y-1 font-mono text-[11px]">
+            <div className="bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded p-2 space-y-1 font-mono text-[11px]">
               {previewRows.map((r) => (
                 <div
                   key={r.index}
                   className="flex items-start space-x-2 truncate"
                 >
-                  <span className="text-[#666666] select-none w-4">
+                  <span className="text-[var(--vs-fg-muted)] select-none w-4">
                     {r.index}.
                   </span>
-                  <span className="text-[#4ec9b0] truncate">
+                  <span className="text-[var(--vs-fg-success)] truncate">
                     {r.mergedText}
                   </span>
                 </div>
@@ -227,7 +227,7 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
                 type="checkbox"
                 checked={deleteSourceColumns}
                 onChange={(e) => setDeleteSourceColumns(e.target.checked)}
-                className="rounded border-[#3c3c3c] bg-[#181818] text-[#4ec9b0] focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className="rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-surface)] text-[var(--vs-fg-success)] focus:ring-0 focus:ring-offset-0 cursor-pointer"
               />
               <span className="text-[#bbbbbb] hover:text-white">
                 Delete original source columns after merging
@@ -236,17 +236,17 @@ export const MergeColumnsModal: React.FC<MergeColumnsModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[#2b2b2b]">
+          <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[var(--vs-border-subtle)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded text-xs text-[#aaaaaa] hover:text-white hover:bg-[#282828] border border-[#333333] transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded text-xs text-[#aaaaaa] hover:text-white hover:bg-[var(--vs-bg-menu)] border border-[var(--vs-border-separator)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded text-xs font-medium bg-[#007acc] hover:bg-[#0062a3] text-white flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded text-xs font-medium bg-[var(--vs-accent)] hover:bg-[#0062a3] text-white flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
             >
               <Columns className="w-3.5 h-3.5" />
               <span>Merge Columns</span>

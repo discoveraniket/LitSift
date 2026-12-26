@@ -63,14 +63,14 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         : 'Fit to Width';
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#1e1e20]/85 hover:bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/80 shadow-[0_8px_30px_rgb(0,0,0,0.5)] text-[#cccccc] text-xs transition-all duration-200 select-none">
+    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#1e1e20]/85 hover:bg-[#1e1e20]/95 backdrop-blur-md border border-[#38383a]/80 shadow-[0_8px_30px_rgb(0,0,0,0.5)] text-[var(--vs-fg-primary)] text-xs transition-all duration-200 select-none">
       {/* Page Navigation */}
       <div className="flex items-center space-x-1">
         <button
           type="button"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className="p-1 rounded-full hover:bg-[#333336] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
+          className="p-1 rounded-full hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
           title="Previous page"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -88,7 +88,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
               onBlur={handlePageSubmit}
-              className="w-8 text-center bg-[#2d2d30] border border-[#58a6ff] rounded px-0.5 text-[11px] font-mono text-[#f0f6fc] focus:outline-none"
+              className="w-8 text-center bg-[#2d2d30] border border-[var(--vs-fg-info)] rounded px-0.5 text-[11px] font-mono text-[#f0f6fc] focus:outline-none"
             />
           ) : (
             <span
@@ -102,13 +102,13 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
               // biome-ignore lint/a11y/useSemanticElements: page indicator is an inline control inside a form
               role="button"
               tabIndex={0}
-              className="cursor-pointer hover:text-[#58a6ff] text-[11px] font-mono px-1 rounded hover:bg-[#2d2d30] transition-colors"
+              className="cursor-pointer hover:text-[var(--vs-fg-info)] text-[11px] font-mono px-1 rounded hover:bg-[#2d2d30] transition-colors"
               title="Click to jump to page"
             >
               {currentPage}
             </span>
           )}
-          <span className="text-[11px] font-mono text-[#6e7681]">
+          <span className="text-[11px] font-mono text-[var(--vs-fg-muted)]">
             / {numPages}
           </span>
         </form>
@@ -117,7 +117,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
           type="button"
           disabled={currentPage >= numPages}
           onClick={() => onPageChange(Math.min(numPages, currentPage + 1))}
-          className="p-1 rounded-full hover:bg-[#333336] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
+          className="p-1 rounded-full hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
           title="Next page"
         >
           <ChevronRight className="w-3.5 h-3.5" />
@@ -132,7 +132,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         <button
           type="button"
           onClick={onZoomOut}
-          className="p-1 rounded-full hover:bg-[#333336] text-[#8b949e] hover:text-[#f0f6fc] transition-colors cursor-pointer"
+          className="p-1 rounded-full hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] transition-colors cursor-pointer"
           title="Zoom out"
         >
           <ZoomOut className="w-3.5 h-3.5" />
@@ -141,7 +141,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         <button
           type="button"
           onClick={onResetZoom}
-          className="text-[11px] font-mono text-[#8b949e] hover:text-[#58a6ff] w-11 text-center py-0.5 rounded hover:bg-[#333336] transition-colors cursor-pointer"
+          className="text-[11px] font-mono text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-info)] w-11 text-center py-0.5 rounded hover:bg-[var(--vs-bg-hover)] transition-colors cursor-pointer"
           title="Reset zoom to 100%"
         >
           {Math.round(scale * 100)}%
@@ -150,7 +150,7 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         <button
           type="button"
           onClick={onZoomIn}
-          className="p-1 rounded-full hover:bg-[#333336] text-[#8b949e] hover:text-[#f0f6fc] transition-colors cursor-pointer"
+          className="p-1 rounded-full hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] transition-colors cursor-pointer"
           title="Zoom in"
         >
           <ZoomIn className="w-3.5 h-3.5" />
@@ -166,8 +166,8 @@ export const PdfFloatingControls: React.FC<PdfFloatingControlsProps> = ({
         onClick={onToggleFit}
         className={`p-1 rounded-full transition-colors cursor-pointer ${
           isFitActive
-            ? 'text-[#58a6ff] bg-[#333336]'
-            : 'text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#333336]'
+            ? 'text-[var(--vs-fg-info)] bg-[var(--vs-bg-hover)]'
+            : 'text-[var(--vs-fg-muted)] hover:text-[#f0f6fc] hover:bg-[var(--vs-bg-hover)]'
         }`}
         title={fitTooltip}
       >

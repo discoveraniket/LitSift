@@ -453,7 +453,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
               onChange={(e) =>
                 handleProviderChange(e.target.value as ProviderKey)
               }
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
+              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
               {PROVIDER_OPTIONS.map((p) => (
                 <option key={p.key} value={p.key}>
@@ -474,7 +474,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                       prev ? { ...prev, modelId: e.target.value } : null,
                     );
                   }}
-                  className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
+                  className="flex-1 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white font-mono outline-none"
                 >
                   {!discoveredModels.includes(
                     editingModel ? editingModel.modelId : modelId,
@@ -496,7 +496,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                   type="button"
                   onClick={() => fetchAvailableModels(endpointUrl)}
                   disabled={isFetchingModels}
-                  className="px-3 py-2 bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-[#333333] rounded text-xs text-[#cccccc] disabled:opacity-50"
+                  className="px-3 py-2 bg-[var(--vs-bg-editor)] hover:bg-[#2a2a2a] border border-[var(--vs-border-separator)] rounded text-xs text-[var(--vs-fg-primary)] disabled:opacity-50"
                   title="Refresh available models"
                 >
                   {isFetchingModels ? '...' : 'Refresh'}
@@ -514,14 +514,14 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                     );
                   }}
                   placeholder="Model ID (e.g. gemini-2.5-flash, llama3.2:latest, nvidia/nemotron-70b)"
-                  className="flex-1 bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white font-mono outline-none"
+                  className="flex-1 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white font-mono outline-none"
                 />
                 {supportsModelDiscovery && (
                   <button
                     type="button"
                     onClick={() => fetchAvailableModels(endpointUrl)}
                     disabled={isFetchingModels}
-                    className="px-3 py-2 bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-[#333333] rounded text-xs text-[#cccccc] disabled:opacity-50"
+                    className="px-3 py-2 bg-[var(--vs-bg-editor)] hover:bg-[#2a2a2a] border border-[var(--vs-border-separator)] rounded text-xs text-[var(--vs-fg-primary)] disabled:opacity-50"
                     title="Fetch available models from local server"
                   >
                     {isFetchingModels ? '...' : 'Refresh'}
@@ -530,7 +530,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
               </div>
             )}
             {supportsModelDiscovery && modelFetchError && (
-              <p className="text-xs text-[#888888]">{modelFetchError}</p>
+              <p className="text-xs text-[var(--vs-fg-muted)]">{modelFetchError}</p>
             )}
           </div>
 
@@ -545,7 +545,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 );
               }}
               placeholder="Label (optional, e.g. My Fast Model)"
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none"
+              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white outline-none"
             />
           </div>
 
@@ -556,7 +556,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 value={endpointUrl}
                 onChange={(e) => setEndpointUrl(e.target.value)}
                 placeholder="Base URL (e.g. http://localhost:11434/v1)"
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-[#cccccc] font-mono outline-none"
+                className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-[var(--vs-fg-primary)] font-mono outline-none"
               />
             </div>
           )}
@@ -564,7 +564,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           {showApiKey && (
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-mono">
-                <label htmlFor="provider-api-key" className="text-[#888888]">
+                <label htmlFor="provider-api-key" className="text-[var(--vs-fg-muted)]">
                   API Key:
                 </label>
                 {getEnvApiKey(providerKey) && (
@@ -579,7 +579,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={apiKey ? '' : getEnvApiKeyPlaceholder(providerKey)}
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-[#cccccc] font-mono outline-none"
+                className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-[var(--vs-fg-primary)] font-mono outline-none"
               />
             </div>
           )}
@@ -587,7 +587,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           <div className="space-y-1">
             <label
               htmlFor="pipeline-tier"
-              className="block text-[10px] font-mono text-[#888888]"
+              className="block text-[10px] font-mono text-[var(--vs-fg-muted)]"
             >
               Pipeline Tier:
             </label>
@@ -597,8 +597,8 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 onClick={() => setModelTier('frontier')}
                 className={`px-3 py-1.5 rounded text-xs border text-left transition-colors cursor-pointer ${
                   modelTier === 'frontier'
-                    ? 'bg-[#1c2938] border-[#58a6ff] text-white'
-                    : 'bg-[#141414] border-[#333333] text-[#888888] hover:text-[#cccccc]'
+                    ? 'bg-[#1c2938] border-[var(--vs-fg-info)] text-white'
+                    : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
                 <div className="font-medium">Frontier</div>
@@ -611,8 +611,8 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                 onClick={() => setModelTier('local')}
                 className={`px-3 py-1.5 rounded text-xs border text-left transition-colors cursor-pointer ${
                   modelTier === 'local'
-                    ? 'bg-[#1c2938] border-[#58a6ff] text-white'
-                    : 'bg-[#141414] border-[#333333] text-[#888888] hover:text-[#cccccc]'
+                    ? 'bg-[#1c2938] border-[var(--vs-fg-info)] text-white'
+                    : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-separator)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
                 <div className="font-medium">Local / Iterative</div>
@@ -633,7 +633,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
       </section>
 
       {/* SAVED MODELS LIST */}
-      <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
+      <section className="space-y-4 pt-4 border-t border-[var(--vs-border-subtle)]">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
             SAVED MODELS ({savedModels.length})
@@ -641,7 +641,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
         </div>
 
         {savedModels.length === 0 ? (
-          <p className="text-xs text-[#666666]">
+          <p className="text-xs text-[var(--vs-fg-muted)]">
             No models saved yet. Add one above.
           </p>
         ) : (
@@ -661,7 +661,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                       {m.tier === 'frontier' ? 'Frontier' : 'Local'}
                     </span>
                   </div>
-                  <p className="text-xs text-[#666666] font-mono truncate">
+                  <p className="text-xs text-[var(--vs-fg-muted)] font-mono truncate">
                     {m.modelId} {m.endpointUrl ? `· ${m.endpointUrl}` : ''}
                   </p>
                 </div>
@@ -669,7 +669,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                   <button
                     type="button"
                     onClick={() => handleUseModel(m.id, m.name)}
-                    className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
+                    className="text-xs text-[var(--vs-fg-info)] hover:underline cursor-pointer"
                   >
                     Use
                   </button>
@@ -693,7 +693,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                         tier: m.tier,
                       });
                     }}
-                    className="text-xs text-[#58a6ff] hover:underline cursor-pointer"
+                    className="text-xs text-[var(--vs-fg-info)] hover:underline cursor-pointer"
                     title="Edit"
                   >
                     ✏️
@@ -714,7 +714,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
       </section>
 
       {/* TASK ASSIGNMENTS */}
-      <section className="space-y-4 pt-4 border-t border-[#2b2b2b]">
+      <section className="space-y-4 pt-4 border-t border-[var(--vs-border-subtle)]">
         <h3 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
           TASK ASSIGNMENTS
         </h3>
@@ -731,7 +731,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
                   savedModels.find((m) => m.id === e.target.value)?.name || '',
                 )
               }
-              className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
+              className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
             >
               {savedModels.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -745,7 +745,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           <label className="flex items-center justify-between py-2">
             <div>
               <p className="text-sm font-medium text-white">Meta-Tooling</p>
-              <p className="text-xs text-[#888888]">
+              <p className="text-xs text-[var(--vs-fg-muted)]">
                 Load tool suites on-demand for local models (reduces prompt
                 tokens)
               </p>
@@ -760,7 +760,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
         </div>
 
         {/* Extraction Sub-Agent */}
-        <div className="space-y-2 pt-4 border-t border-[#2b2b2b]">
+        <div className="space-y-2 pt-4 border-t border-[var(--vs-border-subtle)]">
           <label className="flex items-center justify-between py-2">
             <div>
               <p className="text-sm font-medium text-white">
@@ -783,7 +783,7 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
               <select
                 value={extractionPresetId}
                 onChange={(e) => handleExtractionModelChange(e.target.value)}
-                className="w-full bg-[#141414] border border-[#333333] focus:border-[#58a6ff] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
+                className="w-full bg-[var(--vs-bg-surface)] border border-[var(--vs-border-separator)] focus:border-[var(--vs-fg-info)] rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
               >
                 {savedModels.map((m) => (
                   <option key={m.id} value={m.id}>

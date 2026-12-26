@@ -28,7 +28,7 @@ const EFFORT_OPTIONS: EffortOption[] = [
     label: 'Off',
     description: 'No internal thinking · Instant responses',
     budget: '0 tokens',
-    icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+    icon: <Ban className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />,
   },
   {
     id: 'low',
@@ -42,7 +42,7 @@ const EFFORT_OPTIONS: EffortOption[] = [
     label: 'Medium',
     description: 'Balanced reasoning & synthesis (Default)',
     budget: '2,048 tokens',
-    icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+    icon: <Sparkles className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />,
   },
   {
     id: 'high',
@@ -64,14 +64,14 @@ function getOptionsForCapability(
         label: 'Off',
         description: 'Disable internal thinking · Direct responses',
         budget: 'off',
-        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+        icon: <Ban className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />,
       },
       {
         id: 'med',
         label: 'On',
         description: 'Enable model reasoning',
         budget: 'on',
-        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+        icon: <Sparkles className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />,
       },
     ];
   }
@@ -82,7 +82,7 @@ function getOptionsForCapability(
         label: 'Minimal',
         description: 'Minimal reasoning · Fastest Gemini 3+ response',
         budget: 'MINIMAL',
-        icon: <Zap className="w-3.5 h-3.5 text-[#888888]" />,
+        icon: <Zap className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />,
       },
       {
         id: 'low',
@@ -96,7 +96,7 @@ function getOptionsForCapability(
         label: 'Medium',
         description: 'Balanced reasoning & synthesis (Default)',
         budget: 'MEDIUM',
-        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+        icon: <Sparkles className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />,
       },
       {
         id: 'high',
@@ -114,14 +114,14 @@ function getOptionsForCapability(
         label: 'None',
         description: 'Disable reasoning (none)',
         budget: 'none',
-        icon: <Ban className="w-3.5 h-3.5 text-[#888888]" />,
+        icon: <Ban className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />,
       },
       {
         id: 'minimal',
         label: 'Minimal',
         description: 'Minimal reasoning effort',
         budget: 'minimal',
-        icon: <Zap className="w-3.5 h-3.5 text-[#888888]" />,
+        icon: <Zap className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />,
       },
       {
         id: 'low',
@@ -135,7 +135,7 @@ function getOptionsForCapability(
         label: 'Medium',
         description: 'Balanced reasoning effort',
         budget: 'medium',
-        icon: <Sparkles className="w-3.5 h-3.5 text-[#58a6ff]" />,
+        icon: <Sparkles className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />,
       },
       {
         id: 'high',
@@ -176,8 +176,8 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
       ariaLabel="Thinking Effort"
       surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} p-1.5 select-none`}
     >
-      <div className="flex items-center space-x-1.5 px-2 py-1.5 border-b border-[#2d2d2d] mb-1">
-        <Brain className="w-3.5 h-3.5 text-[#58a6ff]" />
+      <div className="flex items-center space-x-1.5 px-2 py-1.5 border-b border-[var(--vs-border-subtle)] mb-1">
+        <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
         <span className="text-[11px] font-semibold text-white tracking-wide">
           Thinking Effort & Budget
         </span>
@@ -201,8 +201,8 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
               }}
               className={`w-full flex items-start justify-between px-2.5 py-2 rounded text-left transition-colors cursor-pointer text-xs group ${
                 isSelected
-                  ? 'bg-[#2a2d2e] text-white font-medium'
-                  : 'text-[#cccccc] hover:bg-[#262829] hover:text-white'
+                  ? 'bg-[var(--vs-bg-hover)] text-white font-medium'
+                  : 'text-[var(--vs-fg-primary)] hover:bg-[#262829] hover:text-white'
               }`}
             >
               <div className="flex items-start space-x-2 min-w-0 flex-1">
@@ -212,18 +212,18 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
                     <span className="text-xs font-medium text-white">
                       {opt.label}
                     </span>
-                    <span className="text-[10px] font-mono text-[#777777] bg-[#161616] px-1 py-0.5 rounded">
+                    <span className="text-[10px] font-mono text-[var(--vs-fg-muted)] bg-[#161616] px-1 py-0.5 rounded">
                       {opt.budget}
                     </span>
                   </div>
-                  <p className="text-[10.5px] text-[#888888] group-hover:text-[#aaaaaa] leading-tight mt-0.5">
+                  <p className="text-[10.5px] text-[var(--vs-fg-muted)] group-hover:text-[#aaaaaa] leading-tight mt-0.5">
                     {opt.description}
                   </p>
                 </div>
               </div>
 
               {isSelected && (
-                <div className="pt-0.5 pl-2 flex-shrink-0 text-[#58a6ff]">
+                <div className="pt-0.5 pl-2 flex-shrink-0 text-[var(--vs-fg-info)]">
                   <Check className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -232,7 +232,7 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
         })}
       </div>
 
-      <div className="mt-1 pt-1.5 border-t border-[#2d2d2d] px-2 text-[10px] text-[#777777] leading-relaxed">
+      <div className="mt-1 pt-1.5 border-t border-[var(--vs-border-subtle)] px-2 text-[10px] text-[var(--vs-fg-muted)] leading-relaxed">
         {capability?.mode === 'toggle'
           ? 'This model supports binary reasoning (On / Off).'
           : capability?.mode === 'level'

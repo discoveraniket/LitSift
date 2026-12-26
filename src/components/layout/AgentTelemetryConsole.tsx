@@ -48,19 +48,19 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
       case 'API':
         return 'bg-purple-950/60 text-purple-300 border-purple-800';
       default:
-        return 'bg-[#252525] text-[#aaaaaa] border-[#383838]';
+        return 'bg-[var(--vs-bg-surface)] text-[#aaaaaa] border-[var(--vs-border-separator)]';
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#181818] font-mono text-xs overflow-hidden select-text">
+    <div className="flex-1 flex flex-col h-full bg-[var(--vs-bg-surface)] font-mono text-xs overflow-hidden select-text">
       {/* Log Output Stream - Takes full height without redundant utility bar */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto p-2.5 space-y-1 font-mono text-[11px] leading-relaxed scrollbar-thin scrollbar-thumb-[#333333]"
       >
         {filteredLogs.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-[#555555]">
+          <div className="h-full flex items-center justify-center text-[var(--vs-fg-muted)]">
             <span>
               No agent telemetry events recorded yet. Trigger an inquiry to view
               live execution logs.
@@ -75,10 +75,10 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
             return (
               <div
                 key={log.id}
-                className="group border border-transparent hover:border-[#2b2b2b] rounded px-1.5 py-0.5 hover:bg-[#1a1a1a] transition-colors"
+                className="group border border-transparent hover:border-[var(--vs-border-subtle)] rounded px-1.5 py-0.5 hover:bg-[#1a1a1a] transition-colors"
               >
                 <div className="flex items-start space-x-2">
-                  <span className="text-[#555555] flex-shrink-0">
+                  <span className="text-[var(--vs-fg-muted)] flex-shrink-0">
                     {log.timeString}
                   </span>
                   <span
@@ -88,7 +88,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
                   >
                     {log.level}
                   </span>
-                  <span className="text-[#888888] flex-shrink-0">
+                  <span className="text-[var(--vs-fg-muted)] flex-shrink-0">
                     [{log.source}]
                   </span>
                   <span
@@ -99,7 +99,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
                           ? 'text-amber-400'
                           : log.level === 'TOOL'
                             ? 'text-sky-300'
-                            : 'text-[#d4d4d4]'
+                            : 'text-[var(--vs-fg-primary)]'
                     }`}
                   >
                     {log.message}
@@ -111,7 +111,7 @@ export const AgentTelemetryConsole: React.FC<AgentTelemetryConsoleProps> = ({
                       onClick={() =>
                         setExpandedLogId(isExpanded ? null : log.id)
                       }
-                      className="text-[#666666] hover:text-[#cccccc] p-0.5 cursor-pointer"
+                      className="text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] p-0.5 cursor-pointer"
                       title={
                         isExpanded ? 'Collapse JSON' : 'Expand JSON payload'
                       }

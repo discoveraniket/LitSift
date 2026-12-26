@@ -92,8 +92,8 @@ export const AppearanceSettingsSection: React.FC<
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center space-x-2 pb-1 border-b border-[#2b2b2b]">
-        <Type className="w-4 h-4 text-[#58a6ff]" />
+      <div className="flex items-center space-x-2 pb-1 border-b border-[var(--vs-border-subtle)]">
+        <Type className="w-4 h-4 text-[var(--vs-fg-info)]" />
         <h2 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">
           Interface & Reading Appearance
         </h2>
@@ -101,17 +101,17 @@ export const AppearanceSettingsSection: React.FC<
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {/* Font Size Scale */}
-        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
+        <div className="p-3.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-white">
               Global Font Size
             </span>
-            <span className="text-[10px] font-mono text-[#888888]">
+            <span className="text-[10px] font-mono text-[var(--vs-fg-muted)]">
               {FONT_SIZE_SCALES[globalTypography.fontSizeScale]?.rootFontSize ||
                 '16px'}
             </span>
           </div>
-          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[var(--vs-bg-surface)] rounded-md border border-[var(--vs-border-subtle)]">
             {(['small', 'medium', 'large', 'xlarge'] as const).map((scale) => (
               <button
                 key={scale}
@@ -120,7 +120,7 @@ export const AppearanceSettingsSection: React.FC<
                 className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer capitalize ${
                   globalTypography.fontSizeScale === scale
                     ? 'bg-[#2b2b2b] text-white font-medium'
-                    : 'text-[#888888] hover:text-[#cccccc]'
+                    : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
                 {scale === 'small'
@@ -136,11 +136,11 @@ export const AppearanceSettingsSection: React.FC<
         </div>
 
         {/* Font Family */}
-        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2">
+        <div className="p-3.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-2">
           <span className="text-xs font-medium text-white block">
             Font Family
           </span>
-          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[var(--vs-bg-surface)] rounded-md border border-[var(--vs-border-subtle)]">
             {(
               [
                 ['system', 'System'],
@@ -156,7 +156,7 @@ export const AppearanceSettingsSection: React.FC<
                 className={`py-1 text-center rounded text-[11px] transition-colors cursor-pointer ${
                   globalTypography.fontFamily === family
                     ? 'bg-[#2b2b2b] text-white font-medium'
-                    : 'text-[#888888] hover:text-[#cccccc]'
+                    : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                 }`}
               >
                 {label}
@@ -166,26 +166,26 @@ export const AppearanceSettingsSection: React.FC<
         </div>
 
         {/* Reading Column Width */}
-        <div className="p-3.5 rounded-lg bg-[#181818] border border-[#2d2d2d] space-y-2 md:col-span-2">
+        <div className="p-3.5 rounded-lg bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] space-y-2 md:col-span-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Columns className="w-3.5 h-3.5 text-[#58a6ff]" />
+              <Columns className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
               <span className="text-xs font-medium text-white">
                 Reader Column Width
               </span>
             </div>
-            <span className="text-[10.5px] font-mono text-[#888888]">
+            <span className="text-[10.5px] font-mono text-[var(--vs-fg-muted)]">
               {readerPrefs.columnWidth === 'normal' ? '768px' : '1024px'}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 p-0.5 bg-[#141414] rounded-md border border-[#2b2b2b]">
+          <div className="grid grid-cols-2 gap-1.5 p-0.5 bg-[var(--vs-bg-surface)] rounded-md border border-[var(--vs-border-subtle)]">
             <button
               type="button"
               onClick={() => updateReaderPref('columnWidth', 'normal')}
               className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
                 readerPrefs.columnWidth === 'normal'
                   ? 'bg-[#2b2b2b] text-white font-medium'
-                  : 'text-[#888888] hover:text-[#cccccc]'
+                  : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >
               Normal (768px)
@@ -196,7 +196,7 @@ export const AppearanceSettingsSection: React.FC<
               className={`py-1 text-center rounded text-xs transition-colors cursor-pointer ${
                 readerPrefs.columnWidth === 'wide'
                   ? 'bg-[#2b2b2b] text-white font-medium'
-                  : 'text-[#888888] hover:text-[#cccccc]'
+                  : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
               }`}
             >
               Wide (1024px)

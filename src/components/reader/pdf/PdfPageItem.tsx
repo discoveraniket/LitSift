@@ -321,8 +321,8 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
           }`}
         >
           {loading ? (
-            <div className="flex items-center space-x-2 text-xs text-[#6e7681]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#58a6ff]" />
+            <div className="flex items-center space-x-2 text-xs text-[var(--vs-fg-muted)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--vs-fg-info)]" />
               <span>Rendering Page {pageNumber}...</span>
             </div>
           ) : (
@@ -334,7 +334,7 @@ export const PdfPageItem: React.FC<PdfPageItemProps> = ({
       )}
 
       {/* Subtle Page Number Stamp at Bottom Right */}
-      <div className="absolute bottom-2 right-3 text-[10px] font-mono text-[#666666] opacity-60 pointer-events-none select-none z-10">
+      <div className="absolute bottom-2 right-3 text-[10px] font-mono text-[var(--vs-fg-muted)] opacity-60 pointer-events-none select-none z-10">
         {pageNumber}
       </div>
     </div>

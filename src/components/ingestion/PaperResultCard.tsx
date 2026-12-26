@@ -60,7 +60,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                     ? 'Deselect paper'
                     : 'Select paper'
               }
-              className="w-4 h-4 rounded border-[#3c3c3c] bg-[#252526] text-[#007acc] focus:ring-1 focus:ring-[#007acc] focus:ring-offset-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-4 h-4 rounded border-[var(--vs-border-separator)] bg-[var(--vs-bg-menu)] text-[var(--vs-accent)] focus:ring-1 focus:ring-[var(--vs-accent)] focus:ring-offset-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             />
           </div>
         )}
@@ -70,10 +70,10 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
           type="button"
           onClick={onToggleExpand}
           title={isExpanded ? 'Hide Details' : 'Show Details'}
-          className="mt-0.5 p-1 text-[#8b949e] hover:text-white hover:bg-[#282e36] rounded transition-colors flex-shrink-0 cursor-pointer"
+          className="mt-0.5 p-1 text-[var(--vs-fg-muted)] hover:text-white hover:bg-[#282e36] rounded transition-colors flex-shrink-0 cursor-pointer"
         >
           {isExpanded ? (
-            <ChevronDown className="w-4 h-4 text-[#58a6ff]" />
+            <ChevronDown className="w-4 h-4 text-[var(--vs-fg-info)]" />
           ) : (
             <ChevronRight className="w-4 h-4" />
           )}
@@ -84,19 +84,19 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
           <button
             type="button"
             onClick={onToggleExpand}
-            className="font-semibold text-white/95 text-[13px] leading-snug cursor-pointer hover:text-[#58a6ff] transition-colors line-clamp-2 text-left"
+            className="font-semibold text-white/95 text-[13px] leading-snug cursor-pointer hover:text-[var(--vs-fg-info)] transition-colors line-clamp-2 text-left"
           >
             {displayTitle}
           </button>
 
-          <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-[#8b949e]">
+          <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-[var(--vs-fg-muted)]">
             {paper.year && (
-              <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[#8b949e] font-mono text-[10px] font-medium border border-[#30363d]/60">
+              <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-muted)] font-mono text-[10px] font-medium border border-[#30363d]/60">
                 {paper.year}
               </span>
             )}
             {paper.authors.length > 0 && (
-              <span className="text-[#8b949e]">
+              <span className="text-[var(--vs-fg-muted)]">
                 {paper.authors[0]}
                 {paper.authors.length > 1 ? ' et al.' : ''}
               </span>
@@ -104,13 +104,13 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
             {paper.journal && (
               <>
                 <span className="text-[#484f58]">•</span>
-                <span className="italic truncate max-w-[280px] text-[#8b949e]">
+                <span className="italic truncate max-w-[280px] text-[var(--vs-fg-muted)]">
                   {paper.journal}
                 </span>
               </>
             )}
             {paper.isOpenAccess && (
-              <span className="ml-1 px-1.5 py-0.2 rounded bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40 font-mono text-[10px] font-semibold">
+              <span className="ml-1 px-1.5 py-0.2 rounded bg-[#1f6feb]/20 text-[var(--vs-fg-info)] border border-[#1f6feb]/40 font-mono text-[10px] font-semibold">
                 OA
               </span>
             )}
@@ -134,12 +134,12 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   ? 'Import Paper to Workspace'
                   : 'Open a workspace first'
               }
-              className="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] hover:text-white border border-[#30363d] hover:border-[#8b949e] text-[#c9d1d9] rounded-md text-[11px] font-medium transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-40"
+              className="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] hover:text-white border border-[var(--vs-border-subtle)] hover:border-[#8b949e] text-[#c9d1d9] rounded-md text-[11px] font-medium transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-40"
             >
               {isImporting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#58a6ff]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vs-fg-info)]" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-[#8b949e]" />
+                <Download className="w-3.5 h-3.5 text-[var(--vs-fg-muted)]" />
               )}
               <span>Import</span>
             </button>
@@ -150,10 +150,10 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
       {/* Collapsible Details Drawer */}
       {isExpanded && (
         <div className="px-4 pb-4 pt-1 bg-[#12161c]">
-          <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-4 space-y-3 shadow-inner">
+          <div className="bg-[#161b22] border border-[var(--vs-border-subtle)] rounded-lg p-4 space-y-3 shadow-inner">
             {/* Abstract Section Header */}
-            <div className="flex items-center space-x-1.5 text-[10px] font-semibold tracking-wider uppercase text-[#8b949e]">
-              <FileText className="w-3.5 h-3.5 text-[#58a6ff]" />
+            <div className="flex items-center space-x-1.5 text-[10px] font-semibold tracking-wider uppercase text-[var(--vs-fg-muted)]">
+              <FileText className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
               <span>Abstract</span>
             </div>
 
@@ -166,7 +166,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                     className="space-y-0.5"
                   >
                     {sec.title && (
-                      <span className="inline-block px-1.5 py-0.5 rounded bg-[#21262d] text-[#58a6ff] text-[10px] font-semibold uppercase tracking-wider mr-2 border border-[#30363d]">
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-[#21262d] text-[var(--vs-fg-info)] text-[10px] font-semibold uppercase tracking-wider mr-2 border border-[var(--vs-border-subtle)]">
                         {sec.title}
                       </span>
                     )}
@@ -177,15 +177,15 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="text-[11px] text-[#6e7681] italic">
+              <div className="text-[11px] text-[var(--vs-fg-muted)] italic">
                 No abstract available for this article.
               </div>
             )}
 
             {/* Full Author List */}
             {paper.authors.length > 1 && (
-              <div className="pt-2 border-t border-[#21262d] text-[11px] text-[#8b949e] leading-snug">
-                <span className="text-[#8b949e] font-semibold text-[10px] uppercase tracking-wider block mb-1">
+              <div className="pt-2 border-t border-[#21262d] text-[11px] text-[var(--vs-fg-muted)] leading-snug">
+                <span className="text-[var(--vs-fg-muted)] font-semibold text-[10px] uppercase tracking-wider block mb-1">
                   Authors
                 </span>
                 <span className="text-[#c9d1d9]">
@@ -201,10 +201,10 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://doi.org/${paper.doi}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#58a6ff] hover:text-[#79c0ff] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[var(--vs-fg-info)] hover:text-[#79c0ff] text-[11px] font-mono transition-colors group"
                   title="Open DOI"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                  <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">
                     DOI
                   </span>
                   <span>{paper.doi}</span>
@@ -217,10 +217,10 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://europepmc.org/article/PMC/${paper.pmcid.replace(/^PMC/i, '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#3fb950] hover:text-[#56d364] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#3fb950] hover:text-[#56d364] text-[11px] font-mono transition-colors group"
                   title="View on Europe PMC / PubMed Central"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                  <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">
                     PMC
                   </span>
                   <span>{paper.pmcid}</span>
@@ -233,10 +233,10 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
                   href={`https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#d29922] hover:text-[#e3b341] text-[11px] font-mono transition-colors group"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[#21262d] hover:bg-[#30363d] border border-[var(--vs-border-subtle)] text-[#d29922] hover:text-[#e3b341] text-[11px] font-mono transition-colors group"
                   title="View on PubMed"
                 >
-                  <span className="text-[#8b949e] font-sans font-medium text-[10px] uppercase">
+                  <span className="text-[var(--vs-fg-muted)] font-sans font-medium text-[10px] uppercase">
                     PMID
                   </span>
                   <span>{paper.pmid}</span>
@@ -252,7 +252,7 @@ export const PaperResultCard: React.FC<PaperResultCardProps> = ({
               )}
 
               {paper.isOpenAccess && (
-                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[#58a6ff] text-[10px] font-semibold tracking-wide">
+                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[var(--vs-fg-info)] text-[10px] font-semibold tracking-wide">
                   <BookOpen className="w-3 h-3" />
                   <span>OPEN ACCESS</span>
                 </span>
