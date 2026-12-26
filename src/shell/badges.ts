@@ -137,6 +137,27 @@ export function buildDocumentViewModeAction({
   };
 }
 
+export interface BuildPaperSplitActionOptions {
+  isSplit: boolean;
+  onToggle: () => void;
+}
+
+export function buildPaperSplitAction({
+  isSplit,
+  onToggle,
+}: BuildPaperSplitActionOptions): ShellHeaderAction {
+  return {
+    id: 'paper-split-view',
+    label: isSplit ? 'Exit Split View (PDF & MD)' : 'Split View (PDF & MD)',
+    tooltip: isSplit
+      ? 'Close side-by-side PDF and Markdown view'
+      : 'Open PDF and Markdown side by side',
+    icon: 'columns',
+    active: isSplit,
+    onClick: onToggle,
+  };
+}
+
 export interface BuildTriageBatchActionsOptions {
   isDeletedView: boolean;
   onMoveToStatus: (status: PaperTriageStatus) => void;

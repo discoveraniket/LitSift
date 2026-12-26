@@ -78,6 +78,15 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
   await paperTab.press('Enter');
   await expect(paperHeading).toBeVisible();
 
+  // Toggle PDF–MD side-by-side split view
+  await page.getByRole('button', { name: 'Split View (PDF & MD)' }).click();
+  await expect(page.getByLabel('PDF pane')).toBeVisible();
+  await expect(page.getByLabel('Markdown pane')).toBeVisible();
+  await expect(paperHeading).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Exit Split View (PDF & MD)' })
+    .click();
+
   await page.getByRole('button', { name: 'More Actions & Formats' }).click();
   await page
     .getByRole('menuitemcheckbox', { name: 'Raw Markdown (.md)' })

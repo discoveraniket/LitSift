@@ -1,9 +1,11 @@
 import type React from 'react';
 import { useState, useEffect, useMemo } from 'react';
-import { OverflowMenu } from '@discoveraniket/workbench-ui';
 import {
-  ChevronRight,
-  ChevronDown,
+  ActionButton,
+  CollapsibleSection,
+  PaneHeader,
+} from '@discoveraniket/workbench-ui';
+import {
   FileCode,
   File,
   FileText,
@@ -356,72 +358,73 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
 
   return (
     <div className="w-full h-full bg-[#181818] flex flex-col select-none relative z-10 font-sans">
-      {/* Side Bar Header (Borderless) */}
-      <div className="h-[35px] px-3 flex items-center justify-between text-[11px] font-semibold text-[#cccccc] relative">
-        {activeView === 'explorer' && workspaceFolder && isEditingName ? (
-          <div className="flex items-center space-x-1 flex-1 py-0.5 mr-2">
-            <input
-              type="text"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSaveRename();
-                if (e.key === 'Escape') setIsEditingName(false);
-              }}
-              onBlur={handleSaveRename}
-              className="bg-[#1e1e1e] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1 min-w-0"
-            />
-            <button
-              type="button"
-              onClick={handleSaveRename}
-              className="text-[#38bdf8] hover:text-white p-0.5 cursor-pointer"
-              title="Save name"
+      {/* Side Bar Header (PaneHeader) */}
+      <PaneHeader
+        title={
+          activeView === 'explorer' && workspaceFolder && isEditingName ? (
+            <div className="flex items-center space-x-1 flex-1 py-0.5 min-w-0">
+              <input
+                type="text"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveRename();
+                  if (e.key === 'Escape') setIsEditingName(false);
+                }}
+                onBlur={handleSaveRename}
+                className="bg-[var(--vs-bg-menu)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-[var(--vs-fg-active)] focus:outline-none flex-1 min-w-0"
+              />
+              <ActionButton
+                label="Save name"
+                size="sm"
+                icon={
+                  <Check className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />
+                }
+                onClick={handleSaveRename}
+              />
+            </div>
+          ) : (
+            <span
+              className="truncate select-none tracking-wide text-[11px] font-semibold text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer"
+              onDoubleClick={
+                activeView === 'explorer' && workspaceFolder
+                  ? () => handleStartRename()
+                  : undefined
+              }
+              title={
+                activeView === 'explorer' && workspaceFolder
+                  ? 'Double-click to rename workspace'
+                  : undefined
+              }
             >
-              <Check className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ) : (
-          <span
-            className="truncate select-none tracking-wide text-[#cccccc] hover:text-white transition-colors cursor-pointer font-semibold"
-            onDoubleClick={
-              activeView === 'explorer' && workspaceFolder
-                ? () => handleStartRename()
-                : undefined
-            }
-            title={
-              activeView === 'explorer' && workspaceFolder
-                ? 'Double-click to rename workspace'
-                : undefined
-            }
-          >
-            {activeView === 'explorer' && workspaceFolder
-              ? workspaceFolder.name
-              : getHeaderTitle()}
-          </span>
-        )}
-
-        <div className="flex items-center space-x-0.5 relative">
-          {sideBarHeader.actions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              onClick={action.onClick}
-              title={action.label}
-              className="text-[#858585] hover:text-white p-1 rounded transition-colors cursor-pointer"
-            >
-              <ShellIcon name={action.icon} className="w-3.5 h-3.5" />
-            </button>
-          ))}
-
-          {activeView === 'explorer' && workspaceFolder ? (
-            <OverflowMenu
-              items={toWorkbenchMenuEntries(headerMenuEntries)}
-              label="More Actions"
-              placement="bottom-start"
-            />
-          ) : null}
-        </div>
-      </div>
+              {activeView === 'explorer' && workspaceFolder
+                ? workspaceFolder.name
+                : getHeaderTitle()}
+            </span>
+          )
+        }
+        actions={
+          sideBarHeader.actions.length > 0
+            ? sideBarHeader.actions.map((action) => (
+                <ActionButton
+                  key={action.id}
+                  label={action.label}
+                  size="sm"
+                  icon={
+                    <ShellIcon name={action.icon} className="w-3.5 h-3.5" />
+                  }
+                  onClick={action.onClick}
+                />
+              ))
+            : undefined
+        }
+        menuItems={
+          activeView === 'explorer' && workspaceFolder
+            ? toWorkbenchMenuEntries(headerMenuEntries)
+            : undefined
+        }
+        menuLabel="More Actions"
+      />
 
       {/* Side Bar Body */}
       <div
@@ -436,25 +439,15 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
           <>
             {/* Case A: No Folder Opened */}
             {!workspaceFolder ? (
-              <div className="space-y-0.5 p-2 overflow-y-auto flex-1">
-                {/* Accordion: No Folder Opened */}
-                <button
-                  type="button"
-                  onClick={() => setIsNoFolderOpen(!isNoFolderOpen)}
-                  aria-expanded={isNoFolderOpen}
-                  className="flex w-full items-center border-0 bg-transparent px-3 py-1 text-left text-[#cccccc] font-semibold text-[11px] cursor-pointer hover:bg-[#2a2d2e] select-none"
+              <div className="overflow-y-auto flex-1">
+                <CollapsibleSection
+                  title="No Folder Opened"
+                  open={isNoFolderOpen}
+                  onToggle={setIsNoFolderOpen}
+                  bordered={false}
                 >
-                  {isNoFolderOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#858585]" />
-                  )}
-                  <span>No Folder Opened</span>
-                </button>
-
-                {isNoFolderOpen && (
-                  <div className="px-4 py-2 space-y-3">
-                    <p className="text-xs text-[#858585] leading-relaxed">
+                  <div className="px-1 py-1 space-y-3">
+                    <p className="text-xs text-[var(--vs-fg-muted)] leading-relaxed">
                       You have not yet opened a workspace folder.
                     </p>
 
@@ -463,7 +456,7 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                         <button
                           type="button"
                           onClick={onReconnectWorkspace}
-                          className="w-full py-1.5 px-3 flex items-center justify-center gap-1.5 bg-[#007acc]/20 hover:bg-[#007acc]/30 border border-[#007acc]/50 text-[#7dd3fc] rounded text-xs font-medium cursor-pointer transition-colors"
+                          className="w-full py-1.5 px-3 flex items-center justify-center gap-1.5 bg-[var(--vs-accent)]/20 hover:bg-[var(--vs-accent)]/30 border border-[var(--vs-accent)]/50 text-[var(--vs-fg-info)] rounded text-xs font-medium cursor-pointer transition-colors"
                         >
                           <RotateCw className="w-3 h-3 flex-shrink-0" />
                           <span className="truncate">
@@ -474,13 +467,13 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                       <button
                         type="button"
                         onClick={handleOpenAction}
-                        className="w-full py-1.5 px-3 bg-[#007acc] hover:bg-[#0062a3] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-sm"
+                        className="w-full py-1.5 px-3 bg-[var(--vs-accent)] hover:opacity-90 text-white rounded text-xs font-semibold cursor-pointer transition-opacity shadow-sm"
                       >
                         Open Workspace
                       </button>
                     </div>
                   </div>
-                )}
+                </CollapsibleSection>
               </div>
             ) : (
               /* Case B: Folder Is Opened with 4-Stage Triage */

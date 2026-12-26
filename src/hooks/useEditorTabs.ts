@@ -14,6 +14,7 @@ import {
 import {
   saveWorkspaceSession,
   loadWorkspaceSession,
+  loadShowWelcomeOnStartup,
 } from '../utils/sessionManager';
 import { savePortableSection } from '../services/workspaceStateService';
 import {
@@ -49,10 +50,12 @@ export function useEditorTabs({
   workspaceFolder,
   layout,
 }: UseEditorTabsOptions) {
-  const [openTabs, setOpenTabs] = useState<EditorTab[]>([
-    { id: 'welcome', title: 'Welcome' },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>('welcome');
+  const [openTabs, setOpenTabs] = useState<EditorTab[]>(() =>
+    loadShowWelcomeOnStartup() ? [{ id: 'welcome', title: 'Welcome' }] : [],
+  );
+  const [activeTabId, setActiveTabId] = useState<string>(() =>
+    loadShowWelcomeOnStartup() ? 'welcome' : '',
+  );
   const [activePaperContext, setActivePaperContext] =
     useState<ActivePaperContext | null>(null);
   const isRestoredRef = useRef(false);
@@ -147,12 +150,8 @@ export function useEditorTabs({
     setOpenTabs((prev) => {
       const remaining = prev.filter((t) => t.id !== id);
       if (remaining.length === 0) {
-        if (workspaceFolder) {
-          setActiveTabId('search-import');
-          return [{ id: 'search-import', title: 'Search & Import' }];
-        }
-        setActiveTabId('welcome');
-        return [{ id: 'welcome', title: 'Welcome' }];
+        setActiveTabId('');
+        return [];
       }
       setActiveTabId((currentActive) => {
         return currentActive === id
@@ -179,12 +178,8 @@ export function useEditorTabs({
       });
 
       if (remaining.length === 0) {
-        if (workspaceFolder) {
-          setActiveTabId('search-import');
-          return [{ id: 'search-import', title: 'Search & Import' }];
-        }
-        setActiveTabId('welcome');
-        return [{ id: 'welcome', title: 'Welcome' }];
+        setActiveTabId('');
+        return [];
       }
 
       setActiveTabId((currentActive) => {

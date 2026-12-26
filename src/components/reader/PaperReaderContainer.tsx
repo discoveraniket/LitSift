@@ -46,6 +46,7 @@ interface PaperReaderContainerProps {
   workspaceDirHandle?: FileSystemDirectoryHandle;
   fileHandle?: FileSystemFileHandle;
   activeFormat?: ReaderViewFormat;
+  isSplitView?: boolean;
   isDeletedOnDisk?: boolean;
   onCloseTab?: () => void;
   onFormatChange?: (format: ReaderViewFormat) => void;
@@ -63,6 +64,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   workspaceDirHandle,
   fileHandle,
   activeFormat: propActiveFormat,
+  isSplitView = false,
   isDeletedOnDisk = false,
   onCloseTab,
   onFormatChange,
@@ -822,6 +824,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
     <div className="flex flex-col h-full bg-[#1f1f1f] overflow-hidden select-text relative">
       <PaperReaderCanvas
         activeFormat={activeFormat}
+        isSplitView={isSplitView}
         parsedMarkdown={parsedMd}
         rawMarkdown={rawMarkdown}
         fileBase={fileBase}

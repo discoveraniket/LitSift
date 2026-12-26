@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildPaperFormatAction,
+  buildPaperSplitAction,
   buildPmcStatusBadge,
 } from '../src/shell/badges';
 import {
@@ -299,5 +300,19 @@ describe('shell status bar & badge builders', () => {
     expect(pdfBtn.label).toBe('+PDF');
     pdfBtn.onClick();
     expect(onAcquirePdf).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds paper split-view action for single and split states', () => {
+    const onToggle = vi.fn();
+    const off = buildPaperSplitAction({ isSplit: false, onToggle });
+    expect(off.label).toBe('Split View (PDF & MD)');
+    expect(off.icon).toBe('columns');
+    expect(off.active).toBe(false);
+
+    const on = buildPaperSplitAction({ isSplit: true, onToggle });
+    expect(on.label).toBe('Exit Split View (PDF & MD)');
+    expect(on.active).toBe(true);
+    on.onClick();
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });

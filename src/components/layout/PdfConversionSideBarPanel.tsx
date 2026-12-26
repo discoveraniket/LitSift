@@ -1,13 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ChevronDown,
-  ChevronRight,
-  Link2,
-  Pencil,
-  Search,
-  X,
-} from 'lucide-react';
+import { CollapsibleSection } from '@discoveraniket/workbench-ui';
+import { Link2, Pencil, Search, X } from 'lucide-react';
 import type { WorkspaceFile, WorkspaceFolder } from '../../types/layout';
 import {
   groupWorkspaceFilesIntoPapers,
@@ -365,31 +359,23 @@ export const PdfConversionSideBarPanel: React.FC<
 
       {/* Pending / Unlinked Bundles */}
       {pendingBundles.length > 0 && (
-        <div className="border-b border-[#2b2b2b] pb-2 space-y-1.5 flex flex-col max-h-[45%] min-h-0">
-          <div className="flex items-center justify-between gap-1 px-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsPendingCollapsed((prev) => !prev)}
-              className="flex items-center space-x-1 text-[10px] uppercase tracking-wider text-[#858585] hover:text-[#cccccc] cursor-pointer"
-            >
-              {isPendingCollapsed ? (
-                <ChevronRight className="w-3 h-3" />
-              ) : (
-                <ChevronDown className="w-3 h-3" />
-              )}
-              <span>Pending ({pendingBundles.length})</span>
-            </button>
-
+        <CollapsibleSection
+          title="Pending"
+          badge={pendingBundles.length}
+          open={!isPendingCollapsed}
+          onToggle={(open) => setIsPendingCollapsed(!open)}
+          bordered={false}
+          actions={
             <div className="flex items-center space-x-2">
               <label
-                className="flex items-center space-x-1 text-[10.5px] text-[#858585] cursor-pointer"
+                className="flex items-center space-x-1 text-[10.5px] text-[var(--vs-fg-muted)] cursor-pointer"
                 title="Delete workspace .zip after linking"
               >
                 <input
                   type="checkbox"
                   checked={removeZipAfterImport}
                   onChange={(e) => setRemoveZipAfterImport(e.target.checked)}
-                  className="accent-[#007acc] w-3 h-3"
+                  className="accent-[var(--vs-accent)] w-3 h-3"
                 />
                 <span>Remove .zip</span>
               </label>
@@ -399,148 +385,147 @@ export const PdfConversionSideBarPanel: React.FC<
                   type="button"
                   disabled={isBusy}
                   onClick={() => void handleLinkAllMatched()}
-                  className="px-1.5 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[10.5px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-1.5 py-0.5 rounded bg-[var(--vs-bg-hover)] hover:bg-[var(--vs-accent)] text-[10.5px] text-[var(--vs-fg-primary)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                   title="Link all matched bundles"
                 >
                   Link All ({matchedPendingCount})
                 </button>
               )}
             </div>
-          </div>
+          }
+          className="border-b border-[var(--vs-border-subtle)] pb-2 max-h-[45%] min-h-0 overflow-hidden"
+        >
+          <div className="space-y-0.5 flex-1 min-h-0 overflow-y-auto">
+            {filteredPending.map((bundle) => {
+              const selectedTarget = targetMap[bundle.id] ?? '';
+              const isEditing =
+                editingBundleId === bundle.id || !selectedTarget;
 
-          {!isPendingCollapsed && (
-            <div className="space-y-0.5 flex-1 min-h-0 overflow-y-auto">
-              {filteredPending.map((bundle) => {
-                const selectedTarget = targetMap[bundle.id] ?? '';
-                const isEditing =
-                  editingBundleId === bundle.id || !selectedTarget;
-
-                if (!isEditing) {
-                  return (
-                    <div
-                      key={bundle.id}
-                      className="flex items-center justify-between px-1.5 py-1 rounded hover:bg-[#252526] group"
-                    >
-                      <div className="flex items-center space-x-1.5 min-w-0 flex-1 pr-1">
-                        <span
-                          className="truncate text-[11px] text-[#cccccc]"
-                          title={bundle.sourceName}
-                        >
-                          {bundle.sourceName}
-                        </span>
-                        <span className="text-[10px] text-[#6e7681] shrink-0">
-                          →
-                        </span>
-                        <span
-                          className="truncate text-[11px] text-[#8b949e] font-mono"
-                          title={selectedTarget}
-                        >
-                          {selectedTarget}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center space-x-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setEditingBundleId(bundle.id)}
-                          className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-white p-0.5 cursor-pointer transition-opacity"
-                          title="Change target paper"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleConfirmLink(bundle)}
-                          className="px-1.5 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[10.5px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          {bundle.hasExistingMd ? 'Overwrite' : 'Link'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPendingBundles((prev) =>
-                              prev.filter((b) => b.id !== bundle.id),
-                            )
-                          }
-                          className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-[#cccccc] cursor-pointer transition-opacity"
-                          title="Dismiss"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
-
+              if (!isEditing) {
                 return (
                   <div
                     key={bundle.id}
-                    className="px-1.5 py-1 rounded bg-[#202021] border border-[#2d2d2d] space-y-1"
+                    className="flex items-center justify-between px-1.5 py-1 rounded hover:bg-[#252526] group"
                   >
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center space-x-1.5 min-w-0 flex-1 pr-1">
                       <span
                         className="truncate text-[11px] text-[#cccccc]"
                         title={bundle.sourceName}
                       >
                         {bundle.sourceName}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (editingBundleId === bundle.id)
-                            setEditingBundleId(null);
-                          else
-                            setPendingBundles((prev) =>
-                              prev.filter((b) => b.id !== bundle.id),
-                            );
-                        }}
-                        className="text-[#6e7681] hover:text-[#cccccc] cursor-pointer"
-                        title={
-                          editingBundleId === bundle.id
-                            ? 'Done editing'
-                            : 'Dismiss'
-                        }
+                      <span className="text-[10px] text-[#6e7681] shrink-0">
+                        →
+                      </span>
+                      <span
+                        className="truncate text-[11px] text-[#8b949e] font-mono"
+                        title={selectedTarget}
                       >
-                        <X className="w-3 h-3" />
-                      </button>
+                        {selectedTarget}
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={selectedTarget}
-                        onChange={(e) =>
-                          setTargetMap((prev) => ({
-                            ...prev,
-                            [bundle.id]: e.target.value,
-                          }))
-                        }
-                        className="flex-1 min-w-0 bg-[#181818] border border-[#333333] rounded px-1 py-0.5 text-[11px] text-[#cccccc] outline-none"
+                    <div className="flex items-center space-x-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditingBundleId(bundle.id)}
+                        className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-white p-0.5 cursor-pointer transition-opacity"
+                        title="Change target paper"
                       >
-                        <option value="">Standalone .md</option>
-                        {paperItems.map((p) => (
-                          <option key={p.fileBase} value={p.fileBase}>
-                            {p.fileBase}
-                          </option>
-                        ))}
-                      </select>
+                        <Pencil className="w-3 h-3" />
+                      </button>
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleConfirmLink(bundle)}
-                        className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[11px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                        className="px-1.5 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[10.5px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {bundle.hasExistingMd && selectedTarget
-                          ? 'Overwrite'
-                          : 'Link'}
+                        {bundle.hasExistingMd ? 'Overwrite' : 'Link'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingBundles((prev) =>
+                            prev.filter((b) => b.id !== bundle.id),
+                          )
+                        }
+                        className="opacity-0 group-hover:opacity-100 text-[#6e7681] hover:text-[#cccccc] cursor-pointer transition-opacity"
+                        title="Dismiss"
+                      >
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
                 );
-              })}
-            </div>
-          )}
-        </div>
+              }
+
+              return (
+                <div
+                  key={bundle.id}
+                  className="px-1.5 py-1 rounded bg-[#202021] border border-[#2d2d2d] space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className="truncate text-[11px] text-[#cccccc]"
+                      title={bundle.sourceName}
+                    >
+                      {bundle.sourceName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editingBundleId === bundle.id)
+                          setEditingBundleId(null);
+                        else
+                          setPendingBundles((prev) =>
+                            prev.filter((b) => b.id !== bundle.id),
+                          );
+                      }}
+                      className="text-[#6e7681] hover:text-[#cccccc] cursor-pointer"
+                      title={
+                        editingBundleId === bundle.id
+                          ? 'Done editing'
+                          : 'Dismiss'
+                      }
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={selectedTarget}
+                      onChange={(e) =>
+                        setTargetMap((prev) => ({
+                          ...prev,
+                          [bundle.id]: e.target.value,
+                        }))
+                      }
+                      className="flex-1 min-w-0 bg-[#181818] border border-[#333333] rounded px-1 py-0.5 text-[11px] text-[#cccccc] outline-none"
+                    >
+                      <option value="">Standalone .md</option>
+                      {paperItems.map((p) => (
+                        <option key={p.fileBase} value={p.fileBase}>
+                          {p.fileBase}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleConfirmLink(bundle)}
+                      className="px-2 py-0.5 rounded bg-[#2a2d2e] hover:bg-[#007acc] text-[11px] text-[#cccccc] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {bundle.hasExistingMd && selectedTarget
+                        ? 'Overwrite'
+                        : 'Link'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CollapsibleSection>
       )}
 
       {/* Workspace Paper List */}

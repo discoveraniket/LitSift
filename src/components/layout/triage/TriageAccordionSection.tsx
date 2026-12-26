@@ -1,12 +1,13 @@
 import type React from 'react';
+import { useState } from 'react';
+import { CollapsibleSection } from '@discoveraniket/workbench-ui';
 import { Search } from 'lucide-react';
-import type { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
-import type { PaperTriageStatus } from '../../../services/paperTriageService';
 import { getItemTriageKey } from '../../../hooks/usePaperTriage';
-import { TriageAccordionHeader } from './TriageAccordionHeader';
-import { TriagePaperRow } from './TriagePaperRow';
-import { TriageEmptyDropZone } from './TriageEmptyDropZone';
+import type { PaperTriageStatus } from '../../../services/paperTriageService';
+import type { UnifiedPaperItem } from '../../../utils/paperReaderUtils';
 import type { TocItem } from '../../../utils/tocParser';
+import { TriageEmptyDropZone } from './TriageEmptyDropZone';
+import { TriagePaperRow } from './TriagePaperRow';
 
 interface TriageAccordionSectionProps {
   status: PaperTriageStatus;
@@ -73,39 +74,48 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
   searchQuery,
   onSearchChange,
 }) => {
+  const [isDragOver, setIsDragOver] = useState(false);
+
   return (
     <div
-      className={`flex flex-col border-b border-[#242424] last:border-b-0 ${isOpen ? 'flex-1 min-h-0' : 'shrink-0'}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={(e) => {
+        setIsDragOver(false);
+        onDrop(e);
+      }}
+      className={`flex flex-col border-b border-[var(--vs-border-subtle)] last:border-b-0 transition-colors ${
+        isOpen ? 'flex-1 min-h-0 overflow-hidden' : 'shrink-0'
+      } ${isDragOver ? 'bg-[var(--vs-accent)]/15 ring-1 ring-inset ring-[var(--vs-accent)]' : ''}`}
     >
-      <TriageAccordionHeader
-        status={status}
-        label={label}
-        count={items.length}
-        isOpen={isOpen}
-        onToggle={onToggle}
-        onDrop={onDrop}
-      />
-
-      {isOpen && (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#141414]/40">
-          {/* Title / PMID Filter Input (shows when more than 3 items exist or when searching) */}
+      <CollapsibleSection
+        title={label}
+        badge={items.length}
+        open={isOpen}
+        onToggle={() => onToggle()}
+        bordered={false}
+        className={isOpen ? 'flex-1 min-h-0 overflow-hidden' : undefined}
+      >
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {(items.length > 3 || searchQuery) && (
-            <div className="px-2 pb-1.5 pt-1 shrink-0">
-              <div className="flex items-center bg-[#1e1e1e] border border-[#333333] focus-within:border-[#007acc] rounded px-2 py-0.5 text-xs text-[#cccccc]">
-                <Search className="w-3 h-3 text-[#666666] mr-1.5 shrink-0" />
+            <div className="pb-1.5 shrink-0">
+              <div className="flex items-center bg-[var(--vs-bg-editor)] border border-[var(--vs-border-separator)] focus-within:border-[var(--vs-accent)] rounded px-2 py-0.5 text-xs text-[var(--vs-fg-primary)]">
+                <Search className="w-3 h-3 text-[var(--vs-fg-muted)] mr-1.5 shrink-0" />
                 <input
                   type="text"
                   placeholder={`Filter ${label.toLowerCase()} (title, PMID)...`}
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  className="bg-transparent border-none text-[11px] text-white focus:outline-none w-full"
+                  className="bg-transparent border-none text-[11px] text-[var(--vs-fg-active)] focus:outline-none w-full"
                 />
               </div>
             </div>
           )}
 
-          {/* Section Items */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-1 py-1">
+          <div className="flex-1 min-h-0 overflow-y-auto py-0.5">
             {filteredItems.length === 0 ? (
               <TriageEmptyDropZone status={status} onDrop={onDrop} />
             ) : (
@@ -152,9 +162,8 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                         />
                       </div>
 
-                      {/* Inline TOC Sections */}
                       {isExpanded && currentToc.length > 0 && (
-                        <div className="pl-6 pr-2 py-1 space-y-0.5 border-l border-[#2e2e2e] ml-3 my-0.5">
+                        <div className="pl-6 pr-2 py-1 space-y-0.5 border-l border-[var(--vs-border-subtle)] ml-3 my-0.5">
                           {currentToc.map((tocItem) => (
                             <button
                               type="button"
@@ -167,13 +176,13 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
                               onClick={() => onTocItemClick(tocItem)}
                               className={`block w-full text-left bg-transparent py-0.5 px-1.5 rounded cursor-pointer truncate text-[10.5px] transition-colors ${
                                 activeSectionId === tocItem.id
-                                  ? 'text-[#58a6ff] bg-[#007acc]/20 font-medium'
-                                  : 'text-[#858585] hover:text-white hover:bg-[#252526]'
+                                  ? 'text-[var(--vs-fg-info)] bg-[var(--vs-accent)]/20 font-medium'
+                                  : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
                               } ${tocItem.level === 3 ? 'pl-3' : ''}`}
                               title={tocItem.title}
                             >
                               {tocItem.pageNumber !== undefined && (
-                                <span className="text-[9px] font-mono text-[#666666] mr-1">
+                                <span className="text-[9px] font-mono opacity-70 mr-1">
                                   p.{tocItem.pageNumber}
                                 </span>
                               )}
@@ -189,7 +198,7 @@ export const TriageAccordionSection: React.FC<TriageAccordionSectionProps> = ({
             )}
           </div>
         </div>
-      )}
+      </CollapsibleSection>
     </div>
   );
 };

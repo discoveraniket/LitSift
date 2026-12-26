@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { ActionButton, EditorWatermark } from '@discoveraniket/workbench-ui';
 import { ChevronRight, Columns3 } from 'lucide-react';
 import { SCIENTIFIC_TEMPLATES } from '../grid/DataGridLaunchpad';
 import { SchemaKeyConfigModal } from '../grid/SchemaKeyConfigModal';
@@ -39,6 +40,7 @@ import { SHELL_TONE_DOT_CLASS, ShellIcon } from './ShellIcon';
 import {
   buildDocumentViewModeAction,
   buildPaperFormatAction,
+  buildPaperSplitAction,
   buildPmcStatusBadge,
 } from '../../shell/badges';
 import { buildEditorMenuEntries } from '../../shell/menus';
@@ -100,7 +102,8 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onTabDeletedStateChange,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
-  const isWelcomeActive = activeTabId === 'welcome' || openTabs.length === 0;
+  const isEmptyTabs = openTabs.length === 0;
+  const isWelcomeActive = activeTabId === 'welcome';
   const isSearchActive = activeTabId === 'search-import';
   const isSettingsActive = activeTabId === 'settings';
   const isDataGridActive = activeTabId === 'data-grid';
@@ -116,6 +119,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const [docViewModeMap, setDocViewModeMap] = useState<
     Record<string, DocumentViewMode>
   >({});
+  const [paperSplitMap, setPaperSplitMap] = useState<Record<string, boolean>>(
+    {},
+  );
   const currentDocViewMode: DocumentViewMode =
     (activeTab && docViewModeMap[activeTab.id]) || 'edit';
 
@@ -424,6 +430,34 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       {isPaperDoc &&
         activeTab &&
         (() => {
+          const isSplit = Boolean(paperSplitMap[activeTab.id]);
+          const splitAction = buildPaperSplitAction({
+            isSplit,
+            onToggle: () => {
+              setPaperSplitMap((prev) => ({
+                ...prev,
+                [activeTab.id]: !prev[activeTab.id],
+              }));
+            },
+          });
+
+          return (
+            <ActionButton
+              size="sm"
+              label={splitAction.label}
+              title={splitAction.tooltip}
+              active={splitAction.active}
+              icon={
+                <ShellIcon name={splitAction.icon} className="w-3.5 h-3.5" />
+              }
+              onClick={splitAction.onClick}
+            />
+          );
+        })()}
+
+      {isPaperDoc &&
+        activeTab &&
+        (() => {
           const formatAction = buildPaperFormatAction({
             currentFormat,
             availableFormats,
@@ -546,19 +580,21 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[var(--vs-bg-editor)] overflow-hidden font-sans">
-      <EditorTabBar
-        openTabs={openTabs}
-        activeTabId={activeTabId}
-        paperFormatMap={paperFormatMap}
-        gridTitle={gridTitle}
-        onSelectTab={onSelectTab}
-        onCloseTab={(id) =>
-          onCloseTab(id, { stopPropagation: () => {} } as React.MouseEvent)
-        }
-        actions={editorTabActions}
-        menuItems={editorMenuItems}
-        menuLabel="More Actions & Formats"
-      />
+      {!isEmptyTabs && (
+        <EditorTabBar
+          openTabs={openTabs}
+          activeTabId={activeTabId}
+          paperFormatMap={paperFormatMap}
+          gridTitle={gridTitle}
+          onSelectTab={onSelectTab}
+          onCloseTab={(id) =>
+            onCloseTab(id, { stopPropagation: () => {} } as React.MouseEvent)
+          }
+          actions={editorTabActions}
+          menuItems={editorMenuItems}
+          menuLabel="More Actions & Formats"
+        />
+      )}
 
       {/* Breadcrumbs bar (only shown when viewing a non-paper file, not welcome or search or settings or data-grid) */}
       {!isWelcomeActive &&
@@ -600,10 +636,43 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
         )}
 
       {/* Editor Content Area */}
-      <div className="flex-1 overflow-y-auto bg-[#1f1f1f] relative">
-        {isWelcomeActive ? (
+      <div className="flex-1 overflow-y-auto bg-[var(--vs-bg-editor)] relative">
+        {isEmptyTabs ? (
+          <EditorWatermark
+            items={[
+              {
+                id: 'open-welcome',
+                label: 'Open Welcome',
+                icon: <ShellIcon name="sparkles" className="w-3.5 h-3.5" />,
+                shortcut: ['Ctrl', 'Alt', 'I'],
+                onClick: onNewFile,
+              },
+              {
+                id: 'search-import',
+                label: 'Search & Import',
+                icon: <ShellIcon name="file-search" className="w-3.5 h-3.5" />,
+                onClick: () => navigateWorkbench('search_sidebar'),
+              },
+              {
+                id: 'open-grid',
+                label: 'Open Data Grid',
+                icon: <ShellIcon name="table-2" className="w-3.5 h-3.5" />,
+                onClick: () => navigateWorkbench('full_data_grid'),
+              },
+              {
+                id: 'open-settings',
+                label: 'Open Settings',
+                icon: <ShellIcon name="settings" className="w-3.5 h-3.5" />,
+                shortcut: ['Ctrl', ','],
+                onClick: onOpenSettings,
+              },
+            ]}
+          />
+        ) : isWelcomeActive ? (
           <WelcomePage
             onOpenFolder={onOpenFolder}
+            onOpenSearch={() => navigateWorkbench('search_sidebar')}
+            onOpenDataGrid={() => navigateWorkbench('full_data_grid')}
             onNewFolder={onNewFolder}
             onNewFile={onNewFile}
             recentWorkspaces={recentWorkspaces}
@@ -634,6 +703,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             workspaceDirHandle={workspaceDirHandle}
             fileHandle={activeTab.handle}
             activeFormat={currentFormat}
+            isSplitView={Boolean(paperSplitMap[activeTab.id])}
             isDeletedOnDisk={activeTab.isDeletedOnDisk}
             onCloseTab={() =>
               onCloseTab(activeTab.id, {

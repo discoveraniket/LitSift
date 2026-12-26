@@ -1,7 +1,7 @@
 import type React from 'react';
-import { useState, useRef, useEffect } from 'react';
-import { OverflowMenu } from '@discoveraniket/workbench-ui';
-import { Plus, History, X, Pencil, Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ActionButton, PaneHeader } from '@discoveraniket/workbench-ui';
+import { Check, History, Pencil, Plus } from 'lucide-react';
 import { buildChatHeaderMenuEntries } from '../../shell/menus';
 import { toWorkbenchMenuEntries } from '../layout/workbenchUiAdapters';
 
@@ -69,138 +69,87 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     }
   };
 
-  return (
-    <div className="h-[35px] px-3 flex items-center justify-between bg-[#181818] select-none border-b border-transparent relative">
-      {/* Left: Dynamic Session / Thread Title (with inline rename support) */}
-      <div className="flex items-center min-w-0 pr-2 group/title">
-        {isEditing ? (
-          <div className="flex items-center space-x-1">
-            <input
-              ref={inputRef}
-              type="text"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              onBlur={handleCommitRename}
-              onKeyDown={handleKeyDown}
-              className="bg-[#252525] border border-[#007acc] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-[170px]"
-            />
-            <button
-              type="button"
-              onClick={handleCommitRename}
-              className="p-1 hover:text-white text-[#34d399] rounded hover:bg-[#2a2d2e] cursor-pointer"
-              title="Save Title"
-            >
-              <Check className="w-3 h-3" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center space-x-1 min-w-0">
-            <h2
-              onDoubleClick={() => setIsEditing(true)}
-              title={`${sessionTitle} (Double-click to rename)`}
-              className="text-xs font-normal text-[#cccccc] hover:text-white truncate max-w-[190px] cursor-pointer transition-colors tracking-tight"
-            >
-              {sessionTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              title="Rename Thread"
-              className="opacity-0 group-hover/title:opacity-100 p-0.5 text-[#777777] hover:text-white rounded hover:bg-[#2a2d2e] transition-opacity cursor-pointer flex-shrink-0"
-            >
-              <Pencil className="w-2.5 h-2.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Right: Modern Agent Panel Utility Controls (+, History, ..., Maximize, ✕) */}
-      <div className="flex items-center space-x-1 text-[#858585] flex-shrink-0">
-        <button
-          type="button"
-          onClick={onNewChat}
-          title="New Chat / Thread"
-          className="p-1 hover:text-white hover:bg-[#2a2d2e] rounded transition-colors cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-
-        {/* History Menu Button & Compact Popover */}
-        <button
-          ref={historyButtonRef}
-          type="button"
-          onClick={onToggleHistory}
-          title="Chat History & Sessions"
-          aria-expanded={isHistoryOpen}
-          className={`p-1 rounded transition-colors cursor-pointer ${
-            isHistoryOpen
-              ? 'text-white bg-[#2a2d2e]'
-              : 'hover:text-white hover:bg-[#2a2d2e]'
-          }`}
-        >
-          <History className="w-3.5 h-3.5" />
-        </button>
-        {historyDrawer}
-
-        <OverflowMenu
-          items={toWorkbenchMenuEntries(
-            buildChatHeaderMenuEntries({
-              onRenameThread: () => setIsEditing(true),
-              onExportMarkdown,
-              onClearThread,
-            }),
-          )}
-          label="More Actions"
-          placement="bottom-end"
-        />
-
-        {onToggleMaximize && (
-          <button
-            type="button"
-            onClick={onToggleMaximize}
-            title={
-              isMaximized
-                ? 'Restore Panel Size'
-                : 'Maximize Panel (Collapse Editor)'
-            }
-            className="p-1 hover:text-white hover:bg-[#2a2d2e] rounded transition-colors cursor-pointer"
-          >
-            {isMaximized ? (
-              <svg
-                aria-hidden="true"
-                className="w-3.5 h-3.5"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              >
-                <path d="M5 2v3H2M11 2v3h3M5 14v-3H2M11 14v-3h3" />
-              </svg>
-            ) : (
-              <svg
-                aria-hidden="true"
-                className="w-3.5 h-3.5"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              >
-                <path d="M2 5V2h3M14 5V2h-3M2 11v3h3M14 11v3h-3" />
-              </svg>
-            )}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onClose}
-          title="Close Panel"
-          className="p-1 hover:text-white hover:bg-[#2a2d2e] rounded transition-colors cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+  const titleNode = isEditing ? (
+    <div className="flex items-center space-x-1 min-w-0 flex-1">
+      <input
+        ref={inputRef}
+        type="text"
+        value={editTitle}
+        onChange={(e) => setEditTitle(e.target.value)}
+        onBlur={handleCommitRename}
+        onKeyDown={handleKeyDown}
+        className="bg-[var(--vs-bg-menu)] border border-[var(--vs-accent)] rounded px-1.5 py-0.5 text-xs text-[var(--vs-fg-active)] focus:outline-none w-full max-w-[170px]"
+      />
+      <ActionButton
+        label="Save Title"
+        size="sm"
+        icon={<Check className="w-3 h-3 text-[var(--vs-fg-success)]" />}
+        onClick={handleCommitRename}
+      />
     </div>
+  ) : (
+    <div className="flex items-center space-x-1 min-w-0 group/title">
+      <h2
+        onDoubleClick={() => setIsEditing(true)}
+        title={`${sessionTitle} (Double-click to rename)`}
+        className="text-xs font-normal text-[var(--vs-fg-primary)] hover:text-[var(--vs-fg-active)] truncate max-w-[190px] cursor-pointer transition-colors tracking-tight"
+      >
+        {sessionTitle}
+      </h2>
+      <ActionButton
+        label="Rename Thread"
+        size="sm"
+        icon={<Pencil className="w-2.5 h-2.5" />}
+        onClick={() => setIsEditing(true)}
+        className="opacity-0 group-hover/title:opacity-100 transition-opacity flex-shrink-0"
+      />
+    </div>
+  );
+
+  const actionsNode = (
+    <>
+      <ActionButton
+        label="New Chat / Thread"
+        size="sm"
+        icon={<Plus className="w-3.5 h-3.5" />}
+        onClick={onNewChat}
+      />
+      <button
+        ref={historyButtonRef}
+        type="button"
+        onClick={onToggleHistory}
+        title="Chat History & Sessions"
+        aria-label="Chat History & Sessions"
+        aria-expanded={isHistoryOpen}
+        aria-pressed={isHistoryOpen || undefined}
+        className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded-[var(--vs-radius-sm)] transition-colors cursor-pointer ${
+          isHistoryOpen
+            ? 'text-[var(--vs-fg-active)] bg-[var(--vs-bg-active)]'
+            : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
+        }`}
+      >
+        <History className="w-3.5 h-3.5" />
+      </button>
+      {historyDrawer}
+    </>
+  );
+
+  return (
+    <PaneHeader
+      title={titleNode}
+      actions={actionsNode}
+      menuItems={toWorkbenchMenuEntries(
+        buildChatHeaderMenuEntries({
+          onRenameThread: () => setIsEditing(true),
+          onExportMarkdown,
+          onClearThread,
+        }),
+      )}
+      menuLabel="More Actions"
+      isMaximized={isMaximized}
+      onToggleMaximize={onToggleMaximize}
+      onClose={onClose}
+    />
   );
 };
 

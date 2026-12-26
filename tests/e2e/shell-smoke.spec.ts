@@ -120,7 +120,8 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
   ).toBeVisible();
 
   // 4. Maximized pane exclusivity
-  const maxBottomBtn = page.getByRole('button', {
+  const bottomPanel = page.getByRole('region', { name: 'Bottom panel' });
+  const maxBottomBtn = bottomPanel.getByRole('button', {
     name: 'Maximize panel',
     exact: true,
   });
@@ -130,9 +131,12 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
     page.getByRole('tab', { name: 'Settings', exact: true }),
   ).toBeHidden();
   await expect(
-    page.getByRole('button', { name: 'Restore panel size', exact: true }),
+    bottomPanel.getByRole('button', {
+      name: 'Restore panel size',
+      exact: true,
+    }),
   ).toBeVisible();
-  await page
+  await bottomPanel
     .getByRole('button', { name: 'Restore panel size', exact: true })
     .click();
   await expect(
@@ -140,17 +144,20 @@ test('smoke-tests refactored workbench shell layout, commands, and shortcuts', a
   ).toBeVisible();
 
   // Maximize Secondary Side Bar collapses center Editor Area
-  const maxSecondaryBtn = page.getByRole('button', {
-    name: 'Maximize Panel (Collapse Editor)',
+  const secondarySideBar = page.getByRole('complementary', {
+    name: 'Secondary side bar',
+  });
+  const maxSecondaryBtn = secondarySideBar.getByRole('button', {
+    name: 'Maximize panel',
+    exact: true,
   });
   await expect(maxSecondaryBtn).toBeVisible();
   await maxSecondaryBtn.click();
   await expect(
     page.getByRole('tab', { name: 'Settings', exact: true }),
   ).toBeHidden();
-  await page
-    .getByRole('button', { name: /Restore|Unmaximize|Collapse/i })
-    .first()
+  await secondarySideBar
+    .getByRole('button', { name: 'Restore panel size', exact: true })
     .click();
   await expect(
     page.getByRole('tab', { name: 'Settings', exact: true }),
