@@ -41,6 +41,6 @@ Use Node.js 20 or newer. Copy `.env.example` to `.env.local` only when testing m
 - Mock provider calls; use isolated OPFS fixtures for browser smoke tests rather than user workspaces.
   Unit tests must not require credentials or network access.
 - See `docs/DEPLOYMENT.md` for Render and environment-variable guidance.
-- Use `--vs-*` theme tokens instead of hardcoded `#rrggbb` or `text-white`/`bg-black`/`bg-white` (`--vs-fg-on-accent` for text on solid colored buttons). Run `node scripts/check-hardcoded-theme.mjs` to audit.
+- Use `--vs-*` theme tokens instead of hardcoded `#rrggbb` or `text-white`/`bg-black`/`bg-white` (`--vs-fg-on-accent` for text on solid colored buttons).
 - Theme state lives in `src/utils/themeManager.ts`; theme tokens come from `@discoveraniket/workbench-ui/theme.css`.
 - Memoize `items` passed to `@discoveraniket/workbench-ui`'s `TabBar`, and keep `onDirtyChange` callbacks stable (or ref-backed) with no-op bailouts in `setOpenTabs` to prevent `Maximum update depth exceeded` loops.
