@@ -397,9 +397,7 @@ export async function assembleTurnContext(options: {
       }
 
       const itemTokens = estimateTextTokens(fileText);
-      const contentHash = simpleHash(
-        `file:${item.filePath}:${fileText.length}:${fileText.slice(0, 128)}`,
-      );
+      const contentHash = simpleHash(`file:${item.filePath}:${fileText}`);
       const priorMatch = priorAttachmentRecords.find(
         (r) =>
           r.id === item.id &&

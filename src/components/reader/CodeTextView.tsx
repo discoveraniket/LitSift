@@ -33,7 +33,11 @@ export const CodeTextView: React.FC<CodeTextViewProps> = ({
       {/* Utility Bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-[var(--vs-bg-editor)] border-b border-[var(--vs-border-subtle)] shrink-0 text-[11px] text-[var(--vs-fg-muted)]">
         <div className="flex items-center space-x-3">
-          {label && <span className="font-medium text-[var(--vs-fg-primary)]">{label}</span>}
+          {label && (
+            <span className="font-medium text-[var(--vs-fg-primary)]">
+              {label}
+            </span>
+          )}
           <span className="uppercase px-1.5 py-0.5 rounded bg-[var(--vs-bg-surface)] text-[10px] text-[var(--vs-fg-muted)]">
             {language}
           </span>

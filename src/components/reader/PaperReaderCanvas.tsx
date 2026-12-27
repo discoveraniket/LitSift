@@ -15,7 +15,7 @@ interface PaperReaderCanvasProps {
   parsedMarkdown: ParsedMarkdownFile;
   rawMarkdown: string;
   fileBase: string;
-  assetUrlMap: Record<string, string>;
+  resolveImageUrl: (src: string) => string | undefined;
   onRefetch: () => Promise<boolean>;
   onAcquireMarkdown: () => void;
   onBackToPdf: () => void;
@@ -35,7 +35,7 @@ export const PaperReaderCanvas: React.FC<PaperReaderCanvasProps> = ({
   parsedMarkdown,
   rawMarkdown,
   fileBase,
-  assetUrlMap,
+  resolveImageUrl,
   onRefetch,
   onAcquireMarkdown,
   onBackToPdf,
@@ -81,7 +81,7 @@ export const PaperReaderCanvas: React.FC<PaperReaderCanvasProps> = ({
       <MarkdownReaderView
         parsed={parsedMarkdown}
         onRefetch={onRefetch}
-        resolveImageUrl={(src) => assetUrlMap[src]}
+        resolveImageUrl={resolveImageUrl}
       />
     ) : (
       <div className="flex flex-col items-center justify-center h-full text-xs text-[var(--vs-fg-muted)] space-y-3 select-none p-4">

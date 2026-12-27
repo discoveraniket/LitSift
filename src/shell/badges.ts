@@ -198,3 +198,23 @@ export function buildTriageBatchActions({
     },
   ];
 }
+
+export interface BuildForkPaperActionOptions {
+  disabled?: boolean;
+  onFork: () => void;
+}
+
+export function buildForkPaperAction({
+  disabled = false,
+  onFork,
+}: BuildForkPaperActionOptions): ShellHeaderAction {
+  return {
+    id: 'paper-fork-edit',
+    label: 'Edit Copy',
+    tooltip: 'Create an editable standalone Markdown copy in your workspace',
+    icon: 'pencil',
+    tone: 'info',
+    disabled,
+    onClick: onFork,
+  };
+}

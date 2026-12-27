@@ -205,7 +205,9 @@ export const PaperSearchCanvas: React.FC<PaperSearchCanvasProps> = ({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
       className={`h-full w-full overflow-y-auto bg-[var(--vs-bg-editor)] text-[var(--vs-fg-primary)] flex flex-col font-sans transition-colors ${
-        isDragOver ? 'ring-2 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-bg-surface)]' : ''
+        isDragOver
+          ? 'ring-2 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-bg-surface)]'
+          : ''
       }`}
     >
       <div className="max-w-4xl w-full mx-auto p-6 space-y-6">

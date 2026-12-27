@@ -312,7 +312,9 @@ export const PdfConversionSideBarPanel: React.FC<
         }
       }}
       className={`flex-1 flex flex-col h-full bg-[var(--vs-bg-surface)] overflow-hidden text-xs text-[var(--vs-fg-primary)] select-none p-2 space-y-2 transition-colors ${
-        isDragging ? 'ring-1 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-accent)]/15' : ''
+        isDragging
+          ? 'ring-1 ring-inset ring-[var(--vs-accent)] bg-[var(--vs-accent)]/15'
+          : ''
       }`}
     >
       <input

@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Check, Loader2, AlertCircle } from 'lucide-react';
 import { MarkdownAndLatexRenderer } from '../../utils/markdownRenderer';
+import { useWorkspaceAssetUrls } from '../../hooks/useWorkspaceAssetUrls';
 import {
   writeWorkspaceFileContent,
   createWorkspaceFile,
@@ -72,6 +73,15 @@ export const WorkspaceDocumentEditor: React.FC<
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const fileDir = filePath.includes('/')
+    ? filePath.slice(0, filePath.lastIndexOf('/'))
+    : undefined;
+  const { resolveImageUrl } = useWorkspaceAssetUrls({
+    workspaceDirHandle,
+    markdown: content,
+    baseDir: fileDir,
+  });
 
   const isDirty = content !== savedContent;
 
@@ -372,7 +382,10 @@ export const WorkspaceDocumentEditor: React.FC<
             <div className="max-w-4xl mx-auto">
               {content.trim() ? (
                 isMarkdown ? (
-                  <MarkdownAndLatexRenderer content={content} />
+                  <MarkdownAndLatexRenderer
+                    content={content}
+                    resolveImageUrl={resolveImageUrl}
+                  />
                 ) : (
                   <pre className="font-mono text-xs text-[var(--vs-fg-primary)] whitespace-pre-wrap leading-relaxed">
                     {content}
@@ -431,7 +444,9 @@ export const WorkspaceDocumentEditor: React.FC<
             </div>
           )}
 
-          <span className="border-l border-[var(--vs-border-separator)] pl-2.5">UTF-8</span>
+          <span className="border-l border-[var(--vs-border-separator)] pl-2.5">
+            UTF-8
+          </span>
           <span className="capitalize">
             {isMarkdown ? 'Markdown' : fileName.split('.').pop() || 'Text'}
           </span>

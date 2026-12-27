@@ -39,6 +39,7 @@ import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 import { SHELL_TONE_DOT_CLASS, ShellIcon } from './ShellIcon';
 import {
   buildDocumentViewModeAction,
+  buildForkPaperAction,
   buildPaperFormatAction,
   buildPaperSplitAction,
   buildPmcStatusBadge,
@@ -74,6 +75,12 @@ interface EditorAreaProps {
   onTabDirtyChange?: (tabId: string, isDirty: boolean) => void;
   onTabContentSave?: (tabId: string, newContent: string) => void;
   onTabDeletedStateChange?: (tabId: string, isDeletedOnDisk: boolean) => void;
+  onOpenForkedFile?: (result: {
+    path: string;
+    name: string;
+    content: string;
+    handle: FileSystemFileHandle;
+  }) => void;
 }
 
 export const EditorArea: React.FC<EditorAreaProps> = ({
@@ -100,6 +107,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   onTabDirtyChange,
   onTabContentSave,
   onTabDeletedStateChange,
+  onOpenForkedFile,
 }) => {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   const isEmptyTabs = openTabs.length === 0;
@@ -125,11 +133,17 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const currentDocViewMode: DocumentViewMode =
     (activeTab && docViewModeMap[activeTab.id]) || 'edit';
 
+  const isForkedMarkdown = Boolean(
+    activeTab?.title?.toLowerCase().endsWith('.md') &&
+      /_edit_\d+\.md$/i.test(activeTab.title),
+  );
   const isPaperDoc = Boolean(
     activeTab &&
+      !isForkedMarkdown &&
       (activeTab.title.toLowerCase().endsWith('.pdf') ||
         activeTab.path?.startsWith('markdown/') ||
-        activeTab.path?.startsWith('papers/') ||
+        (activeTab.path?.startsWith('papers/') &&
+          activeTab.title.toLowerCase().endsWith('.pdf')) ||
         Boolean(paperInfoMap[activeTab.id]?.availableFormats.hasPdf)),
   );
 
@@ -265,6 +279,15 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
   const currentInfo = activeTab ? paperInfoMap[activeTab.id] : undefined;
   const availableFormats = currentInfo?.availableFormats;
   const metadata = currentInfo?.metadata;
+  // Per design: PDF view never shows Edit Copy; only Markdown reading/source views do.
+  const canForkMarkdown = Boolean(
+    isPaperDoc &&
+      availableFormats?.hasMarkdown &&
+      (currentFormat === 'reading' || currentFormat === 'source'),
+  );
+  const handleTriggerForkPaper = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('litsift-fork-paper-md'));
+  }, []);
 
   // Broadcast active paper context to bottom panel
   useEffect(() => {
@@ -392,6 +415,7 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
       },
       onOpenSettings: () => onOpenSettings?.(),
       onDeletePaper: () => setIsDeleteModalOpen(true),
+      onForkPaper: canForkMarkdown ? handleTriggerForkPaper : undefined,
     }),
   );
 
@@ -430,6 +454,25 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
               )}
               <span>{badge.label}</span>
             </button>
+          );
+        })()}
+
+      {canForkMarkdown &&
+        activeTab &&
+        (() => {
+          const forkAction = buildForkPaperAction({
+            onFork: handleTriggerForkPaper,
+          });
+          return (
+            <ActionButton
+              size="sm"
+              label={forkAction.label}
+              title={forkAction.tooltip}
+              icon={
+                <ShellIcon name={forkAction.icon} className="w-3.5 h-3.5" />
+              }
+              onClick={forkAction.onClick}
+            />
           );
         })()}
 
@@ -701,7 +744,9 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             workspaceDirHandle={workspaceDirHandle}
             onRefreshWorkspace={onRefreshFolder}
             onOpenFolder={onOpenFolder}
-            onDirtyChange={(isDirty) => onTabDirtyChange?.('data-grid', isDirty)}
+            onDirtyChange={(isDirty) =>
+              onTabDirtyChange?.('data-grid', isDirty)
+            }
           />
         ) : isPaperDoc && activeTab ? (
           <PaperReaderContainer
@@ -721,6 +766,13 @@ export const EditorArea: React.FC<EditorAreaProps> = ({
             onFormatChange={handleSetFormat}
             onPaperInfoLoaded={handleActivePaperInfoLoaded}
             onRefreshWorkspace={onRefreshFolder}
+            onOpenForkedFile={(result) => {
+              setDocViewModeMap((prev) => ({
+                ...prev,
+                [result.path]: 'edit',
+              }));
+              onOpenForkedFile?.(result);
+            }}
           />
         ) : activeTab ? (
           <WorkspaceDocumentEditor

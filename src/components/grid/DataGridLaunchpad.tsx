@@ -118,9 +118,7 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
       type: 'text',
     };
     setDraftColumns((prev) => [...prev, newCol]);
-    setDraftRows((prev) =>
-      prev.map((row) => ({ ...row, [newCol.id]: '' })),
-    );
+    setDraftRows((prev) => prev.map((row) => ({ ...row, [newCol.id]: '' })));
     updateDirty(true);
   };
 
@@ -261,7 +259,9 @@ export const DataGridLaunchpad: React.FC<DataGridLaunchpadProps> = ({
       {/* Heading + VS Code–style single-line clickable links below the grid */}
       <div className="max-w-2xl w-full flex flex-col gap-5 px-8 py-6">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-medium text-[var(--vs-fg-primary)]">Data Grid</h2>
+          <h2 className="text-lg font-medium text-[var(--vs-fg-primary)]">
+            Data Grid
+          </h2>
           {isDirty && (
             <span className="text-[11px] text-[var(--vs-fg-warning)] font-mono">
               Unsaved schema · Ctrl+S to save

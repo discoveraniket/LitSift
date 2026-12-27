@@ -33,7 +33,9 @@ export function saveStoredTheme(theme: AppTheme): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
     applyTheme(theme);
-    window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }));
+    window.dispatchEvent(
+      new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }),
+    );
   } catch (err) {
     console.warn('Failed to save theme to localStorage', err);
   }

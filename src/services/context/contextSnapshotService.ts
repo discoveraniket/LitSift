@@ -14,6 +14,7 @@ import type { ActiveTabSnapshot } from '../../agent/tools/uiTools';
 import { getActiveTabSnapshot } from '../../agent/tools/uiTools';
 import {
   readOrCreateWorkspaceManifest,
+  readWorkspaceRelativeFile,
   type ManifestPaperEntry,
 } from '../fileSystemService';
 import { getPaperStatus } from '../paperTriageService';
@@ -277,12 +278,36 @@ export async function estimateActivePaperAttachmentTokens(
   return 0;
 }
 
+export function isAutoAttachableTabFile(
+  activeTab?: { filePath?: string } | null,
+): boolean {
+  if (!activeTab?.filePath) return false;
+  const ext = activeTab.filePath.split('.').pop()?.toLowerCase();
+  if (!ext) return false;
+  return ['md', 'txt', 'csv', 'tsv'].includes(ext);
+}
+
+export async function estimateWorkspaceFileTokens(
+  workspaceDirHandle: FileSystemDirectoryHandle | null | undefined,
+  relPath: string,
+): Promise<number> {
+  if (!workspaceDirHandle || !relPath) return 0;
+  try {
+    const file = await readWorkspaceRelativeFile(workspaceDirHandle, relPath);
+    if (!file) return 0;
+    return estimateTextTokens(await file.text());
+  } catch {
+    return 0;
+  }
+}
+
 export function computeStagedItems(
   snapshot: AmbientContextSnapshot,
   target: ResolvedModelTarget,
   overrides: Record<string, ContextStagingOverride> = {},
   paperTokenEstimate = 0,
   manualItems: ManualContextItem[] = [],
+  activeFileTokenEstimate = 0,
 ): StagedContextItem[] {
   const items: StagedContextItem[] = [];
   const defaultMode = target.tier === 'frontier' ? 'full' : 'reference';
@@ -317,6 +342,27 @@ export function computeStagedItems(
       excluded: Boolean(ov?.excluded),
       filePath: snapshot.activeGrid.filePath,
       estimatedTokens: mode === 'full' ? 400 : 0,
+    });
+  }
+
+  // Auto-stage standalone Markdown/text/CSV/TSV files when no activePaper
+  if (
+    !snapshot.activePaper &&
+    snapshot.activeTab &&
+    isAutoAttachableTabFile(snapshot.activeTab)
+  ) {
+    const id = `file:${snapshot.activeTab.filePath}`;
+    const ov = overrides[id];
+    const mode = ov?.mode ?? (ov?.pinned ? 'full' : defaultMode);
+    items.push({
+      id,
+      kind: 'file',
+      label: snapshot.activeTab.title,
+      mode,
+      source: ov?.pinned ? 'pinned' : 'auto',
+      excluded: Boolean(ov?.excluded),
+      filePath: snapshot.activeTab.filePath,
+      estimatedTokens: mode === 'full' ? activeFileTokenEstimate : 0,
     });
   }
 

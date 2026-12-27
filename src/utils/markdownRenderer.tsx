@@ -205,7 +205,9 @@ function createMarkdownComponents(
       return <li className="leading-relaxed">{children}</li>;
     },
     hr() {
-      return <hr className="border-0 border-t border-[var(--vs-border-subtle)] my-5" />;
+      return (
+        <hr className="border-0 border-t border-[var(--vs-border-subtle)] my-5" />
+      );
     },
     table({ children }) {
       return (

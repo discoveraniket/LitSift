@@ -27,8 +27,11 @@ import {
   collectAmbientSnapshot,
   computeStagedItems,
   estimateActivePaperAttachmentTokens,
+  estimateWorkspaceFileTokens,
+  isAutoAttachableTabFile,
 } from '../services/context/contextSnapshotService';
 import { assembleTurnContext } from '../services/context/contextAssembler';
+import { ACTIVE_TAB_CHANGE_EVENT } from '../agent/tools/uiTools';
 
 export interface UseContextStagingOptions {
   toolContext?: ToolExecutionContext;
@@ -48,6 +51,7 @@ export function useContextStaging({
   const [manualItems, setManualItems] = useState<ManualContextItem[]>([]);
   const [availableItems, setAvailableItems] = useState<ManualContextItem[]>([]);
   const [paperTokenEstimate, setPaperTokenEstimate] = useState(0);
+  const [fileTokenEstimateValue, setFileTokenEstimate] = useState(0);
 
   const refreshSnapshot = useCallback(async () => {
     const nextSnapshot = await collectAmbientSnapshot({
@@ -133,21 +137,52 @@ export function useContextStaging({
     };
     window.addEventListener(GRID_STATE_CHANGE_EVENT, handleRefresh);
     window.addEventListener('litsift-workspace-file-changed', handleRefresh);
+    window.addEventListener(ACTIVE_TAB_CHANGE_EVENT, handleRefresh);
     return () => {
       window.removeEventListener(GRID_STATE_CHANGE_EVENT, handleRefresh);
       window.removeEventListener(
         'litsift-workspace-file-changed',
         handleRefresh,
       );
+      window.removeEventListener(ACTIVE_TAB_CHANGE_EVENT, handleRefresh);
     };
   }, [refreshSnapshot]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const computeEstimate = async () => {
+      if (
+        !snapshot.activePaper &&
+        isAutoAttachableTabFile(snapshot.activeTab) &&
+        snapshot.activeTab?.filePath
+      ) {
+        const est = await estimateWorkspaceFileTokens(
+          toolContext?.workspaceDirHandle,
+          snapshot.activeTab.filePath,
+        );
+        if (!cancelled) setFileTokenEstimate(est);
+      } else if (!cancelled) {
+        setFileTokenEstimate(0);
+      }
+    };
+    void computeEstimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    snapshot.activePaper,
+    snapshot.activeTab,
+    toolContext?.workspaceDirHandle,
+  ]);
+
+  const fileTokenEstimate = fileTokenEstimateValue;
   const stagedItems: StagedContextItem[] = computeStagedItems(
     snapshot,
     modelTarget,
     overrides,
     paperTokenEstimate,
     manualItems,
+    fileTokenEstimate,
   );
 
   const setItemExcluded = useCallback(
@@ -193,9 +228,11 @@ export function useContextStaging({
         ...prev,
         [item.id]: { mode: 'full', pinned: true, excluded: false },
       }));
+      // Treat auto-staged file ID (file:<path>) same as activePaperId to promote
+      // existing item instead of adding a duplicate
       const activeId = snapshot.activePaper?.fileBase
         ? `paper:${snapshot.activePaper.fileBase}`
-        : undefined;
+        : `file:${snapshot.activeTab?.filePath ?? ''}`;
       if (item.id !== activeId) {
         setManualItems((prev) =>
           prev.some((m) => m.id === item.id)
@@ -208,6 +245,7 @@ export function useContextStaging({
       toolContext?.workspaceDirHandle,
       modelTarget.provider,
       snapshot.activePaper?.fileBase,
+      snapshot.activeTab?.filePath,
     ],
   );
 
@@ -235,6 +273,7 @@ export function useContextStaging({
         overrides,
         paperTokenEstimate,
         manualItems,
+        fileTokenEstimate,
       );
 
       const priorRecords: TurnAttachmentRecord[] = [];
@@ -265,6 +304,7 @@ export function useContextStaging({
       modelTarget,
       overrides,
       paperTokenEstimate,
+      fileTokenEstimate,
       manualItems,
     ],
   );

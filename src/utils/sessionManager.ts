@@ -63,6 +63,7 @@ const SESSION_PREFIX = 'litsift_session_';
 const READER_FORMAT_KEY = 'litsift_preferred_reader_format';
 const WORKBENCH_LAYOUT_KEY = 'litsift_workbench_layout';
 const SHOW_WELCOME_ON_STARTUP_KEY = 'litsift_show_welcome_on_startup';
+const SKIP_FORK_CONFIRM_KEY = 'litsift_skip_fork_confirm';
 
 export function loadShowWelcomeOnStartup(): boolean {
   try {
@@ -76,6 +77,23 @@ export function loadShowWelcomeOnStartup(): boolean {
 export function saveShowWelcomeOnStartup(value: boolean): void {
   try {
     localStorage.setItem(SHOW_WELCOME_ON_STARTUP_KEY, String(value));
+  } catch {
+    // ignore storage quota / privacy errors
+  }
+}
+
+export function loadSkipForkConfirm(): boolean {
+  try {
+    const raw = localStorage.getItem(SKIP_FORK_CONFIRM_KEY);
+    return raw === null ? false : raw === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSkipForkConfirm(value: boolean): void {
+  try {
+    localStorage.setItem(SKIP_FORK_CONFIRM_KEY, String(value));
   } catch {
     // ignore storage quota / privacy errors
   }

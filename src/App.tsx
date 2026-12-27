@@ -326,6 +326,7 @@ export const App: React.FC = () => {
                 onTabDeletedStateChange={tabs.setTabDeletedOnDisk}
                 onTabDirtyChange={handleTabDirtyChange}
                 onTabContentSave={handleTabContentSave}
+                onOpenForkedFile={tabs.handleOpenCreatedFile}
               />
             </div>
 

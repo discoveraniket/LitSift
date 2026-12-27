@@ -443,6 +443,7 @@ export interface BuildEditorMenuOptions {
   onOpenPdfModal: () => void;
   onOpenSettings: () => void;
   onDeletePaper: () => void;
+  onForkPaper?: () => void;
 }
 
 export function buildEditorMenuEntries({
@@ -462,6 +463,7 @@ export function buildEditorMenuEntries({
   onOpenPdfModal,
   onOpenSettings,
   onDeletePaper,
+  onForkPaper,
 }: BuildEditorMenuOptions): MenuEntry[] {
   const entries: MenuEntry[] = [];
 
@@ -623,6 +625,22 @@ export function buildEditorMenuEntries({
         onSelect: () => onSetFormat('source'),
       },
     );
+
+    // Add "Edit Copy (Standalone)" if onForkPaper is provided
+    if (onForkPaper) {
+      entries.push(
+        { kind: 'separator', id: 'ed-sep-fork' },
+        {
+          kind: 'item',
+          id: 'ed-fork-edit',
+          label: 'Edit Copy (Standalone)…',
+          icon: 'pencil',
+          iconTone: 'info',
+          tone: 'info',
+          onSelect: onForkPaper,
+        },
+      );
+    }
 
     const publisherUrl =
       metadata?.publisherUrl ||

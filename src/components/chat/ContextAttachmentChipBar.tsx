@@ -29,9 +29,13 @@ export const ContextAttachmentChipBar: React.FC<
   const renderIcon = (kind: StagedContextItem['kind']) => {
     switch (kind) {
       case 'paper':
-        return <FileText className="w-3 h-3 text-[var(--vs-fg-info)] shrink-0" />;
+        return (
+          <FileText className="w-3 h-3 text-[var(--vs-fg-info)] shrink-0" />
+        );
       case 'grid':
-        return <Table2 className="w-3 h-3 text-[var(--vs-fg-success)] shrink-0" />;
+        return (
+          <Table2 className="w-3 h-3 text-[var(--vs-fg-success)] shrink-0" />
+        );
       default:
         return <File className="w-3 h-3 text-[var(--vs-fg-muted)] shrink-0" />;
     }

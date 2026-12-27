@@ -100,7 +100,9 @@ export const UserTurnItem: React.FC<UserTurnItemProps> = ({
                 </span>
               )}
               {pill.mode === 'reference' && (
-                <span className="text-[10px] text-[var(--vs-fg-muted)]">· ref</span>
+                <span className="text-[10px] text-[var(--vs-fg-muted)]">
+                  · ref
+                </span>
               )}
             </div>
           ))}

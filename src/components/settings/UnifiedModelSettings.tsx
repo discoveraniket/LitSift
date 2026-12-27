@@ -530,7 +530,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
               </div>
             )}
             {supportsModelDiscovery && modelFetchError && (
-              <p className="text-xs text-[var(--vs-fg-muted)]">{modelFetchError}</p>
+              <p className="text-xs text-[var(--vs-fg-muted)]">
+                {modelFetchError}
+              </p>
             )}
           </div>
 
@@ -564,7 +566,10 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           {showApiKey && (
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-mono">
-                <label htmlFor="provider-api-key" className="text-[var(--vs-fg-muted)]">
+                <label
+                  htmlFor="provider-api-key"
+                  className="text-[var(--vs-fg-muted)]"
+                >
                   API Key:
                 </label>
                 {getEnvApiKey(providerKey) && (
@@ -653,7 +658,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-[var(--vs-fg-active)] truncate">{m.name}</p>
+                    <p className="font-medium text-[var(--vs-fg-active)] truncate">
+                      {m.name}
+                    </p>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--vs-bg-surface)] text-[var(--vs-fg-muted)]">
                       {PROVIDER_CAPABILITIES[m.providerDialect].badgeLabel}
                     </span>
@@ -722,7 +729,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
         {/* Main Agent */}
         <div className="space-y-2">
           <div className="space-y-1">
-            <p className="text-xs font-medium text-[var(--vs-fg-active)]">Main Agent</p>
+            <p className="text-xs font-medium text-[var(--vs-fg-active)]">
+              Main Agent
+            </p>
             <select
               value={mainPresetId}
               onChange={(e) =>
@@ -744,7 +753,9 @@ export const UnifiedModelSettings: React.FC<UnifiedModelSettingsProps> = ({
           {/* Meta-Tooling Toggle */}
           <label className="flex items-center justify-between py-2">
             <div>
-              <p className="text-sm font-medium text-[var(--vs-fg-active)]">Meta-Tooling</p>
+              <p className="text-sm font-medium text-[var(--vs-fg-active)]">
+                Meta-Tooling
+              </p>
               <p className="text-xs text-[var(--vs-fg-muted)]">
                 Load tool suites on-demand for local models (reduces prompt
                 tokens)

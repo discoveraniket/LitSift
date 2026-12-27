@@ -324,6 +324,49 @@ export function useEditorTabs({
     }
   };
 
+  // Open a newly created file (e.g., forked paper) without running findExistingPaperTab dedup
+  // since the _edit_<n> pattern guarantees a unique base name.
+  const handleOpenCreatedFile = useCallback(
+    (result: {
+      path: string;
+      name: string;
+      content: string;
+      handle: FileSystemFileHandle;
+    }) => {
+      const tabId = result.path;
+      setOpenTabs((prev) => {
+        const filtered = prev.filter((t) => t.id !== 'welcome');
+        const exists = filtered.some((t) => t.id === tabId);
+        if (exists) {
+          return filtered.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  title: result.name,
+                  content: result.content,
+                  path: result.path,
+                  handle: result.handle,
+                  isDeletedOnDisk: false,
+                }
+              : t,
+          );
+        }
+        return [
+          ...filtered,
+          {
+            id: tabId,
+            title: result.name,
+            content: result.content,
+            path: result.path,
+            handle: result.handle,
+          },
+        ];
+      });
+      setActiveTabId(tabId);
+    },
+    [],
+  );
+
   // Cascade Rename Sync
   const handleRenameFileCascade = (
     oldIdentifier: string,
@@ -786,6 +829,7 @@ export function useEditorTabs({
     setTabDeletedOnDisk,
     handleNewFile,
     handleOpenFile,
+    handleOpenCreatedFile,
     handleOpenSettings,
     handleRenameFileCascade,
     openDefaultWorkspaceContent,

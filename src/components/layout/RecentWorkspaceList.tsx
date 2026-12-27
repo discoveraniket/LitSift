@@ -69,7 +69,9 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
               {record.folderName && record.folderName !== record.name && (
                 <span
                   className={`text-[11px] truncate ${
-                    isSelected ? 'text-[var(--vs-fg-active)]/70' : 'text-[var(--vs-fg-muted)]'
+                    isSelected
+                      ? 'text-[var(--vs-fg-active)]/70'
+                      : 'text-[var(--vs-fg-muted)]'
                   }`}
                 >
                   {record.folderName}
@@ -82,7 +84,9 @@ export const RecentWorkspaceList: React.FC<RecentWorkspaceListProps> = ({
               )}
               <span
                 className={`ml-auto text-[10px] flex-shrink-0 ${
-                  isSelected ? 'text-[var(--vs-fg-active)]/60' : 'text-[var(--vs-fg-muted)]'
+                  isSelected
+                    ? 'text-[var(--vs-fg-active)]/60'
+                    : 'text-[var(--vs-fg-muted)]'
                 }`}
               >
                 {formatRelativeWorkspaceTime(record.updatedAt)}

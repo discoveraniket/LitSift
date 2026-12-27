@@ -45,15 +45,25 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
   const renderIcon = () => {
     switch (tool.iconType) {
       case 'terminal':
-        return <Terminal className="w-3.5 h-3.5 text-[var(--vs-fg-info)] shrink-0" />;
+        return (
+          <Terminal className="w-3.5 h-3.5 text-[var(--vs-fg-info)] shrink-0" />
+        );
       case 'search':
-        return <Search className="w-3.5 h-3.5 text-[var(--vs-fg-reasoning)] shrink-0" />;
+        return (
+          <Search className="w-3.5 h-3.5 text-[var(--vs-fg-reasoning)] shrink-0" />
+        );
       case 'code':
-        return <Code className="w-3.5 h-3.5 text-[var(--vs-fg-success)] shrink-0" />;
+        return (
+          <Code className="w-3.5 h-3.5 text-[var(--vs-fg-success)] shrink-0" />
+        );
       case 'bolt':
-        return <Zap className="w-3.5 h-3.5 text-[var(--vs-fg-warning)] shrink-0" />;
+        return (
+          <Zap className="w-3.5 h-3.5 text-[var(--vs-fg-warning)] shrink-0" />
+        );
       default:
-        return <Wrench className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] shrink-0" />;
+        return (
+          <Wrench className="w-3.5 h-3.5 text-[var(--vs-fg-muted)] shrink-0" />
+        );
     }
   };
 
@@ -75,7 +85,9 @@ export const ToolExecutionBadge: React.FC<ToolExecutionBadgeProps> = ({
           {tool.durationText && (
             <>
               <span className="text-[var(--vs-fg-muted)] select-none">·</span>
-              <span className="text-[var(--vs-fg-muted)]">{tool.durationText}</span>
+              <span className="text-[var(--vs-fg-muted)]">
+                {tool.durationText}
+              </span>
             </>
           )}
 

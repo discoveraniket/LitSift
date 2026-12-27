@@ -10,6 +10,10 @@ import {
   parseOpenAiThinkingAndContent,
   parseProviderHttpError,
 } from '../src/services/openAiCompatibleService';
+import {
+  computeStagedItems,
+  isAutoAttachableTabFile,
+} from '../src/services/context/contextSnapshotService';
 import type { ResolvedModelTarget } from '../src/types/agent';
 
 const localTarget: ResolvedModelTarget = {
@@ -65,5 +69,90 @@ describe('context, provider, and metadata normalization', () => {
     expect(normalizeDoi('https://doi.org/10.1000/example.')).toBe(
       '10.1000/example',
     );
+  });
+
+  it('auto-stages standalone workspace files when no active paper is set', () => {
+    expect(isAutoAttachableTabFile({ filePath: 'notes.md' })).toBe(true);
+    expect(isAutoAttachableTabFile({ filePath: 'data.csv' })).toBe(true);
+    expect(isAutoAttachableTabFile({ filePath: 'paper.pdf' })).toBe(false);
+    expect(isAutoAttachableTabFile({})).toBe(false);
+
+    const staged = computeStagedItems(
+      {
+        workspaceOpen: true,
+        activeTab: {
+          id: 'notes.md',
+          title: 'notes.md',
+          type: 'markdown',
+          filePath: 'notes.md',
+        },
+        activePaper: null,
+        activeGrid: null,
+      },
+      { ...localTarget, tier: 'frontier' },
+      {},
+      0,
+      [],
+      120,
+    );
+
+    expect(staged).toHaveLength(1);
+    expect(staged[0]).toMatchObject({
+      id: 'file:notes.md',
+      kind: 'file',
+      source: 'auto',
+      mode: 'full',
+      estimatedTokens: 120,
+    });
+  });
+
+  it('does not double-stage a standalone file when activePaper is present or file is pinned', () => {
+    const withPaper = computeStagedItems(
+      {
+        workspaceOpen: true,
+        activeTab: {
+          id: 'markdown/p1.md',
+          title: 'p1.md',
+          type: 'markdown',
+          filePath: 'markdown/p1.md',
+        },
+        activePaper: {
+          fileBase: 'p1',
+          title: 'Paper One',
+          formats: { hasPdf: true, hasMarkdown: true, hasLlmContext: false },
+        },
+        activeGrid: null,
+      },
+      localTarget,
+    );
+    expect(withPaper).toHaveLength(1);
+    expect(withPaper[0].kind).toBe('paper');
+
+    const withPinnedSameFile = computeStagedItems(
+      {
+        workspaceOpen: true,
+        activeTab: {
+          id: 'notes.md',
+          title: 'notes.md',
+          type: 'markdown',
+          filePath: 'notes.md',
+        },
+        activePaper: null,
+        activeGrid: null,
+      },
+      localTarget,
+      {},
+      0,
+      [
+        {
+          id: 'file:notes.md',
+          kind: 'file',
+          label: 'notes.md',
+          filePath: 'notes.md',
+        },
+      ],
+    );
+    expect(withPinnedSameFile).toHaveLength(1);
+    expect(withPinnedSameFile[0].id).toBe('file:notes.md');
   });
 });

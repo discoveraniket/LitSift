@@ -142,8 +142,12 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
         </div>
 
         <div className="text-[11px] text-[var(--vs-fg-muted)] bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded px-2.5 py-2 leading-relaxed">
-          <span className="text-[var(--vs-fg-muted)] font-mono mr-1.5">Active rule:</span>
-          <span className="text-[var(--vs-fg-primary)]">{describeContract(contract)}</span>
+          <span className="text-[var(--vs-fg-muted)] font-mono mr-1.5">
+            Active rule:
+          </span>
+          <span className="text-[var(--vs-fg-primary)]">
+            {describeContract(contract)}
+          </span>
         </div>
 
         {dataColumns.length === 0 ? (
@@ -198,7 +202,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('per_combination')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'per_combination'
-                        ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
+                      ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >
@@ -212,7 +216,7 @@ export const SchemaKeyConfigModal: React.FC<SchemaKeyConfigModalProps> = ({
                   onClick={() => setGranularity('one_per_primary')}
                   className={`px-2.5 py-2 rounded text-left border transition-colors cursor-pointer ${
                     currentGranularity === 'one_per_primary'
-                        ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
+                      ? 'bg-[var(--vs-bg-surface)] border-[var(--vs-fg-info)]/60 text-[var(--vs-fg-active)]'
                       : 'bg-[var(--vs-bg-surface)] border-[var(--vs-border-subtle)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
                   }`}
                 >

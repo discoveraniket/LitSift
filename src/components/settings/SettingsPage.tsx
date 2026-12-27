@@ -16,6 +16,7 @@ import {
   saveStoredGlobalTypography,
   DEFAULT_GLOBAL_TYPOGRAPHY,
 } from '../../utils/typographyManager';
+import { saveSkipForkConfirm } from '../../utils/sessionManager';
 
 export type { ColumnWidth, ReaderPreferences };
 export {
@@ -37,6 +38,7 @@ export const SettingsPage: React.FC = () => {
   const handleResetDefaults = () => {
     saveStoredReaderPreferences(DEFAULT_READER_PREFERENCES);
     saveStoredGlobalTypography(DEFAULT_GLOBAL_TYPOGRAPHY);
+    saveSkipForkConfirm(false);
     showFeedback('Preferences reset to default values');
   };
 

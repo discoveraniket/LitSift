@@ -55,7 +55,10 @@ export const FolderModal: React.FC<FolderModalProps> = ({
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="folder-name" className="text-xs text-[var(--vs-fg-primary)]">
+            <label
+              htmlFor="folder-name"
+              className="text-xs text-[var(--vs-fg-primary)]"
+            >
               {isCreate
                 ? 'Folder / Workspace Name:'
                 : 'Select or Enter Folder Path:'}

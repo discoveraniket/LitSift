@@ -337,7 +337,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
       );
     }
     if (lower.endsWith('.md') || lower.endsWith('.txt')) {
-      return <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-primary)] flex-shrink-0" />;
+      return (
+        <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-primary)] flex-shrink-0" />
+      );
     }
     return (
       <FileCode className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-info)] flex-shrink-0" />
@@ -353,7 +355,9 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
         <FileText className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-danger)] flex-shrink-0" />
       );
     }
-    return <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />;
+    return (
+      <File className="w-3.5 h-3.5 mr-2 text-[var(--vs-fg-success)] flex-shrink-0" />
+    );
   };
 
   return (
@@ -716,15 +720,24 @@ export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
                 <li>• Free-text keywords & queries</li>
                 <li>
                   • DOIs (
-                  <span className="font-mono text-[var(--vs-fg-info)]">10.1016/...</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">
+                    10.1016/...
+                  </span>
+                  )
                 </li>
                 <li>
                   • PubMed IDs (
-                  <span className="font-mono text-[var(--vs-fg-info)]">38189543</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">
+                    38189543
+                  </span>
+                  )
                 </li>
                 <li>
                   • PMC IDs (
-                  <span className="font-mono text-[var(--vs-fg-info)]">PMC10772984</span>)
+                  <span className="font-mono text-[var(--vs-fg-info)]">
+                    PMC10772984
+                  </span>
+                  )
                 </li>
                 <li>• Batch multi-line identifiers</li>
                 <li>• Direct PDF / CSV drag & drop</li>

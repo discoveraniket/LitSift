@@ -89,9 +89,14 @@ export const DeleteWorkspaceModal: React.FC<DeleteWorkspaceModalProps> = ({
         <div className="p-5 space-y-4 text-xs text-[var(--vs-fg-primary)]">
           <p className="text-[var(--vs-fg-muted)] leading-relaxed">
             Choose what to delete for{' '}
-            <span className="text-[var(--vs-fg-active)] font-medium">{workspaceName}</span> (
-            <span className="font-mono text-[var(--vs-fg-primary)]">{folderName}</span>).
-            This action cannot be undone.
+            <span className="text-[var(--vs-fg-active)] font-medium">
+              {workspaceName}
+            </span>{' '}
+            (
+            <span className="font-mono text-[var(--vs-fg-primary)]">
+              {folderName}
+            </span>
+            ). This action cannot be undone.
           </p>
 
           <div className="space-y-2.5">

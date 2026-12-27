@@ -107,10 +107,27 @@ export interface ActiveTabSnapshot {
   openTabs: Array<{ id: string; title: string; type: string }>;
 }
 
+export const ACTIVE_TAB_CHANGE_EVENT = 'litsift-active-tab-changed';
+
 let currentActiveTabSnapshot: ActiveTabSnapshot | null = null;
 
 export function setActiveTabSnapshot(snapshot: ActiveTabSnapshot | null): void {
+  // Guard against duplicate dispatches if id, filePath, and type are unchanged
+  const prev = currentActiveTabSnapshot;
+  if (
+    prev &&
+    prev.id === snapshot?.id &&
+    prev.filePath === snapshot?.filePath &&
+    prev.type === snapshot?.type
+  ) {
+    return;
+  }
   currentActiveTabSnapshot = snapshot;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(ACTIVE_TAB_CHANGE_EVENT, { detail: snapshot }),
+    );
+  }
 }
 
 export function getActiveTabSnapshot(): ActiveTabSnapshot | null {

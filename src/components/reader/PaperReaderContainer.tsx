@@ -39,6 +39,17 @@ import {
 import { loadPaperFrontMatterSnippet } from '../../agent/adapters/documentIngestionAdapter';
 import { agentLogger } from '../../agent/telemetry/logger';
 import { setStatusBarMessage } from '../../services/statusService';
+import { useWorkspaceAssetUrls } from '../../hooks/useWorkspaceAssetUrls';
+import { ForkPaperModal } from './ForkPaperModal';
+import {
+  executeMarkdownFork,
+  prepareMarkdownFork,
+  type ForkPreparation,
+} from '../../services/markdownForkService';
+import {
+  loadSkipForkConfirm,
+  saveSkipForkConfirm,
+} from '../../utils/sessionManager';
 
 interface PaperReaderContainerProps {
   filePath: string;
@@ -56,6 +67,12 @@ interface PaperReaderContainerProps {
     title: string;
   }) => void;
   onRefreshWorkspace?: () => void;
+  onOpenForkedFile?: (result: {
+    path: string;
+    name: string;
+    content: string;
+    handle: FileSystemFileHandle;
+  }) => void;
 }
 
 export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
@@ -70,6 +87,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   onFormatChange,
   onPaperInfoLoaded,
   onRefreshWorkspace,
+  onOpenForkedFile,
 }) => {
   const isPdf = filePath.toLowerCase().endsWith('.pdf');
   const fileBase = getPaperFileBase(filePath);
@@ -120,7 +138,14 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
   const [pdfArrayBuffer, setPdfArrayBuffer] = useState<ArrayBuffer | null>(
     null,
   );
-  const [assetUrlMap, setAssetUrlMap] = useState<Record<string, string>>({});
+
+  const [isForkModalOpen, setIsForkModalOpen] = useState<boolean>(false);
+  const [forkPrep, setForkPrep] = useState<ForkPreparation | null>(null);
+
+  const { resolveImageUrl } = useWorkspaceAssetUrls({
+    workspaceDirHandle,
+    markdown: parsedMd.bodyMarkdown || rawMarkdown,
+  });
 
   const loadLlmContext = useCallback(async () => {
     if (!workspaceDirHandle) {
@@ -255,60 +280,116 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
       );
   }, [workspaceDirHandle, fileBase]);
 
-  // Resolve .litsift/assets/... image links into Blob Object URLs
-  useEffect(() => {
-    if (!workspaceDirHandle || !parsedMd.bodyMarkdown) {
-      setAssetUrlMap({});
+  // Asset URLs are resolved by useWorkspaceAssetUrls above.
+
+  const runForkExecution = useCallback(
+    async (preparation: ForkPreparation, copyAssets: boolean) => {
+      if (!workspaceDirHandle) return;
+      const result = await executeMarkdownFork({
+        workspaceDirHandle,
+        preparation,
+        copyAssets,
+      });
+      onRefreshWorkspace?.();
+      onOpenForkedFile?.({
+        path: result.relativePath,
+        name: result.fileName,
+        content: result.content,
+        handle: result.handle,
+      });
+      setIsForkModalOpen(false);
+      setForkPrep(null);
+      const missingNote =
+        result.missingAssets.length > 0
+          ? ` (${result.missingAssets.length} missing image${result.missingAssets.length === 1 ? '' : 's'})`
+          : '';
+      setStatusBarMessage(`Created ${result.fileName}${missingNote}`, {
+        kind: result.missingAssets.length > 0 ? 'info' : 'success',
+        duration: 4500,
+      });
+    },
+    [workspaceDirHandle, onRefreshWorkspace, onOpenForkedFile],
+  );
+
+  const handleRequestFork = useCallback(async () => {
+    if (!workspaceDirHandle) {
+      setStatusBarMessage(
+        'Open a workspace folder to create an editable copy',
+        {
+          kind: 'info',
+          duration: 4000,
+        },
+      );
+      return;
+    }
+    const markdownToFork = rawMarkdown || parsedMd.bodyMarkdown;
+    if (!markdownToFork) {
+      setStatusBarMessage('No companion Markdown available to copy', {
+        kind: 'info',
+        duration: 4000,
+      });
       return;
     }
 
-    let isCancelled = false;
-    const createdUrls: string[] = [];
-
-    const loadAssets = async () => {
-      const paths = new Set<string>();
-      const regex = /!\[[^\]]*\]\(([^)]+)\)/g;
-      let match: RegExpExecArray | null = regex.exec(parsedMd.bodyMarkdown);
-      while (match) {
-        const src = match[1];
-        if (src.startsWith('.litsift/assets/')) {
-          paths.add(src);
-        }
-        match = regex.exec(parsedMd.bodyMarkdown);
+    let manifestPdfPath: string | undefined;
+    let originId: string | undefined = parsedMd.metadata.id;
+    try {
+      const manifest = await readOrCreateWorkspaceManifest(workspaceDirHandle);
+      const entry = findPaperInManifestByPdf(manifest, `${fileBase}.pdf`);
+      if (entry) {
+        manifestPdfPath = entry.pdfPath;
+        originId = entry.id || originId;
       }
+    } catch {
+      // Proceed with path-based fallback
+    }
 
-      if (paths.size === 0) {
-        if (!isCancelled) setAssetUrlMap({});
-        return;
-      }
+    const pdfPath = manifestPdfPath ?? (isPdf ? filePath : undefined);
+    const preparation = await prepareMarkdownFork({
+      workspaceDirHandle,
+      filePath,
+      pdfPath,
+      markdownContent: markdownToFork,
+      originId,
+    });
 
-      const nextMap: Record<string, string> = {};
-      for (const relPath of paths) {
-        const file = await readWorkspaceRelativeFile(
-          workspaceDirHandle,
-          relPath,
+    const skipNotice = loadSkipForkConfirm();
+    const needsDecision =
+      preparation.relativeAssets.length > 0 || preparation.usedRootFallback;
+
+    if (skipNotice && !needsDecision) {
+      try {
+        await runForkExecution(preparation, false);
+      } catch (err) {
+        setStatusBarMessage(
+          err instanceof Error ? err.message : 'Failed to create editable copy',
+          { kind: 'error', duration: 5000 },
         );
-        if (file && !isCancelled) {
-          const url = URL.createObjectURL(file);
-          createdUrls.push(url);
-          nextMap[relPath] = url;
-        }
       }
+      return;
+    }
 
-      if (!isCancelled) {
-        setAssetUrlMap(nextMap);
-      }
+    setForkPrep(preparation);
+    setIsForkModalOpen(true);
+  }, [
+    workspaceDirHandle,
+    rawMarkdown,
+    parsedMd.bodyMarkdown,
+    parsedMd.metadata.id,
+    fileBase,
+    filePath,
+    isPdf,
+    runForkExecution,
+  ]);
+
+  useEffect(() => {
+    const handleForkEvent = () => {
+      void handleRequestFork();
     };
-
-    void loadAssets();
-
-    return () => {
-      isCancelled = true;
-      for (const url of createdUrls) {
-        URL.revokeObjectURL(url);
-      }
-    };
-  }, [workspaceDirHandle, parsedMd.bodyMarkdown]);
+    window.addEventListener('litsift-fork-paper-md', handleForkEvent);
+    return () =>
+      window.removeEventListener('litsift-fork-paper-md', handleForkEvent);
+  }, [handleRequestFork]);
 
   // Handle auto-downloading open access PDF
   const handleAutoDownload = useCallback(async () => {
@@ -802,9 +883,11 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
             This file was deleted from disk
           </div>
           <div className="text-xs text-[var(--vs-fg-muted)] leading-relaxed">
-            <span className="font-mono text-[var(--vs-fg-primary)]">{filePath}</span> is no
-            longer in the workspace folder. Extracted rows in the Data Grid are
-            preserved.
+            <span className="font-mono text-[var(--vs-fg-primary)]">
+              {filePath}
+            </span>{' '}
+            is no longer in the workspace folder. Extracted rows in the Data
+            Grid are preserved.
           </div>
           {onCloseTab && (
             <button
@@ -828,7 +911,7 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
         parsedMarkdown={parsedMd}
         rawMarkdown={rawMarkdown}
         fileBase={fileBase}
-        assetUrlMap={assetUrlMap}
+        resolveImageUrl={resolveImageUrl}
         onRefetch={handleRefetch}
         onAcquireMarkdown={() => setIsMdAcquisitionModalOpen(true)}
         onBackToPdf={() => setActiveFormat('pdf')}
@@ -866,6 +949,24 @@ export const PaperReaderContainer: React.FC<PaperReaderContainerProps> = ({
         pdfArrayBuffer={pdfArrayBuffer}
         workspaceDirHandle={workspaceDirHandle}
         onMarkdownAcquired={handleMarkdownAcquired}
+      />
+
+      {/* Fork Immutable Companion Markdown Modal */}
+      <ForkPaperModal
+        isOpen={isForkModalOpen}
+        preparation={forkPrep}
+        skipNoticeAlreadySet={loadSkipForkConfirm()}
+        onClose={() => {
+          setIsForkModalOpen(false);
+          setForkPrep(null);
+        }}
+        onConfirm={async ({ copyAssets, dontShowAgain }) => {
+          if (dontShowAgain) {
+            saveSkipForkConfirm(true);
+          }
+          if (!forkPrep) return;
+          await runForkExecution(forkPrep, copyAssets);
+        }}
       />
     </div>
   );
