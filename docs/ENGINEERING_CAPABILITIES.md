@@ -15,9 +15,11 @@ This is stronger than building isolated AI calls or disconnected UI screens. The
 The application separates responsibilities across clear layers:
 
 - `components/` contains user-facing workbench, chat, reader, grid, ingestion, and settings UI.
+- `shell/` contains pure shell descriptors (`badges.ts`, `menus.ts`, `navigation.ts`, `statusBar.ts`, `tabs.ts`) adapted into `@discoveraniket/workbench-ui` via `workbenchUiAdapters.tsx` and `WorkbenchTiles.tsx`.
 - `hooks/` owns stateful interaction patterns such as layout, workspace management, editor tabs, chat, agent execution, and grid history.
 - `services/` isolates persistence, providers, file-system operations, metadata, open-access retrieval, PDF handling, provenance, and model configuration.
 - `agent/` contains the loop, strategies, tools, registry, extraction behavior, and telemetry.
+- `prompts/` contains the versioned prompt registry (`registry.ts`), system prompts, and extraction prompts.
 - `utils/` contains deterministic parsers, exporters, normalizers, renderers, and transformation helpers.
 - `types/` contains shared contracts for agents, chat, context, and layout.
 
@@ -164,7 +166,7 @@ The UI and services communicate through focused callbacks and named browser even
 - Chat session updates.
 - Quick extraction state changes.
 - Provenance navigation and preview.
-- Bottom-panel tab changes.
+- Typed workbench navigation/settings commands via `workbenchCommandService.ts`.
 
 This keeps loosely coupled surfaces synchronized without forcing every component into one large state container.
 
@@ -218,11 +220,12 @@ External provider calls and browser integration remain outside the unit-test sui
 
 The repository includes:
 
-- TypeScript compilation through the production build.
+- TypeScript compilation (`npm run typecheck` for `tsconfig.tools.json`; `tsc -b` in `npm run build` for `src/`).
 - Vite production bundling.
 - Biome formatting and linting.
-- Vitest tests.
-- GitHub Actions CI for formatting, linting, tests, and build.
+- Vitest unit tests, including architectural boundary assertions in `tests/coreBoundary.test.ts`.
+- Playwright Chromium E2E smoke tests (`tests/e2e/`) using isolated OPFS fixtures with external HTTPS aborted.
+- GitHub Actions CI running `format:check`, `lint`, `typecheck`, `test`, `test:e2e`, and `build`.
 - `.env.example` and secret-oriented ignore rules.
 - `AGENTS.md` with contributor and coding-agent guardrails.
 - Deployment documentation for Render.
@@ -231,9 +234,7 @@ These practices make the project easier to reproduce, review, and extend by anot
 
 ## 18. Accessibility and interaction polish
 
-The ongoing cleanup work has added explicit button types, form label associations, keyboard interaction paths, semantic controls, and improved focus-oriented behavior across the workbench.
-
-The remaining complex cases are concentrated in composite grid, reader, and sidebar interactions where nested controls require deliberate treatment. This is an engineering strength when described honestly: accessibility is being handled as a behavior-sensitive concern rather than hidden behind broad lint suppression.
+Interactive controls use explicit button types, label associations, keyboard shortcuts, and semantic roles from `@discoveraniket/workbench-ui`. Biome lint passes cleanly across all checked source/test files (`0` errors/warnings), and composite shell/reader interactions (menus, toggles, tab switching, maximize exclusivity) are covered by Playwright smoke tests in `tests/e2e/`.
 
 ## 19. Portfolio-level engineering story
 

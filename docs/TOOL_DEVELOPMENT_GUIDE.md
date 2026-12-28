@@ -1,5 +1,7 @@
 # litsift Agent Tool Development Guide
 
+> For the ReAct loop, dual-pipeline strategies, and full 31-tool index, see [`AGENT_SYSTEM.md`](./AGENT_SYSTEM.md).
+
 ## 1. Guiding Philosophy: Atomic-First & Local-Friendly
 
 litsift operates on a **Dual-Pipeline Architecture** supporting both Cloud Frontier models (Gemini Pro/Flash, Claude) and Local/Fast models (Ollama, LM Studio, Llama 3, Qwen 2.5).
@@ -112,6 +114,12 @@ src/agent/tools/
 
 `gridTools.ts` includes `extractStructuredRowsTool` in `GRID_TOOLS` and re-exports it for existing direct callers. Keep its suite membership and tool name in sync with `metaTools.ts`.
 
+### `ToolExecutionContext` & `_metrics` Sideband Contract
+
+- **Injected context (`src/agent/tools/registry.ts`):** `ToolExecutionContext` declares `workspaceDirHandle`, `workspaceId`, `activePaperContext`, `modelTarget`, `onRefreshWorkspace`, and `onThinking`, plus an open index signature `[key: string]: any` through which `agentLoop.ts` also passes `signal` (`AbortSignal`). *(Known typing smell: `signal` is not yet an explicitly typed optional field on `ToolExecutionContext`.)*
+- **Sideband telemetry (`TOOL_METRICS_SIDEBAND_KEY = '_metrics'` in `src/types/agent.ts`):** Sub-agent or LLM-backed tools may attach `PerformanceMetrics` under `_metrics` in their returned object. `executeToolCall()` strips `_metrics` before serializing `result` back to the LLM and exposes it as `ToolExecutionResult.metrics`.
+- **Bounded diagnostic payloads:** Follow `REJECTED_DIAGNOSTICS_CAP` (`15`) and `buildRejectedSummary()` in `structuredExtractionTool.ts` when summarizing large validation failures for smaller local contexts.
+
 ### Standard Tool Definition Pattern
 
 This abbreviated example uses the current manifest service API and demonstrates bounded output. The registered `workspace_get_manifest` tool also supports triage filtering and includes additional metadata; refer to `workspaceTools.ts` for its full contract.
@@ -193,5 +201,5 @@ export const workspaceGetManifestTool: AgentTool = {
 2. Define the tool and add it to that module’s exported tool array.
 3. If strategies load the tool on demand, update its suite in `metaTools.ts`; add it to `LOCAL_CORE_TOOL_NAMES` only when it must always be available to local models.
 4. Keep file access and provider operations in their existing services.
-5. Add deterministic tests for input validation and transformation behavior.
-6. Update tool contracts and contributor guidance when names, schemas, or suite assignments change.
+5. Add deterministic tests for input validation and transformation behavior (see `tests/structuredExtractionTool.test.ts`).
+6. Run `npm test` and `npm run build` (`tsc -b` checks `src/`), and update tool contracts/docs when names, schemas, or suite assignments change.

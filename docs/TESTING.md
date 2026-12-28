@@ -1,89 +1,61 @@
 # Testing
 
-> Testing strategy and verification commands for LitSift.
+Testing strategy, CI pipeline order, test inventory, and boundaries for LitSift.
 
-## Testing goals
+## CI Verification Matrix
 
-- Protect deterministic transformations.
-- Keep CI credential-free.
-- Detect TypeScript and production-build failures.
-- Preserve core grid, parsing, context, and export behavior.
+Exact step order from `.github/workflows/ci.yml`:
 
-## Test layers
+| Step | Command | What It Checks |
+| --- | --- | --- |
+| 1 | `npm run format:check` | Biome formatting (`biome.json`: 2 spaces, single quotes, LF, `organizeImports: false`) |
+| 2 | `npm run lint` | Biome lint across `src`, `tests`, `vite.config.ts`, `scripts`, `vitest.config.ts`, `playwright.config.ts` |
+| 3 | `npm run typecheck` | `tsc --noEmit -p tsconfig.tools.json` (**only** `vite.config.ts`, `scripts/`, `playwright.config.ts`, `tests/e2e/`, `src/vite-env.d.ts` — **not** `src/`) |
+| 4 | `npm test` | Vitest (`vitest.config.ts`, `environment: 'node'`, no jsdom; 22 files in `tests/*.test.ts`) |
+| 5 | `npm run test:e2e` | Playwright Chromium on `http://127.0.0.1:4173` (requires `npx playwright install --with-deps chromium`) |
+| 6 | `npm run build` | `tsc -b` (typechecks `src/`) + `vite build` |
 
-### Unit tests
-
-- Grid operations.
-- Filename sanitization.
-- Schema and parsing.
-- Citation export.
-- Context and provider capability logic.
-
-### Integration/manual tests
-
-- Browser File System Access.
-- PDF rendering.
-- External metadata services.
-- Model-provider requests.
-- Local model endpoints.
-
-### Browser smoke tests
-
-- The Playwright smoke suite launches the Vite dev server and uses Chromium.
-- Workspace fixtures live in the browser's isolated Origin Private File System (OPFS); no user files are used.
-- External HTTPS requests are blocked, and no provider credentials are needed.
-
-### Build checks
-
-- TypeScript project build.
-- TypeScript checks for Vite configuration and maintenance scripts.
-- Vite production bundle.
-- Biome formatting.
-- Biome linting.
-
-## Commands
+Helpful local commands:
 
 ```bash
-npm test
 npm test -- tests/filenameSanitizer.test.ts
 npm test -- -t "test name"
-npm run format:check
-npm run lint
-npm run typecheck
-npm run build
+npm run test:watch
 npx playwright install chromium
-npm run test:e2e
 ```
 
-`npm run test:e2e` starts the development server automatically. Install Chromium once with `npx playwright install chromium` before running it locally.
+## Unit Test Inventory (`tests/*.test.ts`, 22 files)
 
-## Test boundaries
+- **Architecture & build:** `coreBoundary.test.ts`, `viteRevealPlugin.test.ts`
+- **Workspace & persistence:** `workspaceStateService.test.ts`, `workspaceReconciliation.test.ts`, `workspaceAccessService.test.ts`, `workspaceRegistryService.test.ts`, `workspaceDeletionService.test.ts`, `fileDeletionLifecycle.test.ts`, `markdownForkUtils.test.ts`
+- **Agent, context & providers:** `contextAndProviders.test.ts`, `documentIngestionAdapter.test.ts`, `structuredExtractionTool.test.ts`
+- **Grid, parsing & export:** `gridOperations.test.ts`, `schemaAndParsing.test.ts`, `citationExport.test.ts`, `filenameSanitizer.test.ts`, `pdfTextExtractor.test.ts`, `markdownMathRendering.test.ts`
+- **Shell & UI helpers:** `shellContributions.test.ts`, `shellServices.test.ts`, `floatingPosition.test.ts`, `workspaceShortcuts.test.ts`
 
-- Do not require paid API keys in unit tests.
-- Mock external providers.
-- Keep browser-only integration tests separate.
-- Avoid tests that depend on a real user workspace.
+Use `tests/helpers/memoryStorage.ts` (`createMemoryStorage()`) when stubbing `localStorage` in Node-environment unit tests.
 
-## Adding a test
+## Architectural Boundary Tests (`tests/coreBoundary.test.ts`)
 
-1. Identify a deterministic boundary.
-2. Add a focused fixture.
-3. Cover success and failure behavior.
-4. Run the targeted test.
-5. Run the full suite.
+Five automated assertions enforce repo structure on every `npm test` run:
+1. `src/services`, `src/agent`, and `src/hooks` never import `src/components`.
+2. Pure shell presenters (`TitleBar`, `ActivityBar`, `EditorTabBar`, `WorkbenchTiles`, `StatusBar`) never import `src/services`.
+3. Legacy ad-hoc workbench event strings and dual maximize flags stay removed from `src/`.
+4. `src/shell/` stays pure (no `react`, `lucide-react`, `@discoveraniket/workbench-ui`, `src/components`, or Tailwind hex color classes).
+5. Migrated menus route through `@discoveraniket/workbench-ui` (no raw `role="menuitem"` or `role="menuitemcheckbox"`).
 
-## CI
+## Playwright E2E Smoke Suite (`tests/e2e/`)
 
-- Install with `npm ci`.
-- Run format check.
-- Run lint.
-- Run the Vite config and scripts TypeScript check.
-- Run tests.
-- Install Chromium with `npx playwright install --with-deps chromium`.
-- Run browser smoke tests with `npm run test:e2e`.
-- Run production build.
+`playwright.config.ts` starts Vite on `127.0.0.1:4173` automatically (`reuseExistingServer: !process.env.CI`). Both specs abort `https://**/*` requests and require no API keys or real user folders:
+- `shell-smoke.spec.ts` — workbench shell layout toggles, application menu, Activity Bar switching, maximize exclusivity, and shortcuts.
+- `workspace-reader.spec.ts` — isolated Origin Private File System (OPFS) workspace with mocked `window.showDirectoryPicker`, Markdown reader, split view, and raw Markdown toggle.
 
-## TODO
+## Test Boundaries
 
-- Add provider adapter contract tests.
-- Add coverage reporting if useful.
+- Never require live API keys, paid endpoints, or external network access in unit or E2E tests.
+- Mock provider transports and browser-only APIs behind clean boundaries.
+- Never use real user workspaces as test fixtures; use isolated OPFS directories for browser tests.
+
+## Known Test Gaps
+
+- HTTP transport mock tests for `geminiService.ts` and `openAiCompatibleService.ts` (streaming SSE, 429 retry, and `response_format` downgrade paths) are not yet covered directly in `tests/` (`contextAndProviders.test.ts` covers budget/capability logic).
+- `npm run typecheck` does not check `tests/*.test.ts` (`tsconfig.tools.json` includes `tests/e2e/**/*.ts` only).

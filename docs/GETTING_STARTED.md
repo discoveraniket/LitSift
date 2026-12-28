@@ -1,59 +1,47 @@
 # Getting Started
 
-> First-time setup and first successful LitSift workflow.
+First-time local setup and verification workflow for LitSift.
 
 ## Prerequisites
 
-- Node.js 20 or newer.
-- npm.
-- Modern browser with File System Access API support for local workspaces.
-- Optional model-provider credentials.
+- **Node.js `>= 20`** (`.nvmrc` specifies `20`) and `npm`.
+- **Chromium-based browser** (Chrome, Edge, Brave) for File System Access API (`showDirectoryPicker`) local workspace folders.
+- Optional model-provider credentials (or a local Ollama / LM Studio server).
 
-## Installation
+## Setup & Run
 
 ```bash
 npm ci
-```
-
-## Local development
-
-```bash
 npm run dev
 ```
 
-## First workflow
+Vite serves the app on `http://localhost:3000` (`vite.config.ts`).
 
-1. Open or create a workspace folder.
-2. Search for or import a paper.
-3. Review paper metadata.
-4. Assign a triage status.
-5. Open the PDF or Markdown reader.
-6. Configure a model provider.
-7. Run an extraction into the data grid.
-8. Inspect provenance and edit the result if needed.
+## First Workflow
 
-## Verification commands
+1. Click **Open Workspace** (or **Open Folder**) to select a local folder.
+2. Search for papers via **Paper Search (Open Access)** or import local PDF/Markdown files.
+3. Review paper metadata and assign triage statuses (`pending`, `done`, `review`, `deleted`).
+4. Open a paper in PDF, Markdown, or **Split View (PDF & MD)**.
+5. Configure a hosted or local model provider in **Settings** (or copy `.env.example` to `.env.local`).
+6. Run extraction into the data grid, inspect provenance links, and edit cells if needed.
+
+## Verification Commands
+
+Matches `.github/workflows/ci.yml`:
 
 ```bash
 npm run format:check
 npm run lint
-npm run typecheck
-npm test
-npm run build
+npm run typecheck                 # checks tsconfig.tools.json only
+npm test                          # Vitest (node env)
+npx playwright install chromium   # once before running E2E locally
+npm run test:e2e                  # Playwright on http://127.0.0.1:4173
+npm run build                     # tsc -b (checks src/) + vite build
 ```
 
-## Optional configuration
+## Setup Notes
 
-- Copy `.env.example` to `.env.local` when required.
-- Configure hosted or local providers in the settings UI.
-
-## Troubleshooting
-
-- See [CONFIGURATION.md](CONFIGURATION.md).
-- See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-- See [DEPLOYMENT.md](DEPLOYMENT.md).
-
-## TODO
-
-- Add screenshots for the first workflow.
-- Add Windows-specific setup notes if needed.
+- The `/api/nvidia` CORS proxy and `/api/reveal-folder` helper run only under Vite `dev`/`preview` (`vite.config.ts`, `scripts/viteRevealPlugin.ts`), not static builds.
+- Visual screenshots live in `public/litsift-demo.gif` and `public/litsift-workbench.png`.
+- See [`CONFIGURATION.md`](./CONFIGURATION.md), [`TROUBLESHOOTING.md`](./TROUBLESHOOTING.md), and [`DEPLOYMENT.md`](./DEPLOYMENT.md).

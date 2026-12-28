@@ -1,97 +1,105 @@
 # Data Model
 
-> Outline of the persistent and runtime data contracts used by LitSift.
+Code-accurate map of LitSift's persistent storage layers, runtime contracts, invariants, and migration rules.
 
-## Workspace model
+- For layer boundaries and data flow, see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+- For agent loop and extraction runtime types (`src/types/agent.ts`), see [`AGENT_SYSTEM.md`](./AGENT_SYSTEM.md).
 
-- Workspace identity.
-- Directory handle.
-- Workspace files.
-- Workspace manifest.
-- Active extraction target.
-- Portable workspace-state snapshot.
+## Persistence Map
 
-## Portable workspace state
+| Layer | Location / Store | Contents | Scope & Sensitivity |
+| --- | --- | --- | --- |
+| Workspace manifest | `litsift.json` (workspace root) | `WorkspaceManifest` (`version: 1`, `id`, `name`, `papers`, `triage`, `activeExtractionTarget`) | Travels with folder; serialized via `withManifestLock()` in `fileSystemService.ts` |
+| Portable state | `.litsift/state.json` | `PortableWorkspaceState` (`version: 1`, grid, triage, chat, layout, session, reader format, non-secret settings) | Travels with folder; serialized via `writeQueue`; `apiKey` stripped from presets |
+| Recovery backups | `.litsift/backups/state-<ISO>.json` | Prior valid `.litsift/state.json` snapshots (max `5`) | Created by `savePortableWorkspaceState()`, `reinitializeWorkspaceState()`, and `resetWorkspaceStateFresh()` |
+| Extracted assets | `.litsift/data/`, `.litsift/llm/`, `.litsift/assets/` | Optional structured JSON, `.llm.txt` context, and companion assets | Referenced by `ManifestPaperEntry` paths and `documentIngestionAdapter.ts` |
+| IndexedDB (Dexie v4) | `litsiftDatabase` (`src/services/db.ts`, schema v3) | `workspaces` (incl. `FileSystemDirectoryHandle`), `paperTriage`, `paperOnlineMetadata` | Browser-local index; handles are structured-cloneable |
+| `localStorage` | Browser origin (`litsift_*` keys) | Active workspace mirror (cleared on Close Workspace) + device-local credentials, presets, theme | **Secrets live here only** — never persisted into `.litsift/state.json` |
 
-`.litsift/state.json` uses schema version 1 and stores workspace-scoped state that should travel with the selected directory:
+### Key `localStorage` Keys
 
-- Active grid, including columns, rows, and provenance.
-- Triage statuses.
-- Chat sessions and active session ID.
-- Workbench layout and editor session.
-- Reader format and portable, non-secret settings.
+- **Workspace-scoped** (cleared by `clearActiveBrowserWorkspaceState()`): `litsift_active_grid`, `litsift_triage_<workspaceId>`, `litsift_session_<workspaceId>`, `litsift_chat_sessions_v1`, `litsift_active_session_id_v1`, `litsift_workbench_layout`, `litsift_preferred_reader_format`, `litsift_active_workspace_id`.
+- **Browser-local / preserved on close:** `litsift_gemini_api_key`, `litsift_openrouter_api_key`, `litsift_nvidia_api_key`, `litsift_custom_api_key`, `litsift_saved_model_presets_v3`, `litsift_active_preset_id_v2`, `litsift_meta_tooling_enabled`, `litsift_thinking_effort_v1`, `litsift_dedicated_extraction_v2`, `litsift_deleted_model_ids_v1`, `litsift_model_last_used_timestamps_v1`, `litsift_app_theme`.
 
-Model preset API keys are stripped from the portable settings. Credentials remain browser-local.
+## Portable Workspace State (`.litsift/state.json`)
 
-## Paper model
+Defined in `src/services/workspaceStateService.ts` (`PortableWorkspaceState`, validated by `isPortableState()`):
 
-- File base and source paths.
-- PDF/Markdown relationships.
-- DOI and PMID identifiers.
-- Bibliographic metadata.
-- Cached metadata.
-- Triage status.
+| Field | Type | Notes |
+| --- | --- | --- |
+| `version` | `1` | Checked strictly (`state.version === 1`). Unsupported/invalid JSON throws instead of overwriting. |
+| `migratedAt` | `number` | Epoch ms written on initialization/reinitialization/reset. |
+| `grid` | `ActiveGridState` | Required object with array `columns` and `rows` (validated by `isPortableState()`). |
+| `triage` | `Record<string, string>` | Paper `fileBase` → status mirror. |
+| `chatSessions` | `unknown[]` | Serialized `ChatSession[]`. |
+| `activeChatSessionId` | `string \| null` | Active session ID in chat UI. |
+| `workbenchLayout` | `Record<string, unknown> \| null` | Panel/layout snapshot. |
+| `workspaceSession` | `Record<string, unknown> \| null` | Editor tabs/session snapshot (`litsift_session_<workspaceId>`). |
+| `readerFormat` | `string \| null` | Preferred reader format (`litsift_preferred_reader_format`). |
+| `settings` | `Record<string, unknown>` | Non-secret mirror: `savedModelPresets` (with `apiKey` stripped), `activePresetId`, `metaToolingEnabled`, `thinkingEffort`, `dedicatedExtraction`, `deletedModelIds`, `modelLastUsed`, `globalTypography`, `readerPreferences`. |
 
-## Triage model
+**Write & snapshot invariants:**
+- `readJsonFile()` requests a fresh `File` snapshot via `file.getFile()` on every read to avoid stale-reference errors across writes.
+- `savePortableWorkspaceState()` writes a backup before overwriting; `savePortableGrid()`, `savePortableSection()`, `savePortableSetting()`, and `prunePortableTriageKeys()` update on the serialized `writeQueue` without creating a backup per edit.
+- `applyPortableWorkspaceState()` strips `apiKey` from `savedModelPresets` again before writing to `localStorage`, then dispatches `litsift-grid-state-changed` and `litsift-workspace-state-restored`.
+- `clearActiveBrowserWorkspaceState()` dispatches `litsift-grid-state-changed` (empty grid) and `litsift-workspace-state-cleared`.
 
-- Triage statuses.
-- Change records.
-- Batch actions.
-- Undo/redo history.
-- Manifest persistence.
+## Workspace Manifest & Paper Model
 
-## Grid model
+Defined in `src/services/fileSystemService.ts` (`WorkspaceManifest`, `version: 1`):
+- Top-level fields: `version`, `id`, `name`, `createdAt`, `updatedAt`, optional `description`, `papers` (`Record<string, ManifestPaperEntry>`), `triage` (`Record<string, PaperTriageStatus>`), `activeExtractionTarget` (relative CSV/TSV path).
+- `ManifestPaperEntry`: canonical `id`, `pdfPath`, optional companion paths (`mdPath`, `dataPath`, `llmPath`, `mineruJsonPath`), bibliographic IDs (`title`, `doi`, `pmcid`, `pmid`, `authors`, `year`), online metadata status (`isOpenAccess`, `hasOnlineJson`, `onlineCheckStatus`: `'unchecked' | 'resolved' | 'partial' | 'not_found' | 'no_identifier'`, `onlineCheckedAt`, `checkedDoi`, `bibliographicMetadata`), conversion flags (`isOfflineConverted`, `conversionSource`), `addedAt`, `updatedAt`.
+- `CachedBibliographicMetadata`: optional `correspondingAuthor`, `authorEmail`, `authorInstitution`, `authorOrcid`, `journal`, `license`, and `source` (`'jats' | 'europepmc' | 'llm' | 'merged'`).
 
-- Active grid state.
-- Columns and schema keys.
-- Rows and cell values.
-- Evidence/provenance values.
-- Grid history transactions.
+### Immutable Companion Markdown Forking
 
-## Provenance model
+Handled by `src/services/markdownForkService.ts` and pure helpers in `src/utils/markdownForkUtils.ts`:
+- Naming scheme: `<originBase>_edit_<n>.md` and optional `<originBase>_edit_<n>_assets/` (re-forking strips an existing `_edit_<n>` suffix; next index is re-computed right before write to avoid races).
+- Destination: prefers the original PDF's parent directory; falls back to workspace root (`''`) if the path is unknown, missing, not writable, or under `APP_MANAGED_PREFIXES` (`'.litsift'`, `'markdown'`, or dotfiles).
+- Frontmatter rewritten by `transformMarkdownForFork()`: sets `id`, `derivedFrom` (`originId || originBase`), `isUserEditedFork: true`, preserves `sourceDoi`/`sourcePmid`/`sourcePmcid` when present, and appends `(Edit N)` to `title`.
 
-- Source file.
-- Quote text.
-- Page or location.
-- Anchor/range.
-- Preview and navigation events.
+## Dexie Database (`src/services/db.ts`)
 
-## Chat and agent model
+`LitSiftDatabase` (`'litsiftDatabase'`, Dexie schema version `3`):
 
-- Chat sessions.
-- Timeline turns.
-- Tool steps.
-- Thinking segments.
-- Performance metrics.
-- Follow-up chips.
+| Table | Primary & Secondary Indexes | Purpose |
+| --- | --- | --- |
+| `workspaces` | `id`, `name`, `folderName`, `createdAt`, `updatedAt` | Workspace registry + persisted `FileSystemDirectoryHandle`. |
+| `paperTriage` | `++id`, `workspaceId`, `fileBase`, `status`, `updatedAt`, `[workspaceId+fileBase]` | Indexed triage status (`'pending' \| 'done' \| 'review' \| 'deleted'`). |
+| `paperOnlineMetadata` | `++id`, `workspaceId`, `fileBase`, `doi`, `pmid`, `pmcid`, `[workspaceId+fileBase]` | Cached online lookup & `bibliographicMetadata`. |
 
-## Model configuration
+## Triage Model (`src/services/paperTriageService.ts`)
 
-- Provider.
-- Dialect.
-- Endpoint.
-- Model ID.
-- Preset ID.
-- Thinking effort.
-- Extraction target.
+- Status values (`PaperTriageStatus`): `'pending' | 'done' | 'review' | 'deleted'` (default `'pending'`).
+- Hydration precedence in `initWorkspaceTriage()`: `litsift.json` → Dexie `paperTriage` → in-memory cache / `localStorage`.
+- `isNonPaperTriageKey()` rejects dotfiles, `~$*`, `litsift.json*`, `*.crswap`, `*.tmp`, `*.part`, `*.swp`, and `*.meta.json`.
+- History: in-memory `undoStack`/`redoStack` capped at `MAX_UNDO_STACK = 50`; `removePaperTriageEntries()` purges keys from memory, `localStorage`, portable state, Dexie, `manifest.triage`, and both undo/redo stacks so undo cannot resurrect deleted papers.
+- Broadcast event: `litsift-triage-updated`.
 
-## Persistence locations
+## Grid & Provenance Models
 
-- Selected workspace files, including its manifest and `.litsift/state.json`.
-- IndexedDB/Dexie, including workspace handles and indexed metadata.
-- Browser local storage, including credentials and active application state.
+**Grid** (`src/services/gridStateService.ts`, `src/services/gridHistoryManager.ts`):
+- `ActiveGridState`: `title`, optional `filePath`, `columns: GridColumn[]`, `rows: GridRow[]`, optional `columnVisibility`, `rowKeyColumnIds` (ordered user-configured row key IDs; unset triggers left-to-right inference in `schemaContractService.ts`), `rowGranularity` (`'per_combination' | 'one_per_primary'`).
+- `GridColumn`: `id`, `name`, `type` (`'text' | 'number' | 'select' | 'doi' | 'date'`), optional `isMetadata`, `isEssential`.
+- `GridRow`: `id`, optional `_provenance: Record<string, ProvenanceAnchor>`, plus `[columnId]: GridCellValue`.
+- Saving a grid with `columns.length === 0` **removes** `litsift_active_grid` from `localStorage`.
+- `gridHistoryManager` keeps up to `MAX_HISTORY_LENGTH = 50` transactions (`source: 'user' | 'agent'`, optional `affected` row/column IDs).
 
-## Compatibility and migration
+**Provenance** (`src/services/provenanceService.ts`):
+- `ProvenanceAnchor`: optional `doi`, `fileBase`, `section`, `pageNumber`, `quote` (`{ exact: string } | string`), `cellValue`, `columnName`.
+- Navigation dispatches `litsift-provenance-navigate` and `litsift-provenance-preview`, storing a `pendingNavigation` buffer (`maxAgeMs = 8000`) for newly mounted readers.
 
-- When `.litsift/state.json` is absent, initialization can import matching legacy browser state. Grid and settings migration requires the active browser workspace ID to match.
-- If a designated CSV exists, migrated grid data is reconciled against it; provenance is retained for matching rows.
-- Existing state must use a supported version. Invalid or unsupported state is not silently overwritten.
-- Recovery can restore a valid snapshot from `.litsift/backups/` or explicitly reinitialize state. Up to five recovery snapshots are retained.
-- Changes to the portable-state schema require a versioning and migration decision, plus tests for current, missing, malformed, and unsupported state.
+## Chat, Context & Model Config Models
 
-## Sensitive data
+- **Chat** (`src/types/chat.ts`): `ChatSession` (`id`, `title`, `createdAt`, `updatedAt`, `turns: TimelineTurn[]`, optional legacy `messages`). `TimelineTurn` is a union of `UserTurn` (`kind: 'user'`, `prompt`, `contextPills`, `attachedContextRecords`) and `AgentTurn` (`kind: 'agent'`, `status`, `toolSteps`, `reasoning` with `'main' | 'subagent'` `ThinkingSegment[]`, `content`, `followUpChips`, `metrics`).
+- **Context** (`src/types/context.ts`): `AmbientContextSnapshot`, `StagedContextItem`, `ManualContextItem`, `TurnAttachmentRecord`, and `BuiltTurnContext` (consumed by `runAgentLoop`).
+- **Model config** (`src/types/chat.ts`, `src/types/agent.ts`, `src/services/modelConfigService.ts`): `SavedModelPreset` / `AIModelOption` carry `id` (preset ID), `modelId` (wire ID), `tier` (`'frontier' | 'local'`), `provider` (`'gemini' | 'openai-compatible'`), `providerDialect` (`'gemini' | 'ollama' | 'lmstudio' | 'nvidia' | 'openrouter' | 'custom'`), optional `endpointUrl`, `contextWindow`, `reasoningCapability`. Entrypoints resolve once into an immutable `ResolvedModelTarget`.
 
-- Provider API keys (browser-local; excluded from portable model presets).
-- Local document contents.
-- Workspace metadata.
-- Provider responses.
+## Migration, Recovery & Change Checklist
+
+- **Absent `.litsift/state.json`:** `initializeWorkspaceState()` imports browser state (`triage` always from `litsift_triage_<workspaceId>`; grid, chat, layout, session, reader format, and non-secret settings only when `litsift_active_workspace_id === workspaceId`). If `extractionTarget` is set and the CSV exists, `reconcileGridWithCsv()` reconciles columns/rows and retains `_provenance` for matching row signatures.
+- **Invalid/unsupported version:** `readPortableWorkspaceState()` throws without overwriting. Recovery options are `restoreWorkspaceStateBackup()` (latest valid snapshot from `.litsift/backups/`), `reinitializeWorkspaceState()` (backup + re-collect browser state), or `resetWorkspaceStateFresh()` (backup + empty v1 state).
+- **Before changing any schema:**
+  1. Keep `version: 1` backwards-compatible or define an explicit version bump and migration path.
+  2. Never persist API keys or credentials into `litsift.json` or `.litsift/state.json`.
+  3. Cover missing, valid, malformed, and unsupported-version inputs in tests (`tests/workspaceStateService.test.ts`, `tests/workspaceReconciliation.test.ts`, `tests/fileDeletionLifecycle.test.ts`, `tests/markdownForkUtils.test.ts`).

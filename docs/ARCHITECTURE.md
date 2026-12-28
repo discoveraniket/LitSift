@@ -38,9 +38,10 @@ PDF viewing and last-resort text-layer extraction use PDF.js in the browser. Tex
 
 The runtime starts in `src/main.tsx`:
 
-1. Global typography is applied before the first paint.
-2. React mounts the application under `React.StrictMode`.
-3. `src/App.tsx` composes the top-level workbench hooks and layout components.
+1. `@discoveraniket/workbench-ui/theme.css`, `@discoveraniket/workbench-ui/style.css`, `./index.css`, and `katex/dist/katex.min.css` are loaded.
+2. `applyTheme()` (`src/utils/themeManager.ts`) and `applyGlobalTypography()` (`src/utils/typographyManager.ts`) run synchronously before first paint.
+3. React mounts the application under `React.StrictMode`.
+4. `src/App.tsx` composes the top-level workbench hooks and layout components.
 
 `App` coordinates three main workflow hooks:
 
@@ -76,8 +77,10 @@ flowchart TD
 | `src/components/reader/` | PDF, Markdown, evidence, and provenance views | Keep source display separate from storage/extraction. |
 | `src/components/grid/` | Structured extraction grid and controls | Preserve cell, schema, selection, and history contracts. |
 | `src/components/chat/` | Chat, context, timeline, tools, reasoning, and metrics | Present agent state; do not duplicate the agent loop. |
+| `src/shell/` | Pure shell descriptors (`badges.ts`, `menus.ts`, `navigation.ts`, `statusBar.ts`, `tabs.ts`) | Keep free of React, `lucide-react`, `@discoveraniket/workbench-ui`, and hex color classes. |
 | `src/hooks/` | Stateful UI workflows and orchestration | Own React state/effects; delegate durable operations. |
 | `src/agent/` | Agent loop, strategies, tools, registry, extraction, telemetry | Add tools through the registry. |
+| `src/prompts/` | Versioned prompt registry (`registry.ts`), system prompts, and extraction prompts | Keep metadata in `registry.ts` synced with templates. |
 | `src/services/` | Integrations, persistence, document operations, and providers | Isolate side effects here. |
 | `src/utils/` | Deterministic parsing, normalization, formatting, export, projections | Prefer pure functions and unit tests. |
 | `src/types/` | Shared domain contracts | Update contracts deliberately. |
@@ -93,6 +96,14 @@ flowchart TD
 Components render the workbench and translate user actions into callbacks. They own local presentation state such as menus, transient inputs, selection visuals, and modal visibility. Larger workflow state is received through props or focused hooks.
 
 Major UI areas include the layout shell, ingestion, readers, grid, chat, and settings.
+
+### Shell, adapters, and theme boundaries
+
+- `WorkbenchTiles.tsx` wraps `@discoveraniket/workbench-ui`'s `WorkbenchShell`.
+- `src/components/layout/workbenchUiAdapters.tsx` adapts pure descriptors from `src/shell/*.ts` into `@discoveraniket/workbench-ui` `MenuEntry[]` and `TabBarItem[]` contracts.
+- Memoize `items` passed to `@discoveraniket/workbench-ui`'s `TabBar` and keep `onDirtyChange` callbacks stable (or ref-backed) with no-op bailouts in `setOpenTabs` to prevent `Maximum update depth exceeded` loops.
+- Theme state lives in `src/utils/themeManager.ts` (`'dark' | 'light'`). UI colors must use `--vs-*` theme tokens from `@discoveraniket/workbench-ui/theme.css` (and `--vs-fg-on-accent` for text on solid accent buttons) instead of hardcoded hex or `text-white`/`bg-black`/`bg-white` classes.
+- `tests/coreBoundary.test.ts` enforces these architectural boundaries in CI (`services`/`agent`/`hooks` never import `components`; pure shell presenters never import `services`; `src/shell` stays pure; migrated menus use `@discoveraniket/workbench-ui`).
 
 ### Workflow hooks
 
@@ -125,6 +136,7 @@ Important service boundaries are:
 - `paperTriageService.ts` — triage state, batch actions, and undo/redo.
 - `gridStateService.ts` and `gridHistoryManager.ts` — active grid persistence and reversible changes.
 - `provenanceService.ts` — quotes, anchors, normalization, preview, and navigation events.
+- `workbenchCommandService.ts` — framework-free typed command bus (`WorkbenchNavigationTarget`, `WorkbenchCommand`, `navigateWorkbench`, `openWorkbenchSettings`, `subscribeWorkbenchCommands`).
 - `services/context/` — ambient context, staged attachments, snapshots, and token budgets.
 - `quickExtractService.ts` — direct extraction state, cancellation, session updates, and agent handoff.
 
@@ -284,7 +296,7 @@ This avoids coupling grid components directly to PDF or Markdown implementation 
 | Model settings | Settings + `modelConfigService` | Local storage and configuration events |
 | Evidence preview | `App` + `provenanceService` | Transient browser events |
 
-The application uses explicit props and focused browser events instead of one global state container. Event names and payloads therefore act as cross-component APIs and must remain stable.
+The application uses explicit props, `workbenchCommandService.ts`, and focused browser events instead of one global state container. Active browser events include `litsift-grid-state-changed`, `litsift-grid-history-changed`, `litsift-agent-diff-changed`, `litsift-triage-updated`, `litsift-workspace-state-restored`, `litsift-workspace-state-cleared`, `litsift-workspace-file-changed`, `litsift-provenance-navigate`, `litsift-provenance-preview`, `litsift-chat-sessions-updated`, `litsift-chat-run-prompt`, `litsift_app_theme_changed`, `litsift_model_config_changed`, `litsift_saved_models_changed`, `litsift_active_model_changed`, and `litsift_thinking_effort_changed`. Event names and payloads act as cross-component APIs and must remain stable.
 
 ## Provider architecture
 
@@ -318,9 +330,9 @@ npm run build
 npm run preview
 ```
 
-GitHub Actions runs install, format check, lint, tests, and build. Deployment details are maintained in [DEPLOYMENT.md](DEPLOYMENT.md).
+GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npx playwright install --with-deps chromium`, `npm run test:e2e`, and `npm run build`. `npm run typecheck` checks `tsconfig.tools.json` only; `src/` is typechecked by `tsc -b` inside `npm run build`. Deployment details are maintained in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The automated test boundary focuses on deterministic logic. Provider calls, browser filesystem permissions, PDF rendering, and other browser integrations require manual or future integration testing.
+Automated unit tests cover deterministic logic and architectural boundaries (`tests/coreBoundary.test.ts`). Playwright E2E tests cover the shell and an isolated OPFS workspace reader with external HTTPS blocked. Live provider calls and real user-folder filesystem permissions remain outside CI.
 
 ## Extension guidelines
 

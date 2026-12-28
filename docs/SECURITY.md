@@ -1,61 +1,34 @@
 # Security
 
-> Security expectations for development, deployment, and user data.
+Security boundaries, implemented protections, and verified security/safety gaps in LitSift.
 
-## Security objectives
+## Implemented Protections
 
-- Keep credentials out of source control.
-- Make provider data flow explicit.
-- Protect local research workspaces from accidental modification.
-- Fail safely when provider or filesystem operations fail.
+- **Markdown HTML sanitization:** `src/utils/markdownAstConfig.ts` applies `rehypeRaw` followed by `[rehypeSanitize, academicSanitizeSchema]` when rendering Markdown (`src/utils/markdownRenderer.tsx`).
+- **Credential isolation:** Provider API keys live in browser-local storage (`litsift_*_api_key`) or build-time `.env.local`. `workspaceStateService.ts` strips `apiKey` from `savedModelPresets` both on write and on `applyPortableWorkspaceState()`. Closing a workspace (`clearActiveBrowserWorkspaceState()`) clears workspace-scoped state while preserving credentials.
+- **Workspace & filesystem safety:** Write operations verify directory permissions (`verifyHandlePermission()` in `workspaceAccessService.ts`), scans skip `IGNORED_NAMES`, triage skips `isNonPaperTriageKey()` (temp/swap/dotfiles), manifest and state writes are serialized (`withManifestLock()`, `writeQueue`), and `.litsift/backups/` retains up to `5` prior valid snapshots. Invalid or unsupported `.litsift/state.json` throws instead of silently overwriting.
 
-## Secrets management
+## Known Found Security Issues & Gaps
 
-- Use `.env.local` for local environment values.
-- Use application settings for user-managed provider keys.
-- Never commit real API keys, tokens, or credentials.
-- Never include secrets in screenshots or issue reports.
+- **Dev/preview folder-reveal endpoint (`scripts/viteRevealPlugin.ts`):** `POST /api/reveal-folder` and `/api/reveal-in-explorer` (active only in Vite `dev`/`preview`, not static `dist/` builds) accept an arbitrary `absolutePath` in the JSON body and pass resolved paths or `folderName` into `exec()` / `execSync()` (`explorer.exe`, `open`, `xdg-open`, PowerShell) without input escaping or workspace-root confinement.
+- **Client-bundle keys & query parameter:** Env keys in `.env.local` are inlined into the static JS bundle (`vite.config.ts` `define`) and are inspectable by users. `src/services/geminiService.ts` sends the Gemini API key in the URL query string (`?key=...`).
+- **No per-tool authorization gate:** `executeToolCall()` (`src/agent/tools/registry.ts`) runs any tool exposed to the active strategy immediately without per-call user confirmation prompts (`AGENT_SYSTEM.md`). Local meta-tooling (`load_tool_suite`) reduces context tokens; it is not a security boundary.
 
-## Local data
+## Data Flow & Secrets
 
-- Workspace files remain under user control.
-- Browser permissions govern workspace access.
-- Local storage and IndexedDB may contain configuration or session data.
-- Research documents may be sensitive and should be treated accordingly.
+- Workspace files stay on the user's machine; only content included in a turn or lookup leaves the browser to the selected provider or Europe PMC.
+- Never commit `.env.local`, API keys, PDFs, user workspaces, or generated artifacts.
 
-## External providers
+## Vulnerability Reporting
 
-- Document what content is sent to each provider.
-- Use the least data necessary for a request.
-- Review provider retention and privacy terms.
-- Do not assume local processing when a hosted endpoint is selected.
+<!-- TODO: Owner to configure the preferred private reporting channel. -->
 
-## File-system safety
+- Do not publish undisclosed vulnerabilities, live credentials, or private documents publicly.
+- Include affected version/commit, impact, and minimal reproduction steps.
 
-- Validate workspace handles and permissions.
-- Keep rename/delete operations explicit.
-- Avoid broad or destructive filesystem operations.
-- Preserve manifest consistency during cascaded changes.
+## Security Review Checklist
 
-## Dependency and build hygiene
-
-- Keep lockfiles committed.
-- Review dependency updates.
-- Run CI checks before merging.
-- Keep generated output out of source control.
-
-## Vulnerability reporting
-
-<!-- TODO: Add the preferred private reporting channel. -->
-
-- Do not publish an undisclosed vulnerability publicly.
-- Include affected version, impact, and reproduction steps.
-- Do not include live credentials or private documents.
-
-## Security review checklist
-
-- [ ] Secrets scan completed.
-- [ ] `.env` files ignored.
+- [ ] No secrets or `.env.local` files staged.
 - [ ] Provider data flow reviewed.
-- [ ] Destructive file operations reviewed.
-- [ ] Dependencies audited.
+- [ ] Destructive filesystem operations remain explicit and permission-checked.
+- [ ] Markdown rendering changes preserve `rehypeSanitize`.

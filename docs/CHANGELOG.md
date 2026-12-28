@@ -8,19 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
--
+- Light/Dark theme toggle powered by `--vs-*` tokens (`src/utils/themeManager.ts`) and `@discoveraniket/workbench-ui/theme.css` (`--vs-fg-on-accent` for solid accent buttons).
+- Immutable companion Markdown forking (`markdownForkService.ts`, `<originBase>_edit_<n>.md` + optional `_assets/`) and auto-staged standalone Markdown context.
+- Playwright Chromium E2E smoke tests (`tests/e2e/shell-smoke.spec.ts`, `tests/e2e/workspace-reader.spec.ts`) using isolated OPFS fixtures.
 
 ### Changed
 
--
+- Upgraded `@discoveraniket/workbench-ui` to `^0.4.0` and removed duplicate theme tokens now supplied by the package.
+- Updated `AGENTS.md` and `docs/` reference documentation to match current source contracts, CI order, and verified known issues/smells.
 
 ### Fixed
 
--
-
-### Security
-
--
+- Fixed infinite update loop when opening Markdown files by stabilizing `TabBar` / `onDirtyChange` callbacks.
 
 ## Release template
 
@@ -56,5 +55,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - [ ] Update the version if applicable.
 - [ ] Summarize user-visible changes.
 - [ ] Record migration notes.
-- [ ] Run tests, lint, format check, and build.
+- [ ] Run `format:check`, `lint`, `typecheck`, `test`, `test:e2e`, and `build`.
 - [ ] Link relevant issues or pull requests.

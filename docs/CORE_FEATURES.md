@@ -35,7 +35,7 @@ The ingestion services normalize paper identifiers, resolve metadata, handle ope
 
 ## 3. Paper triage
 
-Papers can be organized into review states such as inbox, reading, relevant, excluded, or completed through the triage interface.
+Papers can be organized into triage statuses (`pending`, `done`, `review`, or `deleted`) through the triage interface.
 
 The triage workflow includes:
 
@@ -61,6 +61,7 @@ The reading tools support:
 - Search and reader controls.
 - Paper metadata and source context.
 - PDF-to-Markdown acquisition when a text representation is needed.
+- Non-destructive companion Markdown forking (`<originBase>_edit_<n>.md` with optional `_assets/` copy via `markdownForkService.ts`), keeping PDF-linked extracted Markdown immutable.
 - Markdown acquisition and conversion workflows.
 - Reader-side provenance and evidence navigation.
 
@@ -155,7 +156,7 @@ The interface is organized as a workbench rather than a single page. It includes
 - A bottom panel for output, telemetry, and data grid work.
 - A status bar.
 
-Layout state, active tabs, model settings, grid state, triage state, and chat sessions are persisted through focused services and browser storage. The result is closer to a research desktop environment than a sequence of disconnected web pages.
+Layout state, active tabs, theme (`'dark' | 'light'` via `--vs-*` tokens in `src/utils/themeManager.ts`), model settings, grid state, triage state, and chat sessions are persisted through focused services, browser storage, and `.litsift/state.json` portable snapshots. The workbench shell wraps `@discoveraniket/workbench-ui`'s `WorkbenchShell` (`WorkbenchTiles.tsx`).
 
 ## 12. Human-controlled automation
 
@@ -175,5 +176,4 @@ LitSift is therefore best understood as an AI research assistant and verificatio
 - Model-backed features depend on provider availability and credentials.
 - Browser File System Access features depend on browser support and user permissions.
 - External provider calls are intentionally kept out of the automated unit-test suite.
-- Large PDF and application bundles may produce build-size warnings.
-- The repository still has ongoing source-lint cleanup work in complex grid, reader, and agent code.
+- Large PDF and application bundles may produce build-size warnings (for example `pdfjs-dist` and `katex`).
