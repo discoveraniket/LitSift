@@ -28,8 +28,8 @@ function resolveRawMetadataValueForColumn(
   if (
     lowerName.includes('institution') ||
     lowerName.includes('affiliation') ||
-    lowerId === 'institution' ||
-    lowerId === 'affiliation'
+    lowerId.includes('institution') ||
+    lowerId.includes('affiliation')
   ) {
     return meta.authorInstitution;
   }
