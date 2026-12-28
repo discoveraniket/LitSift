@@ -20,49 +20,20 @@ import type { GridColumn, GridRow } from './gridStateService';
 import { isMetadataColumn } from '../utils/gridOperations';
 import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
 import { agentLogger } from '../agent/telemetry/logger';
+import type {
+  ResolvedDoiMetadata,
+  ResolvePaperMetadataOptions,
+  ResolvePaperMetadataResult,
+  EuropePmcAuthor,
+  BibliographicFieldDef,
+} from './doiMetadata/types';
 
-export interface ResolvedDoiMetadata {
-  doi: string;
-  title?: string;
-  authors?: string[];
-  correspondingAuthor?: string;
-  authorEmail?: string;
-  authorInstitution?: string;
-  authorOrcid?: string;
-  journal?: string;
-  year?: number;
-  license?: string;
-  pmcid?: string;
-  pmid?: string;
-  isOpenAccess?: boolean;
-  hasOnlineJson?: boolean;
-}
-
-export interface ResolvePaperMetadataOptions {
-  workspaceDirHandle?: FileSystemDirectoryHandle;
-  workspaceId?: string;
-  manifest?: WorkspaceManifest;
-  paperEntry?: ManifestPaperEntry;
-  doi?: string;
-  pmid?: string;
-  pmcid?: string;
-  title?: string;
-  fileBase?: string;
-  frontMatterText?: string;
-  forceRefresh?: boolean;
-  persistToManifest?: boolean;
-}
-
-export interface ResolvePaperMetadataResult {
-  metadata: ResolvedDoiMetadata | null;
-  status: OnlineMetadataCheckStatus;
-  isOpenAccess?: boolean;
-  hasOnlineJson?: boolean;
-  networkCalled: boolean;
-  manifestUpdated: boolean;
-  paperEntry?: ManifestPaperEntry;
-  error?: string;
-}
+export type {
+  ResolvedDoiMetadata,
+  ResolvePaperMetadataOptions,
+  ResolvePaperMetadataResult,
+  BibliographicFieldDef,
+};
 
 const sessionCache = new Map<string, ResolvedDoiMetadata | null>();
 
@@ -522,18 +493,6 @@ async function readLocalDataJsonMeta(
   } catch {
     return null;
   }
-}
-
-interface EuropePmcAuthor {
-  corresponding?: string;
-  fullName?: string;
-  firstName?: string;
-  lastName?: string;
-  affiliation?: string;
-  authorAffiliationDetailsList?: {
-    authorAffiliation?: Array<{ affiliation?: string }>;
-  };
-  authorId?: { type?: string; value?: string };
 }
 
 function parseEuropePmcItem(
@@ -1557,13 +1516,6 @@ export async function getWorkspacePaperSuggestions(
   } catch {
     return [];
   }
-}
-
-export interface BibliographicFieldDef {
-  key: string;
-  name: string;
-  type: 'text' | 'number';
-  getValue: (meta: ResolvedDoiMetadata) => string | undefined;
 }
 
 export const BIBLIOGRAPHIC_FIELDS: BibliographicFieldDef[] = [
