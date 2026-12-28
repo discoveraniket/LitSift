@@ -13,3 +13,5 @@ markdown/
 *.local
 hardcoded-colors-report/
 .vscode/
+
+docs/prompts/
