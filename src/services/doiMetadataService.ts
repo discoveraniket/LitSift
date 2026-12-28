@@ -16,8 +16,7 @@ import {
   type CachedBibliographicMetadata,
 } from './fileSystemService';
 import { db, type PaperOnlineMetadataRecord } from './db';
-import type { GridColumn, GridRow } from './gridStateService';
-import { isMetadataColumn } from '../utils/gridOperations';
+import type { GridColumn } from './gridStateService';
 import { getPaperFileBase, normalizePaperKey } from '../utils/paperReaderUtils';
 import { agentLogger } from '../agent/telemetry/logger';
 import type {
