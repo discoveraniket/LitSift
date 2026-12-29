@@ -45,12 +45,8 @@ import {
   describeContract,
 } from '../../services/schemaContractService';
 import { parseTabularText } from '../../utils/csvGridParser';
-import { navigateWorkbench } from '../../services/workbenchCommandService';
 import { agentLogger } from '../telemetry/logger';
-
-function revealBottomDataGrid(): void {
-  navigateWorkbench('bottom_data_grid');
-}
+import { revealBottomDataGrid } from './grid/helpers';
 
 /**
  * 1. grid_get_schema
