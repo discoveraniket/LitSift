@@ -4,56 +4,25 @@
  * paper provenance linking, constructive self-healing errors, and row pruning.
  */
 
-import type { AgentTool } from './registry';
-import {
-  buildRejectedSummary,
-  extractStructuredRowsTool,
-  REJECTED_DIAGNOSTICS_CAP,
-} from './structuredExtractionTool';
 export {
   buildRejectedSummary,
   extractStructuredRowsTool,
   REJECTED_DIAGNOSTICS_CAP,
-};
-
-import { gridGetSchemaTool, gridGetRowsTool } from './grid/readTools';
-export { gridGetSchemaTool, gridGetRowsTool };
-
-import { gridInsertRowsTool } from './grid/insertRowsTool';
-export { gridInsertRowsTool };
-
-import {
+} from './structuredExtractionTool';
+export { gridGetRowsTool, gridGetSchemaTool } from './grid/readTools';
+export { gridInsertRowsTool } from './grid/insertRowsTool';
+export {
   gridAddColumnsTool,
-  gridMergeColumnsTool,
   gridDeleteColumnsTool,
+  gridMergeColumnsTool,
 } from './grid/columnTools';
-export { gridAddColumnsTool, gridMergeColumnsTool, gridDeleteColumnsTool };
-
-import {
-  gridUpdateCellTool,
+export {
   gridDeleteRowsTool,
+  gridUpdateCellTool,
 } from './grid/rowMutationTools';
-export { gridUpdateCellTool, gridDeleteRowsTool };
-
-import {
+export {
   gridClearTool,
-  gridSplitRowsTool,
   gridMergeRowsTool,
+  gridSplitRowsTool,
 } from './grid/tableTransformTools';
-export { gridClearTool, gridSplitRowsTool, gridMergeRowsTool };
-
-/**
- * All Data Grid & Tabular Extraction tools for registration.
- */
-export const GRID_TOOLS: AgentTool[] = [
-  gridGetSchemaTool,
-  gridGetRowsTool,
-  gridAddColumnsTool,
-  gridInsertRowsTool,
-  gridUpdateCellTool,
-  gridDeleteRowsTool,
-  gridClearTool,
-  gridSplitRowsTool,
-  gridMergeRowsTool,
-  extractStructuredRowsTool,
-];
+export { GRID_TOOLS } from './grid';
