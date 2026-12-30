@@ -11,12 +11,16 @@ import {
   verifyHandlePermission,
 } from './workspaceAccessService';
 export * from './workspaceAccessService';
+import { notifyWorkspaceFileChanged } from './fileSystemService/events';
+export {
+  WORKSPACE_FILE_CHANGED_EVENT,
+  notifyWorkspaceFileChanged,
+} from './fileSystemService/events';
 import type {
   CreateWorkspaceFileOptions,
   DeletePaperOptions,
   ManifestPaperEntry,
   RemovableDirectoryHandle,
-  WorkspaceFileChangeDetail,
   WorkspaceFileChangeSource,
   WorkspaceManifest,
   WritableFileHandle,
@@ -875,18 +879,6 @@ export async function deletePaperWithCascade(
 /* ========================================================================= */
 /* Phase 65: In-App Collaborative File & Folder Operations                    */
 /* ========================================================================= */
-
-export const WORKSPACE_FILE_CHANGED_EVENT = 'litsift-workspace-file-changed';
-
-export function notifyWorkspaceFileChanged(
-  detail: WorkspaceFileChangeDetail,
-): void {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent(WORKSPACE_FILE_CHANGED_EVENT, { detail }),
-    );
-  }
-}
 
 /**
  * Resolves or creates a nested sub-directory path relative to root directory handle.
