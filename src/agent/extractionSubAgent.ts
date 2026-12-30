@@ -49,42 +49,18 @@ import {
 } from '../services/context/tokenBudget';
 import { isMeaningfulCellValue } from '../utils/gridOperations';
 import { aggregatePerformanceMetrics } from '../utils/performanceMetrics';
+import type {
+  ExtractionSubAgentResult,
+  ParsedExtractionPayload,
+  RawExtractedRow,
+  ValidationResult,
+} from './extractionSubAgent/types';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface RawExtractedRow {
-  data: Record<string, string>;
-  _evidence: Record<string, string>;
-  _doi?: string;
-}
-
-export interface ExtractionSubAgentResult {
-  success: boolean;
-  status: ExtractionOutcomeStatus;
-  insertedCount: number;
-  skippedCount: number;
-  insertedRowKeys: Array<Record<string, string>>;
-  rejectedCandidates: RejectedRowDiagnostic[];
-  syntacticRetries: number;
-  rateLimitRetries: number;
-  contract: ExtractionSchemaContract;
-  rowKeyDescription: string;
-  extractedDoi?: string;
-  extractedPaperMeta?: Record<string, string>;
-  metrics?: PerformanceMetrics;
-  errorSummary?: string;
-}
-
-// ---------------------------------------------------------------------------
-// Deterministic Per-Row Validator
-// ---------------------------------------------------------------------------
-
-export interface ValidationResult {
-  valid: RawExtractedRow[];
-  rejected: RejectedRowDiagnostic[];
-}
+export type {
+  ExtractionSubAgentResult,
+  ParsedExtractionPayload,
+  ValidationResult,
+} from './extractionSubAgent/types';
 
 function buildEntityPreview(
   data: Record<string, unknown>,
@@ -358,12 +334,6 @@ async function callLlmForJson(
 // ---------------------------------------------------------------------------
 // JSON Parser (strips markdown fences if model adds them)
 // ---------------------------------------------------------------------------
-
-export interface ParsedExtractionPayload {
-  rows: unknown;
-  paperMeta: Record<string, string>;
-  paperMetaEvidence: Record<string, string>;
-}
 
 function normalizeStringRecord(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
