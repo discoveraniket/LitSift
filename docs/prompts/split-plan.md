@@ -271,8 +271,8 @@ readTools.ts
   - [ ] Run `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build`
   - [ ] Verify no circular imports were introduced and stop via `attempt_completion` (do NOT commit or edit checkboxes)
 - [ ] **Dispatcher gate (after `attempt_completion`):**
-  - [ ] Inspect `git status`, `git diff --stat`, and `git diff` to confirm scope and zero external caller edits
-  - [ ] Mark this phase `[x]` in `docs/prompts/split-plan.md` and commit with a Conventional Commit `refactor:` message (imperative subject + brief body) before next phase
+  - [x] Inspect `git status`, `git diff --stat`, and `git diff` to confirm scope and zero external caller edits
+    - [x] Mark this phase `[x]` in `docs/prompts/split-plan.md` and commit with a Conventional Commit `refactor:` message (imperative subject + brief body) before next phase
 
 ### Phase 7: Create `index.ts` & Collapse `gridTools.ts` to Thin Facade
 - [ ] Confirm via `grep -nE "^(export |function |type )" src/agent/tools/gridTools.ts` that only `GRID_TOOLS` remains defined in `src/agent/tools/gridTools.ts`.
