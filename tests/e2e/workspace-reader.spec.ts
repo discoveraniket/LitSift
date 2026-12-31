@@ -73,6 +73,12 @@ test('opens an isolated workspace and reads its Markdown paper', async ({
   await expect(paperHeading).toBeVisible();
   await expect(paperTab).toBeVisible();
 
+  await page
+    .getByRole('button', { name: 'Paper Search (Open Access)' })
+    .click();
+  await expect(paperHeading).toBeHidden();
+  await paperTab.press('Enter');
+  await expect(paperHeading).toBeVisible();
   await page.getByRole('tab', { name: 'Search & Import' }).press('Enter');
   await expect(paperHeading).toBeHidden();
   await paperTab.press('Enter');
