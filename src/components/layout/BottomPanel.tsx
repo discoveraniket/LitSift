@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TabBar } from '@discoveraniket/workbench-ui';
+import { ActionButton, TabBar } from '@discoveraniket/workbench-ui';
 import { Check, Copy, Filter, Trash2 } from 'lucide-react';
 import { AgentTelemetryConsole } from './AgentTelemetryConsole';
 import { agentLogger, type LogLevel } from '../../agent/telemetry/logger';
@@ -28,7 +28,7 @@ interface BottomPanelProps {
 }
 
 export const BottomPanel: React.FC<BottomPanelProps> = ({
-  onClose: _onClose,
+  onClose,
   isMaximized,
   onToggleMaximize,
   activePaperContext,
@@ -142,27 +142,26 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           </select>
         </div>
 
-        <button
-          type="button"
+        <ActionButton
+          size="sm"
+          label="Copy all interaction logs"
           onClick={handleCopyAll}
-          title="Copy all interaction logs"
-          className="p-1 rounded hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)] transition-colors cursor-pointer"
-        >
-          {copied ? (
-            <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
-          ) : (
-            <Copy className="w-3.5 h-3.5" />
-          )}
-        </button>
+          icon={
+            copied ? (
+              <Check className="w-3.5 h-3.5 text-[var(--vs-fg-success)]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )
+          }
+        />
 
-        <button
-          type="button"
+        <ActionButton
+          size="sm"
+          label="Clear interaction logs"
           onClick={handleClear}
-          title="Clear interaction logs"
-          className="p-1 rounded hover:bg-[var(--vs-bg-hover)] text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-danger)] transition-colors cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+          className="hover:text-[var(--vs-fg-danger)]"
+          icon={<Trash2 className="w-3.5 h-3.5" />}
+        />
       </div>
     ) : undefined;
 
@@ -179,6 +178,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         menuLabel="More Actions..."
         isMaximized={isMaximized}
         onToggleMaximize={onToggleMaximize}
+        onClose={onClose}
       />
 
       <div className="flex-1 overflow-hidden min-h-0 bg-[var(--vs-bg-surface)]">

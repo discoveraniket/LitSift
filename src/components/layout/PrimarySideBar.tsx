@@ -48,7 +48,6 @@ import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 interface PrimarySideBarProps {
   activeView: ActivityBarItem;
-  width: number;
   workspaceFolder: WorkspaceFolder | null;
   reconciliationWarning?: {
     missingCount: number;
@@ -56,7 +55,6 @@ interface PrimarySideBarProps {
   } | null;
   onConfirmEmptyPrune?: () => void;
   onDismissReconciliationWarning?: () => void;
-  onResizeStart?: (e: React.MouseEvent) => void;
   onOpenFolderClick?: () => void;
   onNewFolderClick: () => void;
   onCloseFolder: () => void;
@@ -73,12 +71,10 @@ interface PrimarySideBarProps {
 
 export const PrimarySideBar: React.FC<PrimarySideBarProps> = ({
   activeView,
-  width: _width,
   workspaceFolder,
   reconciliationWarning,
   onConfirmEmptyPrune,
   onDismissReconciliationWarning,
-  onResizeStart: _onResizeStart,
   onOpenFolderClick,
   onNewFolderClick: _onNewFolderClick,
   onCloseFolder,

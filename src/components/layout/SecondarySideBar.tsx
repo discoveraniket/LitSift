@@ -5,10 +5,8 @@ import type { ToolExecutionContext } from '../../agent/tools/registry';
 import type { ActivePaperContext } from '../../types/layout';
 
 interface SecondarySideBarProps {
-  width: number;
   isMaximized?: boolean;
   onToggleMaximize?: () => void;
-  onResizeStart?: (e: React.MouseEvent) => void;
   onClose: () => void;
   workspaceDirHandle?: FileSystemDirectoryHandle | null;
   workspaceId?: string;
@@ -18,10 +16,8 @@ interface SecondarySideBarProps {
 }
 
 export const SecondarySideBar: React.FC<SecondarySideBarProps> = ({
-  width: _width,
   isMaximized = false,
   onToggleMaximize,
-  onResizeStart: _onResizeStart,
   onClose,
   workspaceDirHandle,
   workspaceId,

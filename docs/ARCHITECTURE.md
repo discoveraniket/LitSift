@@ -39,13 +39,13 @@ PDF viewing and last-resort text-layer extraction use PDF.js in the browser. Tex
 The runtime starts in `src/main.tsx`:
 
 1. `@discoveraniket/workbench-ui/theme.css`, `@discoveraniket/workbench-ui/style.css`, `./index.css`, and `katex/dist/katex.min.css` are loaded.
-2. `applyTheme()` (`src/utils/themeManager.ts`) and `applyGlobalTypography()` (`src/utils/typographyManager.ts`) run synchronously before first paint.
+2. `applyStoredWorkbenchTheme()` (`src/utils/themeManager.ts`, backed by `@discoveraniket/workbench-ui`'s `resolveTheme` / `applyWorkbenchTheme`) and `applyGlobalTypography()` (`src/utils/typographyManager.ts`) run synchronously before first paint (with an inline pre-paint script in `index.html`).
 3. React mounts the application under `React.StrictMode`.
 4. `src/App.tsx` composes the top-level workbench hooks and layout components.
 
 `App` coordinates three main workflow hooks:
 
-- `useWorkbenchLayout()` — layout visibility, dimensions, active sidebar item, and panel state.
+- `useWorkbenchLayout()` — shell visibility, maximize state, active sidebar item, and shortcuts (delegating standard transitions to `@discoveraniket/workbench-ui`'s `workbenchStateReducer`).
 - `useWorkspaceManager()` — local folder selection, scanning, manifest operations, and workspace lifecycle.
 - `useEditorTabs()` — open tabs, active documents, reader formats, and paper context.
 
@@ -102,7 +102,7 @@ Major UI areas include the layout shell, ingestion, readers, grid, chat, and set
 - `WorkbenchTiles.tsx` wraps `@discoveraniket/workbench-ui`'s `WorkbenchShell`.
 - `src/components/layout/workbenchUiAdapters.tsx` adapts pure descriptors from `src/shell/*.ts` into `@discoveraniket/workbench-ui` `MenuEntry[]` and `TabBarItem[]` contracts.
 - Memoize `items` passed to `@discoveraniket/workbench-ui`'s `TabBar` and keep `onDirtyChange` callbacks stable (or ref-backed) with no-op bailouts in `setOpenTabs` to prevent `Maximum update depth exceeded` loops.
-- Theme state lives in `src/utils/themeManager.ts` (`'dark' | 'light'`). UI colors must use `--vs-*` theme tokens from `@discoveraniket/workbench-ui/theme.css` (and `--vs-fg-on-accent` for text on solid accent buttons) instead of hardcoded hex or `text-white`/`bg-black`/`bg-white` classes.
+- Theme state uses `@discoveraniket/workbench-ui`'s `useWorkbenchTheme` (`'dark' | 'light' | 'system'`, default `'dark'`), with `THEME_STORAGE_KEY` and pre-paint bootstrap in `src/utils/themeManager.ts`. UI colors must use `--vs-*` theme tokens from `@discoveraniket/workbench-ui/theme.css` (and `--vs-fg-on-accent` for text on solid accent buttons) instead of hardcoded hex or `text-white`/`bg-black`/`bg-white` classes.
 - `tests/coreBoundary.test.ts` enforces these architectural boundaries in CI (`services`/`agent`/`hooks` never import `components`; pure shell presenters never import `services`; `src/shell` stays pure; migrated menus use `@discoveraniket/workbench-ui`).
 
 ### Workflow hooks
@@ -111,7 +111,7 @@ Hooks coordinate React state with domain services:
 
 - `useWorkspaceManager` bridges UI actions to the File System Access API, manifests, Dexie, and workspace callbacks.
 - `useEditorTabs` manages tab identity, reader format, active paper context, sessions, and provenance navigation.
-- `useWorkbenchLayout` manages panels, resizing, active navigation, persistence, and shortcuts.
+- `useWorkbenchLayout` delegates shell visibility, maximize/restore, and drag-to-collapse transitions to `workbenchStateReducer`, adding LitSift's 3-state primary cycle, portable persistence (excluding `maximizedPane`), and shortcuts.
 - `useChat` manages sessions, active model selection, messages, and chat events.
 - `useAgent` starts and cancels agent turns and maps loop events into UI updates.
 - `useGridHistory` coordinates reversible grid changes.
@@ -285,7 +285,7 @@ This avoids coupling grid components directly to PDF or Markdown implementation 
 
 | State | Primary owner | Persistence/event boundary |
 | --- | --- | --- |
-| Panel visibility and dimensions | `useWorkbenchLayout` | Session/layout persistence and callbacks |
+| Panel visibility and active view | `useWorkbenchLayout` | `workbenchLayout` persistence and `workbenchStateReducer` |
 | Workspace folder and files | `useWorkspaceManager` + `fileSystemService` | File System Access API, Dexie, manifest |
 | Open and active tabs | `useEditorTabs` | Session utilities and browser events |
 | Chat sessions | `useChat` | Local storage and chat update events |

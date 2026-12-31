@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { FileText, File, Search, Table2 } from 'lucide-react';
 import type { ManualContextItem, StagedContextItem } from '../../types/context';
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface AddContextPopoverProps {
   isOpen: boolean;
@@ -48,7 +48,7 @@ export const AddContextPopover: React.FC<AddContextPopoverProps> = ({
       offset={6}
       onClose={onClose}
       ariaLabel="Add Context"
-      surfaceClassName={`w-72 ${POPOVER_SURFACE_CLASS} p-2 text-[11px] space-y-2`}
+      className="w-72 max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain p-2 text-[11px] text-[var(--vs-fg-primary)] space-y-2"
     >
       <div className="flex items-center space-x-1.5 bg-[var(--vs-bg-surface)] border border-[var(--vs-border-subtle)] rounded px-2 py-1">
         <Search className="w-3 h-3 text-[var(--vs-fg-muted)] shrink-0" />

@@ -114,22 +114,15 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         icon={<Plus className="w-3.5 h-3.5" />}
         onClick={onNewChat}
       />
-      <button
+      <ActionButton
         ref={historyButtonRef}
-        type="button"
-        onClick={onToggleHistory}
-        title="Chat History & Sessions"
-        aria-label="Chat History & Sessions"
+        label="Chat History & Sessions"
+        size="sm"
+        active={isHistoryOpen}
         aria-expanded={isHistoryOpen}
-        aria-pressed={isHistoryOpen || undefined}
-        className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded-[var(--vs-radius-sm)] transition-colors cursor-pointer ${
-          isHistoryOpen
-            ? 'text-[var(--vs-fg-active)] bg-[var(--vs-bg-active)]'
-            : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-active)] hover:bg-[var(--vs-bg-hover)]'
-        }`}
-      >
-        <History className="w-3.5 h-3.5" />
-      </button>
+        icon={<History className="w-3.5 h-3.5" />}
+        onClick={onToggleHistory}
+      />
       {historyDrawer}
     </>
   );

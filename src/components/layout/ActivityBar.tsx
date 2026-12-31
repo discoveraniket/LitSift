@@ -12,7 +12,7 @@ import { ShellIcon } from './ShellIcon';
 import { toWorkbenchMenuEntries } from './workbenchUiAdapters';
 
 interface ActivityBarProps {
-  activeItem: ActivityBarItem;
+  activeItem: ActivityBarItem | null;
   onSelectItem: (item: ActivityBarItem) => void;
   onOpenSettings?: () => void;
   hasWorkspace?: boolean;

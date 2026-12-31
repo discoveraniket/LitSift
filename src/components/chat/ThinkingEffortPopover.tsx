@@ -3,7 +3,7 @@ import { Check, Brain, Zap, Sparkles, Flame, Ban } from 'lucide-react';
 import type { ThinkingEffort } from '../../types/chat';
 import type { ReasoningCapability } from '../../types/agent';
 
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface ThinkingEffortPopoverProps {
   isOpen: boolean;
@@ -174,7 +174,7 @@ export const ThinkingEffortPopover: React.FC<ThinkingEffortPopoverProps> = ({
       offset={6}
       onClose={onClose}
       ariaLabel="Thinking Effort"
-      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} p-1.5 select-none`}
+      className="w-64 max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain p-1.5 text-xs text-[var(--vs-fg-primary)] select-none"
     >
       <div className="flex items-center space-x-1.5 px-2 py-1.5 border-b border-[var(--vs-border-subtle)] mb-1">
         <Brain className="w-3.5 h-3.5 text-[var(--vs-fg-info)]" />

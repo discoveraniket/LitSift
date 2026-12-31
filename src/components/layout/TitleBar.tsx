@@ -1,5 +1,5 @@
 import type React from 'react';
-import { TitleBarControls } from '@discoveraniket/workbench-ui';
+import { ActionButton, TitleBarControls } from '@discoveraniket/workbench-ui';
 import { buildTitleBarControls } from '../../shell/navigation';
 import { getOpenRecentShortcutLabel } from '../../utils/workspaceShortcuts';
 import { LitSiftLogo } from '../brand/LitSiftLogo';
@@ -49,16 +49,15 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       <div className="flex-1 max-w-[560px] mx-4 flex items-center justify-center space-x-2">
         <div className="flex items-center space-x-1 text-[var(--vs-fg-muted)]">
           {history.map((item) => (
-            <button
+            <ActionButton
               key={item.id}
-              type="button"
-              title={item.label}
+              size="sm"
+              label={item.label}
               disabled={item.disabled}
               onClick={item.onClick}
-              className="p-1 opacity-40 cursor-not-allowed rounded"
-            >
-              <ShellIcon name={item.icon} className="w-3.5 h-3.5" />
-            </button>
+              icon={<ShellIcon name={item.icon} className="w-3.5 h-3.5" />}
+              className="opacity-40 cursor-not-allowed"
+            />
           ))}
         </div>
 

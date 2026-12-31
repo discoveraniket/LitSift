@@ -30,7 +30,7 @@ npx playwright install chromium
 - **Workspace & persistence:** `workspaceStateService.test.ts`, `workspaceReconciliation.test.ts`, `workspaceAccessService.test.ts`, `workspaceRegistryService.test.ts`, `workspaceDeletionService.test.ts`, `fileDeletionLifecycle.test.ts`, `markdownForkUtils.test.ts`
 - **Agent, context & providers:** `contextAndProviders.test.ts`, `documentIngestionAdapter.test.ts`, `structuredExtractionTool.test.ts`
 - **Grid, parsing & export:** `gridOperations.test.ts`, `schemaAndParsing.test.ts`, `citationExport.test.ts`, `filenameSanitizer.test.ts`, `pdfTextExtractor.test.ts`, `markdownMathRendering.test.ts`
-- **Shell & UI helpers:** `shellContributions.test.ts`, `shellServices.test.ts`, `floatingPosition.test.ts`, `workspaceShortcuts.test.ts`
+- **Shell & UI helpers:** `shellContributions.test.ts`, `shellServices.test.ts`, `workspaceShortcuts.test.ts`
 
 Use `tests/helpers/memoryStorage.ts` (`createMemoryStorage()`) when stubbing `localStorage` in Node-environment unit tests.
 

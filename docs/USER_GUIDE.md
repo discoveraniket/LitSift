@@ -10,7 +10,7 @@ Task-oriented reference for using LitSift.
 4. **Read & fork Markdown:** View papers in PDF, Markdown, or **Split View (PDF & MD)**. Editing PDF-linked companion Markdown creates an immutable-safe standalone fork (`<originBase>_edit_<n>.md` with optional `_assets/` copy) so extracted originals stay untouched.
 5. **Extract & verify evidence:** Configure grid columns and optional row-key columns, run extraction into the data grid, inspect provenance anchors back to the source passage, and edit cells directly. Grid history supports up to `50` undo/redo transactions.
 6. **Chat & agent tools:** Attach workspace context, choose a model preset, inspect live thinking segments and tool call/result badges in the timeline, and cancel anytime with the stop control.
-7. **Settings & providers:** Configure hosted keys (Gemini, OpenRouter, NVIDIA NIM) or local servers (Ollama, LM Studio), **Thinking Effort**, **Dedicated Extraction**, **Meta-Tooling**, and **Dark / Light** theme.
+7. **Settings & providers:** Configure hosted keys (Gemini, OpenRouter, NVIDIA NIM) or local servers (Ollama, LM Studio), **Thinking Effort**, **Dedicated Extraction**, **Meta-Tooling**, and **Dark / Light / System** theme.
 
 ## Verified Keyboard Shortcuts
 

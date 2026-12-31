@@ -14,7 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Upgraded `@discoveraniket/workbench-ui` to `^0.4.0` and removed duplicate theme tokens now supplied by the package.
+- Upgraded `@discoveraniket/workbench-ui` to `^0.6.0` and migrated shell state (`workbenchStateReducer`, `isPrimarySideBarVisible`), theme management (`useWorkbenchTheme`, `resolveTheme`, `applyWorkbenchTheme`, with Dark / Light / System and pre-paint script), `FloatingSurface` (removing `FloatingMenu.tsx`, `floatingPosition.ts`, and `tests/floatingPosition.test.ts`), and remaining `ActionButton` controls (including `ref`-forwarded `ChatHeader` history button and `BottomPanel` close button).
+- Consolidated layout persistence to `workbenchLayout` as the single source of truth (removed dead `primaryWidth`/`secondaryWidth`/`panelHeight` and stopped persisting `maximizedPane`).
 - Updated `AGENTS.md` and `docs/` reference documentation to match current source contracts, CI order, and verified known issues/smells.
 
 ### Fixed

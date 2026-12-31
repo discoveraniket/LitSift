@@ -1,11 +1,13 @@
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import { Type, Columns, Sun, Moon } from 'lucide-react';
 import {
-  type AppTheme,
-  getStoredTheme,
-  saveStoredTheme,
-  THEME_CHANGE_EVENT,
+  useWorkbenchTheme,
+  type ThemeMode,
+} from '@discoveraniket/workbench-ui';
+import { Type, Columns, Sun, Moon, Monitor } from 'lucide-react';
+import {
+  DEFAULT_THEME_MODE,
+  THEME_STORAGE_KEY,
 } from '../../utils/themeManager';
 import {
   getStoredGlobalTypography,
@@ -64,26 +66,27 @@ export const AppearanceSettingsSection: React.FC<
   const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(
     getStoredReaderPreferences,
   );
-  const [theme, setTheme] = useState<AppTheme>(getStoredTheme);
+  const { mode, setMode } = useWorkbenchTheme({
+    defaultMode: DEFAULT_THEME_MODE,
+    storageKey: THEME_STORAGE_KEY,
+  });
 
   useEffect(() => {
     const handleTypo = () => setGlobalTypography(getStoredGlobalTypography());
     const handleReader = () => setReaderPrefs(getStoredReaderPreferences());
-    const handleTheme = () => setTheme(getStoredTheme());
     window.addEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
     window.addEventListener(SETTINGS_CHANGE_EVENT, handleReader);
-    window.addEventListener(THEME_CHANGE_EVENT, handleTheme);
     return () => {
       window.removeEventListener(GLOBAL_TYPOGRAPHY_CHANGE_EVENT, handleTypo);
       window.removeEventListener(SETTINGS_CHANGE_EVENT, handleReader);
-      window.removeEventListener(THEME_CHANGE_EVENT, handleTheme);
     };
   }, []);
 
-  const handleSelectTheme = (next: AppTheme) => {
-    setTheme(next);
-    saveStoredTheme(next);
-    onFeedback(`Switched to ${next === 'light' ? 'Light' : 'Dark'} theme`);
+  const handleSelectTheme = (next: ThemeMode) => {
+    setMode(next);
+    const label =
+      next === 'light' ? 'Light' : next === 'dark' ? 'Dark' : 'System';
+    onFeedback(`Switched to ${label} theme`);
   };
 
   const updateGlobalTypography = <K extends keyof GlobalTypographyPreferences>(
@@ -122,7 +125,7 @@ export const AppearanceSettingsSection: React.FC<
             Color Theme
           </div>
           <div className="text-[11px] text-[var(--vs-fg-muted)] mt-0.5">
-            Switch between the Dark and Light workbench themes.
+            Switch between the Dark, Light, and System workbench themes.
           </div>
         </div>
         <div className="flex items-center gap-1 p-1 rounded-md bg-[var(--vs-bg-editor)] border border-[var(--vs-border-subtle)]">
@@ -130,7 +133,7 @@ export const AppearanceSettingsSection: React.FC<
             type="button"
             onClick={() => handleSelectTheme('dark')}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs cursor-pointer transition-colors ${
-              theme === 'dark'
+              mode === 'dark'
                 ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                 : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
             }`}
@@ -142,13 +145,25 @@ export const AppearanceSettingsSection: React.FC<
             type="button"
             onClick={() => handleSelectTheme('light')}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs cursor-pointer transition-colors ${
-              theme === 'light'
+              mode === 'light'
                 ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
                 : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
             }`}
           >
             <Sun className="w-3.5 h-3.5" />
             <span>Light</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectTheme('system')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs cursor-pointer transition-colors ${
+              mode === 'system'
+                ? 'bg-[var(--vs-bg-active)] text-[var(--vs-fg-active)] font-medium'
+                : 'text-[var(--vs-fg-muted)] hover:text-[var(--vs-fg-primary)]'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>System</span>
           </button>
         </div>
       </div>

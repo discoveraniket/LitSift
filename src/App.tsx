@@ -220,37 +220,35 @@ export const App: React.FC = () => {
         showBottomPanel={layout.isBottomPanelOpen}
         showSecondarySideBar={layout.isSecondarySidebarOpen}
         maximizedPane={layout.maximizedPane}
-        onPrimarySideBarCollapseChange={(collapsed) => {
-          if (collapsed) layout.setIsPrimarySidebarOpen(false);
-        }}
-        onBottomPanelCollapseChange={(collapsed) => {
-          if (collapsed) layout.setIsBottomPanelOpen(false);
-        }}
-        onSecondarySideBarCollapseChange={(collapsed) => {
-          if (collapsed) layout.setIsSecondarySidebarOpen(false);
-        }}
+        onPrimarySideBarCollapseChange={(collapsed) =>
+          layout.setCollapseState('primary', collapsed)
+        }
+        onBottomPanelCollapseChange={(collapsed) =>
+          layout.setCollapseState('bottom', collapsed)
+        }
+        onSecondarySideBarCollapseChange={(collapsed) =>
+          layout.setCollapseState('secondary', collapsed)
+        }
         titleBar={
           <TitleBar
             folderName={workspace.workspaceFolder?.name}
             showPrimarySideBar={
-              layout.isPrimarySidebarOpen || layout.isActivityBarVisible
+              layout.isPrimarySideBarVisible || layout.isActivityBarVisible
             }
             showBottomPanel={layout.isBottomPanelOpen}
             showSecondarySideBar={layout.isSecondarySidebarOpen}
-            onTogglePrimarySideBar={layout.handleTogglePrimarySidebar}
-            onToggleBottomPanel={() =>
-              layout.setIsBottomPanelOpen(!layout.isBottomPanelOpen)
-            }
-            onToggleSecondarySideBar={() =>
-              layout.setIsSecondarySidebarOpen(!layout.isSecondarySidebarOpen)
-            }
+            onTogglePrimarySideBar={layout.togglePrimarySidebar}
+            onToggleBottomPanel={() => layout.toggleRegion('bottom')}
+            onToggleSecondarySideBar={() => layout.toggleRegion('secondary')}
             onOpenWorkspacePicker={handleOpenWorkspacePicker}
           />
         }
         activityBar={
           <ActivityBar
-            activeItem={layout.activeActivityItem}
-            onSelectItem={layout.handleSelectActivityItem}
+            activeItem={
+              layout.isPrimarySideBarVisible ? layout.activeActivityItem : null
+            }
+            onSelectItem={layout.selectActivityView}
             onOpenSettings={tabs.handleOpenSettings}
             hasWorkspace={Boolean(workspace.workspaceFolder)}
             onOpenFolder={() => requestWorkspaceAction({ kind: 'open-folder' })}
@@ -262,7 +260,6 @@ export const App: React.FC = () => {
         primarySideBar={
           <PrimarySideBar
             activeView={layout.activeActivityItem}
-            width={layout.primaryWidth}
             workspaceFolder={workspace.workspaceFolder}
             reconciliationWarning={workspace.reconciliationWarning}
             onConfirmEmptyPrune={() => void workspace.confirmEmptyPrune()}
@@ -342,8 +339,8 @@ export const App: React.FC = () => {
         bottomPanel={
           <BottomPanel
             isMaximized={layout.maximizedPane === 'bottomPanel'}
-            onToggleMaximize={() => layout.toggleMaximizePane('bottomPanel')}
-            onClose={() => layout.setIsBottomPanelOpen(false)}
+            onToggleMaximize={() => layout.toggleMaximize('bottomPanel')}
+            onClose={() => layout.closeRegion('bottom')}
             activePaperContext={tabs.activePaperContext}
             workspaceDirHandle={workspace.workspaceFolder?.handle}
             activeTab={layout.bottomPanelTab}
@@ -352,12 +349,9 @@ export const App: React.FC = () => {
         }
         secondarySideBar={
           <SecondarySideBar
-            width={layout.secondaryWidth}
             isMaximized={layout.maximizedPane === 'secondarySideBar'}
-            onToggleMaximize={() =>
-              layout.toggleMaximizePane('secondarySideBar')
-            }
-            onClose={() => layout.setIsSecondarySidebarOpen(false)}
+            onToggleMaximize={() => layout.toggleMaximize('secondarySideBar')}
+            onClose={() => layout.closeRegion('secondary')}
             workspaceDirHandle={workspace.workspaceFolder?.handle}
             workspaceId={workspace.workspaceFolder?.id}
             activePaperContext={tabs.activePaperContext}

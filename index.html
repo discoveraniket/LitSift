@@ -1,12 +1,26 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/litsift-logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>litsift</title>
+    <script>
+      try {
+        const m = localStorage.getItem('litsift_app_theme') || 'dark';
+        const t =
+          m === 'system'
+            ? matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+            : m;
+        document.documentElement.dataset.theme = t;
+      } catch {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
   </head>
-  <body class="bg-[#181818] text-[#cccccc] font-sans antialiased overflow-hidden select-none">
+  <body class="bg-[var(--vs-bg-workbench)] text-[var(--vs-fg-primary)] font-sans antialiased overflow-hidden select-none">
     <div id="root" class="h-screen w-screen overflow-hidden flex flex-col"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

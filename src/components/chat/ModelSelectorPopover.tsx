@@ -9,7 +9,7 @@ import {
 } from '../../services/modelConfigService';
 import { PROVIDER_CAPABILITIES } from '../../services/providerCapabilities';
 import { openWorkbenchSettings } from '../../services/workbenchCommandService';
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface ModelSelectorPopoverProps {
   isOpen: boolean;
@@ -91,7 +91,7 @@ export const ModelSelectorPopover: React.FC<ModelSelectorPopoverProps> = ({
       offset={6}
       onClose={onClose}
       ariaLabel="Select Model"
-      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} p-1.5 select-none`}
+      className="w-64 max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain p-1.5 text-xs text-[var(--vs-fg-primary)] select-none"
     >
       {/* Search Input */}
       <div className="p-1 mb-1">

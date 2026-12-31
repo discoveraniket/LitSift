@@ -6,7 +6,7 @@ import {
   provenanceService,
 } from '../../services/provenanceService';
 import type { ActiveCellInfo } from './GridSelectionToolbar';
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface GridCellProps {
   initialValue: string;
@@ -456,39 +456,40 @@ export const GridCell: React.FC<GridCellProps> = ({
             closeOnEscape={false}
             closeOnOutsideClick={false}
             onClose={() => setIsFocused(false)}
-            onMouseDown={(e) => e.preventDefault()}
             ariaLabel="Workspace Paper Suggestions"
-            surfaceClassName={`w-72 ${POPOVER_SURFACE_CLASS} max-h-48 py-1 select-none`}
+            className="w-72 max-w-[calc(100vw-16px)] max-h-48 overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain py-1 text-xs text-[var(--vs-fg-primary)] select-none"
           >
-            <div className="px-2 py-1 text-[10px] text-[var(--vs-fg-muted)] uppercase tracking-wider font-semibold border-b border-[var(--vs-border-separator)]">
-              Workspace Papers ({filteredSuggestions.length})
-            </div>
-            {filteredSuggestions.map((suggestion) => (
-              <button
-                type="button"
-                key={suggestion.doi}
-                onClick={() => {
-                  setValue(suggestion.doi);
-                  commitValue(suggestion.doi);
-                  setIsFocused(false);
-                }}
-                className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer border-b border-[var(--vs-border-subtle)]/50 last:border-0"
-              >
-                <div className="text-[var(--vs-fg-active)] truncate font-medium text-[11px]">
-                  {suggestion.title}
-                </div>
-                <div className="flex items-center space-x-1.5 mt-0.5">
-                  <span className="text-[10px] text-[var(--vs-fg-success)] font-mono">
-                    {suggestion.doi}
-                  </span>
-                  {suggestion.authors?.[0] && (
-                    <span className="text-[10px] text-[var(--vs-fg-muted)] truncate">
-                      · {suggestion.authors[0]}
+            <div onMouseDown={(e) => e.preventDefault()}>
+              <div className="px-2 py-1 text-[10px] text-[var(--vs-fg-muted)] uppercase tracking-wider font-semibold border-b border-[var(--vs-border-separator)]">
+                Workspace Papers ({filteredSuggestions.length})
+              </div>
+              {filteredSuggestions.map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion.doi}
+                  onClick={() => {
+                    setValue(suggestion.doi);
+                    commitValue(suggestion.doi);
+                    setIsFocused(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-[var(--vs-accent)]/20 hover:text-[var(--vs-fg-active)] transition-colors cursor-pointer border-b border-[var(--vs-border-subtle)]/50 last:border-0"
+                >
+                  <div className="text-[var(--vs-fg-active)] truncate font-medium text-[11px]">
+                    {suggestion.title}
+                  </div>
+                  <div className="flex items-center space-x-1.5 mt-0.5">
+                    <span className="text-[10px] text-[var(--vs-fg-success)] font-mono">
+                      {suggestion.doi}
                     </span>
-                  )}
-                </div>
-              </button>
-            ))}
+                    {suggestion.authors?.[0] && (
+                      <span className="text-[10px] text-[var(--vs-fg-muted)] truncate">
+                        · {suggestion.authors[0]}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
           </FloatingSurface>
         </div>
       )}

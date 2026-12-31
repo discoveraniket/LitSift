@@ -111,7 +111,7 @@ describe('workspace switching state isolation', () => {
     storage.setItem('litsift_active_session_id_v1', 'session-a');
     storage.setItem(
       'litsift_workbench_layout',
-      JSON.stringify({ primaryWidth: 420 }),
+      JSON.stringify({ isPrimarySidebarOpen: false }),
     );
     storage.setItem(
       'litsift_session_ws-b',
@@ -158,7 +158,10 @@ describe('workspace switching state isolation', () => {
     storage.setItem(STORAGE_KEY, JSON.stringify(originalGrid));
     storage.setItem('litsift_chat_sessions_v1', '[{"id":"s1"}]');
     storage.setItem('litsift_active_session_id_v1', 's1');
-    storage.setItem('litsift_workbench_layout', '{"primaryWidth":300}');
+    storage.setItem(
+      'litsift_workbench_layout',
+      '{"isPrimarySidebarOpen":true}',
+    );
     storage.setItem('litsift_preferred_reader_format', 'pdf');
     storage.setItem('litsift_active_workspace_id', 'ws-a');
     storage.setItem('litsift_triage_ws-a', '{"paper":"done"}');

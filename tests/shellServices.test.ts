@@ -1,4 +1,12 @@
+import {
+  createInitialWorkbenchState,
+  isPrimarySideBarVisible,
+} from '@discoveraniket/workbench-ui';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  litSiftLayoutReducer,
+  type LitSiftLayoutState,
+} from '../src/hooks/useWorkbenchLayout';
 import {
   setStatusBarMessage,
   subscribeStatusMessages,
@@ -10,7 +18,7 @@ import {
   subscribeWorkbenchCommands,
 } from '../src/services/workbenchCommandService';
 import { buildEditorTabViewModels } from '../src/shell/tabs';
-import { normalizeMaximizedPane } from '../src/utils/sessionManager';
+import { normalizeActivityBarItem } from '../src/utils/sessionManager';
 
 describe('statusService', () => {
   it('delivers typed notifications and supports numeric duration shorthand', () => {
@@ -138,10 +146,139 @@ describe('shellViewModels', () => {
     ]);
   });
 
-  it('normalizes maximizedPane strictly to valid union values', () => {
-    expect(normalizeMaximizedPane('bottomPanel')).toBe('bottomPanel');
-    expect(normalizeMaximizedPane('secondarySideBar')).toBe('secondarySideBar');
-    expect(normalizeMaximizedPane('both')).toBeNull();
-    expect(normalizeMaximizedPane(undefined)).toBeNull();
+  it('normalizes activeActivityItem strictly to valid union values', () => {
+    expect(normalizeActivityBarItem('explorer')).toBe('explorer');
+    expect(normalizeActivityBarItem('paper-search')).toBe('paper-search');
+    expect(normalizeActivityBarItem('data-grid')).toBe('data-grid');
+    expect(normalizeActivityBarItem('pdf-sync')).toBe('pdf-sync');
+    expect(normalizeActivityBarItem('unknown')).toBe('explorer');
+    expect(normalizeActivityBarItem(undefined)).toBe('explorer');
+  });
+});
+
+describe('litSiftLayoutReducer', () => {
+  const createState = (
+    overrides: Partial<LitSiftLayoutState['shell']> = {},
+    isActivityBarVisible = true,
+  ): LitSiftLayoutState => ({
+    shell: createInitialWorkbenchState({
+      activeViewId: 'explorer',
+      showPrimarySideBar: true,
+      showBottomPanel: false,
+      showSecondarySideBar: true,
+      bottomPanelPosition: 'full',
+      maximizedPane: null,
+      ...overrides,
+    }),
+    isActivityBarVisible,
+  });
+
+  it('cycles primary sidebar Full -> Slim -> Hidden -> Full', () => {
+    const full = createState();
+    const slim = litSiftLayoutReducer(full, { type: 'togglePrimaryCycle' });
+    expect(slim.shell.showPrimarySideBar).toBe(false);
+    expect(slim.isActivityBarVisible).toBe(true);
+    expect(isPrimarySideBarVisible(slim.shell)).toBe(false);
+
+    const hidden = litSiftLayoutReducer(slim, { type: 'togglePrimaryCycle' });
+    expect(hidden.shell.showPrimarySideBar).toBe(false);
+    expect(hidden.isActivityBarVisible).toBe(false);
+
+    const restored = litSiftLayoutReducer(hidden, {
+      type: 'togglePrimaryCycle',
+    });
+    expect(restored.shell.showPrimarySideBar).toBe(true);
+    expect(restored.isActivityBarVisible).toBe(true);
+    expect(isPrimarySideBarVisible(restored.shell)).toBe(true);
+  });
+
+  it('exits maximize and restores primary sidebar when occluded', () => {
+    const maxBottom = createState({
+      showBottomPanel: true,
+      maximizedPane: 'bottomPanel',
+    });
+    expect(isPrimarySideBarVisible(maxBottom.shell)).toBe(false);
+
+    const revealed = litSiftLayoutReducer(maxBottom, {
+      type: 'togglePrimaryCycle',
+    });
+    expect(revealed.shell.maximizedPane).toBeNull();
+    expect(revealed.shell.showPrimarySideBar).toBe(true);
+    expect(revealed.isActivityBarVisible).toBe(true);
+  });
+
+  it('toggles active Paper Search view closed like other views', () => {
+    const active = createState({ activeViewId: 'paper-search' });
+    const collapsed = litSiftLayoutReducer(active, {
+      type: 'selectActivityView',
+      viewId: 'paper-search',
+    });
+    expect(collapsed.shell.showPrimarySideBar).toBe(false);
+    expect(isPrimarySideBarVisible(collapsed.shell)).toBe(false);
+  });
+
+  it('clears maximizedPane atomically on closeRegion and drag-collapse', () => {
+    const maxBottom = createState({
+      showBottomPanel: true,
+      maximizedPane: 'bottomPanel',
+    });
+    const closedBottom = litSiftLayoutReducer(maxBottom, {
+      type: 'closeRegion',
+      region: 'bottom',
+    });
+    expect(closedBottom.shell.showBottomPanel).toBe(false);
+    expect(closedBottom.shell.maximizedPane).toBeNull();
+
+    const maxSecondary = createState({
+      showSecondarySideBar: true,
+      maximizedPane: 'secondarySideBar',
+    });
+    const draggedClosed = litSiftLayoutReducer(maxSecondary, {
+      type: 'setCollapseState',
+      region: 'secondary',
+      collapsed: true,
+    });
+    expect(draggedClosed.shell.showSecondarySideBar).toBe(false);
+    expect(draggedClosed.shell.maximizedPane).toBeNull();
+  });
+
+  it('revealEditorArea exits both bottomPanel and secondarySideBar maximization', () => {
+    const maxBottom = createState({
+      showBottomPanel: true,
+      maximizedPane: 'bottomPanel',
+    });
+    expect(
+      litSiftLayoutReducer(maxBottom, { type: 'revealEditorArea' }).shell
+        .maximizedPane,
+    ).toBeNull();
+
+    const maxSecondary = createState({
+      showSecondarySideBar: true,
+      maximizedPane: 'secondarySideBar',
+    });
+    expect(
+      litSiftLayoutReducer(maxSecondary, { type: 'revealEditorArea' }).shell
+        .maximizedPane,
+    ).toBeNull();
+  });
+
+  it('hydrate resets maximizedPane to null and normalizes activeActivityItem', () => {
+    const maxBottom = createState({
+      showBottomPanel: true,
+      maximizedPane: 'bottomPanel',
+    });
+    const hydrated = litSiftLayoutReducer(maxBottom, {
+      type: 'hydrate',
+      layout: {
+        isActivityBarVisible: true,
+        isPrimarySidebarOpen: true,
+        isSecondarySidebarOpen: false,
+        isBottomPanelOpen: true,
+        activeActivityItem: 'data-grid',
+      },
+    });
+    expect(hydrated.shell.maximizedPane).toBeNull();
+    expect(hydrated.shell.activeViewId).toBe('data-grid');
+    expect(hydrated.shell.showSecondarySideBar).toBe(false);
   });
 });

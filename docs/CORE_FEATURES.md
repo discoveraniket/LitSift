@@ -156,7 +156,7 @@ The interface is organized as a workbench rather than a single page. It includes
 - A bottom panel for output, telemetry, and data grid work.
 - A status bar.
 
-Layout state, active tabs, theme (`'dark' | 'light'` via `--vs-*` tokens in `src/utils/themeManager.ts`), model settings, grid state, triage state, and chat sessions are persisted through focused services, browser storage, and `.litsift/state.json` portable snapshots. The workbench shell wraps `@discoveraniket/workbench-ui`'s `WorkbenchShell` (`WorkbenchTiles.tsx`).
+Layout state, active tabs, theme (`'dark' | 'light' | 'system'` via `@discoveraniket/workbench-ui` and `--vs-*` tokens), model settings, grid state, triage state, and chat sessions are persisted through focused services, browser storage, and `.litsift/state.json` portable snapshots. The workbench shell wraps `@discoveraniket/workbench-ui`'s `WorkbenchShell` (`WorkbenchTiles.tsx`).
 
 ## 12. Human-controlled automation
 

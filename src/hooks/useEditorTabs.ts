@@ -82,8 +82,7 @@ export function useEditorTabs({
         },
       ]);
       setActiveTabId(tabId);
-      layout.setIsPrimarySidebarOpen(true);
-      layout.setActiveActivityItem('explorer');
+      layout.ensureExplorerVisible();
 
       setTimeout(() => {
         window.dispatchEvent(
@@ -99,8 +98,7 @@ export function useEditorTabs({
     } else {
       setActiveTabId((current) => {
         if (!current || current === 'welcome') {
-          layout.setIsPrimarySidebarOpen(true);
-          layout.setActiveActivityItem('explorer');
+          layout.ensureExplorerVisible();
           setOpenTabs([]);
           return '';
         }
@@ -150,10 +148,8 @@ export function useEditorTabs({
       setOpenTabs((prev) => [...prev, { id: 'settings', title: 'Settings' }]);
     }
     setActiveTabId('settings');
-    layout.setMaximizedPane((prev) =>
-      prev === 'secondarySideBar' ? null : prev,
-    );
-  }, [layout.setMaximizedPane, openTabs]);
+    layout.revealEditorArea();
+  }, [layout.revealEditorArea, openTabs]);
 
   // Close Tab Handler
   const handleCloseTab = (id: string, e?: React.MouseEvent) => {
@@ -408,7 +404,7 @@ export function useEditorTabs({
     setActivePaperContext(null);
   }, []);
 
-  // Restores saved tabs and layout for a workspace from localStorage
+  // Restores saved tabs for a workspace from localStorage (layout is owned by useWorkbenchLayout)
   const applyWorkspaceSession = async (
     workspaceId: string,
     files: WorkspaceFile[],
@@ -416,25 +412,6 @@ export function useEditorTabs({
   ) => {
     const savedSession = loadWorkspaceSession(workspaceId);
     if (savedSession) {
-      if (savedSession.activeActivityItem)
-        layout.setActiveActivityItem(savedSession.activeActivityItem);
-      if (typeof savedSession.isPrimarySidebarOpen === 'boolean')
-        layout.setIsPrimarySidebarOpen(savedSession.isPrimarySidebarOpen);
-      if (savedSession.primaryWidth)
-        layout.setPrimaryWidth(savedSession.primaryWidth);
-      if (typeof savedSession.isSecondarySidebarOpen === 'boolean')
-        layout.setIsSecondarySidebarOpen(savedSession.isSecondarySidebarOpen);
-      if (savedSession.secondaryWidth)
-        layout.setSecondaryWidth(savedSession.secondaryWidth);
-      if (typeof savedSession.isBottomPanelOpen === 'boolean')
-        layout.setIsBottomPanelOpen(savedSession.isBottomPanelOpen);
-      if (savedSession.panelHeight)
-        layout.setPanelHeight(savedSession.panelHeight);
-      if (savedSession.maximizedPane !== undefined)
-        layout.setMaximizedPane(savedSession.maximizedPane);
-      if (typeof savedSession.isActivityBarVisible === 'boolean')
-        layout.setIsActivityBarVisible(savedSession.isActivityBarVisible);
-
       const restoredTabs = await restoreTabsFromSession(
         savedSession.openTabs || [],
         files,
@@ -480,15 +457,6 @@ export function useEditorTabs({
         workspaceId,
         openTabs: tabsToSave,
         activeTabId,
-        activeActivityItem: layout.activeActivityItem,
-        isPrimarySidebarOpen: layout.isPrimarySidebarOpen,
-        primaryWidth: layout.primaryWidth,
-        isSecondarySidebarOpen: layout.isSecondarySidebarOpen,
-        secondaryWidth: layout.secondaryWidth,
-        isBottomPanelOpen: layout.isBottomPanelOpen,
-        panelHeight: layout.panelHeight,
-        maximizedPane: layout.maximizedPane,
-        isActivityBarVisible: layout.isActivityBarVisible,
         updatedAt: Date.now(),
       };
       saveWorkspaceSession(session);
@@ -498,20 +466,7 @@ export function useEditorTabs({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [
-    workspaceFolder?.id,
-    openTabs,
-    activeTabId,
-    layout.activeActivityItem,
-    layout.isPrimarySidebarOpen,
-    layout.primaryWidth,
-    layout.isSecondarySidebarOpen,
-    layout.secondaryWidth,
-    layout.isBottomPanelOpen,
-    layout.panelHeight,
-    layout.maximizedPane,
-    layout.isActivityBarVisible,
-  ]);
+  }, [workspaceFolder?.id, openTabs, activeTabId]);
 
   // Global typed workbench command listener for opening Settings tab
   useEffect(() => {

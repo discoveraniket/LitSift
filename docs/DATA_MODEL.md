@@ -33,8 +33,8 @@ Defined in `src/services/workspaceStateService.ts` (`PortableWorkspaceState`, va
 | `triage` | `Record<string, string>` | Paper `fileBase` → status mirror. |
 | `chatSessions` | `unknown[]` | Serialized `ChatSession[]`. |
 | `activeChatSessionId` | `string \| null` | Active session ID in chat UI. |
-| `workbenchLayout` | `Record<string, unknown> \| null` | Panel/layout snapshot. |
-| `workspaceSession` | `Record<string, unknown> \| null` | Editor tabs/session snapshot (`litsift_session_<workspaceId>`). |
+| `workbenchLayout` | `Record<string, unknown> \| null` | Sole source of truth for shell visibility & active view (`isActivityBarVisible`, `isPrimarySidebarOpen`, `isSecondarySidebarOpen`, `isBottomPanelOpen`, `activeActivityItem`). `maximizedPane` is never persisted. |
+| `workspaceSession` | `Record<string, unknown> \| null` | Editor tabs & active tab snapshot (`litsift_session_<workspaceId>`). Contains no duplicated layout fields. |
 | `readerFormat` | `string \| null` | Preferred reader format (`litsift_preferred_reader_format`). |
 | `settings` | `Record<string, unknown>` | Non-secret mirror: `savedModelPresets` (with `apiKey` stripped), `activePresetId`, `metaToolingEnabled`, `thinkingEffort`, `dedicatedExtraction`, `deletedModelIds`, `modelLastUsed`, `globalTypography`, `readerPreferences`. |
 

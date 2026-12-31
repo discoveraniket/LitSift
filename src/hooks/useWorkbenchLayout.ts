@@ -1,9 +1,19 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import type { ActivityBarItem, MaximizedPane } from '../types/layout';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  createInitialWorkbenchState,
+  isPrimarySideBarVisible,
+  workbenchStateReducer,
+  type WorkbenchMaximizedPane,
+  type WorkbenchRegion,
+  type WorkbenchState,
+  type WorkbenchStateAction,
+} from '@discoveraniket/workbench-ui';
+import type { ActivityBarItem } from '../types/layout';
 import { subscribeWorkbenchCommands } from '../services/workbenchCommandService';
 import {
   DEFAULT_WORKBENCH_LAYOUT,
   loadWorkbenchLayout,
+  normalizeActivityBarItem,
   saveWorkbenchLayout,
   type WorkbenchLayoutState,
 } from '../utils/sessionManager';
@@ -13,82 +23,208 @@ import {
   WORKSPACE_STATE_RESTORED_EVENT,
 } from '../services/workspaceStateService';
 
+export interface LitSiftLayoutState {
+  shell: WorkbenchState;
+  isActivityBarVisible: boolean;
+}
+
+export type LitSiftLayoutAction =
+  | WorkbenchStateAction
+  | { type: 'togglePrimaryCycle' }
+  | { type: 'revealEditorArea' }
+  | { type: 'ensureExplorerVisible' }
+  | { type: 'hydrate'; layout: WorkbenchLayoutState };
+
+function isPrimaryOccluded(shell: WorkbenchState): boolean {
+  return (
+    shell.maximizedPane === 'editorArea' ||
+    (shell.maximizedPane === 'secondarySideBar' &&
+      shell.showSecondarySideBar) ||
+    (shell.bottomPanelPosition === 'full' &&
+      shell.maximizedPane === 'bottomPanel' &&
+      shell.showBottomPanel)
+  );
+}
+
+function toLitSiftLayoutState(
+  layout: WorkbenchLayoutState,
+): LitSiftLayoutState {
+  return {
+    shell: createInitialWorkbenchState({
+      activeViewId: normalizeActivityBarItem(layout.activeActivityItem),
+      showPrimarySideBar: layout.isPrimarySidebarOpen,
+      showBottomPanel: layout.isBottomPanelOpen,
+      showSecondarySideBar: layout.isSecondarySidebarOpen,
+      bottomPanelPosition: 'full',
+      maximizedPane: null,
+    }),
+    isActivityBarVisible: layout.isActivityBarVisible,
+  };
+}
+
+function toPersistedLayout(state: LitSiftLayoutState): WorkbenchLayoutState {
+  return {
+    isActivityBarVisible: state.isActivityBarVisible,
+    isPrimarySidebarOpen: state.shell.showPrimarySideBar,
+    isSecondarySidebarOpen: state.shell.showSecondarySideBar,
+    isBottomPanelOpen: state.shell.showBottomPanel,
+    activeActivityItem: normalizeActivityBarItem(state.shell.activeViewId),
+  };
+}
+
+/**
+ * Pure reducer layering LitSift's 3-state primary sidebar cycle (`Full -> Slim -> Hidden -> Full`),
+ * editor reveal, and hydration onto `@discoveraniket/workbench-ui`'s `workbenchStateReducer`.
+ */
+export function litSiftLayoutReducer(
+  state: LitSiftLayoutState,
+  action: LitSiftLayoutAction,
+): LitSiftLayoutState {
+  switch (action.type) {
+    case 'hydrate':
+      return toLitSiftLayoutState(action.layout);
+
+    case 'togglePrimaryCycle': {
+      // Full -> Slim (collapse primary sidebar, keep activity bar)
+      if (isPrimarySideBarVisible(state.shell)) {
+        return {
+          shell: workbenchStateReducer(state.shell, {
+            type: 'toggleRegion',
+            region: 'primary',
+          }),
+          isActivityBarVisible: true,
+        };
+      }
+      // Occluded by a maximized pane -> exit maximize and restore Full
+      if (isPrimaryOccluded(state.shell)) {
+        return {
+          shell: workbenchStateReducer(state.shell, {
+            type: 'toggleRegion',
+            region: 'primary',
+          }),
+          isActivityBarVisible: true,
+        };
+      }
+      // Slim -> Hidden
+      if (state.isActivityBarVisible) {
+        return { ...state, isActivityBarVisible: false };
+      }
+      // Hidden -> Full
+      return {
+        shell: workbenchStateReducer(state.shell, {
+          type: 'toggleRegion',
+          region: 'primary',
+        }),
+        isActivityBarVisible: true,
+      };
+    }
+
+    case 'revealEditorArea': {
+      if (
+        state.shell.maximizedPane === 'bottomPanel' ||
+        state.shell.maximizedPane === 'secondarySideBar'
+      ) {
+        return {
+          ...state,
+          shell: workbenchStateReducer(state.shell, {
+            type: 'toggleMaximize',
+            pane: null,
+          }),
+        };
+      }
+      return state;
+    }
+
+    case 'ensureExplorerVisible': {
+      const nextShell: WorkbenchState = {
+        ...state.shell,
+        activeViewId: 'explorer',
+        showPrimarySideBar: true,
+        maximizedPane: isPrimaryOccluded(state.shell)
+          ? null
+          : state.shell.maximizedPane,
+      };
+      return {
+        shell: nextShell,
+        isActivityBarVisible: true,
+      };
+    }
+
+    default: {
+      const nextShell = workbenchStateReducer(state.shell, action);
+      const nextActivityBarVisible = nextShell.showPrimarySideBar
+        ? true
+        : state.isActivityBarVisible;
+      if (
+        nextShell === state.shell &&
+        nextActivityBarVisible === state.isActivityBarVisible
+      ) {
+        return state;
+      }
+      return {
+        shell: nextShell,
+        isActivityBarVisible: nextActivityBarVisible,
+      };
+    }
+  }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
 export interface UseWorkbenchLayoutOptions {
   onOpenTab?: (tabId: string, title: string) => void;
 }
 
 export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
   const { onOpenTab } = options;
+  const onOpenTabRef = useRef(onOpenTab);
+  onOpenTabRef.current = onOpenTab;
 
-  // Synchronously load saved workbench layout for instant, zero-flicker restoration
-  const initialLayout = useRef<WorkbenchLayoutState>(
-    loadWorkbenchLayout(),
-  ).current;
-
-  // Panel Visibilities
-  const [isActivityBarVisible, setIsActivityBarVisible] = useState(
-    initialLayout.isActivityBarVisible,
-  );
-  const [isPrimarySidebarOpen, setIsPrimarySidebarOpen] = useState(
-    initialLayout.isPrimarySidebarOpen,
-  );
-  const [isSecondarySidebarOpen, setIsSecondarySidebarOpen] = useState(
-    initialLayout.isSecondarySidebarOpen,
-  );
-  const [isBottomPanelOpen, setIsBottomPanelOpen] = useState(
-    initialLayout.isBottomPanelOpen,
-  );
-  const [maximizedPane, setMaximizedPane] = useState<MaximizedPane>(
-    initialLayout.maximizedPane,
+  const [state, dispatch] = useReducer(litSiftLayoutReducer, undefined, () =>
+    toLitSiftLayoutState(loadWorkbenchLayout()),
   );
   const [bottomPanelTab, setBottomPanelTab] = useState<'output' | 'grid'>(
     'output',
-  );
-
-  // Active Navigation
-  const [activeActivityItem, setActiveActivityItem] = useState<ActivityBarItem>(
-    initialLayout.activeActivityItem,
-  );
-
-  // Resizable Dimensions
-  const [primaryWidth, setPrimaryWidth] = useState(initialLayout.primaryWidth);
-  const [secondaryWidth, setSecondaryWidth] = useState(
-    initialLayout.secondaryWidth,
-  );
-  const [panelHeight, setPanelHeight] = useState(initialLayout.panelHeight);
-
-  const toggleMaximizePane = useCallback(
-    (pane: Exclude<MaximizedPane, null>) => {
-      setMaximizedPane((prev) => (prev === pane ? null : pane));
-    },
-    [],
   );
 
   const skipNextPersistRef = useRef(false);
 
   useEffect(() => {
     const applyLayout = (saved?: Partial<WorkbenchLayoutState> | null) => {
-      const next = saved
-        ? ({ ...DEFAULT_WORKBENCH_LAYOUT, ...saved } as WorkbenchLayoutState)
-        : { ...DEFAULT_WORKBENCH_LAYOUT };
+      const next: WorkbenchLayoutState = {
+        isActivityBarVisible:
+          typeof saved?.isActivityBarVisible === 'boolean'
+            ? saved.isActivityBarVisible
+            : DEFAULT_WORKBENCH_LAYOUT.isActivityBarVisible,
+        isPrimarySidebarOpen:
+          typeof saved?.isPrimarySidebarOpen === 'boolean'
+            ? saved.isPrimarySidebarOpen
+            : DEFAULT_WORKBENCH_LAYOUT.isPrimarySidebarOpen,
+        isSecondarySidebarOpen:
+          typeof saved?.isSecondarySidebarOpen === 'boolean'
+            ? saved.isSecondarySidebarOpen
+            : DEFAULT_WORKBENCH_LAYOUT.isSecondarySidebarOpen,
+        isBottomPanelOpen:
+          typeof saved?.isBottomPanelOpen === 'boolean'
+            ? saved.isBottomPanelOpen
+            : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
+        activeActivityItem: normalizeActivityBarItem(saved?.activeActivityItem),
+      };
       skipNextPersistRef.current = true;
-      setIsActivityBarVisible(next.isActivityBarVisible);
-      setIsPrimarySidebarOpen(next.isPrimarySidebarOpen);
-      setIsSecondarySidebarOpen(next.isSecondarySidebarOpen);
-      setIsBottomPanelOpen(next.isBottomPanelOpen);
-      setMaximizedPane(next.maximizedPane);
-      setActiveActivityItem(next.activeActivityItem);
-      setPrimaryWidth(next.primaryWidth);
-      setSecondaryWidth(next.secondaryWidth);
-      setPanelHeight(next.panelHeight);
+      dispatch({ type: 'hydrate', layout: next });
     };
     const restore = (event: Event) => {
-      const state = (
+      const detail = (
         event as CustomEvent<{
           workbenchLayout?: Partial<WorkbenchLayoutState> | null;
         }>
       ).detail;
-      applyLayout(state?.workbenchLayout ?? null);
+      applyLayout(detail?.workbenchLayout ?? null);
     };
     const clear = () => {
       applyLayout(null);
@@ -101,120 +237,92 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
     };
   }, []);
 
-  // Toggle Primary Sidebar (Full -> Slim -> Hidden -> Full)
-  const handleTogglePrimarySidebar = useCallback(() => {
-    if (isPrimarySidebarOpen) {
-      setIsPrimarySidebarOpen(false);
-    } else if (isActivityBarVisible) {
-      setIsActivityBarVisible(false);
-    } else {
-      setIsActivityBarVisible(true);
-      setIsPrimarySidebarOpen(true);
+  const togglePrimarySidebar = useCallback(() => {
+    dispatch({ type: 'togglePrimaryCycle' });
+  }, []);
+
+  const toggleRegion = useCallback((region: WorkbenchRegion) => {
+    if (region === 'primary') {
+      dispatch({ type: 'togglePrimaryCycle' });
+      return;
     }
-  }, [isActivityBarVisible, isPrimarySidebarOpen]);
+    dispatch({ type: 'toggleRegion', region });
+  }, []);
 
-  const handleSelectActivityItem = useCallback(
-    (item: ActivityBarItem) => {
-      if (item === 'paper-search') {
-        onOpenTab?.('search-import', 'Search & Import');
-        setActiveActivityItem('paper-search');
-        setIsPrimarySidebarOpen(true);
-        setIsActivityBarVisible(true);
-        return;
-      }
+  const closeRegion = useCallback((region: WorkbenchRegion) => {
+    dispatch({ type: 'closeRegion', region });
+  }, []);
 
-      if (item === 'data-grid') {
-        onOpenTab?.('data-grid', 'Data Grid');
-        if (activeActivityItem === 'data-grid' && isPrimarySidebarOpen) {
-          setIsPrimarySidebarOpen(false);
-        } else {
-          setActiveActivityItem('data-grid');
-          setIsPrimarySidebarOpen(true);
-          setIsActivityBarVisible(true);
-        }
-        return;
-      }
+  const toggleMaximize = useCallback((pane: WorkbenchMaximizedPane) => {
+    dispatch({ type: 'toggleMaximize', pane });
+  }, []);
 
-      if (activeActivityItem === item && isPrimarySidebarOpen) {
-        setIsPrimarySidebarOpen(false);
-      } else {
-        setActiveActivityItem(item);
-        setIsPrimarySidebarOpen(true);
-        setIsActivityBarVisible(true);
-      }
+  const setCollapseState = useCallback(
+    (region: WorkbenchRegion, collapsed: boolean) => {
+      dispatch({ type: 'setCollapseState', region, collapsed });
     },
-    [activeActivityItem, isPrimarySidebarOpen, onOpenTab],
+    [],
   );
 
-  // Debounced auto-save of workbench layout
+  const revealEditorArea = useCallback(() => {
+    dispatch({ type: 'revealEditorArea' });
+  }, []);
+
+  const ensureExplorerVisible = useCallback(() => {
+    dispatch({ type: 'ensureExplorerVisible' });
+  }, []);
+
+  const selectActivityView = useCallback((item: ActivityBarItem) => {
+    if (item === 'paper-search') {
+      onOpenTabRef.current?.('search-import', 'Search & Import');
+    } else if (item === 'data-grid') {
+      onOpenTabRef.current?.('data-grid', 'Data Grid');
+    }
+    dispatch({ type: 'selectActivityView', viewId: item });
+  }, []);
+
+  // Debounced auto-save of workbench layout (maximizedPane is never persisted)
   useEffect(() => {
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
     }
     const timer = setTimeout(() => {
-      const nextLayout = {
-        isActivityBarVisible,
-        isPrimarySidebarOpen,
-        isSecondarySidebarOpen,
-        isBottomPanelOpen,
-        maximizedPane,
-        activeActivityItem,
-        primaryWidth,
-        secondaryWidth,
-        panelHeight,
-      };
+      const nextLayout = toPersistedLayout(state);
       saveWorkbenchLayout(nextLayout);
-      void savePortableSection('workbenchLayout', nextLayout).catch(
+      void savePortableSection('workbenchLayout', { ...nextLayout }).catch(
         (e: unknown) => console.warn('Failed to persist workspace layout:', e),
       );
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [
-    isActivityBarVisible,
-    isPrimarySidebarOpen,
-    isSecondarySidebarOpen,
-    isBottomPanelOpen,
-    maximizedPane,
-    activeActivityItem,
-    primaryWidth,
-    secondaryWidth,
-    panelHeight,
-  ]);
+  }, [state]);
 
-  // Keyboard Shortcuts (standard VS Code keybindings)
+  // Keyboard shortcuts (standard VS Code keybindings + LitSift Ctrl+Alt+M)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+B / Cmd+B -> Toggle Primary Sidebar
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === 'b' &&
-        !e.altKey
-      ) {
+      if (e.defaultPrevented || isEditableTarget(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'b' && !e.altKey) {
         e.preventDefault();
-        handleTogglePrimarySidebar();
-      }
-      // Ctrl+J / Cmd+J -> Toggle Bottom Panel
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        togglePrimarySidebar();
+      } else if (key === 'b' && e.altKey) {
         e.preventDefault();
-        setIsBottomPanelOpen((prev) => !prev);
-      }
-      // Ctrl+Alt+B -> Toggle Secondary Sidebar
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && e.altKey) {
+        toggleRegion('secondary');
+      } else if (key === 'j' && !e.altKey) {
         e.preventDefault();
-        setIsSecondarySidebarOpen((prev) => !prev);
-      }
-      // Ctrl+Alt+M -> Toggle Maximize Secondary Sidebar
-      if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'm') {
+        toggleRegion('bottom');
+      } else if (key === 'm' && e.altKey) {
         e.preventDefault();
-        toggleMaximizePane('secondarySideBar');
+        toggleMaximize('secondarySideBar');
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleTogglePrimarySidebar, toggleMaximizePane]);
+  }, [toggleMaximize, togglePrimarySidebar, toggleRegion]);
 
   // Typed workbench command listener for navigation (Agent ui_navigate & internal controls)
   useEffect(() => {
@@ -223,58 +331,65 @@ export function useWorkbenchLayout(options: UseWorkbenchLayoutOptions = {}) {
 
       switch (command.target) {
         case 'bottom_data_grid':
-          setIsBottomPanelOpen(true);
           setBottomPanelTab('grid');
+          if (!state.shell.showBottomPanel) {
+            toggleRegion('bottom');
+          }
           break;
         case 'bottom_output':
-          setIsBottomPanelOpen(true);
           setBottomPanelTab('output');
+          if (!state.shell.showBottomPanel) {
+            toggleRegion('bottom');
+          }
           break;
         case 'full_data_grid':
-          handleSelectActivityItem('data-grid');
+          selectActivityView('data-grid');
           break;
         case 'search_sidebar':
-          handleSelectActivityItem('paper-search');
+          selectActivityView('paper-search');
           break;
         case 'papers_sidebar':
-          handleSelectActivityItem('explorer');
+          selectActivityView('explorer');
           break;
         case 'close_bottom_panel':
-          setIsBottomPanelOpen(false);
+          closeRegion('bottom');
           break;
         case 'toggle_primary_sidebar':
-          handleTogglePrimarySidebar();
+          togglePrimarySidebar();
           break;
         case 'chat_sidebar':
-          setIsSecondarySidebarOpen(true);
+          if (!state.shell.showSecondarySideBar) {
+            toggleRegion('secondary');
+          }
           break;
       }
     });
-  }, [handleSelectActivityItem, handleTogglePrimarySidebar]);
+  }, [
+    closeRegion,
+    selectActivityView,
+    state.shell.showBottomPanel,
+    state.shell.showSecondarySideBar,
+    togglePrimarySidebar,
+    toggleRegion,
+  ]);
 
   return {
-    isActivityBarVisible,
-    setIsActivityBarVisible,
-    isPrimarySidebarOpen,
-    setIsPrimarySidebarOpen,
-    isSecondarySidebarOpen,
-    setIsSecondarySidebarOpen,
-    isBottomPanelOpen,
-    setIsBottomPanelOpen,
-    maximizedPane,
-    setMaximizedPane,
-    toggleMaximizePane,
+    isActivityBarVisible: state.isActivityBarVisible,
+    isPrimarySidebarOpen: state.shell.showPrimarySideBar,
+    isPrimarySideBarVisible: isPrimarySideBarVisible(state.shell),
+    isSecondarySidebarOpen: state.shell.showSecondarySideBar,
+    isBottomPanelOpen: state.shell.showBottomPanel,
+    maximizedPane: state.shell.maximizedPane,
+    activeActivityItem: normalizeActivityBarItem(state.shell.activeViewId),
     bottomPanelTab,
     setBottomPanelTab,
-    activeActivityItem,
-    setActiveActivityItem,
-    primaryWidth,
-    setPrimaryWidth,
-    secondaryWidth,
-    setSecondaryWidth,
-    panelHeight,
-    setPanelHeight,
-    handleTogglePrimarySidebar,
-    handleSelectActivityItem,
+    togglePrimarySidebar,
+    toggleRegion,
+    closeRegion,
+    toggleMaximize,
+    setCollapseState,
+    revealEditorArea,
+    ensureExplorerVisible,
+    selectActivityView,
   };
 }

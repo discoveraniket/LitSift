@@ -11,7 +11,7 @@ import type {
 import type { ActivityBarItem } from '../types/layout';
 
 export interface BuildActivityBarItemsOptions {
-  activeItem: ActivityBarItem;
+  activeItem: ActivityBarItem | null;
   onSelectItem: (item: ActivityBarItem) => void;
   onOpenSettings?: () => void;
 }

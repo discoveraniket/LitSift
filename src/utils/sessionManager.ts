@@ -4,12 +4,23 @@
  * states, and reader preferences across page reloads.
  */
 
-import type { ActivityBarItem, MaximizedPane } from '../types/layout';
+import type { ActivityBarItem } from '../types/layout';
 import type { ReaderViewFormat } from './paperReaderUtils';
 import { savePortableSection } from '../services/workspaceStateService';
 
-export function normalizeMaximizedPane(value: unknown): MaximizedPane {
-  return value === 'bottomPanel' || value === 'secondarySideBar' ? value : null;
+const VALID_ACTIVITY_ITEMS: ReadonlySet<ActivityBarItem> = new Set([
+  'explorer',
+  'paper-search',
+  'data-grid',
+  'pdf-sync',
+  'settings',
+]);
+
+export function normalizeActivityBarItem(value: unknown): ActivityBarItem {
+  return typeof value === 'string' &&
+    VALID_ACTIVITY_ITEMS.has(value as ActivityBarItem)
+    ? (value as ActivityBarItem)
+    : 'explorer';
 }
 
 export interface PersistedTab {
@@ -23,11 +34,7 @@ export interface WorkbenchLayoutState {
   isPrimarySidebarOpen: boolean;
   isSecondarySidebarOpen: boolean;
   isBottomPanelOpen: boolean;
-  maximizedPane: MaximizedPane;
   activeActivityItem: ActivityBarItem;
-  primaryWidth: number;
-  secondaryWidth: number;
-  panelHeight: number;
 }
 
 export const DEFAULT_WORKBENCH_LAYOUT: WorkbenchLayoutState = {
@@ -35,26 +42,13 @@ export const DEFAULT_WORKBENCH_LAYOUT: WorkbenchLayoutState = {
   isPrimarySidebarOpen: true,
   isSecondarySidebarOpen: true,
   isBottomPanelOpen: false,
-  maximizedPane: null,
   activeActivityItem: 'explorer',
-  primaryWidth: 260,
-  secondaryWidth: 320,
-  panelHeight: 160,
 };
 
 export interface WorkspaceSessionState {
   workspaceId: string;
   openTabs: PersistedTab[];
   activeTabId: string;
-  activeActivityItem: ActivityBarItem;
-  isPrimarySidebarOpen: boolean;
-  primaryWidth: number;
-  isSecondarySidebarOpen: boolean;
-  secondaryWidth: number;
-  isBottomPanelOpen: boolean;
-  panelHeight: number;
-  maximizedPane?: MaximizedPane;
-  isActivityBarVisible?: boolean;
   preferredReaderFormat?: ReaderViewFormat;
   updatedAt: number;
 }
@@ -124,28 +118,7 @@ export function loadWorkbenchLayout(): WorkbenchLayoutState {
         typeof parsed.isBottomPanelOpen === 'boolean'
           ? parsed.isBottomPanelOpen
           : DEFAULT_WORKBENCH_LAYOUT.isBottomPanelOpen,
-      maximizedPane: normalizeMaximizedPane(parsed.maximizedPane),
-      activeActivityItem:
-        parsed.activeActivityItem ||
-        DEFAULT_WORKBENCH_LAYOUT.activeActivityItem,
-      primaryWidth:
-        typeof parsed.primaryWidth === 'number' &&
-        parsed.primaryWidth >= 170 &&
-        parsed.primaryWidth <= 600
-          ? parsed.primaryWidth
-          : DEFAULT_WORKBENCH_LAYOUT.primaryWidth,
-      secondaryWidth:
-        typeof parsed.secondaryWidth === 'number' &&
-        parsed.secondaryWidth >= 200 &&
-        parsed.secondaryWidth <= 800
-          ? parsed.secondaryWidth
-          : DEFAULT_WORKBENCH_LAYOUT.secondaryWidth,
-      panelHeight:
-        typeof parsed.panelHeight === 'number' &&
-        parsed.panelHeight >= 80 &&
-        parsed.panelHeight <= 600
-          ? parsed.panelHeight
-          : DEFAULT_WORKBENCH_LAYOUT.panelHeight,
+      activeActivityItem: normalizeActivityBarItem(parsed.activeActivityItem),
     };
   } catch (err) {
     console.warn('Could not load workbench layout:', err);

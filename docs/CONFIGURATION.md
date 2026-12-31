@@ -52,7 +52,7 @@ Other runtime settings (`src/services/modelConfigService.ts`, `src/utils/themeMa
 - `litsift_meta_tooling_enabled` — local dynamic tool-suite loading (defaults to `true`)
 - `litsift_thinking_effort_v1` — configured thinking effort
 - `litsift_dedicated_extraction_v2` — optional dedicated extraction model config
-- `litsift_app_theme` — `'dark' | 'light'` (defaults to `'dark'`)
+- `litsift_app_theme` — `'dark' | 'light' | 'system'` (defaults to `'dark'`)
 
 ## Portable Sync & Reset Behavior
 

@@ -2,7 +2,7 @@ import type React from 'react';
 import { Eye, Plus, Check } from 'lucide-react';
 import type { GridColumn } from '../../services/gridStateService';
 import { BIBLIOGRAPHIC_FIELDS } from '../../services/doiMetadataService';
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface ColumnVisibilityPopoverProps {
   isOpen: boolean;
@@ -63,7 +63,7 @@ export const ColumnVisibilityPopover: React.FC<
       placement="bottom-end"
       onClose={onClose}
       ariaLabel="Hidden Columns and Metadata"
-      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} py-1.5`}
+      className="w-64 max-w-[calc(100vw-16px)] max-h-[min(420px,calc(100vh-20px))] overflow-y-auto overflow-x-hidden thin-scrollbar overscroll-contain py-1.5 text-xs text-[var(--vs-fg-primary)]"
     >
       {/* Add Paper Metadata Section (Approach B) */}
       <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--vs-fg-muted)] font-mono">

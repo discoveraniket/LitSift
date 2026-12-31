@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import type { ChatSession } from '../../types/chat';
 import { Check, MessageSquare, Trash2, X, Pencil } from 'lucide-react';
-import { FloatingSurface, POPOVER_SURFACE_CLASS } from '../layout/FloatingMenu';
+import { FloatingSurface } from '@discoveraniket/workbench-ui';
 
 interface ChatHistoryDrawerProps {
   isOpen: boolean;
@@ -67,7 +67,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
       closeOnEscape={false}
       onClose={onClose}
       ariaLabel="Chat History"
-      surfaceClassName={`w-64 ${POPOVER_SURFACE_CLASS} overflow-hidden flex flex-col max-h-[min(340px,calc(100vh-20px))]`}
+      className="w-64 max-w-[calc(100vw-16px)] max-h-[min(340px,calc(100vh-20px))] overflow-hidden flex flex-col text-xs text-[var(--vs-fg-primary)]"
     >
       <div className="px-3 py-2 flex items-center justify-between border-b border-[var(--vs-border-subtle)] bg-[var(--vs-bg-tabbar)]">
         <span className="text-[11px] font-semibold text-[var(--vs-fg-primary)] tracking-tight uppercase">
