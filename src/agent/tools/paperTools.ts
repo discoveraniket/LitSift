@@ -4,46 +4,17 @@
  * token budgeting, and defensive runtime parsing.
  */
 
-import type { AgentTool } from './registry';
-import {
-  paperListSectionsTool,
-  paperReadSectionTool,
-  paperSearchTextTool,
-} from './paperTools/sectionTools';
-import {
-  paperGetTriageStatusTool,
-  paperUpdateTriageStatusTool,
-} from './paperTools/triageTools';
-import {
+export {
   paperGetMetadataTool,
   paperReadFullContextTool,
 } from './paperTools/metadataAndContextTools';
-
 export {
   paperListSectionsTool,
   paperReadSectionTool,
   paperSearchTextTool,
 } from './paperTools/sectionTools';
-
 export {
   paperGetTriageStatusTool,
   paperUpdateTriageStatusTool,
 } from './paperTools/triageTools';
-
-export {
-  paperGetMetadataTool,
-  paperReadFullContextTool,
-} from './paperTools/metadataAndContextTools';
-
-/**
- * All Paper Reading, Section Inspection & Triage tools.
- */
-export const PAPER_TOOLS: AgentTool[] = [
-  paperGetMetadataTool,
-  paperListSectionsTool,
-  paperReadSectionTool,
-  paperSearchTextTool,
-  paperReadFullContextTool,
-  paperUpdateTriageStatusTool,
-  paperGetTriageStatusTool,
-];
+export { PAPER_TOOLS } from './paperTools/allTools';
