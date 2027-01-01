@@ -4,26 +4,6 @@
  * context economy, and defensive runtime input parsing.
  */
 
-import type { AgentTool } from './registry';
-import {
-  workspaceListFilesTool,
-  workspaceReadFileTool,
-} from './workspaceTools/readTools';
-import {
-  workspaceGetManifestTool,
-  workspaceRenamePaperTool,
-} from './workspaceTools/manifestTools';
-import {
-  workspaceAppendFileTool,
-  workspaceCreateFileTool,
-  workspaceSaveNoteTool,
-  workspaceWriteFileTool,
-} from './workspaceTools/fileWriteTools';
-import {
-  workspaceCreateFolderTool,
-  workspaceDeleteFileTool,
-} from './workspaceTools/manageTools';
-
 export {
   workspaceListFilesTool,
   workspaceReadFileTool,
@@ -46,18 +26,4 @@ export {
   workspaceDeleteFileTool,
 } from './workspaceTools/manageTools';
 
-/**
- * All Workspace Perception & Management tools for registration.
- */
-export const WORKSPACE_TOOLS: AgentTool[] = [
-  workspaceGetManifestTool,
-  workspaceListFilesTool,
-  workspaceReadFileTool,
-  workspaceSaveNoteTool,
-  workspaceRenamePaperTool,
-  workspaceCreateFileTool,
-  workspaceWriteFileTool,
-  workspaceAppendFileTool,
-  workspaceCreateFolderTool,
-  workspaceDeleteFileTool,
-];
+export { WORKSPACE_TOOLS } from './workspaceTools/allTools';
